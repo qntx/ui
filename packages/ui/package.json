@@ -29,9 +29,29 @@
   "sideEffects": false,
   "exports": {
     ".": {
-      "types": "./dist/index.d.mts",
-      "default": "./dist/index.mjs"
+      "browser": {
+        "types": "./dist/web/index.d.mts",
+        "default": "./dist/web/index.mjs"
+      },
+      "react-native": {
+        "types": "./dist/native/index.d.ts",
+        "default": "./dist/native/index.js"
+      },
+      "default": {
+        "types": "./dist/web/index.d.mts",
+        "default": "./dist/web/index.mjs"
+      }
     },
+    "./gallery": {
+      "types": "./dist/gallery.d.mts",
+      "default": "./dist/gallery.mjs"
+    },
+    "./testing/*": {
+      "types": "./dist/testing/*.d.ts",
+      "default": "./dist/testing/*.js"
+    },
+    "./web.css": "./dist/web.css",
+    "./native.css": "./dist/native.css",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -41,7 +61,7 @@
     "build": "vp pack",
     "typecheck": "tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.ios.json && tsc --noEmit -p tsconfig.android.json && tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
     "test": "vp test --coverage && jest --coverage",
-    "check:pkg": "vp pack && bun ../../tools/check-dist-deps.ts . && bun ../../tools/check-api.ts . && publint && attw --pack . --profile esm-only",
+    "check:pkg": "vp pack && bun ../../tools/check-dist-deps.ts . && bun ../../tools/check-api.ts . && bun ../../tools/check-compiled-output.ts && bun ../../tools/check-worklets.ts && bun ../../tools/check-pack.ts && publint && attw --pack . --profile esm-only --exclude-entrypoints ./web.css ./native.css './testing/*'",
     "gen:icons": "bun scripts/gen-icons.ts"
   },
   "dependencies": {
@@ -51,6 +71,7 @@
     "blurhash": "2.0.5",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
+    "sf-symbols-typescript": "2.2.0",
     "tailwind-merge": "3.7.0",
     "thumbhash": "0.1.1",
     "uqr": "0.1.3",
@@ -99,7 +120,6 @@
     "react-native-svg": "15.16.0",
     "react-native-worklets": "0.13.0",
     "react-native-zoom-toolkit": "5.1.1",
-    "sf-symbols-typescript": "2.2.0",
     "tailwindcss": "4.3.5",
     "typescript": "7.0.2",
     "uniwind": "1.13.2",
