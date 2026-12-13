@@ -1,0 +1,33 @@
+# Contributing
+
+## Setup
+
+```sh
+bun install
+```
+
+`bun install` runs `vp config`, which installs the commit hooks in `.vite-hooks/`. Commit messages
+follow Conventional Commits in English, with a subject of at most 50 characters
+(`tools/check-commits.ts`).
+
+## Gates
+
+`bun run check` is the gate before every pull request. It runs, from an empty cache, each step
+below and writes its output to `.logs/<step>.log`:
+
+| Step        | Command                                  |
+| ----------- | ---------------------------------------- |
+| cache-clean | `bunx vp cache clean`                    |
+| commits     | `bun tools/check-commits.ts origin/main` |
+| lint        | `bun run lint`                           |
+| typecheck   | `bun run typecheck`                      |
+| test        | `bun run test`                           |
+| build       | `bun run build`                          |
+| check-pkg   | `bun run check:pkg`                      |
+
+Resume from a step with `bun tools/gate.ts --from <step>` or run one with `--only <step>`.
+
+## Releases
+
+Both packages carry one version. `bun run release` (bumpp) bumps both manifests; a `v*` tag on
+`main` publishes them through qntx/workflows `publish-npm.yml` with npm provenance.
