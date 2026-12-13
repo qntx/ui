@@ -154,8 +154,10 @@ export function Pressable({
     inside.set(false);
   };
 
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the shared host ref is a native view ref here
+  const hostRef = ref as HostProps["ref"];
   const props: HostProps = {
-    ref,
+    ref: hostRef,
     className: feedback === "row" ? cn(className, "overflow-hidden") : className,
     onPress:
       feedback === "surface" && onPress !== undefined

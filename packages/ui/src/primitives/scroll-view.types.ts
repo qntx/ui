@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import type { SharedValue } from "react-native-reanimated";
 
+import type { SharedValue } from "../host.types";
 import type { ListScrollEndDragEvent } from "./list.types";
 
 export type ScrollViewProps = {

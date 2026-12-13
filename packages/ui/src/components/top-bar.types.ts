@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import type { SharedValue } from "react-native-reanimated";
 
+import type { SharedValue } from "../host.types";
 import type { ListScrollEndDragEvent } from "../primitives/list.types";
 
 /** The scroll contract a screen's main vertical list receives from `TopBarScreen`. */

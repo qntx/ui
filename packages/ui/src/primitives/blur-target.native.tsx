@@ -1,6 +1,6 @@
 import { BlurTargetView } from "expo-blur";
 import { use, useEffect, useRef, useState } from "react";
-import type { ReactElement } from "react";
+import type { ReactNode } from "react";
 import type { ViewInstance } from "react-native";
 import { withUniwind } from "uniwind";
 
@@ -11,6 +11,7 @@ import type {
   BlurTargetRef,
   ScreenBlurTargetProps,
 } from "./blur-target.types";
+import { asBlurViewTarget } from "./blur-target.utils";
 import { useScreenFocused } from "./screen-focus";
 
 const UniBlurTargetView = withUniwind(BlurTargetView);
@@ -19,7 +20,7 @@ const UniBlurTargetView = withUniwind(BlurTargetView);
 // and the target view always mounts before the surfaces that sample it, so no re-render is needed
 // to publish the node.
 /** Provides the scope for one sampled region — wrap the whole screen subtree in it. */
-export function BlurTargetProvider({ children }: BlurTargetProviderProps): ReactElement {
+export function BlurTargetProvider({ children }: BlurTargetProviderProps): ReactNode {
   const target = useRef<ViewInstance>(null);
   return <BlurTargetContext value={target}>{children}</BlurTargetContext>;
 }
@@ -29,13 +30,16 @@ export function BlurTargetProvider({ children }: BlurTargetProviderProps): React
  * context resets for descendants — they sit inside the sampled pixels and could only ever sample
  * their own ancestor.
  */
-export function BlurTarget({ className, children }: BlurTargetProps): ReactElement {
+export function BlurTarget({ className, children }: BlurTargetProps): ReactNode {
   const target = use(BlurTargetContext);
   if (target === undefined) {
     throw new Error("BlurTarget must be used within a BlurTargetProvider");
   }
   return (
-    <UniBlurTargetView ref={target} {...(className === undefined ? {} : { className })}>
+    <UniBlurTargetView
+      ref={asBlurViewTarget(target)}
+      {...(className === undefined ? {} : { className })}
+    >
       <BlurTargetContext value={undefined}>{children}</BlurTargetContext>
     </UniBlurTargetView>
   );
@@ -47,7 +51,7 @@ export function BlurTarget({ className, children }: BlurTargetProps): ReactEleme
  * the screen on top. Stacked registration keeps the covered screen's ref underneath a pushed
  * screen's, restoring it on pop.
  */
-export function ChromeBlurTargetProvider({ children }: BlurTargetProviderProps): ReactElement {
+export function ChromeBlurTargetProvider({ children }: BlurTargetProviderProps): ReactNode {
   const [target, setTarget] = useState<BlurTargetRef | undefined>(undefined);
   const stack = useRef<BlurTargetRef[]>([]);
   const register = (next: BlurTargetRef): (() => void) => {
@@ -61,7 +65,7 @@ export function ChromeBlurTargetProvider({ children }: BlurTargetProviderProps):
   return <ChromeBlurTargetContext value={{ target, register }}>{children}</ChromeBlurTargetContext>;
 }
 
-export function ScreenBlurTarget({ className, children }: ScreenBlurTargetProps): ReactElement {
+export function ScreenBlurTarget({ className, children }: ScreenBlurTargetProps): ReactNode {
   const target = useRef<ViewInstance>(null);
   const chrome = use(ChromeBlurTargetContext);
   const focused = useScreenFocused();
@@ -74,7 +78,10 @@ export function ScreenBlurTarget({ className, children }: ScreenBlurTargetProps)
   // The screen's sampled region — reset inside like `BlurTarget`, so surfaces rendered in the
   // content (or in Modals, which live in a separate window) fall back to the solid surface.
   return (
-    <UniBlurTargetView ref={target} {...(className === undefined ? {} : { className })}>
+    <UniBlurTargetView
+      ref={asBlurViewTarget(target)}
+      {...(className === undefined ? {} : { className })}
+    >
       <BlurTargetContext value={undefined}>{children}</BlurTargetContext>
     </UniBlurTargetView>
   );

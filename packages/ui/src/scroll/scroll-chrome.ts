@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect } from "react";
-import type { SharedValue } from "react-native-reanimated";
+
+import type { SharedValue } from "../host.types";
 
 /**
  * The tab bar's hide-on-scroll signal: 0 keeps the bar shown, 1 slides it away — Android's floating

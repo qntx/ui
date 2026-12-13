@@ -1,8 +1,8 @@
 import type { Ref } from "react";
-import type { ViewInstance } from "react-native";
 
 import type { iconButton } from "@qntx/ui-tokens";
 
+import type { ViewInstance } from "../host.types";
 import type { IconSource } from "../primitives/icon.types";
 
 export type IconButtonVariant = "plain" | "tonal" | "primary" | "glass" | "scrim";

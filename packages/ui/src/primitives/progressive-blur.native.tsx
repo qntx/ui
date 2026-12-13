@@ -9,6 +9,7 @@ import { withUniwind } from "uniwind";
 import { useTokenColor } from "../hooks/token-color";
 import { withAlpha } from "./alpha";
 import { useBlurTarget } from "./blur-target-context";
+import { asBlurViewTarget } from "./blur-target.utils";
 import type { ProgressiveBlurProps } from "./progressive-blur.types";
 
 const UniBlurView = withUniwind(BlurView);
@@ -88,7 +89,7 @@ export function ProgressiveBlur({
         tint={tint}
         intensity={intensity}
         blurMethod="dimezisBlurView"
-        blurTarget={blurTarget}
+        blurTarget={asBlurViewTarget(blurTarget)}
         className="flex-1"
       />
     );

@@ -1,4 +1,4 @@
-import type { ColorValue } from "react-native";
+import type { ColorValue } from "../host.types";
 
 export type ProgressiveBlurProps = {
   /** Total band height in pt. */

@@ -1,4 +1,5 @@
 import { TrueSheet } from "@lodev09/react-native-true-sheet";
+import type { TrueSheetProps } from "@lodev09/react-native-true-sheet";
 import type { ReactElement, ReactNode } from "react";
 import {
   isValidElement,
@@ -15,7 +16,6 @@ import { TopBarScrollContext } from "../components/top-bar-scroll";
 import { useOverlayPresence } from "./overlay-presence";
 import { SafeArea } from "./safe-area";
 import { SheetScrollableContext } from "./sheet-scrollable";
-import type { SheetScrollable } from "./sheet-scrollable";
 import { SheetTitle } from "./sheet-title";
 import type { SheetProps } from "./sheet.types";
 import { TextAncestorContext } from "./text-ancestor";
@@ -47,7 +47,8 @@ export function Sheet({
   // v4 hands scroll ownership to a scrollable the caller renders; a `List` inside publishes
   // its own scrollable through `SheetScrollableContext`, so the body is a plain view that
   // fills the detent — never a ScrollView wrapping the list.
-  const scrollRef = useRef<SheetScrollable>(null);
+  type NativeSheetScrollable = NonNullable<NonNullable<TrueSheetProps["scrollableRef"]>["current"]>;
+  const scrollRef = useRef<NativeSheetScrollable>(null);
   // The TrueSheet subtree exists only while the sheet is open or still closing: its content view
   // sits in the tree at full size until it is presented, so a closed sheet must not render one.
   const [mounted, setMounted] = useState(open);

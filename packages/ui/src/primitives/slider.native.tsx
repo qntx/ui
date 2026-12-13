@@ -7,6 +7,10 @@ import { use, useEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
 import { I18nManager, Platform, View as RNView } from "react-native";
 import type { AccessibilityActionInfo, LayoutChangeEvent } from "react-native";
+import type {
+  NativeGesture as HandlerNativeGesture,
+  PanGesture as HandlerPanGesture,
+} from "react-native-gesture-handler";
 import {
   GestureDetector,
   useExclusiveGestures,
@@ -186,7 +190,11 @@ function CustomSlider({
     enabled: disabled !== true,
     activeOffsetX: [-4, 4],
     failOffsetY: [-12, 12],
-    block: blockers.length > 0 ? blockers : undefined,
+    block:
+      blockers.length > 0
+        ? // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- both contexts only carry gesture-handler objects on native
+          (blockers as Array<HandlerNativeGesture | HandlerPanGesture>)
+        : undefined,
     onBegin: () => {
       "worklet";
       pressed.set(true);

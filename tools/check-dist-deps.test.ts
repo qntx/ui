@@ -7,7 +7,12 @@
  */
 import { describe, expect, it } from "vite-plus/test";
 
-import { checkDistDeps, checkNitroPeerFloor, stripComments } from "./check-dist-deps.ts";
+import {
+  checkDistDeps,
+  checkNitroPeerFloor,
+  checkWebNativeImports,
+  stripComments,
+} from "./check-dist-deps.ts";
 import type { PackedFile } from "./check-dist-deps.ts";
 
 const file = (source: string, path = "dist/index.mjs"): PackedFile => ({ path, source });
@@ -108,6 +113,26 @@ describe("checkDistDeps", () => {
     ]);
     expect(errors).toHaveLength(1);
     expect(errors[0]).toContain("helper-dep");
+  });
+});
+
+describe("checkWebNativeImports", () => {
+  it("fails native-only imports in web runtime and declaration files", () => {
+    const errors = checkWebNativeImports([
+      file('import { View } from "react-native";', "dist/web/primitives/view.web.mjs"),
+      file('import type { SharedValue } from "react-native-reanimated";', "dist/web/x.d.mts"),
+    ]);
+    expect(errors).toHaveLength(2);
+    expect(errors[0]).toContain("react-native");
+    expect(errors[1]).toContain("react-native-reanimated");
+  });
+
+  it("ignores native-only imports outside dist/web and comment text", () => {
+    const errors = checkWebNativeImports([
+      file('import { View } from "react-native";', "dist/native/primitives/view.native.js"),
+      file('// import { View } from "react-native";', "dist/web/primitives/view.web.mjs"),
+    ]);
+    expect(errors).toStrictEqual([]);
   });
 });
 

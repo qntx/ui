@@ -1,5 +1,6 @@
-import type { BlurViewProps } from "expo-blur";
 import type { ReactNode } from "react";
+
+import type { HostRef } from "../host.types";
 
 export type BlurTargetProviderProps = {
   children: ReactNode;
@@ -15,5 +16,5 @@ export type ScreenBlurTargetProps = {
   children: ReactNode;
 };
 
-/** The ref expo-blur's `blurTarget` prop expects — `current` holds the target view node. */
-export type BlurTargetRef = NonNullable<BlurViewProps["blurTarget"]>;
+/** Ref object whose current value is the sampled native target view. */
+export type BlurTargetRef = HostRef;

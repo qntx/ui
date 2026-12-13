@@ -7,6 +7,7 @@ import { useResolveClassNames, useUniwind, withUniwind } from "uniwind";
 import { useCn } from "../provider/ui-hooks";
 import { withAlpha } from "./alpha";
 import { useBlurTarget } from "./blur-target-context";
+import { asBlurViewTarget } from "./blur-target.utils";
 import type { GlassSurfaceProps } from "./glass-surface.types";
 
 const UniGlassView = withUniwind(GlassView);
@@ -77,7 +78,7 @@ export function GlassSurface({
               tint={dark ? "dark" : "light"}
               intensity={50}
               blurMethod="dimezisBlurView"
-              blurTarget={target}
+              blurTarget={asBlurViewTarget(target)}
               className="absolute inset-0"
             />
           ) : null}

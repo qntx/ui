@@ -1,5 +1,6 @@
 import { createContext } from "react";
-import type { SharedValue } from "react-native-reanimated";
+
+import type { SharedValue } from "../host.types";
 
 /**
  * The `innerDown` counters of every press target above the current one, outermost first. A press

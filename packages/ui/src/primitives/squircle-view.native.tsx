@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactElement } from "react";
 import { StyleSheet } from "react-native";
+import type { StyleProp, ViewStyle } from "react-native";
 import Animated from "react-native-reanimated";
 
 import type { SquircleViewProps } from "./squircle-view.types";
@@ -25,7 +26,7 @@ function SquircleViewImpl({
   return (
     <Animated.View
       className={className ?? ""}
-      style={[styles.curve, style]}
+      style={[styles.curve, style] as StyleProp<ViewStyle>}
       testID={testID}
       {...rest}
     >

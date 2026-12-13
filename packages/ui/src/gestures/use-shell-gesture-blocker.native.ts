@@ -1,5 +1,6 @@
 import { use } from "react";
 import { useNativeGesture } from "react-native-gesture-handler";
+import type { PanGesture as HandlerPanGesture } from "react-native-gesture-handler";
 
 import { ShellGestureContext } from "./shell-gesture-context";
 import type { ShellPanBlocker } from "./use-shell-gesture-blocker.types";
@@ -11,5 +12,7 @@ import type { ShellPanBlocker } from "./use-shell-gesture-blocker.types";
  */
 export function useShellGestureBlocker(): ShellPanBlocker {
   const pan = use(ShellGestureContext);
-  return useNativeGesture({ block: pan });
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the context only carries gesture-handler pans on native
+  const blocker = pan as HandlerPanGesture | undefined;
+  return useNativeGesture({ block: blocker });
 }

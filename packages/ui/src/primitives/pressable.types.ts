@@ -1,6 +1,6 @@
 import type { ReactNode, Ref } from "react";
-import type { GestureResponderEvent, ViewInstance } from "react-native";
 
+import type { GestureResponderEvent, ViewInstance } from "../host.types";
 import type { MenuRect } from "./menu-placement";
 
 /** How the target answers a press (design-system 动效 › 按压). */

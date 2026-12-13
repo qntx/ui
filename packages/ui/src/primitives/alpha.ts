@@ -1,4 +1,4 @@
-import type { ColorValue } from "react-native";
+import type { ColorValue } from "../host.types";
 
 const HEX = /^#([0-9a-f]{3,8})$/iu;
 const FUNC = /^rgba?\(\s*(\d{1,3})[\s,]+(\d{1,3})[\s,]+(\d{1,3})/iu;

@@ -4,6 +4,7 @@ import { Platform } from "react-native";
 import { useUniwind, withUniwind } from "uniwind";
 
 import { useCn } from "../provider/ui-hooks";
+import { asBlurViewTarget } from "./blur-target.utils";
 import type { GlassProps } from "./glass.types";
 import { View } from "./view";
 
@@ -39,7 +40,7 @@ export function Glass({ className, children, blurTarget, testID }: GlassProps): 
           tint={tint}
           intensity={50}
           blurMethod="dimezisBlurView"
-          blurTarget={blurTarget}
+          blurTarget={asBlurViewTarget(blurTarget)}
           className="bg-glass absolute inset-0"
         />
       ) : (

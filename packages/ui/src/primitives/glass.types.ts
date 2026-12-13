@@ -1,5 +1,6 @@
-import type { BlurView } from "expo-blur";
-import type { ComponentProps, ReactNode } from "react";
+import type { ReactNode } from "react";
+
+import type { BlurTargetRef } from "./blur-target.types";
 
 export type GlassProps = {
   className?: string | undefined;
@@ -7,7 +8,7 @@ export type GlassProps = {
    * Android-only blur source: the native view whose pixels the backdrop samples. iOS and web blur
    * whatever is behind them natively, so they ignore this.
    */
-  blurTarget?: ComponentProps<typeof BlurView>["blurTarget"];
+  blurTarget?: BlurTargetRef | undefined;
   testID?: string | undefined;
   children?: ReactNode;
 };

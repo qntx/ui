@@ -196,6 +196,33 @@ export const packedSources = (dir: string, manifest: unknown): PackedFile[] => {
   return out;
 };
 
+const NATIVE_ONLY_PREFIXES = [
+  /^react-native(?:$|\/|-)/u,
+  /^expo(?:$|\/|-)/u,
+  /^@expo\//u,
+  /^uniwind(?:$|\/)/u,
+  /^@lodev09\//u,
+  /^@react-native-masked-view\//u,
+];
+
+/** Native-only specifiers a dist/web file must never import. */
+export function checkWebNativeImports(packed: ReadonlyArray<PackedFile>): string[] {
+  const errors: string[] = [];
+  for (const file of packed) {
+    if (!file.path.startsWith("dist/web/")) {
+      continue;
+    }
+    const code = stripComments(file.source);
+    for (const match of code.matchAll(SPECIFIER)) {
+      const spec = match[1] ?? match[2] ?? match[3] ?? match[4] ?? "";
+      if (NATIVE_ONLY_PREFIXES.some((re) => re.test(spec))) {
+        errors.push(`${file.path} imports native-only ${spec}`);
+      }
+    }
+  }
+  return errors;
+}
+
 /**
  * Both checks over one package: every runtime specifier a packed file imports is declared, and
  * every `dependencies` entry is imported by some packed file. `dir` is only used in messages.
@@ -289,6 +316,7 @@ if (import.meta.main) {
   const manifest: unknown = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
   const errors = [
     ...checkDistDeps(dir, manifest, packedSources(dir, manifest)),
+    ...checkWebNativeImports(packedSources(dir, manifest)),
     ...checkNitroPeerFloor(manifest),
   ];
   for (const error of errors) {

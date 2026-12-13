@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { GestureDetector } from "react-native-gesture-handler";
+import type { NativeGesture as HandlerNativeGesture } from "react-native-gesture-handler";
 
 import type { ShellGestureBlockerProps } from "./shell-gesture-blocker.types";
 import { useShellGestureBlocker } from "./use-shell-gesture-blocker";
@@ -11,5 +12,7 @@ export function ShellGestureBlocker({ children }: ShellGestureBlockerProps): Rea
     // Native always returns a gesture; the shared return type just cannot see that here.
     return children;
   }
-  return <GestureDetector gesture={blocker}>{children}</GestureDetector>;
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the hook creates this object with useNativeGesture
+  const gesture = blocker as HandlerNativeGesture;
+  return <GestureDetector gesture={gesture}>{children}</GestureDetector>;
 }

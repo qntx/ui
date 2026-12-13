@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import type { KeyboardEvent, ReactElement } from "react";
-import type { ViewInstance } from "react-native";
 
+import type { ViewInstance } from "../host.types";
 import { haptics } from "../platform/haptics";
 import { Pressable } from "../primitives/pressable";
 import { Text } from "../primitives/text";

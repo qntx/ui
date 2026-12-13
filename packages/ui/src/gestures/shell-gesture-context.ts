@@ -1,5 +1,6 @@
 import { createContext } from "react";
-import type { PanGesture } from "react-native-gesture-handler";
+
+import type { PanGesture } from "../host.types";
 
 /**
  * The focused screen's horizontal swipe that in-page horizontal scrollers must win over — the tab

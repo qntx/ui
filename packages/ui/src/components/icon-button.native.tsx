@@ -12,7 +12,7 @@ import {
   shapes,
 } from "@expo/ui/swift-ui/modifiers";
 import { isLiquidGlassAvailable } from "expo-glass-effect";
-import type { ReactElement, ReactNode } from "react";
+import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { Platform, View as RNView } from "react-native";
 
 import { GlassSurface } from "../primitives/glass-surface";
@@ -271,9 +271,11 @@ export function IconButton({
         : undefined;
 
   if (variant === "glass" && nativeGlass()) {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the shared host ref is a native view ref here
+    const hostRef = ref as ComponentProps<typeof RNView>["ref"];
     return (
       <RNView
-        {...(ref === undefined ? {} : { ref })}
+        {...(hostRef === undefined ? {} : { ref: hostRef })}
         className={cn(dimmed, className)}
         style={{ width: diameter, height: diameter }}
       >

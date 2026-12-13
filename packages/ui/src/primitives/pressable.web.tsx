@@ -1,6 +1,6 @@
 import type { MouseEvent, ReactElement, RefCallback } from "react";
-import type { ViewInstance } from "react-native";
 
+import type { ViewInstance } from "../host.types";
 import { useCn } from "../provider/ui-hooks";
 import { owns } from "./interactive";
 import type { PressableProps, PressableRole } from "./pressable.types";
@@ -59,8 +59,7 @@ export function Pressable({
       }
       return;
     }
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a web host element is the shared ref contract's ViewInstance
-    const host: ViewInstance = node as unknown as ViewInstance;
+    const host: ViewInstance = node;
     if (typeof ref === "function") {
       ref(host);
     } else if (ref !== undefined && ref !== null) {

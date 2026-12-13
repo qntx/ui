@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import type { StyleProp, ViewStyle } from "react-native";
+
+import type { NativeStyle } from "../host.types";
 
 export type SquircleViewProps = {
   children?: ReactNode;
@@ -10,5 +11,5 @@ export type SquircleViewProps = {
   className?: string | undefined;
   testID?: string | undefined;
   /** Native only: additional host view style; ignored on web. */
-  style?: StyleProp<ViewStyle> | undefined;
+  style?: NativeStyle | undefined;
 };

@@ -1,5 +1,6 @@
 import type { ComponentType, ReactElement, ReactNode, Ref } from "react";
-import type { SharedValue } from "react-native-reanimated";
+
+import type { SharedValue } from "../host.types";
 
 /** The native drag-end event — only the vertical flick velocity is read (to skip snap-on-throw). */
 export type ListScrollEndDragEvent = {
