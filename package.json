@@ -13,7 +13,7 @@
   ],
   "type": "module",
   "scripts": {
-    "lint": "vp check",
+    "lint": "vp check && bun tools/check-boundaries.ts && bun tools/check-classnames.ts && bun tools/check-generated.ts && bun tools/check-gallery.ts && bun tools/check-versions.ts && bun tools/check-notices.ts && bun tools/check-secrets.ts",
     "typecheck": "tsc --noEmit && vp run --concurrency-limit 1 -r typecheck",
     "test": "vp test && vp run --concurrency-limit 1 -r test",
     "build": "vp run @qntx/ui-tokens#build && vp run @qntx/ui#build",

@@ -47,7 +47,7 @@
     "gen": "bun scripts/gen.ts",
     "typecheck": "tsc --noEmit",
     "test": "vp test --coverage",
-    "check:pkg": "vp pack && bun ../../tools/check-dist-deps.ts . && bun ../../tools/check-api.ts . && publint && attw --pack . --profile esm-only --exclude-entrypoints ./tailwind.css ./uniwind.css"
+    "check:pkg": "vp pack && bun ../../tools/check-dist-deps.ts . && bun ../../tools/check-api.ts . && bun ../../tools/check-pack.ts && publint && attw --pack . --profile esm-only --exclude-entrypoints ./tailwind.css ./uniwind.css"
   },
   "devDependencies": {
     "@tailwindcss/node": "4.3.5",
