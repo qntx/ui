@@ -32,7 +32,7 @@ Read from a scratch clone at the seed SHA on 2026-12-13.
 - Coverage: `packages/ui` Vitest thresholds lines 80, branches 70. The native Jest run has no threshold.
 - Authors of every commit touching `packages/ui`: the owner's identities (`Jinhao Xu`, `x.qntx.eth`, `Jasper Xu`) and Devin bots acting for the owner. No third-party contributor (§9.3).
 - ADR-003 and ADR-004 (qntx/handbook `architecture/decisions.mdx`) reject `ui-contract` + `ui-web` + `ui-native` and full react-native-web. This RFC keeps the universal single package.
-- Consumers named in the brief: qntx/q and qntx/poker now redirect to `qntx-labs/q` (Vite React, Tailwind 4.3.3, React 19.3.1) and `qntx-labs/poker` (Vite React, Tailwind 4.3.3, wagmi, viem, React 19.3.1). qntx/bot desktop uses React 19.3.1 without Tailwind. docs.qntx.org is Next.js 16.4.3 with fumadocs and Tailwind 4.3.3. qntx.org is Astro 7.3.8 with Tailwind 4.3.3.
+- Consumers: q and poker live outside the qntx organization, in `qntx-labs` (read-only here): `qntx-labs/q` (Vite React, Tailwind 4.3.3, React 19.3.1) and `qntx-labs/poker` (Vite React, Tailwind 4.3.3, wagmi, viem, React 19.3.1). qntx/bot desktop uses React 19.3.1 without Tailwind. docs.qntx.org is Next.js 16.4.3 with fumadocs and Tailwind 4.3.3. qntx.org is Astro 7.3.8 with Tailwind 4.3.3.
 
 ## 3. Goals and non-goals
 
