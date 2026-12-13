@@ -1,0 +1,46 @@
+{
+  "name": "@qntx/ui-monorepo",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT OR Apache-2.0",
+  "author": "QuantX <x@qntx.org>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/qntx/ui.git"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "type": "module",
+  "scripts": {
+    "lint": "vp check",
+    "typecheck": "tsc --noEmit && vp run --concurrency-limit 1 -r typecheck",
+    "test": "vp test && vp run --concurrency-limit 1 -r test",
+    "build": "vp run @qntx/ui-tokens#build && vp run @qntx/ui#build",
+    "check:pkg": "vp run @qntx/ui-tokens#check:pkg && vp run @qntx/ui#check:pkg",
+    "check": "bun tools/gate.ts",
+    "release": "bumpp",
+    "prepare": "vp config"
+  },
+  "devDependencies": {
+    "@arethetypeswrong/cli": "0.18.5",
+    "@microsoft/api-extractor": "7.60.2",
+    "@qntx/oxfmt": "2.0.0",
+    "@qntx/oxlint": "2.0.0",
+    "@qntx/tsconfig": "1.0.1",
+    "@types/bun": "1.4.4",
+    "@types/node": "26.6.11",
+    "bumpp": "12.3.0",
+    "publint": "0.3.25",
+    "typescript": "7.0.2",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
+    "vite-plus": "1.8.0"
+  },
+  "overrides": {
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "packageManager": "bun@1.4.4"
+}
