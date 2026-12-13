@@ -4,8 +4,11 @@
 
 ```ts
 
-// @public
-export type ThemeName = "light" | "dark";
+import { ReactElement } from 'react';
+
+// @public (undocumented)
+function MaskedView(props: Record<string, unknown>): ReactElement;
+export default MaskedView;
 
 // (No @packageDocumentation comment for this package)
 
