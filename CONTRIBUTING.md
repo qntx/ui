@@ -24,6 +24,7 @@ below and writes its output to `.logs/<step>.log`:
 | test        | `bun run test`                           |
 | build       | `bun run build`                          |
 | check-pkg   | `bun run check:pkg`                      |
+| visual      | `bun run test:visual`                    |
 
 Resume from a step with `bun tools/gate.ts --from <step>` or run one with `--only <step>`.
 
