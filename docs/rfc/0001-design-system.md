@@ -1,6 +1,6 @@
 # RFC 0001: The qntx design system (`@qntx/ui-tokens`, `@qntx/ui`)
 
-- Status: proposed (awaiting Meowl approval)
+- Status: approved by Meowl with required changes on 2026-12-13 (D1 to D4 decided, R1 to R5 folded in); owner decisions recorded in §9.3 and §14
 - Author: worker W1 (task `task_5ac9e221f7f0`)
 - Date: 2026-12-13
 - Seed: qntx/social `main` at `be3d35e36033ccd988f6476a1e35be021033e591`, `packages/ui` (807 files: 683 under `src/`, 124 elsewhere)
@@ -10,14 +10,14 @@
 
 qntx/ui is a Bun workspace with two published packages and the tooling that proves them:
 
-- `@qntx/ui-tokens`: one typed token source (TypeScript), a generator, and generated outputs: an ESM module, plain CSS variables, a Tailwind v4 `@theme` stylesheet and a Uniwind stylesheet. Zero runtime dependencies. Products add their own roles through a typed extension (`extendTokens`) and the same generator.
+- `@qntx/ui-tokens`: one typed token source (TypeScript), a generator, and generated outputs: an ESM module, a Tailwind v4 stylesheet carrying the light and dark CSS custom properties and `@theme`, and a Uniwind stylesheet. Zero runtime dependencies. Products add their own roles through a typed extension (`extendTokens`) and the same generator.
 - `@qntx/ui`: the universal React component library ported from `@meowl/ui`, one source tree with platform-split files, shipped as two compiled trees (`dist/web`, `dist/native`) routed by `exports` conditions. Compiled with the React Compiler at build time. No Lingui, no `@meowl/*`: user-facing text is props, accessibility defaults come from one typed strings provider.
 
 The build is `vp pack` (tsdown on Rolldown, the org convention). A throwaway spike (§7.3) proved the three-pass build on vite-plus 1.8.0: an unbundled web tree with `.web` files resolved at build time, a per-file native tree that keeps `.ios`/`.android`/`.native` files for Metro, and bundled native declarations, all with React Compiler output.
 
 Every gate runs locally behind `bun run check` (§15). Four packed-tarball consumer fixtures (Vite, Next.js, Astro, Expo SDK 58) prove the packages from the outside (§12).
 
-Three items need a decision from Meowl before implementation (§20): D1 the spinner glyph (it is the Meowl brand mouth), D2 how product token classes reach the class merger (decision 4 forbids global configuration beyond the strings provider), D3 peer ranges for `react` and `tailwindcss`. Two items need the owner: relicensing the seed code from AGPL-3.0-only to `MIT OR Apache-2.0`, and repository visibility for npm OIDC provenance.
+Decisions taken on 2026-12-13 (§20): a neutral arc spinner with an optional product glyph (D1); one `UiProvider({ strings, locale, classes, spinner })` with `useCn()` and no module state (D2); exact pins for dependencies and ranges for peers (D3); vite-plus commit hooks (D4). The web tree carries `"use client"` per module that needs it, so Next.js server components import `@qntx/ui` directly (§7.10). Both CSS entries leave `@import "tailwindcss"` to the consumer (§7.4). The owner confirmed the relicensing to `MIT OR Apache-2.0`; the repository becomes public after Phase A merges.
 
 ## 2. Context and verified facts
 
@@ -42,7 +42,7 @@ Non-goals in Phase A: changing qntx/social or other consumers; redesigning compo
 
 ## 4. Brief decisions this RFC implements
 
-Decisions 1 to 12 of the brief are adopted as written, with these refinements, each argued below: the native tree ships `.js`/`.d.ts` (not `.mjs`) so Metro's platform resolution of extensionless relative imports works (§7.2); `@base-ui/react` and the other web-only libraries are regular dependencies (§7.6); commit hooks use vite-plus's built-in hooks as qntx/wallet does, not lefthook (D4, §20); three seed component APIs change for licensing or scope reasons and are listed in §7.9.
+Decisions 1 to 12 of the brief are adopted as written, with these refinements, each argued below: the native tree ships `.js`/`.d.ts` (not `.mjs`) so Metro's platform resolution of extensionless relative imports works (§7.2); `@base-ui/react` and the other web-only libraries are regular dependencies (§7.6); commit hooks use vite-plus's built-in hooks as qntx/wallet does, not lefthook (D4, §20); consumer stylesheets write two lines, not one, because a second `@import "tailwindcss"` duplicates preflight (§7.4); several seed component APIs change for licensing or scope reasons and are listed in §7.9.
 
 ## 5. Repository layout
 
@@ -66,11 +66,11 @@ qntx/ui
 │   │   ├── src/extend.ts          extendTokens()
 │   │   ├── src/derive.ts          deriveContrast(), resolveThemeColors()
 │   │   ├── src/contrast.ts        contrastViolations() and the core pair list
-│   │   ├── src/emit/*.ts          variables, tailwind, uniwind, module emitters
+│   │   ├── src/emit/*.ts          tailwind, uniwind, module emitters
 │   │   ├── src/class-allowlist.ts cross-platform class policy
 │   │   ├── src/index.ts           runtime entry: re-exports generated values
 │   │   ├── src/build.ts           build-time entry: generator API
-│   │   ├── generated/             committed outputs (values.ts, variables.css, tailwind.css, uniwind.css)
+│   │   ├── generated/             committed outputs (values.ts, tailwind.css, uniwind.css)
 │   │   ├── scripts/gen.ts         writes generated/
 │   │   └── tests/                 contrast, generated-css, native-css, text-namespace, extend
 │   └── ui/
@@ -153,16 +153,14 @@ Rules: an extension adds keys and never overrides a core key (type error through
 | File | Content |
 | --- | --- |
 | `dist/index.mjs` + `.d.mts` | Typed values: `themeNames`, `colors` (light/dark, web-resolved), `typography`, `nativeTypography`, `radii`, `shadows`, `zIndex`, `breakpoints`, `sizes`, `iconButton`, `fontScale`, `motion`, `accents`, `textScales`, `cornerRadiusFactor`, `cornerShapeK`, and their types |
-| `dist/build.mjs` + `.d.mts` | Generator API: `core`, `extendTokens`, `emitVariablesCss`, `emitTailwindCss`, `emitUniwindCss`, `emitModule`, `deriveContrast`, `contrastViolations`, `classAllowlist`. Build-time only (Node/Bun). culori's used functions are bundled in (`deps.alwaysBundle`), so the package keeps zero runtime dependencies; culori's MIT notice goes to `THIRD_PARTY_NOTICES.md` |
-| `dist/variables.css` | `--qntx-*` custom properties for light (`:root, [data-theme="light"]`), dark, wide overlay, accents, text scale. Usable without Tailwind |
-| `dist/tailwind.css` | `@import "./variables.css"` plus `@theme`, `@theme inline` and the generated `@utility` rules. Works with `@tailwindcss/vite` (Vite, Astro) and `@tailwindcss/postcss` (Next.js) |
+| `dist/build.mjs` + `.d.mts` | Generator API: `core`, `extendTokens`, `emitTailwindCss`, `emitUniwindCss`, `emitModule`, `deriveContrast`, `contrastViolations`, `classAllowlist`. Build-time only (Node/Bun). culori's used functions are bundled in (`deps.alwaysBundle`), so the package keeps zero runtime dependencies; culori's MIT notice goes to `THIRD_PARTY_NOTICES.md` |
+| `dist/tailwind.css` | The `--qntx-*` custom properties for light (`:root, [data-theme="light"]`), dark, wide overlay, accents and text scale, plus `@theme`, `@theme inline` and the generated `@utility` rules. Works with `@tailwindcss/vite` (Vite, Astro) and `@tailwindcss/postcss` (Next.js) |
 | `dist/uniwind.css` | The Uniwind stylesheet (`@theme`, `@layer theme` variants, native utilities) |
 
 ```json
 "exports": {
   ".": { "types": "./dist/index.d.mts", "default": "./dist/index.mjs" },
   "./build": { "types": "./dist/build.d.mts", "default": "./dist/build.mjs" },
-  "./variables.css": "./dist/variables.css",
   "./tailwind.css": "./dist/tailwind.css",
   "./uniwind.css": "./dist/uniwind.css",
   "./package.json": "./package.json"
@@ -221,9 +219,10 @@ Worklets: the native tree must keep Reanimated auto-workletization working in th
 
 ### 7.4 CSS entry points
 
+The consumer owns the framework imports; both packages ship only their own layer. Neither CSS entry imports `tailwindcss` (or `uniwind`).
+
 ```css
 /* dist/web.css */
-@import "tailwindcss";
 @import "@qntx/ui-tokens/tailwind.css";
 /* view.css and motion.css from the seed, inlined */
 @source "./web";
@@ -231,21 +230,38 @@ Worklets: the native tree must keep Reanimated auto-workletization working in th
 
 ```css
 /* dist/native.css */
-@import "tailwindcss";
-@import "uniwind";
 @import "@qntx/ui-tokens/uniwind.css";
 @source "./native";
 ```
 
-A consumer writes one line (`@import "@qntx/ui/web.css";` in the app stylesheet, or `@import "@qntx/ui/native.css";` in the Uniwind entry file named by `withUniwindConfig`) and keeps its own CSS below it. `@source` paths in an imported stylesheet resolve relative to that stylesheet, and an explicit `@source` is scanned even inside `node_modules` (Uniwind monorepo guide: "Including components from a private npm package that contains Uniwind classes"). Tailwind's automatic detection of the consumer's own files is unchanged. Each fixture asserts a utility used only inside `@qntx/ui` is present in the consumer's built CSS. If Uniwind requires `@import "uniwind"` to stay in the consumer's entry file, the fixture fails and this section is updated with that one extra line.
+Consumer forms:
+
+```css
+/* web app stylesheet */
+@import "tailwindcss";
+@import "@qntx/ui/web.css";
+
+/* Uniwind entry file named by withUniwindConfig */
+@import "tailwindcss";
+@import "uniwind";
+@import "@qntx/ui/native.css";
+
+/* token-only site (Astro, docs) */
+@import "tailwindcss";
+@import "@qntx/ui-tokens/tailwind.css";
+```
+
+Evidence for R4 (2026-12-13, Tailwind CLI 4.3.5, scratch package with its own `@theme` and `@source`): a consumer stylesheet with `@import "tailwindcss"` followed by a package stylesheet that imports `tailwindcss` again compiled to 8984 bytes with preflight twice (two `box-sizing: border-box` rules) and four `@layer theme` blocks; the same package stylesheet without the inner import compiled once (one preflight) and still produced the package's classes found through its `@source` (`.bg-surface`, `.p-3`) next to the consumer's own (`.text-red-500`). Tailwind does not de-duplicate `@import "tailwindcss"`, so an inner import breaks every consumer that already has one (docs.qntx.org with fumadocs). The two-line form above is therefore the rule for both packages, and decision 6 holds in the sense that the consumer writes no `@source` and no configuration for the packages.
+
+`@source` paths in an imported stylesheet resolve relative to that stylesheet, and an explicit `@source` is scanned even inside `node_modules` (Uniwind monorepo guide: "Including components from a private npm package that contains Uniwind classes"). Each fixture asserts that a utility used only inside `@qntx/ui` is present in the consumer's built CSS, and fixture b (docs-like) asserts preflight appears exactly once.
 
 ### 7.5 Peer dependencies
 
 | Package | Kind | Range |
 | --- | --- | --- |
-| `react` | required peer | see D3 (proposed `^19.3.0`) |
-| `react-dom` | optional peer (web) | see D3 (proposed `^19.3.0`) |
-| `tailwindcss` | required peer (both CSS entries import it) | see D3 (proposed `^4.3.5`) |
+| `react` | required peer | `^19.3.0` (D3) |
+| `react-dom` | optional peer (web) | `^19.3.0` (D3) |
+| `tailwindcss` | required peer (the CSS entries are Tailwind v4 syntax: `@theme`, `@utility`, `@source`) | `^4.3.5` (D3) |
 | `react-native` | optional peer | `~0.88.1` |
 | `react-native-reanimated` `~4.7.1`, `react-native-worklets` `~0.13.0`, `react-native-gesture-handler` `~3.5.0`, `react-native-screens` `~4.30.1`, `react-native-safe-area-context` `~5.11.1`, `react-native-svg` `~15.16.0`, `react-native-keyboard-controller` `~1.23.0`, `react-native-zoom-toolkit` `~5.1.1`, `@react-native-masked-view/masked-view` `~0.3.2`, `@lodev09/react-native-true-sheet` `~4.1.0`, `uniwind` `~1.13.2`, `@expo/ui` `~58.1.0`, `expo-audio` `~58.0.12`, `expo-blur` `~58.0.6`, `expo-glass-effect` `~58.0.6`, `expo-haptics` `~58.0.8`, `expo-image` `~58.0.19`, `expo-linear-gradient` `~58.0.4`, `expo-video` `~58.0.14`, `expo-web-browser` `~58.1.0` | optional peers | patch range on the seed's exact version |
 
@@ -257,9 +273,24 @@ Pinned exactly to the seed: `@qntx/ui-tokens` (same lockstep version), `@base-ui
 
 `tools/check-dist-deps.ts` (qntx/wallet's script) fails if a packed import is undeclared or a regular dependency is unused, and fails if `dist/web` imports any `react-native*`, `expo*`, `@expo/*`, `uniwind` or native-only peer.
 
-### 7.7 Text, locale and class merging
+### 7.7 The provider: text, locale, classes, spinner
 
-Strings provider (decision 4):
+One provider, no module state (D2):
+
+```ts
+export type UiConfig = {
+  readonly strings?: Partial<UiStrings>;
+  readonly locale?: string;              // BCP 47, default "en"
+  readonly classes?: ClassRegistry;      // emitted by @qntx/ui-tokens/build for a product extension
+  readonly spinner?: SpinnerGlyph;       // D1
+};
+export function UiProvider(props: UiConfig & { children: ReactNode }): ReactElement;
+export function useCn(): (...inputs: ClassValue[]) => string;
+```
+
+Every component works without the provider: English strings, `en`, core classes, the neutral spinner.
+
+Strings (decision 4):
 
 ```ts
 export type UiStrings = {
@@ -272,12 +303,30 @@ export type UiStrings = {
   readonly andOthers: (names: string, others: number) => string;
   // plus the reorder-list, audio-row and menu-items labels found during the port
 };
-export function UiStringsProvider(props: { strings?: Partial<UiStrings>; locale?: string; children: ReactNode }): ReactElement;
 ```
 
-English defaults; `locale` (BCP 47, default `en`) feeds the four formatters ported from `@meowl/i18n` (`formatRelativeTime`, `formatFullTime`, `formatList`, `formatCount`), which are already pure `Intl` with a formatter cache. Meowl passes Lingui-translated strings and its locale in Phase B. Image viewer's `Show thread`/`Hide thread` become `asideLabel` props because they name a Meowl concept.
+`locale` feeds the four formatters ported from `@meowl/i18n` (`formatRelativeTime`, `formatFullTime`, `formatList`, `formatCount`), already pure `Intl` with a formatter cache. They are exported as pure functions taking the locale, so server code can call them (§7.10). Meowl passes Lingui-translated strings and its locale in Phase B. The image viewer's `Show thread`/`Hide thread` become `asideLabel` props because they name a Meowl concept.
 
-Class merging: `cn` uses `tailwind-merge` configured with the token names (typography sizes, radii, sizes, z-order, shadows) so that `text-2xs` is a font size, not a colour. Product extension names (`text-chat`, `text-like`) are unknown to the core configuration: `cn("text-body", "text-chat text-muted")` would drop `text-chat` as a colour. `Text` alone merges consumer classes with a default in 87 seed files. A fix needs the product's registry inside `@qntx/ui` components; see D2.
+Class merging: `cn` uses `tailwind-merge` configured with the token names (typography, radii, sizes, z-order, shadows) so that `text-2xs` is a font size, not a colour. Product names (`text-chat`, `text-like`) are unknown to the core configuration, so `cn("text-body", "text-chat text-muted")` would keep the wrong font size. `classes` is the product's registry (`emitModule` on an extension writes it next to the generated CSS); `useCn()` returns a merger built from core plus that registry, memoised per registry. Rules:
+
+- Code at module scope uses the core `cn` and merges only core classes.
+- Every place that merges a class name received from a consumer (a `className`, `colorClassName` or similar prop) uses `useCn()`. `check-boundaries` rule `consumer-class-merge` enforces it: inside a component or hook, a `cn(...)` call whose arguments reach a prop is an error.
+- Test (`use-cn.test.tsx`): with a test extension registering `text-test-lg` as a font size, `<Text className="text-test-lg text-muted">` keeps `text-test-lg`, drops the default `text-body` and keeps the colour; without the provider the core behaviour is unchanged.
+
+Spinner (D1): `@qntx/ui` ships a neutral arc glyph. `Spinner` resolves its label (`strings.loading` unless `accessibilityLabel` is given) and renders the provider's glyph or the arc:
+
+```ts
+export type SpinnerProps = {
+  size?: SpinnerSize;                 // "sm" | "md" | "lg" (16, 24, 32)
+  colorClassName?: string;
+  accessibilityLabel?: string;
+  className?: string;
+  testID?: string;
+};
+export type SpinnerGlyph = ComponentType<Required<Pick<SpinnerProps, "size" | "accessibilityLabel">> & Omit<SpinnerProps, "size" | "accessibilityLabel">>;
+```
+
+The glyph is the whole spinner element, so Meowl reproduces the mouth exactly by passing the seed's `Spinner` implementations (web SMIL and native Reanimated, its sizes, timings and per-session `trace`/`chatter`/`assemble` variant) from `@meowl/social-ui`; every `Spinner` inside `@qntx/ui`, including `Button`'s loading state, then draws the mouth. The mouth-specific `variant` prop leaves the core API. Phase A proof: a test glyph passed through `UiProvider` renders inside `Button loading` on both platforms (Vitest and Jest), and the neutral arc renders without the provider.
 
 ### 7.8 Specimens, gallery and testing support
 
@@ -295,7 +344,17 @@ Each is required by the scope rule or licensing; everything else keeps its seed 
 | `IconName` includes `zap`, `relay`, `x-logo` | removed; icon props take `IconSource` | §8 |
 | `ThemePreference` includes `og` | `system \| light \| dark` | `og` is a Meowl theme; Meowl maps it before `resolveTheme` |
 | CSS variables `--meowl-*` | `--qntx-*` | Org prefix |
+| `Spinner.variant` (`trace`/`chatter`/`assemble`), mouth glyph | neutral arc; `UiProvider.spinner` glyph slot | D1; Meowl passes its mouth glyph |
+| Lingui `t` defaults inside components | `UiProvider.strings` with English defaults | Decision 4 |
 | `fontScale`, `motion`, `sizes` re-exported from `@meowl/ui` | imported from `@qntx/ui-tokens` | One owner per value |
+
+### 7.10 Server components ("use client")
+
+Next.js App Router server components import the root barrel. A module that calls a hook or `createContext`, or a component that creates event handlers for a client child, fails on the server without a `"use client"` directive.
+
+Decision: the web tree carries the directive per module, injected at build time, so pure functions stay usable on the server. A Rolldown plugin in the web pack config analyses each source module and prepends `"use client";` to its output chunk when the module calls a React hook (`use*`), calls `createContext`, or exports a component (a PascalCase function returning JSX). Formatters, `cn`, constants, placement math and types get no directive. The barrel itself has none: a server module may re-export client modules, and the RSC bundler treats each client module as a boundary. Source files are not edited, so the port stays diffable against social. The native tree needs no directive and gets none.
+
+Check: `check-compiled-output` asserts that every `dist/web` module that imports a React hook, `createContext` or `react/jsx-runtime` starts with `"use client"` and that no other module does. Fixture b proves it from the outside (§12).
 
 ## 8. Icons
 
@@ -323,18 +382,18 @@ Read on 2026-12-13.
 
 Solar Icons 1.2.13 (CC BY 4.0, attribution "Solar Icons — 480 Design"), Lucide `wallet-cards` from `lucide-static` 1.65.0 (ISC), cryptocurrency-icons (CC0), culori 4.0.2 (MIT, bundled into `@qntx/ui-tokens/build`). Each has a section in `THIRD_PARTY_NOTICES.md`, and per-file sources stay in `icons/LICENSES.md` and `logos/LICENSES.md`. `tools/check-notices.ts` fails if a vendored directory or a bundled package has no notice.
 
-### 9.3 Relicensing the seed (owner)
+### 9.3 Relicensing the seed
 
-qntx/social is `AGPL-3.0-only`. qntx/ui is `MIT OR Apache-2.0`. Every commit touching `packages/ui` is by the owner's identities or by Devin acting for the owner, so the copyright holder can relicense. The owner must confirm this relicensing in writing before the port lands (Meowl's delegation covers design, not licence grants). The same applies to the tools ported from social (`check-boundaries`, `check-classnames`, `gen-gallery`, `gen-icons`, `check-compiled-output`, `check-secrets`).
+qntx/social is `AGPL-3.0-only`; qntx/ui is `MIT OR Apache-2.0`. Every commit touching `packages/ui` is by the owner's identities or by Devin acting for the owner. The owner confirmed on 2026-12-13 that the `packages/ui` seed code and the tools ported from qntx/social (`check-boundaries`, `check-classnames`, `gen-gallery`, `check-gallery`, `gen-icons`, `check-compiled-output`, `check-secrets`, `check-versions`) are relicensed to `MIT OR Apache-2.0` for qntx/ui.
 
 ## 10. Checks: social to qntx/ui
 
 | Social check guarding `packages/ui` | qntx/ui check |
 | --- | --- |
-| `check-boundaries.ts` (platform-isolation, no-dom-jsx, platform-pair, types-contract, press-primitive, icon-button, curvature-owner, material-owner, surface-branch, reanimated-native-deps, deps-declared, no-relative-escape) | `tools/check-boundaries.ts` with those rules on `packages/ui/src`, plus: no import of `@meowl/*`, `@lingui/*`, any `@qntx/*` other than `@qntx/ui-tokens`, or a path outside the package; `@qntx/ui-tokens/src` imports nothing outside Node built-ins in build code and nothing at all in runtime code. Social-only rules (core purity, wallet, nostr, spark, account storage, gallery-subpath, dev-only-import, test-export, shared-globals) are dropped: their subjects are not in qntx/ui |
+| `check-boundaries.ts` (platform-isolation, no-dom-jsx, platform-pair, types-contract, press-primitive, icon-button, curvature-owner, material-owner, surface-branch, reanimated-native-deps, deps-declared, no-relative-escape) | `tools/check-boundaries.ts` with those rules on `packages/ui/src`, plus the `consumer-class-merge` rule (§7.7), plus: no import of `@meowl/*`, `@lingui/*`, any `@qntx/*` other than `@qntx/ui-tokens`, or a path outside the package; `@qntx/ui-tokens/src` imports nothing outside Node built-ins in build code and nothing at all in runtime code. Social-only rules (core purity, wallet, nostr, spark, account storage, gallery-subpath, dev-only-import, test-export, shared-globals) are dropped: their subjects are not in qntx/ui |
 | `check-classnames.ts`, `class-ground-truth.ts`, `tokens/class-allowlist.ts` | `tools/check-classnames.ts` compiling every class in `packages/ui/src` against real Tailwind (via `dist/web.css` sources) and Uniwind (via `native.css`), with the allowlist from `@qntx/ui-tokens/build`; also fails on a class that resolves to no core token |
 | `check-gallery.ts`, `gen-gallery.ts`, `gallery-exemptions.ts` | `tools/gen-gallery.ts --check` and `tools/check-gallery.ts`: every component export of `src/index.ts` has a specimen or a reasoned exemption, exemptions stay fresh, orphan baselines fail. Legacy baseline and inventory dropped |
-| `check-compiled-output.ts` | `tools/check-compiled-output.ts`: every module in `dist/web` and `dist/native` whose source defines a component or hook imports `react/compiler-runtime`; no Fast Refresh blocks in `dist`; the Vitest config and the Jest transform both run the compiler (probe tests in each runner) |
+| `check-compiled-output.ts` | `tools/check-compiled-output.ts`: every module in `dist/web` and `dist/native` whose source defines a component or hook imports `react/compiler-runtime`; no Fast Refresh blocks in `dist`; `"use client"` exactly on the `dist/web` modules that need it (§7.10); the Vitest config and the Jest transform both run the compiler (probe tests in each runner) |
 | none | `tools/check-worklets.ts` (§7.3) |
 | `gen-icons.ts` | `packages/ui/scripts/gen-icons.ts`, drift-checked |
 | `gen-brand.ts` | stays in social (Meowl app icons) |
@@ -355,7 +414,7 @@ qntx/social is `AGPL-3.0-only`. qntx/ui is `MIT OR Apache-2.0`. Every commit tou
 
 ### 11.1 Gallery and visual suite
 
-`apps/gallery` (Vite 8.3.8, port 4950) renders each specimen at `/<group>/<Component>` with every web state in a `gallery-preview-<State>` frame, light and dark via `data-theme`, with the gallery frame ported from social's `packages/features/src/dev/gallery`. `tests/visual` runs Playwright 1.65.1 with Chromium inside `mcr.microsoft.com/playwright:v1.65.1-noble` as `linux/amd64` through `playwright run-server` (port 4952), like social's `scripts/visual.ts`, with `maxDiffPixels: 0`. Names: `gallery-<group>-<Component>-<State>-<width>-<theme>.png`, widths 375 and 1280 for responsive specimens. The zh-Hans states are dropped (locale is Meowl's).
+`apps/gallery` (Vite 8.3.8, port 4950) renders each specimen at `/<group>/<Component>` with every web state in a `gallery-preview-<State>` frame, light and dark via `data-theme`, with the gallery frame ported from social's `packages/features/src/dev/gallery`. The visual suite needs a running Docker engine: on 2026-12-13 `docker info` reported server 29.8.2 on OrbStack, running. `tests/visual` checks the engine first and fails with a message if it is not running; it never starts or installs one. `tests/visual` runs Playwright 1.65.1 with Chromium inside `mcr.microsoft.com/playwright:v1.65.1-noble` as `linux/amd64` through `playwright run-server` (port 4952), like social's `scripts/visual.ts`, with `maxDiffPixels: 0`. Names: `gallery-<group>-<Component>-<State>-<width>-<theme>.png`, widths 375 and 1280 for responsive specimens. The zh-Hans states are dropped (locale is Meowl's).
 
 Parity evidence: after shooting the qntx/ui baselines, `tools/compare-baselines.ts` compares each with the same-named social PNG at the seed and writes a report (identical, differing pixel count, or no counterpart). Differences are expected only where the page frame or the API changes of §7.9 differ; each one is explained in the PR. The qntx/ui baselines are then the committed reference.
 
@@ -366,9 +425,15 @@ Parity evidence: after shooting the qntx/ui baselines, `tools/compare-baselines.
 | Fixture | Stack | Assertions |
 | --- | --- | --- |
 | a `vite` | Vite 8.3.8, `@vitejs/plugin-react` 6.3.0, `@tailwindcss/vite` 4.3.5, React 19.3.0 | `node_modules` contains no `react-native*`, `expo*`, `@expo/*`, `uniwind`; `vite build` succeeds; the built CSS contains a utility used only inside `@qntx/ui`; Playwright against `vite preview` (port 4951) finds the rendered `Button` and `TextField` and reads `--qntx-surface` and the button's computed background equal to the token value in light and dark |
-| b `next` | Next.js 16.4.3 App Router, `@tailwindcss/postcss` 4.3.5 | `next build` succeeds; the root layout (server component) imports `@qntx/ui/web.css`; a page (server component) renders a client component that uses `Button` and `Text`; the prerendered HTML contains the button markup; the emitted CSS defines `--qntx-surface` |
+| b `next` | Next.js 16.4.3 App Router, `@tailwindcss/postcss` 4.3.5, a stylesheet with `@import "tailwindcss"` before `@import "@qntx/ui/web.css"` | `next build` succeeds; the root layout (server component) imports the stylesheet; the page is a server component that imports `Button` and `Text` directly from `@qntx/ui` with no consumer-written client wrapper and is prerendered; the prerendered HTML contains the button and text markup; the page calls a pure export (`formatCount`) on the server and the HTML contains its output; the emitted CSS defines `--qntx-surface` and contains preflight exactly once |
 | c `astro` | Astro 7.3.8, `@tailwindcss/vite` 4.3.5, only `@qntx/ui-tokens` installed | `astro build` succeeds; `@qntx/ui` and React absent; the page's CSS contains `--qntx-surface` and `.bg-surface` resolving to `var(--color-surface)` |
-| d `expo` | Expo SDK 58 (`expo` 58.1.1, React Native 0.88.1, Uniwind 1.13.2 `withUniwindConfig`), all native peers | `tsc --noEmit` passes against the native declarations; `expo export --platform ios` then `--platform android` succeed (sequentially, one heavy job at a time); the bundles reference modules from `@qntx/ui/dist/native/` (including `context-menu.ios.js` in iOS and `context-menu.android.js` in Android) and none from `dist/web`; the Uniwind stylesheet in the bundle contains a utility used only inside `@qntx/ui` |
+| d `expo` | Expo SDK 58 (`expo` 58.1.1, React Native 0.88.1, Uniwind 1.13.2 `withUniwindConfig`), all native peers | `tsc --noEmit` passes against the native declarations; `expo export --platform ios` then `--platform android` succeed (sequentially, one heavy job at a time); the bundles reference modules from `@qntx/ui/dist/native/` (including `context-menu.ios.js` in iOS and `context-menu.android.js` in Android) and none from `dist/web`; the Uniwind stylesheet in the bundle contains a utility used only inside `@qntx/ui`; one Jest test with `jest-expo` 58.0.16 renders a `@qntx/ui` component from the packed tarball with the published `@qntx/ui/testing/*` mocks (R2) |
+
+Jest settings for consumers of the native tree (README, proven by fixture d): the `jest-expo` preset; `transformIgnorePatterns` must let `@qntx/ui` (and the native peers, as `jest-expo` already does) through the Babel transform, for example `"/node_modules/(?!((jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|uniwind|@qntx/ui|react-native-.*|@lodev09/react-native-true-sheet|@react-native-masked-view/.*))"`; `moduleNameMapper` entries for `@expo/ui/swift-ui`, `@expo/ui/swift-ui/modifiers`, `@expo/ui/jetpack-compose`, `@react-native-masked-view/masked-view`, `react-native-screens/experimental` and `uniwind` pointing at `@qntx/ui/testing/<name>`; `setupFiles` with `react-native-gesture-handler/jestSetup`. The exact block in the README is the one fixture d runs.
+
+### 12.1 Runtime proof on the iOS simulator (R3)
+
+Last layer of Phase A: fixture d is built as a development build for the iOS simulator on this host (`expo run:ios` with CocoaPods 1.x and Xcode present; checked 2026-12-13: `pod`, `xcodebuild` and a booted iPhone simulator on iOS 27.2 are available), Metro on port 8096. One screen shows a `Pressable` with press feedback, an open `Sheet` and a context menu. Evidence: a simulator screenshot per state and the Metro log, with no red box or error screen. Android is not required. It runs as `bun run test:native-runtime`, outside `bun run check` (it needs the simulator), and its artefacts are listed in the PR. If a required tool is missing at that point, no system tool is installed; the step is reported as not run.
 
 ## 13. API stability
 
@@ -380,7 +445,7 @@ Parity evidence: after shooting the qntx/ui baselines, `tools/compare-baselines.
 
 Lockstep: one version for both packages, bumped by `bumpp` 12.3.0 (`bump.config.ts` lists both manifests; `execute` syncs `@qntx/ui`'s exact dependency on `@qntx/ui-tokens`). Independent versions were rejected: `@qntx/ui` already pins the tokens exactly, so independent versions would only add a compatibility matrix.
 
-Publishing (after Phase A): a `v*` tag runs qntx/workflows `publish-npm.yml` with npm trusted publishing (OIDC provenance). npm provenance requires a public repository, so publishing from qntx/ui needs the visibility decision from the owner; until then the packages can only be published with a token, without provenance.
+Publishing (after Phase A): a `v*` tag runs qntx/workflows `publish-npm.yml` with npm trusted publishing (OIDC provenance). npm provenance requires a public repository. The owner decided on 2026-12-13 that the repository becomes public after Phase A merges (Meowl changes the setting), so the first release can use OIDC provenance.
 
 Phase A release dry run: `bunx bumpp --dry-run` style preview of the next version and `bun pm pack --dry-run` per package, with `tools/check-pack.ts` comparing the file list to an expected list (`dist/**`, `LICENSE-MIT`, `LICENSE-APACHE`, `README.md`, `package.json`; no `src`, specimens, tests or maps outside `dist`). No publish.
 
@@ -394,8 +459,10 @@ Phase A release dry run: `bunx bumpp --dry-run` style preview of the next versio
 4. `bun run test`: tokens Vitest, ui Vitest web with coverage, ui Jest native with coverage, tools Bun tests
 5. `bun run build`: `vp pack` in both packages
 6. `bun run check:pkg`: `check-dist-deps`, `check-api`, `publint`, `attw`, `check-compiled-output`, `check-worklets`, `check-pack`
-7. `bun run test:visual`: gallery build plus the Playwright suite in Docker
+7. `bun run test:visual`: Docker engine check, gallery build, the Playwright suite in Docker
 8. `bun run test:consumer`: fixtures a, b, c, d
+
+Outside the chain: `bun run test:native-runtime` (§12.1), run once as the last layer.
 
 Acceptance evidence in the PR: the list above with exit codes and log paths; the classification table (§16); the baseline comparison report (§11.1); fixture outputs; `bun pm pack --dry-run` file lists; the API reports.
 
@@ -535,7 +602,7 @@ Totals for `src/` (248 modules, 683 files): ui 156, ui (changed) 35, social 37, 
 | `generated/icons` | 1 | ui (changed) | Regenerated without `zap`, `relay`, `x-logo` (§8). |
 | `generated/native` | 1 | tokens | Becomes `@qntx/ui-tokens/uniwind.css`, regenerated from core tokens. |
 | `generated/tokens` | 1 | tokens | Becomes the `@qntx/ui-tokens` module, regenerated from core tokens. |
-| `generated/web` | 1 | tokens | Becomes `@qntx/ui-tokens/tailwind.css` + `variables.css`, regenerated from core tokens. |
+| `generated/web` | 1 | tokens | Becomes `@qntx/ui-tokens/tailwind.css`, regenerated from core tokens. |
 | `gestures/pager-gesture-context` | 1 | ui | Pager gesture coordination. |
 | `gestures/shell-gesture-blocker` | 3 | ui | Blocks shell gestures under a child gesture. |
 | `gestures/shell-gesture-context` | 1 | ui | Shell gesture context. |
@@ -698,7 +765,7 @@ These repositories are not changed in Phase A.
 
 - q (`qntx-labs/q`, Vite React, Tailwind 4.3.3): adopt `@qntx/ui/web.css` and the primitives (Text, View, Pressable, Button, Sheet, Dialog, Toast) first, since the pet scene itself is custom drawing; bump Tailwind to 4.3.5 to meet the peer floor.
 - poker (`qntx-labs/poker`, Vite React, Tailwind 4.3.3, wagmi/viem): adopt the full library including the crypto-generic components (AddressText, Amount, AssetMark, NetworkMark, QrCode, NumericKeypad), which match its wallet and table flows; same Tailwind bump.
-- bot (qntx/bot, Tauri desktop, React 19.3.1, no Tailwind): adopt `@qntx/ui-tokens/variables.css` first to align colours and type without a styling migration, then add Tailwind 4 and `@qntx/ui/web.css` to use components; Tauri's webview takes the web tree.
+- bot (qntx/bot, Tauri desktop, React 19.3.1, no Tailwind): add Tailwind 4 with `@qntx/ui-tokens/tailwind.css` first to align colours and type, then `@qntx/ui/web.css` to use components (no Tailwind-free stylesheet is shipped, by decision); Tauri's webview takes the web tree.
 - docs.qntx.org (Next.js 16.4.3, fumadocs on Base UI, Tailwind 4.3.3): tokens only first, mapping fumadocs' CSS variables onto `--qntx-*` from `@qntx/ui-tokens/tailwind.css`; components later for interactive examples in client components.
 - qntx.org (Astro 7.3.8, Tailwind 4.3.3, no React): tokens only, `@import "@qntx/ui-tokens/tailwind.css"` after `@import "tailwindcss"` (fixture c is this setup).
 
@@ -714,19 +781,24 @@ These repositories are not changed in Phase A.
 - DTCG + Style Dictionary/Terrazzo: §6.1.
 - Independent versions: §14.
 
-## 20. Decisions needed
+## 20. Decisions (taken 2026-12-13)
 
-- D1 Spinner glyph (Meowl). `Spinner` draws the Meowl brand mark (`spinner-mouth.ts`: "The brand mark geometry: a two-hump cat mouth"), with a per-session variant. Decision 3 keeps the Meowl brand mark in social, and decision 8 forbids redesign. Option A (recommended): `@qntx/ui` `Spinner` keeps its API, sizes and timing with a neutral arc glyph; the mouth moves to social as the default loader Meowl renders where it renders `Spinner` today; `Button`'s loading state shows the neutral arc in every product, which is a visible change in Meowl's loading buttons. Option B: keep the mouth in `@qntx/ui` as the org spinner.
-- D2 Product classes in the class merger (Meowl). Decision 4 allows one strings provider and "no other global configuration", but `cn` inside `@qntx/ui` components must know product token names (§7.7). Option A (recommended): the one provider becomes `UiProvider({ strings, locale, classes })`, where `classes` is the class-group registry `emitModule` generates for the product's extension, and components merge with `useCn()`; still one provider, typed, no module state. Option B: a module-level `extendClassMerge(registry)` called once at app start. Option C: no product awareness; Meowl avoids passing extension classes into `@qntx/ui` components (not enforceable, silent bugs).
-- D3 Peer ranges (Meowl). The brief says "pin exactly the versions social uses". Exact peer pins (`react` 19.3.0) would conflict with q, poker, bot and docs on 19.3.1. Proposed: dependencies and dev dependencies pinned exactly; peers as `^19.3.0` for `react`/`react-dom`, `^4.3.5` for `tailwindcss`, and `~<seed version>` for native peers.
-- D4 Commit hooks (Meowl). qntx/wallet uses vite-plus hooks (`vp config`, `.vite-hooks`, `staged`) with no lefthook; social uses lefthook 2.2.2. Proposed: vite-plus hooks, as the org's library convention, with no extra dependency.
-- Owner: confirm relicensing the seed from AGPL-3.0-only to `MIT OR Apache-2.0` (§9.3).
-- Owner: repository visibility. npm OIDC provenance through qntx/workflows requires a public repository (§14). The repository is prepared for that: no secrets (`check-secrets`), licences and notices complete, no Meowl-internal documents (design prose links to <https://github.com/qntx/handbook>, which is private, so public readers will not be able to open those links).
+- D1 Spinner: option A with a glyph slot. `@qntx/ui` ships a neutral arc; the mouth moves to qntx/social and is passed back through `UiProvider.spinner`, so Meowl shows no visible change in Phase B, `Button`'s loading state included (§7.7).
+- D2 Class merging: one `UiProvider({ strings, locale, classes, spinner })` with `useCn()`, no module state, working defaults without the provider, core `cn` at module scope, `useCn()` wherever a consumer class is merged, enforced by `check-boundaries` (§7.7).
+- D3 Versions: exact pins for dependencies and dev dependencies; peers `^19.3.0` for `react` and `react-dom`, `^4.3.5` for `tailwindcss`, `~<seed version>` for native peers (§7.5).
+- D4 Hooks: vite-plus hooks as in qntx/wallet, no lefthook.
+- R1 `"use client"` per module in the web tree, fixture b imports components directly in a server component (§7.10, §12).
+- R2 Jest consumer proof in fixture d and README Jest settings (§12).
+- R3 iOS simulator runtime proof as the last layer (§12.1).
+- R4 No inner `@import "tailwindcss"`; two-line consumer form for both packages (§7.4).
+- R5 Docker engine checked before layer 4 (§11.1).
+- Owner: relicensing confirmed (§9.3); repository public after Phase A merges (§14). It stays ready: no secrets, no private URLs except the handbook link, licences and notices complete.
+- Out of scope by decision: a precompiled stylesheet for consumers without Tailwind, feature subpath exports, a native gallery.
 
 ## 21. Risks
 
-- Uniwind with classes from `node_modules`: supported per the Uniwind monorepo guide and used by published libraries (HeroUI Native), but not yet proven with an `@source` declared inside an imported package stylesheet. Fixture d decides; the fallback is one documented `@source` line in the consumer's entry.
-- Worklets after precompilation: guarded by `check-worklets` (§7.3); runtime proof needs a device run, which is Phase B's `e2e:native`.
+- Uniwind with classes from `node_modules`: supported per the Uniwind monorepo guide and used by published libraries (HeroUI Native), but not yet proven with an `@source` declared inside an imported package stylesheet. Fixture d decides; if it fails, this RFC records the extra consumer line.
+- Worklets after precompilation: guarded by `check-worklets` (§7.3) and proven at runtime on the iOS simulator (§12.1); Android runtime is Phase B's `e2e:native`.
 - Visual parity: the qntx/ui gallery frame is a port of social's; residual differences are reported by `compare-baselines` rather than hidden by re-baselining.
 - TypeScript 7 declaration emit through tsdown is marked experimental by tsdown ("TypeScript 7.0 does not yet have a stable API"); the spike emitted correct declarations, and API Extractor plus attw would catch a regression.
 - Time: the port covers about 190 modules with tests and specimens; layers land in the order of the brief so each layer is a working product.
