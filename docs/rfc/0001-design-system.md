@@ -110,15 +110,15 @@ OKLCH: `deriveContrast` keeps hue and chroma in OKLCH and steps lightness by 0.0
 
 Core contains what any product needs. Rule: a token is core if a `@qntx/ui` module uses it or it belongs to a generic scale; the class check (§10) fails if a `@qntx/ui` module uses a class that resolves to no core token. Measured on the seed (production files of modules classified `ui`):
 
-| Group | Core | Moves to the Meowl extension |
-| --- | --- | --- |
-| Colours | surface, surfaceRaised, hover, pressed, shade, line, lineStrong, ink, inkSecondary, muted, iconMuted, primary, primaryHover, onPrimary, danger (+ derived dangerFill, dangerTint), gain (+ gainTint), loss, warning (+ warningTint), onDanger, toast, onToast, scrim, onScrim, scrimPill, scrimBadge, scrimVeil, focus, glass, glassHighlight, overlay, accent, base, panel, card, palette white/black/red | paper, like, likeTint, repost, repostTint, zap, zapRing, zapTint, chatDim, chatFill, walletCardStart, walletCardEnd, walletCardMark, pill, onPill, pillEdge, pillStrong, onPillStrong, pillStrongEdge |
-| Wide overlay | base, line | paper, chatFill |
-| Typography | 2xs, xs, body, md, lg, xl, 2xl, 3xl, 4xl, hero, display, giant | menu-display, menu-page, chat, chat-emoji-1 … 10, article-title, article-body, article-h1 … h3, native post, post-lg |
-| Radii | sm, md, lg, xl, block, nested, card, sheet, full | tile-ring, chat, menu |
-| Sizes | header, tab, bottomBar, nativeHeader, nativeTabbar, fab, modal, hoverCard, gutter, rail, navLogo, main | navExpanded, navCollapsed, mainWide, railNarrow, railGap, drawer, auth |
-| z-order | content, header, tabbar, fab, popover, modal, toast | menuLayer |
-| Other | fontWeights, fontFamily, nativeFontFamily, spacingUnit, tracking, aspect, cornerRadiusFactor, cornerShapeK, shadows (float, popover), breakpoints, iconButton, fontScale, textScales, motion | none |
+| Group        | Core                                                                                                                                                                                                                                                                                                                                                                                                       | Moves to the Meowl extension                                                                                                                                                                          |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Colours      | surface, surfaceRaised, hover, pressed, shade, line, lineStrong, ink, inkSecondary, muted, iconMuted, primary, primaryHover, onPrimary, danger (+ derived dangerFill, dangerTint), gain (+ gainTint), loss, warning (+ warningTint), onDanger, toast, onToast, scrim, onScrim, scrimPill, scrimBadge, scrimVeil, focus, glass, glassHighlight, overlay, accent, base, panel, card, palette white/black/red | paper, like, likeTint, repost, repostTint, zap, zapRing, zapTint, chatDim, chatFill, walletCardStart, walletCardEnd, walletCardMark, pill, onPill, pillEdge, pillStrong, onPillStrong, pillStrongEdge |
+| Wide overlay | base, line                                                                                                                                                                                                                                                                                                                                                                                                 | paper, chatFill                                                                                                                                                                                       |
+| Typography   | 2xs, xs, body, md, lg, xl, 2xl, 3xl, 4xl, hero, display, giant                                                                                                                                                                                                                                                                                                                                             | menu-display, menu-page, chat, chat-emoji-1 … 10, article-title, article-body, article-h1 … h3, native post, post-lg                                                                                  |
+| Radii        | sm, md, lg, xl, block, nested, card, sheet, full                                                                                                                                                                                                                                                                                                                                                           | tile-ring, chat, menu                                                                                                                                                                                 |
+| Sizes        | header, tab, bottomBar, nativeHeader, nativeTabbar, fab, modal, hoverCard, gutter, rail, navLogo, main                                                                                                                                                                                                                                                                                                     | navExpanded, navCollapsed, mainWide, railNarrow, railGap, drawer, auth                                                                                                                                |
+| z-order      | content, header, tabbar, fab, popover, modal, toast                                                                                                                                                                                                                                                                                                                                                        | menuLayer                                                                                                                                                                                             |
+| Other        | fontWeights, fontFamily, nativeFontFamily, spacingUnit, tracking, aspect, cornerRadiusFactor, cornerShapeK, shadows (float, popover), breakpoints, iconButton, fontScale, textScales, motion                                                                                                                                                                                                               | none                                                                                                                                                                                                  |
 
 The exact core lists are fixed during implementation by the class check against the ported modules; any token that moves between columns is recorded in this table.
 
@@ -130,7 +130,10 @@ Variable prefix: `--meowl-*` becomes `--qntx-*` (for example `--qntx-surface`, `
 
 ```ts
 // @qntx/ui-tokens/build
-export function extendTokens<const E extends TokenExtension>(base: CoreTokens, extension: E): Tokens<E>;
+export function extendTokens<const E extends TokenExtension>(
+  base: CoreTokens,
+  extension: E,
+): Tokens<E>;
 
 type TokenExtension = {
   readonly colors?: Readonly<Record<string, ThemeColorValueByTheme>>; // { light, dark } with optional per-platform split
@@ -150,12 +153,12 @@ Rules: an extension adds keys and never overrides a core key (type error through
 
 ### 6.4 Outputs and package shape
 
-| File | Content |
-| --- | --- |
-| `dist/index.mjs` + `.d.mts` | Typed values: `themeNames`, `colors` (light/dark, web-resolved), `typography`, `nativeTypography`, `radii`, `shadows`, `zIndex`, `breakpoints`, `sizes`, `iconButton`, `fontScale`, `motion`, `accents`, `textScales`, `cornerRadiusFactor`, `cornerShapeK`, and their types |
+| File                        | Content                                                                                                                                                                                                                                                                                                                                            |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dist/index.mjs` + `.d.mts` | Typed values: `themeNames`, `colors` (light/dark, web-resolved), `typography`, `nativeTypography`, `radii`, `shadows`, `zIndex`, `breakpoints`, `sizes`, `iconButton`, `fontScale`, `motion`, `accents`, `textScales`, `cornerRadiusFactor`, `cornerShapeK`, and their types                                                                       |
 | `dist/build.mjs` + `.d.mts` | Generator API: `core`, `extendTokens`, `emitTailwindCss`, `emitUniwindCss`, `emitModule`, `deriveContrast`, `contrastViolations`, `classAllowlist`. Build-time only (Node/Bun). culori's used functions are bundled in (`deps.alwaysBundle`), so the package keeps zero runtime dependencies; culori's MIT notice goes to `THIRD_PARTY_NOTICES.md` |
-| `dist/tailwind.css` | The `--qntx-*` custom properties for light (`:root, [data-theme="light"]`), dark, wide overlay, accents and text scale, plus `@theme`, `@theme inline` and the generated `@utility` rules. Works with `@tailwindcss/vite` (Vite, Astro) and `@tailwindcss/postcss` (Next.js) |
-| `dist/uniwind.css` | The Uniwind stylesheet (`@theme`, `@layer theme` variants, native utilities) |
+| `dist/tailwind.css`         | The `--qntx-*` custom properties for light (`:root, [data-theme="light"]`), dark, wide overlay, accents and text scale, plus `@theme`, `@theme inline` and the generated `@utility` rules. Works with `@tailwindcss/vite` (Vite, Astro) and `@tailwindcss/postcss` (Next.js)                                                                       |
+| `dist/uniwind.css`          | The Uniwind stylesheet (`@theme`, `@layer theme` variants, native utilities)                                                                                                                                                                                                                                                                       |
 
 ```json
 "exports": {
@@ -197,11 +200,11 @@ Root barrel plus three subpaths. Rejected: per-feature subpaths (`@qntx/ui/media
 
 ### 7.2 Platform resolution at build time
 
-| Tree | Resolution | Output |
-| --- | --- | --- |
-| web | Rolldown `resolve.extensions: [".web.tsx", ".web.ts", ".tsx", ".ts"]`, `unbundle: true`. Relative imports are resolved and rewritten to explicit files (`./box.web.mjs`), so consumers need no `resolve.extensions`. `.native`, `.ios`, `.android` files are never reached | `dist/web/**/*.mjs` + per-file `.d.mts` (tsgo, `moduleSuffixes: [".web", ""]`) |
-| native JS | Every non-web source file is an entry, `unbundle: true`, relative imports kept external and extensionless. Metro resolves `./context-menu` to `context-menu.ios.js` or `context-menu.android.js`, and `./view` to `view.native.js`, exactly as it resolves the seed's source today | `dist/native/**/*.js` (`.ios.js`, `.android.js`, `.native.js`, shared `.js`) |
-| native types | One bundled declaration file from `src/index.ts`, tsgo with `moduleSuffixes: [".ios", ".native", ""]`. Extensionless relative specifiers in per-file declarations would not resolve for a consumer without `moduleSuffixes`, so the declarations are bundled | `dist/native/index.d.ts` |
+| Tree         | Resolution                                                                                                                                                                                                                                                                         | Output                                                                         |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| web          | Rolldown `resolve.extensions: [".web.tsx", ".web.ts", ".tsx", ".ts"]`, `unbundle: true`. Relative imports are resolved and rewritten to explicit files (`./box.web.mjs`), so consumers need no `resolve.extensions`. `.native`, `.ios`, `.android` files are never reached         | `dist/web/**/*.mjs` + per-file `.d.mts` (tsgo, `moduleSuffixes: [".web", ""]`) |
+| native JS    | Every non-web source file is an entry, `unbundle: true`, relative imports kept external and extensionless. Metro resolves `./context-menu` to `context-menu.ios.js` or `context-menu.android.js`, and `./view` to `view.native.js`, exactly as it resolves the seed's source today | `dist/native/**/*.js` (`.ios.js`, `.android.js`, `.native.js`, shared `.js`)   |
+| native types | One bundled declaration file from `src/index.ts`, tsgo with `moduleSuffixes: [".ios", ".native", ""]`. Extensionless relative specifiers in per-file declarations would not resolve for a consumer without `moduleSuffixes`, so the declarations are bundled                       | `dist/native/index.d.ts`                                                       |
 
 The native tree uses `.js`, not `.mjs`: Metro tries `sourceExts` for extensionless specifiers, and `js` is in every Metro default, so platform files resolve without any consumer configuration. The package is `"type": "module"`, so `.js` is ESM.
 
@@ -257,13 +260,13 @@ Evidence for R4 (2026-12-13, Tailwind CLI 4.3.5, scratch package with its own `@
 
 ### 7.5 Peer dependencies
 
-| Package | Kind | Range |
-| --- | --- | --- |
-| `react` | required peer | `^19.3.0` (D3) |
-| `react-dom` | optional peer (web) | `^19.3.0` (D3) |
-| `tailwindcss` | required peer (the CSS entries are Tailwind v4 syntax: `@theme`, `@utility`, `@source`) | `^4.3.5` (D3) |
-| `react-native` | optional peer | `~0.88.1` |
-| `react-native-reanimated` `~4.7.1`, `react-native-worklets` `~0.13.0`, `react-native-gesture-handler` `~3.5.0`, `react-native-screens` `~4.30.1`, `react-native-safe-area-context` `~5.11.1`, `react-native-svg` `~15.16.0`, `react-native-keyboard-controller` `~1.23.0`, `react-native-zoom-toolkit` `~5.1.1`, `@react-native-masked-view/masked-view` `~0.3.2`, `@lodev09/react-native-true-sheet` `~4.1.0`, `uniwind` `~1.13.2`, `@expo/ui` `~58.1.0`, `expo-audio` `~58.0.12`, `expo-blur` `~58.0.6`, `expo-glass-effect` `~58.0.6`, `expo-haptics` `~58.0.8`, `expo-image` `~58.0.19`, `expo-linear-gradient` `~58.0.4`, `expo-video` `~58.0.14`, `expo-web-browser` `~58.1.0` | optional peers | patch range on the seed's exact version |
+| Package                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Kind                                                                                    | Range                                   |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- | --------------------------------------- |
+| `react`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | required peer                                                                           | `^19.3.0` (D3)                          |
+| `react-dom`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | optional peer (web)                                                                     | `^19.3.0` (D3)                          |
+| `tailwindcss`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | required peer (the CSS entries are Tailwind v4 syntax: `@theme`, `@utility`, `@source`) | `^4.3.5` (D3)                           |
+| `react-native`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | optional peer                                                                           | `~0.88.1`                               |
+| `react-native-reanimated` `~4.7.1`, `react-native-worklets` `~0.13.0`, `react-native-gesture-handler` `~3.5.0`, `react-native-screens` `~4.30.1`, `react-native-safe-area-context` `~5.11.1`, `react-native-svg` `~15.16.0`, `react-native-keyboard-controller` `~1.23.0`, `react-native-zoom-toolkit` `~5.1.1`, `@react-native-masked-view/masked-view` `~0.3.2`, `@lodev09/react-native-true-sheet` `~4.1.0`, `uniwind` `~1.13.2`, `@expo/ui` `~58.1.0`, `expo-audio` `~58.0.12`, `expo-blur` `~58.0.6`, `expo-glass-effect` `~58.0.6`, `expo-haptics` `~58.0.8`, `expo-image` `~58.0.19`, `expo-linear-gradient` `~58.0.4`, `expo-video` `~58.0.14`, `expo-web-browser` `~58.1.0` | optional peers                                                                          | patch range on the seed's exact version |
 
 Dev dependencies pin those exact seed versions. Native consumers install the whole native set (README gives one `npx expo install` line); a web-only consumer installs none (fixture a asserts no `react-native*`/`expo*` directory in its `node_modules`).
 
@@ -280,9 +283,9 @@ One provider, no module state (D2):
 ```ts
 export type UiConfig = {
   readonly strings?: Partial<UiStrings>;
-  readonly locale?: string;              // BCP 47, default "en"
-  readonly classes?: ClassRegistry;      // emitted by @qntx/ui-tokens/build for a product extension
-  readonly spinner?: SpinnerGlyph;       // D1
+  readonly locale?: string; // BCP 47, default "en"
+  readonly classes?: ClassRegistry; // emitted by @qntx/ui-tokens/build for a product extension
+  readonly spinner?: SpinnerGlyph; // D1
 };
 export function UiProvider(props: UiConfig & { children: ReactNode }): ReactElement;
 export function useCn(): (...inputs: ClassValue[]) => string;
@@ -294,10 +297,20 @@ Strings (decision 4):
 
 ```ts
 export type UiStrings = {
-  readonly close: string; readonly cancel: string; readonly back: string; readonly delete: string;
-  readonly retry: string; readonly copyDetails: string; readonly somethingWentWrong: string;
-  readonly amountHidden: string; readonly unmute: string; readonly previous: string; readonly next: string;
-  readonly imageOptions: string; readonly loading: string; readonly now: string;
+  readonly close: string;
+  readonly cancel: string;
+  readonly back: string;
+  readonly delete: string;
+  readonly retry: string;
+  readonly copyDetails: string;
+  readonly somethingWentWrong: string;
+  readonly amountHidden: string;
+  readonly unmute: string;
+  readonly previous: string;
+  readonly next: string;
+  readonly imageOptions: string;
+  readonly loading: string;
+  readonly now: string;
   readonly imagePosition: (index: number, count: number) => string;
   readonly avatarAlt: (name: string) => string;
   readonly andOthers: (names: string, others: number) => string;
@@ -317,13 +330,16 @@ Spinner (D1): `@qntx/ui` ships a neutral arc glyph. `Spinner` resolves its label
 
 ```ts
 export type SpinnerProps = {
-  size?: SpinnerSize;                 // "sm" | "md" | "lg" (16, 24, 32)
+  size?: SpinnerSize; // "sm" | "md" | "lg" (16, 24, 32)
   colorClassName?: string;
   accessibilityLabel?: string;
   className?: string;
   testID?: string;
 };
-export type SpinnerGlyph = ComponentType<Required<Pick<SpinnerProps, "size" | "accessibilityLabel">> & Omit<SpinnerProps, "size" | "accessibilityLabel">>;
+export type SpinnerGlyph = ComponentType<
+  Required<Pick<SpinnerProps, "size" | "accessibilityLabel">> &
+    Omit<SpinnerProps, "size" | "accessibilityLabel">
+>;
 ```
 
 The glyph is the whole spinner element, so Meowl reproduces the mouth exactly by passing the seed's `Spinner` implementations (web SMIL and native Reanimated, its sizes, timings and per-session `trace`/`chatter`/`assemble` variant) from `@meowl/social-ui`; every `Spinner` inside `@qntx/ui`, including `Button`'s loading state, then draws the mouth. The mouth-specific `variant` prop leaves the core API. Phase A proof: a test glyph passed through `UiProvider` renders inside `Button loading` on both platforms (Vitest and Jest), and the neutral arc renders without the provider.
@@ -336,17 +352,17 @@ Specimens (`*.specimen.tsx`) stay next to their modules and are excluded from `d
 
 Each is required by the scope rule or licensing; everything else keeps its seed API.
 
-| Seed API | qntx/ui API | Why |
-| --- | --- | --- |
-| `Avatar.seed` (pubkey art fallback) | `Avatar.fallback?: ReactNode` | Generated art encodes Meowl identity; Meowl passes `<GeneratedArt seed=… />` |
-| `AssetMark.logo`, `NetworkMark.logo`, `LogoShape.name`: `AssetLogoName` | `LogoData` objects; `assetLogos.btc`, `assetLogos.eth` bundled | USDC and Base logos cannot be redistributed by the org library (§9) |
-| `Button` variants `pill`, `pill-strong` | removed | They paint Meowl's sign-in pill tokens; social gets `PillButton` |
-| `IconName` includes `zap`, `relay`, `x-logo` | removed; icon props take `IconSource` | §8 |
-| `ThemePreference` includes `og` | `system \| light \| dark` | `og` is a Meowl theme; Meowl maps it before `resolveTheme` |
-| CSS variables `--meowl-*` | `--qntx-*` | Org prefix |
-| `Spinner.variant` (`trace`/`chatter`/`assemble`), mouth glyph | neutral arc; `UiProvider.spinner` glyph slot | D1; Meowl passes its mouth glyph |
-| Lingui `t` defaults inside components | `UiProvider.strings` with English defaults | Decision 4 |
-| `fontScale`, `motion`, `sizes` re-exported from `@meowl/ui` | imported from `@qntx/ui-tokens` | One owner per value |
+| Seed API                                                                | qntx/ui API                                                    | Why                                                                          |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `Avatar.seed` (pubkey art fallback)                                     | `Avatar.fallback?: ReactNode`                                  | Generated art encodes Meowl identity; Meowl passes `<GeneratedArt seed=… />` |
+| `AssetMark.logo`, `NetworkMark.logo`, `LogoShape.name`: `AssetLogoName` | `LogoData` objects; `assetLogos.btc`, `assetLogos.eth` bundled | USDC and Base logos cannot be redistributed by the org library (§9)          |
+| `Button` variants `pill`, `pill-strong`                                 | removed                                                        | They paint Meowl's sign-in pill tokens; social gets `PillButton`             |
+| `IconName` includes `zap`, `relay`, `x-logo`                            | removed; icon props take `IconSource`                          | §8                                                                           |
+| `ThemePreference` includes `og`                                         | `system \| light \| dark`                                      | `og` is a Meowl theme; Meowl maps it before `resolveTheme`                   |
+| CSS variables `--meowl-*`                                               | `--qntx-*`                                                     | Org prefix                                                                   |
+| `Spinner.variant` (`trace`/`chatter`/`assemble`), mouth glyph           | neutral arc; `UiProvider.spinner` glyph slot                   | D1; Meowl passes its mouth glyph                                             |
+| Lingui `t` defaults inside components                                   | `UiProvider.strings` with English defaults                     | Decision 4                                                                   |
+| `fontScale`, `motion`, `sizes` re-exported from `@meowl/ui`             | imported from `@qntx/ui-tokens`                                | One owner per value                                                          |
 
 ### 7.10 Server components ("use client")
 
@@ -371,12 +387,12 @@ Decision: icons stay inside `@qntx/ui` (no third package). `Icon` is a primitive
 
 Read on 2026-12-13.
 
-| Asset | Terms | Clause | Decision |
-| --- | --- | --- | --- |
-| `usdc.svg` (Circle) | <https://www.circle.com/brand> | "Use the assets below to accurately represent each brand across press, partner, and marketing materials. Please use approved logos as provided. Do not alter, stretch, or modify the assets." | Stays in social. The terms permit representation in materials, not redistribution under MIT/Apache in an org library that anyone may copy |
-| `base.svg` (Base) | <https://base.org/brand/core-identifiers> | "In order to maintain brand consistency and integrity, please adhere to all usage guidelines outlined in this document" with misuse rules ("Do not create your own square", colours limited to "black, white, and blue"); no licence to redistribute | Stays in social |
-| `x-logo-line.svg` (drawn after X's mark) | X Corp. trademark; no licence in social's records | n/a | Stays in social as a product glyph |
-| `btc.svg`, `eth.svg` | `spothq/cryptocurrency-icons` at `1a63530b`, CC0 1.0 (repository `LICENSE.md`); ETH diamond not among the Ethereum Foundation's reserved marks (<https://ethereum.org/terms-of-use/>) | CC0 | Enter qntx/ui with `logos/LICENSES.md` |
+| Asset                                    | Terms                                                                                                                                                                                 | Clause                                                                                                                                                                                                                                               | Decision                                                                                                                                  |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `usdc.svg` (Circle)                      | <https://www.circle.com/brand>                                                                                                                                                        | "Use the assets below to accurately represent each brand across press, partner, and marketing materials. Please use approved logos as provided. Do not alter, stretch, or modify the assets."                                                        | Stays in social. The terms permit representation in materials, not redistribution under MIT/Apache in an org library that anyone may copy |
+| `base.svg` (Base)                        | <https://base.org/brand/core-identifiers>                                                                                                                                             | "In order to maintain brand consistency and integrity, please adhere to all usage guidelines outlined in this document" with misuse rules ("Do not create your own square", colours limited to "black, white, and blue"); no licence to redistribute | Stays in social                                                                                                                           |
+| `x-logo-line.svg` (drawn after X's mark) | X Corp. trademark; no licence in social's records                                                                                                                                     | n/a                                                                                                                                                                                                                                                  | Stays in social as a product glyph                                                                                                        |
+| `btc.svg`, `eth.svg`                     | `spothq/cryptocurrency-icons` at `1a63530b`, CC0 1.0 (repository `LICENSE.md`); ETH diamond not among the Ethereum Foundation's reserved marks (<https://ethereum.org/terms-of-use/>) | CC0                                                                                                                                                                                                                                                  | Enter qntx/ui with `logos/LICENSES.md`                                                                                                    |
 
 ### 9.2 Vendored glyphs and bundled code
 
@@ -388,21 +404,21 @@ qntx/social is `AGPL-3.0-only`; qntx/ui is `MIT OR Apache-2.0`. Every commit tou
 
 ## 10. Checks: social to qntx/ui
 
-| Social check guarding `packages/ui` | qntx/ui check |
-| --- | --- |
+| Social check guarding `packages/ui`                                                                                                                                                                                             | qntx/ui check                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `check-boundaries.ts` (platform-isolation, no-dom-jsx, platform-pair, types-contract, press-primitive, icon-button, curvature-owner, material-owner, surface-branch, reanimated-native-deps, deps-declared, no-relative-escape) | `tools/check-boundaries.ts` with those rules on `packages/ui/src`, plus the `consumer-class-merge` rule (§7.7), plus: no import of `@meowl/*`, `@lingui/*`, any `@qntx/*` other than `@qntx/ui-tokens`, or a path outside the package; `@qntx/ui-tokens/src` imports nothing outside Node built-ins in build code and nothing at all in runtime code. Social-only rules (core purity, wallet, nostr, spark, account storage, gallery-subpath, dev-only-import, test-export, shared-globals) are dropped: their subjects are not in qntx/ui |
-| `check-classnames.ts`, `class-ground-truth.ts`, `tokens/class-allowlist.ts` | `tools/check-classnames.ts` compiling every class in `packages/ui/src` against real Tailwind (via `dist/web.css` sources) and Uniwind (via `native.css`), with the allowlist from `@qntx/ui-tokens/build`; also fails on a class that resolves to no core token |
-| `check-gallery.ts`, `gen-gallery.ts`, `gallery-exemptions.ts` | `tools/gen-gallery.ts --check` and `tools/check-gallery.ts`: every component export of `src/index.ts` has a specimen or a reasoned exemption, exemptions stay fresh, orphan baselines fail. Legacy baseline and inventory dropped |
-| `check-compiled-output.ts` | `tools/check-compiled-output.ts`: every module in `dist/web` and `dist/native` whose source defines a component or hook imports `react/compiler-runtime`; no Fast Refresh blocks in `dist`; `"use client"` exactly on the `dist/web` modules that need it (§7.10); the Vitest config and the Jest transform both run the compiler (probe tests in each runner) |
-| none | `tools/check-worklets.ts` (§7.3) |
-| `gen-icons.ts` | `packages/ui/scripts/gen-icons.ts`, drift-checked |
-| `gen-brand.ts` | stays in social (Meowl app icons) |
-| `check-test-ids.ts` | dropped: it validates Maestro flows, which live in social; `testID` props stay |
-| `check-i18n.ts` | dropped: no Lingui. Replaced by the boundary ban on `@lingui/*` and the typed `UiStrings` contract (a missing default is a type error) |
-| `generated.ts`, `check-generated.ts` | `tools/check-generated.ts` over: tokens `generated/`, icons, asset logos, specimen index |
-| `check-versions.ts` | `tools/check-versions.ts`: exact versions everywhere except peer ranges; peer floor equals the dev pin; both packages share one version |
-| `check-secrets.ts` | `tools/check-secrets.ts` over tracked files (public readiness) |
-| none | `tools/check-api.ts`, `check-dist-deps.ts`, `check-pack.ts`, `check-notices.ts` (§13, §14, §9) |
+| `check-classnames.ts`, `class-ground-truth.ts`, `tokens/class-allowlist.ts`                                                                                                                                                     | `tools/check-classnames.ts` compiling every class in `packages/ui/src` against real Tailwind (via `dist/web.css` sources) and Uniwind (via `native.css`), with the allowlist from `@qntx/ui-tokens/build`; also fails on a class that resolves to no core token                                                                                                                                                                                                                                                                            |
+| `check-gallery.ts`, `gen-gallery.ts`, `gallery-exemptions.ts`                                                                                                                                                                   | `tools/gen-gallery.ts --check` and `tools/check-gallery.ts`: every component export of `src/index.ts` has a specimen or a reasoned exemption, exemptions stay fresh, orphan baselines fail. Legacy baseline and inventory dropped                                                                                                                                                                                                                                                                                                          |
+| `check-compiled-output.ts`                                                                                                                                                                                                      | `tools/check-compiled-output.ts`: every module in `dist/web` and `dist/native` whose source defines a component or hook imports `react/compiler-runtime`; no Fast Refresh blocks in `dist`; `"use client"` exactly on the `dist/web` modules that need it (§7.10); the Vitest config and the Jest transform both run the compiler (probe tests in each runner)                                                                                                                                                                             |
+| none                                                                                                                                                                                                                            | `tools/check-worklets.ts` (§7.3)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `gen-icons.ts`                                                                                                                                                                                                                  | `packages/ui/scripts/gen-icons.ts`, drift-checked                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `gen-brand.ts`                                                                                                                                                                                                                  | stays in social (Meowl app icons)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `check-test-ids.ts`                                                                                                                                                                                                             | dropped: it validates Maestro flows, which live in social; `testID` props stay                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `check-i18n.ts`                                                                                                                                                                                                                 | dropped: no Lingui. Replaced by the boundary ban on `@lingui/*` and the typed `UiStrings` contract (a missing default is a type error)                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `generated.ts`, `check-generated.ts`                                                                                                                                                                                            | `tools/check-generated.ts` over: tokens `generated/`, icons, asset logos, specimen index                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `check-versions.ts`                                                                                                                                                                                                             | `tools/check-versions.ts`: exact versions everywhere except peer ranges; peer floor equals the dev pin; both packages share one version                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `check-secrets.ts`                                                                                                                                                                                                              | `tools/check-secrets.ts` over tracked files (public readiness)                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| none                                                                                                                                                                                                                            | `tools/check-api.ts`, `check-dist-deps.ts`, `check-pack.ts`, `check-notices.ts` (§13, §14, §9)                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
 ## 11. Tests
 
@@ -422,12 +438,12 @@ Parity evidence: after shooting the qntx/ui baselines, `tools/compare-baselines.
 
 `tests/consumer/run.ts` packs both packages with `bun pm pack` into a temp directory, copies each fixture to its own temp directory, installs the tarballs (never workspace links) with exact dependency pins, and runs:
 
-| Fixture | Stack | Assertions |
-| --- | --- | --- |
-| a `vite` | Vite 8.3.8, `@vitejs/plugin-react` 6.3.0, `@tailwindcss/vite` 4.3.5, React 19.3.0 | `node_modules` contains no `react-native*`, `expo*`, `@expo/*`, `uniwind`; `vite build` succeeds; the built CSS contains a utility used only inside `@qntx/ui`; Playwright against `vite preview` (port 4951) finds the rendered `Button` and `TextField` and reads `--qntx-surface` and the button's computed background equal to the token value in light and dark |
-| b `next` | Next.js 16.4.3 App Router, `@tailwindcss/postcss` 4.3.5, a stylesheet with `@import "tailwindcss"` before `@import "@qntx/ui/web.css"` | `next build` succeeds; the root layout (server component) imports the stylesheet; the page is a server component that imports `Button` and `Text` directly from `@qntx/ui` with no consumer-written client wrapper and is prerendered; the prerendered HTML contains the button and text markup; the page calls a pure export (`formatCount`) on the server and the HTML contains its output; the emitted CSS defines `--qntx-surface` and contains preflight exactly once |
-| c `astro` | Astro 7.3.8, `@tailwindcss/vite` 4.3.5, only `@qntx/ui-tokens` installed | `astro build` succeeds; `@qntx/ui` and React absent; the page's CSS contains `--qntx-surface` and `.bg-surface` resolving to `var(--color-surface)` |
-| d `expo` | Expo SDK 58 (`expo` 58.1.1, React Native 0.88.1, Uniwind 1.13.2 `withUniwindConfig`), all native peers | `tsc --noEmit` passes against the native declarations; `expo export --platform ios` then `--platform android` succeed (sequentially, one heavy job at a time); the bundles reference modules from `@qntx/ui/dist/native/` (including `context-menu.ios.js` in iOS and `context-menu.android.js` in Android) and none from `dist/web`; the Uniwind stylesheet in the bundle contains a utility used only inside `@qntx/ui`; one Jest test with `jest-expo` 58.0.16 renders a `@qntx/ui` component from the packed tarball with the published `@qntx/ui/testing/*` mocks (R2) |
+| Fixture   | Stack                                                                                                                                  | Assertions                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a `vite`  | Vite 8.3.8, `@vitejs/plugin-react` 6.3.0, `@tailwindcss/vite` 4.3.5, React 19.3.0                                                      | `node_modules` contains no `react-native*`, `expo*`, `@expo/*`, `uniwind`; `vite build` succeeds; the built CSS contains a utility used only inside `@qntx/ui`; Playwright against `vite preview` (port 4951) finds the rendered `Button` and `TextField` and reads `--qntx-surface` and the button's computed background equal to the token value in light and dark                                                                                                                                                                                                        |
+| b `next`  | Next.js 16.4.3 App Router, `@tailwindcss/postcss` 4.3.5, a stylesheet with `@import "tailwindcss"` before `@import "@qntx/ui/web.css"` | `next build` succeeds; the root layout (server component) imports the stylesheet; the page is a server component that imports `Button` and `Text` directly from `@qntx/ui` with no consumer-written client wrapper and is prerendered; the prerendered HTML contains the button and text markup; the page calls a pure export (`formatCount`) on the server and the HTML contains its output; the emitted CSS defines `--qntx-surface` and contains preflight exactly once                                                                                                  |
+| c `astro` | Astro 7.3.8, `@tailwindcss/vite` 4.3.5, only `@qntx/ui-tokens` installed                                                               | `astro build` succeeds; `@qntx/ui` and React absent; the page's CSS contains `--qntx-surface` and `.bg-surface` resolving to `var(--color-surface)`                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| d `expo`  | Expo SDK 58 (`expo` 58.1.1, React Native 0.88.1, Uniwind 1.13.2 `withUniwindConfig`), all native peers                                 | `tsc --noEmit` passes against the native declarations; `expo export --platform ios` then `--platform android` succeed (sequentially, one heavy job at a time); the bundles reference modules from `@qntx/ui/dist/native/` (including `context-menu.ios.js` in iOS and `context-menu.android.js` in Android) and none from `dist/web`; the Uniwind stylesheet in the bundle contains a utility used only inside `@qntx/ui`; one Jest test with `jest-expo` 58.0.16 renders a `@qntx/ui` component from the packed tarball with the published `@qntx/ui/testing/*` mocks (R2) |
 
 Jest settings for consumers of the native tree (README, proven by fixture d): the `jest-expo` preset; `transformIgnorePatterns` must let `@qntx/ui` (and the native peers, as `jest-expo` already does) through the Babel transform, for example `"/node_modules/(?!((jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|uniwind|@qntx/ui|react-native-.*|@lodev09/react-native-true-sheet|@react-native-masked-view/.*))"`; `moduleNameMapper` entries for `@expo/ui/swift-ui`, `@expo/ui/swift-ui/modifiers`, `@expo/ui/jetpack-compose`, `@react-native-masked-view/masked-view`, `react-native-screens/experimental` and `uniwind` pointing at `@qntx/ui/testing/<name>`; `setupFiles` with `react-native-gesture-handler/jestSetup`. The exact block in the README is the one fixture d runs.
 
@@ -474,276 +490,276 @@ Totals for `src/` (248 modules, 683 files): ui 156, ui (changed) 35, social 37, 
 
 ### 16.1 Files outside `src/` (124 files)
 
-| Path | Files | Placement | Reason |
-| --- | --- | --- | --- |
-| `tokens/tokens.ts` | 1 | tokens (split) | Core part becomes `packages/ui-tokens/src/core.ts`; Meowl roles (§6.2) become Meowl's extension in Phase B |
-| `tokens/derive.ts` | 1 | tokens | `src/derive.ts` |
-| `tokens/class-allowlist.ts` | 1 | tokens | `src/class-allowlist.ts`, exported from `./build` |
-| `tokens/contrast.test.ts`, `generated-css.test.ts`, `native-css.test.ts`, `text-namespace.test.ts` | 4 | tokens | Ported tests (Meowl-role cases move to social with the extension) |
-| `scripts/gen-tokens.ts` | 1 | tokens | Becomes the emitters plus `scripts/gen.ts` |
-| `scripts/gen-grain.ts` | 1 | social | Grain for generated art |
-| `icons/*.svg` | 86 | ui | Core glyphs; `zap-*`, `relay-line`, `x-logo-line` stay in social |
-| `icons/LICENSES.md` | 1 | ui | Updated file list |
-| `logos/btc.svg`, `logos/eth.svg` | 2 | ui | CC0 |
-| `logos/usdc.svg`, `logos/base.svg` | 2 | social | §9.1 |
-| `logos/LICENSES.md` | 1 | ui (changed) | BTC and ETH rows only; social keeps the full file |
-| `vendor/solar-icons/*`, `vendor/cryptocurrency-icons/*` | 4 | ui | Become `THIRD_PARTY_NOTICES.md` sections |
-| `vendor/base-brand-kit/*`, `vendor/usdc-logo/*` | 4 | social | §9.1 |
-| `__mocks__/*.native.ts(x)` | 7 | ui | Published as `@qntx/ui/testing/*` |
-| `package.json`, `tsconfig*.json` (4), `vitest.config.ts`, `jest.config.cjs`, `babel.config.cjs` | 8 | tooling | Rewritten for the qntx/ui workspace |
+| Path                                                                                               | Files | Placement      | Reason                                                                                                     |
+| -------------------------------------------------------------------------------------------------- | ----- | -------------- | ---------------------------------------------------------------------------------------------------------- |
+| `tokens/tokens.ts`                                                                                 | 1     | tokens (split) | Core part becomes `packages/ui-tokens/src/core.ts`; Meowl roles (§6.2) become Meowl's extension in Phase B |
+| `tokens/derive.ts`                                                                                 | 1     | tokens         | `src/derive.ts`                                                                                            |
+| `tokens/class-allowlist.ts`                                                                        | 1     | tokens         | `src/class-allowlist.ts`, exported from `./build`                                                          |
+| `tokens/contrast.test.ts`, `generated-css.test.ts`, `native-css.test.ts`, `text-namespace.test.ts` | 4     | tokens         | Ported tests (Meowl-role cases move to social with the extension)                                          |
+| `scripts/gen-tokens.ts`                                                                            | 1     | tokens         | Becomes the emitters plus `scripts/gen.ts`                                                                 |
+| `scripts/gen-grain.ts`                                                                             | 1     | social         | Grain for generated art                                                                                    |
+| `icons/*.svg`                                                                                      | 86    | ui             | Core glyphs; `zap-*`, `relay-line`, `x-logo-line` stay in social                                           |
+| `icons/LICENSES.md`                                                                                | 1     | ui             | Updated file list                                                                                          |
+| `logos/btc.svg`, `logos/eth.svg`                                                                   | 2     | ui             | CC0                                                                                                        |
+| `logos/usdc.svg`, `logos/base.svg`                                                                 | 2     | social         | §9.1                                                                                                       |
+| `logos/LICENSES.md`                                                                                | 1     | ui (changed)   | BTC and ETH rows only; social keeps the full file                                                          |
+| `vendor/solar-icons/*`, `vendor/cryptocurrency-icons/*`                                            | 4     | ui             | Become `THIRD_PARTY_NOTICES.md` sections                                                                   |
+| `vendor/base-brand-kit/*`, `vendor/usdc-logo/*`                                                    | 4     | social         | §9.1                                                                                                       |
+| `__mocks__/*.native.ts(x)`                                                                         | 7     | ui             | Published as `@qntx/ui/testing/*`                                                                          |
+| `package.json`, `tsconfig*.json` (4), `vitest.config.ts`, `jest.config.cjs`, `babel.config.cjs`    | 8     | tooling        | Rewritten for the qntx/ui workspace                                                                        |
 
 ### 16.2 Modules under `src/`
 
-| Module (`packages/ui/src/…`) | Files | Placement | Reason |
-| --- | --- | --- | --- |
-| `cn` | 2 | ui (changed) | Class merge for core token names; product token classes merge through the extension registry (§7.7). |
-| `compiler-probe` | 2 | tooling | Test-runner probe; becomes the qntx/ui compiler probe in both runners. |
-| `css` | 1 | ui | Ambient `*.css` module declaration for web files. |
-| `index` | 1 | ui (changed) | Root barrel, minus every export classified `social`. |
-| `theme` | 2 | ui (changed) | `resolveTheme` for `system | light | dark`; Meowl's `og` preference stays in social. |
-| `art/__snapshots__/art.test.ts` | 1 | social | Snapshots of Meowl's generated art. |
-| `art/art` | 1 | social | Tests of Meowl's generated art. |
-| `art/generate` | 1 | social | Seeds art from `meowl/<variant>/v1` domains and a pubkey: encodes Meowl identity. |
-| `art/grain` | 1 | social | Generated grain texture for the generated art. |
-| `art/random` | 1 | social | PRNG for the generated art. |
-| `components/address-text` | 6 | ui | Crypto-generic: middle-truncated chain address. |
-| `components/address-text-model` | 1 | ui | Truncation model for AddressText. |
-| `components/amount` | 4 | ui (changed) | Crypto-generic amount; `Amount hidden` label moves to the strings provider. |
-| `components/asset-mark` | 4 | ui (changed) | Crypto-generic asset and network mark; `logo` takes logo data instead of a bundled name so third-party brand logos stay in the product (§9). |
-| `components/avatar` | 2 | ui (changed) | Generic avatar; the pubkey `seed` art fallback becomes a `fallback` slot, alt text from strings provider. |
-| `components/avatar-sizes` | 1 | ui | Avatar size classes. |
-| `components/avatar-stack` | 2 | ui (changed) | Generic overlapping avatars; list and plural text from the strings provider and Intl. |
-| `components/block-row` | 3 | social | Meowl home-block tile row (relay/feed blocks). |
-| `components/block-tile` | 1 | social | Specimen of the Meowl home-block tile. |
-| `components/block-tile-menu` | 3 | social | Edit menu of the Meowl home-block tile. |
-| `components/button` | 3 | ui (changed) | Generic button; the `pill` and `pill-strong` variants use Meowl sign-in pill colours and move to social as `PillButton`. |
-| `components/card-menu-rows` | 3 | social | Meowl's full-screen post card menu (display/page rows, Meowl typography). |
-| `components/chip` | 2 | ui | Generic chip. |
-| `components/chip-row` | 2 | ui | Generic single-select chip row. |
-| `components/components` | 2 | ui (changed) | Shared component test suites; cases for social components move with them. |
-| `components/confirm-dialog` | 2 | ui (changed) | Generic confirm dialog; `Cancel` from the strings provider. |
-| `components/confirm-dialog-slot` | 3 | ui | Lazy boundary for ConfirmDialog. |
-| `components/counter` | 2 | ui (changed) | Compact count; `@meowl/i18n` formatCount becomes Intl with the provider locale. |
-| `components/divider` | 2 | ui | Generic divider. |
-| `components/empty-state` | 2 | ui | Generic empty state. |
-| `components/error-state` | 2 | ui (changed) | Generic error state; default texts from the strings provider. |
-| `components/feed-panel` | 6 | social | Nostr feed picker panel. |
-| `components/feed-panel-slot` | 3 | social | Lazy boundary for the feed panel. |
-| `components/feed-title` | 6 | social | Nostr feed title control. |
-| `components/generated-art` | 6 | social | Renders Meowl's pubkey-seeded art. |
-| `components/glass-pill-button` | 5 | ui | Generic glass capsule button. |
-| `components/glass-pill-drawn` | 1 | ui | Drawn fallback of the glass pill. |
-| `components/icon-button` | 6 | ui (changed) | Generic icon button; `icon` accepts an `IconSource` (§8). |
-| `components/icon-button-spec` | 2 | ui | Icon-button geometry from tokens. |
-| `components/info-row` | 1 | ui | Specimen of InfoRow. |
-| `components/info-section` | 2 | ui | Generic label/value section. |
-| `components/network-mark` | 1 | ui | Specimen of NetworkMark (crypto-generic). |
-| `components/notice-row` | 2 | ui | Generic notice row. |
-| `components/numeric-keypad` | 4 | ui (changed) | Crypto-generic PIN/amount keypad; `Delete` from strings provider. |
-| `components/progress-ring` | 2 | ui | Generic progress ring. |
-| `components/qr-code` | 2 | ui | Crypto-generic QR code. |
-| `components/relative-time` | 2 | ui (changed) | Relative time; `@meowl/i18n` formatters become Intl with provider locale and `now` string. |
-| `components/segmented-control` | 4 | ui | Generic segmented control. |
-| `components/settings-row` | 2 | ui | Generic settings row. |
-| `components/settings-section` | 2 | ui | Generic settings section. |
-| `components/settings-section-slice` | 1 | ui | Specimen of SettingsSectionSlice. |
-| `components/settings-switch-row` | 2 | ui | Generic switch row. |
-| `components/sheet-header` | 2 | ui (changed) | Generic sheet header; `Close` from strings provider. |
-| `components/tab-motion` | 1 | ui | Tab pager motion constants. |
-| `components/tab-page` | 1 | ui | Tab page context hook. |
-| `components/tab-pager` | 5 | ui | Generic swipeable tab pager. |
-| `components/tab-pager-header` | 1 | ui | Specimen of TabPagerHeader. |
-| `components/top-bar` | 6 | ui | Generic collapsing top bar screen. |
-| `components/top-bar-band` | 2 | ui | Top bar band math. |
-| `components/top-bar-collapse` | 2 | ui | Top bar collapse math. |
-| `components/top-bar-geometry` | 1 | ui | Top bar geometry hook. |
-| `components/top-bar-row` | 1 | ui (changed) | Top bar row; `Back` from strings provider. |
-| `components/top-bar-scroll` | 1 | ui | Top bar scroll contract hook. |
-| `components/top-bar-slot` | 3 | ui | Top bar side slot. |
-| `components/unread-dot` | 2 | ui | Generic unread dot. |
-| `components/use-side-slot-width` | 1 | ui | Side slot measurement hook. |
-| `emoji/chip-class` | 1 | social | Reaction/zap chip geometry. |
-| `emoji/emoji` | 6 | social | Renders emoji through `@meowl/emoji`. |
-| `emoji/emoji-alt` | 4 | social | Shortcode fallback of Meowl emoji. |
-| `emoji/emoji-components` | 1 | social | Tests of Meowl emoji components. |
-| `emoji/emoji-image` | 6 | social | Custom (NIP-30) emoji image. |
-| `emoji/emoji-picker` | 3 | social | Emoji picker (`@meowl/emoji`, Lingui). |
-| `emoji/emoji-picker-columns` | 1 | social | Emoji picker layout. |
-| `emoji/gif-row-layout` | 2 | social | GIF row layout of the picker. |
-| `emoji/playback` | 1 | social | Animated emoji playback (`@meowl/emoji`). |
-| `emoji/reaction-bar` | 3 | social | Nostr quick reactions. |
-| `emoji/reaction-bar-shell` | 3 | social | Reaction bar shell. |
-| `emoji/reaction-chip` | 4 | social | Nostr reaction chip. |
-| `emoji/still-frame` | 3 | social | Still frame for animated emoji. |
-| `emoji/use-animated` | 1 | social | Animated emoji hook (`@meowl/emoji`). |
-| `emoji/use-emoji-resolution` | 1 | social | Emoji resolution hook (`@meowl/emoji`). |
-| `gallery/define-specimens` | 1 | ui (changed) | Specimen contract, published as `@qntx/ui/gallery`; Meowl `style`/legacy field dropped. |
-| `gallery/fixtures/animated-emoji` | 3 | social | Animated emoji fixture. |
-| `gallery/fixtures/assets` | 1 | tooling | Gallery fixture asset imports (apps/gallery). |
-| `gallery/fixtures/dev-audio.m4a` | 1 | tooling | Gallery audio fixture. |
-| `gallery/fixtures/dev-audio.webm` | 1 | tooling | Gallery audio fixture. |
-| `gallery/fixtures/dev-emoji.gif` | 1 | social | Animated emoji fixture. |
-| `gallery/fixtures/dev-photo-landscape` | 1 | tooling | Gallery photo fixture. |
-| `gallery/fixtures/dev-photo-portrait` | 1 | tooling | Gallery photo fixture. |
-| `gallery/fixtures/dev-photo-square` | 1 | tooling | Gallery photo fixture. |
-| `gallery/fixtures/dev-video.mp4` | 1 | tooling | Gallery video fixture. |
-| `gallery/fixtures/dev-video.webm` | 1 | tooling | Gallery video fixture. |
-| `gallery/fixtures/emoji` | 1 | social | Emoji fixtures. |
-| `gallery/fixtures/images` | 1 | tooling | Gallery image fixtures. |
-| `gallery/fixtures/loopback` | 2 | tooling | Loopback media server for gallery fixtures. |
-| `gallery/fixtures/media-sources` | 3 | tooling | Gallery media sources. |
-| `gallery/fixtures/noop` | 1 | tooling | Gallery no-op handlers. |
-| `gallery/fixtures/people` | 1 | tooling | Gallery people fixtures (names, avatars). |
-| `gallery/fixtures/photo-sources` | 3 | tooling | Gallery photo sources. |
-| `gallery/index` | 1 | ui (changed) | `@qntx/ui/gallery` entry: the specimen contract only. |
-| `gallery/legacy-inventory` | 1 | drop | Meowl redesign-task tracking, not a design-system invariant. |
-| `gallery/specimens` | 2 | tooling | Generated specimen index; regenerated by tools/gen-gallery.ts for apps/gallery. |
-| `generated/asset-logos` | 1 | ui (changed) | Regenerated with BTC and ETH only (CC0); USDC and Base stay in social (§9). |
-| `generated/icons` | 1 | ui (changed) | Regenerated without `zap`, `relay`, `x-logo` (§8). |
-| `generated/native` | 1 | tokens | Becomes `@qntx/ui-tokens/uniwind.css`, regenerated from core tokens. |
-| `generated/tokens` | 1 | tokens | Becomes the `@qntx/ui-tokens` module, regenerated from core tokens. |
-| `generated/web` | 1 | tokens | Becomes `@qntx/ui-tokens/tailwind.css`, regenerated from core tokens. |
-| `gestures/pager-gesture-context` | 1 | ui | Pager gesture coordination. |
-| `gestures/shell-gesture-blocker` | 3 | ui | Blocks shell gestures under a child gesture. |
-| `gestures/shell-gesture-context` | 1 | ui | Shell gesture context. |
-| `gestures/use-shell-gesture-blocker` | 3 | ui | Shell gesture blocker hook. |
-| `hooks/token-color` | 3 | ui | Token class to platform colour. |
-| `hooks/use-breakpoint` | 5 | ui | Breakpoint hook from tokens. |
-| `hooks/use-debounced-value` | 2 | ui | Generic hook. |
-| `hooks/use-exclusive-playback` | 3 | ui | One-player-at-a-time media hook. |
-| `hooks/use-now` | 3 | ui | Shared clock hook. |
-| `hooks/use-reduced-motion` | 3 | ui | Accessibility hook. |
-| `hooks/use-reduced-transparency` | 3 | ui | Accessibility hook. |
-| `hooks/use-screen-reader-enabled` | 3 | ui | Accessibility hook. |
-| `hooks/use-system-dark` | 3 | ui | System theme hook. |
-| `hooks/use-top-inset` | 3 | ui | Safe-area top inset hook. |
-| `hooks/use-viewport` | 3 | ui | Viewport hook. |
-| `media/aspect-cache` | 2 | ui | Media aspect cache. |
-| `media/format-time` | 2 | ui | Media time format. |
-| `media/item-visibility` | 1 | ui | List item visibility for media. |
-| `media/playback` | 2 | ui | Playback coordinator. |
-| `media/player-value` | 1 | ui | expo-video player value hook. |
-| `media/size` | 1 | ui | Media size constants. |
-| `media/source` | 1 | ui | Branded media and href types (structural, no app import). |
-| `platform/floating-tab-bar-inset` | 3 | ui | Tab bar inset for lists (product-agnostic shell contract). |
-| `platform/haptics` | 4 | ui | Haptics port. |
-| `platform/leave-guard` | 2 | ui | Leave guard contract. |
-| `platform/navigation` | 3 | ui | Navigation port contract (apps implement it). |
-| `platform/open-app-settings` | 3 | ui | Opens OS app settings. |
-| `platform/open-external-url` | 5 | ui | Opens an external URL. |
-| `platform/open-lightning` | 5 | ui | Crypto-generic: opens a `lightning:` payment URI in a wallet app. |
-| `platform/open-nostr-uri` | 3 | social | Opens `nostr:` URIs. |
-| `platform/tab-bar-accessory` | 1 | ui | Product-agnostic tab bar accessory contract. |
-| `platform/use-back-press` | 5 | ui | Hardware/browser back hook. |
-| `primitives/action-sheet` | 4 | ui (changed) | Action sheet; `Cancel` from strings provider. |
-| `primitives/action-sheet-slot` | 3 | ui | Lazy boundary for ActionSheet. |
-| `primitives/alpha` | 1 | ui | Colour alpha helper. |
-| `primitives/audio` | 5 | ui | Audio player primitive. |
-| `primitives/audio-row` | 1 | ui (changed) | Audio controls row; labels from strings provider. |
-| `primitives/blur-target` | 4 | ui | Blur sampling targets. |
-| `primitives/blur-target-context` | 1 | ui | Blur target context. |
-| `primitives/brand-mark` | 4 | social | Meowl brand mark. |
-| `primitives/brand-mark-motion` | 1 | social | Meowl brand mark motion. |
-| `primitives/card` | 5 | ui | Card primitive. |
-| `primitives/checkbox` | 4 | ui | Checkbox. |
-| `primitives/column-boundary` | 3 | ui | Popover collision boundary. |
-| `primitives/context-menu` | 7 | ui | Context menu (web, iOS, Android). |
-| `primitives/date-time-field` | 7 | ui (changed) | Date-time field; the Android file's `@meowl/i18n` formatter becomes Intl. |
-| `primitives/date-time-field-android` | 1 | ui | Android date-time field test. |
-| `primitives/dialog` | 6 | ui | Dialog. |
-| `primitives/edge-fade` | 6 | ui | Edge fade. |
-| `primitives/entrance` | 4 | ui | Entrance motion. |
-| `primitives/entrance-motion` | 1 | ui | Entrance motion constants. |
-| `primitives/feedback` | 2 | ui (changed) | Feedback primitive tests; Lingui setup replaced by the strings provider. |
-| `primitives/field-decorations` | 1 | ui | Form field decorations. |
-| `primitives/fields` | 2 | ui | Form field tests. |
-| `primitives/form-controls` | 2 | ui | Form control tests. |
-| `primitives/glass` | 4 | ui | Glass material. |
-| `primitives/glass-surface` | 4 | ui | Glass surface. |
-| `primitives/gradient-ring` | 4 | social | The zap ring (`zap` to `zapRing` gradient). |
-| `primitives/growing-text-input` | 6 | ui | Auto-growing text input. |
-| `primitives/hover-card` | 5 | ui | Hover card. |
-| `primitives/icon` | 6 | ui (changed) | Icon; `name` accepts an `IconSource` (core name or product glyph). |
-| `primitives/icon-names` | 1 | ui (changed) | Core icon names without `zap`, `relay`, `x-logo`. |
-| `primitives/icon-spec` | 1 | ui | Icon contexts and optical scale. |
-| `primitives/image` | 6 | ui | Image primitive. |
-| `primitives/image-blur` | 1 | ui | Image blur context. |
-| `primitives/image-viewer` | 6 | ui | Image viewer. |
-| `primitives/image-viewer-impl` | 3 | ui (changed) | Image viewer implementation; labels from strings provider (`thread` aside label becomes a prop). |
-| `primitives/inline-image` | 6 | ui | Inline image in text. |
-| `primitives/inline-link` | 6 | ui | Inline link. |
-| `primitives/interactive` | 2 | ui | Nested interactive ownership. |
-| `primitives/keyboard-avoid` | 5 | ui | Keyboard avoidance. |
-| `primitives/keyboard-sticky` | 4 | ui | Keyboard-sticky footer. |
-| `primitives/line-chart` | 3 | ui | Line chart (prices). |
-| `primitives/link` | 6 | ui | Link. |
-| `primitives/link-nav` | 3 | ui | Link navigation handler. |
-| `primitives/link-target` | 1 | ui | Link target classification. |
-| `primitives/list` | 5 | ui | Virtualized list. |
-| `primitives/list-anchor` | 2 | ui | List anchoring math. |
-| `primitives/logo-shape` | 3 | ui (changed) | Draws logo data; takes data instead of a bundled name. |
-| `primitives/media` | 2 | ui | Media primitive tests. |
-| `primitives/menu` | 1 | ui (changed) | Menu item type; `icon` accepts an `IconSource`. |
-| `primitives/menu-button` | 7 | ui | Menu button (web, iOS, Android). |
-| `primitives/menu-items` | 2 | ui (changed) | Web menu items; labels from strings provider. |
-| `primitives/menu-placement` | 2 | ui | Menu placement math. |
-| `primitives/menu-styles` | 1 | ui | Menu styles. |
-| `primitives/menu-swift-items` | 2 | ui | SwiftUI menu items. |
-| `primitives/motion` | 1 | ui | Web motion keyframes, shipped inside `@qntx/ui/web.css`. |
-| `primitives/overlay-portal` | 1 | ui | Overlay portal context. |
-| `primitives/overlay-presence` | 3 | ui | Overlay presence. |
-| `primitives/overlays` | 2 | ui | Overlay tests. |
-| `primitives/press-ownership` | 2 | ui | Press ownership. |
-| `primitives/pressable` | 5 | ui | Pressable. |
-| `primitives/pressable-surface` | 6 | ui | Pressable surface. |
-| `primitives/pressable-surface-context` | 1 | ui | Pressable surface context. |
-| `primitives/progressive-blur` | 4 | ui | Progressive blur band. |
-| `primitives/reorder-list` | 6 | ui (changed) | Reorder list; labels from strings provider. |
-| `primitives/reveal` | 5 | ui | Reveal motion. |
-| `primitives/root-theme-context` | 1 | ui | Root theme context. |
-| `primitives/run-after-dismiss` | 3 | ui | Sheet dismissal sequencing. |
-| `primitives/safe-area` | 5 | ui | Safe area. |
-| `primitives/scoped-theme` | 3 | ui | Scoped theme. |
-| `primitives/screen-focus` | 1 | ui | Screen focus context. |
-| `primitives/screen-settled` | 2 | ui | Screen settled context. |
-| `primitives/scroll-view` | 5 | ui | Scroll view. |
-| `primitives/sf-symbols` | 1 | ui (changed) | SF Symbol map for core icons; product glyphs carry their own symbol. |
-| `primitives/sheet` | 6 | ui | Sheet. |
-| `primitives/sheet-scrollable` | 1 | ui | Sheet scrollable handle. |
-| `primitives/sheet-title` | 2 | ui | Sheet title. |
-| `primitives/sheet-title-style` | 1 | ui | Sheet title style. |
-| `primitives/skeleton` | 4 | ui | Skeleton. |
-| `primitives/slider` | 5 | ui | Slider. |
-| `primitives/slider-math` | 2 | ui | Slider math. |
-| `primitives/soft-edge-band` | 6 | ui | Soft edge band. |
-| `primitives/spacer` | 3 | ui | Spacer. |
-| `primitives/spinner` | 6 | ui (changed) | Spinner engine moves; its glyph is the Meowl brand mouth, see open decision D1 (§20). |
-| `primitives/spinner-mouth` | 1 | social | Meowl brand mark geometry (cat mouth). |
-| `primitives/spring-motion` | 1 | ui | Spring constants. |
-| `primitives/squircle-view` | 6 | ui | Continuous-corner view. |
-| `primitives/sticky` | 5 | ui | Sticky. |
-| `primitives/stream-tap` | 5 | ui | Single/double tap layer for media stages. |
-| `primitives/svg` | 5 | ui | SVG primitives. |
-| `primitives/switch` | 4 | ui | Switch. |
-| `primitives/tap-slop` | 1 | ui | Tap slop constant. |
-| `primitives/text` | 6 | ui | Text. |
-| `primitives/text-ancestor` | 1 | ui | Text nesting context. |
-| `primitives/text-area` | 4 | ui | Text area. |
-| `primitives/text-field` | 6 | ui | Text field. |
-| `primitives/theme-sync` | 5 | ui | Theme, accent and text-size sync. |
-| `primitives/toast` | 4 | ui | Toast API. |
-| `primitives/toast-host` | 4 | ui | Toast host. |
-| `primitives/tooltip` | 4 | ui | Tooltip. |
-| `primitives/use-entered` | 1 | ui | Entered-state hook. |
-| `primitives/video` | 5 | ui (changed) | Video; `Unmute` from strings provider. |
-| `primitives/view` | 6 | ui | View (plus `view.css`, shipped inside `@qntx/ui/web.css`). |
-| `primitives/zap-glyph` | 6 | social | Nostr zap glyph. |
-| `scroll/grow-in-place` | 2 | ui | Grow-in-place scroll hook. |
-| `scroll/scroll-chrome` | 3 | ui | Tab bar hide-on-scroll contract used by List and ScrollView. |
-| `scroll/scroll-drag` | 1 | ui | Scroll drag state. |
-| `scroll/scroll-to-top` | 1 | ui | Scroll-to-top controller. |
-| `scroll/scroll-to-top-scope` | 1 | ui | Scroll-to-top scope. |
-| `testing/brands` | 1 | ui | Test-only brand constructors (tests only, not published). |
+| Module (`packages/ui/src/…`)           | Files | Placement    | Reason                                                                                                                                       |
+| -------------------------------------- | ----- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cn`                                   | 2     | ui (changed) | Class merge for core token names; product token classes merge through the extension registry (§7.7).                                         |
+| `compiler-probe`                       | 2     | tooling      | Test-runner probe; becomes the qntx/ui compiler probe in both runners.                                                                       |
+| `css`                                  | 1     | ui           | Ambient `*.css` module declaration for web files.                                                                                            |
+| `index`                                | 1     | ui (changed) | Root barrel, minus every export classified `social`.                                                                                         |
+| `theme`                                | 2     | ui (changed) | `resolveTheme` for `system                                                                                                                   | light | dark`; Meowl's `og` preference stays in social. |
+| `art/__snapshots__/art.test.ts`        | 1     | social       | Snapshots of Meowl's generated art.                                                                                                          |
+| `art/art`                              | 1     | social       | Tests of Meowl's generated art.                                                                                                              |
+| `art/generate`                         | 1     | social       | Seeds art from `meowl/<variant>/v1` domains and a pubkey: encodes Meowl identity.                                                            |
+| `art/grain`                            | 1     | social       | Generated grain texture for the generated art.                                                                                               |
+| `art/random`                           | 1     | social       | PRNG for the generated art.                                                                                                                  |
+| `components/address-text`              | 6     | ui           | Crypto-generic: middle-truncated chain address.                                                                                              |
+| `components/address-text-model`        | 1     | ui           | Truncation model for AddressText.                                                                                                            |
+| `components/amount`                    | 4     | ui (changed) | Crypto-generic amount; `Amount hidden` label moves to the strings provider.                                                                  |
+| `components/asset-mark`                | 4     | ui (changed) | Crypto-generic asset and network mark; `logo` takes logo data instead of a bundled name so third-party brand logos stay in the product (§9). |
+| `components/avatar`                    | 2     | ui (changed) | Generic avatar; the pubkey `seed` art fallback becomes a `fallback` slot, alt text from strings provider.                                    |
+| `components/avatar-sizes`              | 1     | ui           | Avatar size classes.                                                                                                                         |
+| `components/avatar-stack`              | 2     | ui (changed) | Generic overlapping avatars; list and plural text from the strings provider and Intl.                                                        |
+| `components/block-row`                 | 3     | social       | Meowl home-block tile row (relay/feed blocks).                                                                                               |
+| `components/block-tile`                | 1     | social       | Specimen of the Meowl home-block tile.                                                                                                       |
+| `components/block-tile-menu`           | 3     | social       | Edit menu of the Meowl home-block tile.                                                                                                      |
+| `components/button`                    | 3     | ui (changed) | Generic button; the `pill` and `pill-strong` variants use Meowl sign-in pill colours and move to social as `PillButton`.                     |
+| `components/card-menu-rows`            | 3     | social       | Meowl's full-screen post card menu (display/page rows, Meowl typography).                                                                    |
+| `components/chip`                      | 2     | ui           | Generic chip.                                                                                                                                |
+| `components/chip-row`                  | 2     | ui           | Generic single-select chip row.                                                                                                              |
+| `components/components`                | 2     | ui (changed) | Shared component test suites; cases for social components move with them.                                                                    |
+| `components/confirm-dialog`            | 2     | ui (changed) | Generic confirm dialog; `Cancel` from the strings provider.                                                                                  |
+| `components/confirm-dialog-slot`       | 3     | ui           | Lazy boundary for ConfirmDialog.                                                                                                             |
+| `components/counter`                   | 2     | ui (changed) | Compact count; `@meowl/i18n` formatCount becomes Intl with the provider locale.                                                              |
+| `components/divider`                   | 2     | ui           | Generic divider.                                                                                                                             |
+| `components/empty-state`               | 2     | ui           | Generic empty state.                                                                                                                         |
+| `components/error-state`               | 2     | ui (changed) | Generic error state; default texts from the strings provider.                                                                                |
+| `components/feed-panel`                | 6     | social       | Nostr feed picker panel.                                                                                                                     |
+| `components/feed-panel-slot`           | 3     | social       | Lazy boundary for the feed panel.                                                                                                            |
+| `components/feed-title`                | 6     | social       | Nostr feed title control.                                                                                                                    |
+| `components/generated-art`             | 6     | social       | Renders Meowl's pubkey-seeded art.                                                                                                           |
+| `components/glass-pill-button`         | 5     | ui           | Generic glass capsule button.                                                                                                                |
+| `components/glass-pill-drawn`          | 1     | ui           | Drawn fallback of the glass pill.                                                                                                            |
+| `components/icon-button`               | 6     | ui (changed) | Generic icon button; `icon` accepts an `IconSource` (§8).                                                                                    |
+| `components/icon-button-spec`          | 2     | ui           | Icon-button geometry from tokens.                                                                                                            |
+| `components/info-row`                  | 1     | ui           | Specimen of InfoRow.                                                                                                                         |
+| `components/info-section`              | 2     | ui           | Generic label/value section.                                                                                                                 |
+| `components/network-mark`              | 1     | ui           | Specimen of NetworkMark (crypto-generic).                                                                                                    |
+| `components/notice-row`                | 2     | ui           | Generic notice row.                                                                                                                          |
+| `components/numeric-keypad`            | 4     | ui (changed) | Crypto-generic PIN/amount keypad; `Delete` from strings provider.                                                                            |
+| `components/progress-ring`             | 2     | ui           | Generic progress ring.                                                                                                                       |
+| `components/qr-code`                   | 2     | ui           | Crypto-generic QR code.                                                                                                                      |
+| `components/relative-time`             | 2     | ui (changed) | Relative time; `@meowl/i18n` formatters become Intl with provider locale and `now` string.                                                   |
+| `components/segmented-control`         | 4     | ui           | Generic segmented control.                                                                                                                   |
+| `components/settings-row`              | 2     | ui           | Generic settings row.                                                                                                                        |
+| `components/settings-section`          | 2     | ui           | Generic settings section.                                                                                                                    |
+| `components/settings-section-slice`    | 1     | ui           | Specimen of SettingsSectionSlice.                                                                                                            |
+| `components/settings-switch-row`       | 2     | ui           | Generic switch row.                                                                                                                          |
+| `components/sheet-header`              | 2     | ui (changed) | Generic sheet header; `Close` from strings provider.                                                                                         |
+| `components/tab-motion`                | 1     | ui           | Tab pager motion constants.                                                                                                                  |
+| `components/tab-page`                  | 1     | ui           | Tab page context hook.                                                                                                                       |
+| `components/tab-pager`                 | 5     | ui           | Generic swipeable tab pager.                                                                                                                 |
+| `components/tab-pager-header`          | 1     | ui           | Specimen of TabPagerHeader.                                                                                                                  |
+| `components/top-bar`                   | 6     | ui           | Generic collapsing top bar screen.                                                                                                           |
+| `components/top-bar-band`              | 2     | ui           | Top bar band math.                                                                                                                           |
+| `components/top-bar-collapse`          | 2     | ui           | Top bar collapse math.                                                                                                                       |
+| `components/top-bar-geometry`          | 1     | ui           | Top bar geometry hook.                                                                                                                       |
+| `components/top-bar-row`               | 1     | ui (changed) | Top bar row; `Back` from strings provider.                                                                                                   |
+| `components/top-bar-scroll`            | 1     | ui           | Top bar scroll contract hook.                                                                                                                |
+| `components/top-bar-slot`              | 3     | ui           | Top bar side slot.                                                                                                                           |
+| `components/unread-dot`                | 2     | ui           | Generic unread dot.                                                                                                                          |
+| `components/use-side-slot-width`       | 1     | ui           | Side slot measurement hook.                                                                                                                  |
+| `emoji/chip-class`                     | 1     | social       | Reaction/zap chip geometry.                                                                                                                  |
+| `emoji/emoji`                          | 6     | social       | Renders emoji through `@meowl/emoji`.                                                                                                        |
+| `emoji/emoji-alt`                      | 4     | social       | Shortcode fallback of Meowl emoji.                                                                                                           |
+| `emoji/emoji-components`               | 1     | social       | Tests of Meowl emoji components.                                                                                                             |
+| `emoji/emoji-image`                    | 6     | social       | Custom (NIP-30) emoji image.                                                                                                                 |
+| `emoji/emoji-picker`                   | 3     | social       | Emoji picker (`@meowl/emoji`, Lingui).                                                                                                       |
+| `emoji/emoji-picker-columns`           | 1     | social       | Emoji picker layout.                                                                                                                         |
+| `emoji/gif-row-layout`                 | 2     | social       | GIF row layout of the picker.                                                                                                                |
+| `emoji/playback`                       | 1     | social       | Animated emoji playback (`@meowl/emoji`).                                                                                                    |
+| `emoji/reaction-bar`                   | 3     | social       | Nostr quick reactions.                                                                                                                       |
+| `emoji/reaction-bar-shell`             | 3     | social       | Reaction bar shell.                                                                                                                          |
+| `emoji/reaction-chip`                  | 4     | social       | Nostr reaction chip.                                                                                                                         |
+| `emoji/still-frame`                    | 3     | social       | Still frame for animated emoji.                                                                                                              |
+| `emoji/use-animated`                   | 1     | social       | Animated emoji hook (`@meowl/emoji`).                                                                                                        |
+| `emoji/use-emoji-resolution`           | 1     | social       | Emoji resolution hook (`@meowl/emoji`).                                                                                                      |
+| `gallery/define-specimens`             | 1     | ui (changed) | Specimen contract, published as `@qntx/ui/gallery`; Meowl `style`/legacy field dropped.                                                      |
+| `gallery/fixtures/animated-emoji`      | 3     | social       | Animated emoji fixture.                                                                                                                      |
+| `gallery/fixtures/assets`              | 1     | tooling      | Gallery fixture asset imports (apps/gallery).                                                                                                |
+| `gallery/fixtures/dev-audio.m4a`       | 1     | tooling      | Gallery audio fixture.                                                                                                                       |
+| `gallery/fixtures/dev-audio.webm`      | 1     | tooling      | Gallery audio fixture.                                                                                                                       |
+| `gallery/fixtures/dev-emoji.gif`       | 1     | social       | Animated emoji fixture.                                                                                                                      |
+| `gallery/fixtures/dev-photo-landscape` | 1     | tooling      | Gallery photo fixture.                                                                                                                       |
+| `gallery/fixtures/dev-photo-portrait`  | 1     | tooling      | Gallery photo fixture.                                                                                                                       |
+| `gallery/fixtures/dev-photo-square`    | 1     | tooling      | Gallery photo fixture.                                                                                                                       |
+| `gallery/fixtures/dev-video.mp4`       | 1     | tooling      | Gallery video fixture.                                                                                                                       |
+| `gallery/fixtures/dev-video.webm`      | 1     | tooling      | Gallery video fixture.                                                                                                                       |
+| `gallery/fixtures/emoji`               | 1     | social       | Emoji fixtures.                                                                                                                              |
+| `gallery/fixtures/images`              | 1     | tooling      | Gallery image fixtures.                                                                                                                      |
+| `gallery/fixtures/loopback`            | 2     | tooling      | Loopback media server for gallery fixtures.                                                                                                  |
+| `gallery/fixtures/media-sources`       | 3     | tooling      | Gallery media sources.                                                                                                                       |
+| `gallery/fixtures/noop`                | 1     | tooling      | Gallery no-op handlers.                                                                                                                      |
+| `gallery/fixtures/people`              | 1     | tooling      | Gallery people fixtures (names, avatars).                                                                                                    |
+| `gallery/fixtures/photo-sources`       | 3     | tooling      | Gallery photo sources.                                                                                                                       |
+| `gallery/index`                        | 1     | ui (changed) | `@qntx/ui/gallery` entry: the specimen contract only.                                                                                        |
+| `gallery/legacy-inventory`             | 1     | drop         | Meowl redesign-task tracking, not a design-system invariant.                                                                                 |
+| `gallery/specimens`                    | 2     | tooling      | Generated specimen index; regenerated by tools/gen-gallery.ts for apps/gallery.                                                              |
+| `generated/asset-logos`                | 1     | ui (changed) | Regenerated with BTC and ETH only (CC0); USDC and Base stay in social (§9).                                                                  |
+| `generated/icons`                      | 1     | ui (changed) | Regenerated without `zap`, `relay`, `x-logo` (§8).                                                                                           |
+| `generated/native`                     | 1     | tokens       | Becomes `@qntx/ui-tokens/uniwind.css`, regenerated from core tokens.                                                                         |
+| `generated/tokens`                     | 1     | tokens       | Becomes the `@qntx/ui-tokens` module, regenerated from core tokens.                                                                          |
+| `generated/web`                        | 1     | tokens       | Becomes `@qntx/ui-tokens/tailwind.css`, regenerated from core tokens.                                                                        |
+| `gestures/pager-gesture-context`       | 1     | ui           | Pager gesture coordination.                                                                                                                  |
+| `gestures/shell-gesture-blocker`       | 3     | ui           | Blocks shell gestures under a child gesture.                                                                                                 |
+| `gestures/shell-gesture-context`       | 1     | ui           | Shell gesture context.                                                                                                                       |
+| `gestures/use-shell-gesture-blocker`   | 3     | ui           | Shell gesture blocker hook.                                                                                                                  |
+| `hooks/token-color`                    | 3     | ui           | Token class to platform colour.                                                                                                              |
+| `hooks/use-breakpoint`                 | 5     | ui           | Breakpoint hook from tokens.                                                                                                                 |
+| `hooks/use-debounced-value`            | 2     | ui           | Generic hook.                                                                                                                                |
+| `hooks/use-exclusive-playback`         | 3     | ui           | One-player-at-a-time media hook.                                                                                                             |
+| `hooks/use-now`                        | 3     | ui           | Shared clock hook.                                                                                                                           |
+| `hooks/use-reduced-motion`             | 3     | ui           | Accessibility hook.                                                                                                                          |
+| `hooks/use-reduced-transparency`       | 3     | ui           | Accessibility hook.                                                                                                                          |
+| `hooks/use-screen-reader-enabled`      | 3     | ui           | Accessibility hook.                                                                                                                          |
+| `hooks/use-system-dark`                | 3     | ui           | System theme hook.                                                                                                                           |
+| `hooks/use-top-inset`                  | 3     | ui           | Safe-area top inset hook.                                                                                                                    |
+| `hooks/use-viewport`                   | 3     | ui           | Viewport hook.                                                                                                                               |
+| `media/aspect-cache`                   | 2     | ui           | Media aspect cache.                                                                                                                          |
+| `media/format-time`                    | 2     | ui           | Media time format.                                                                                                                           |
+| `media/item-visibility`                | 1     | ui           | List item visibility for media.                                                                                                              |
+| `media/playback`                       | 2     | ui           | Playback coordinator.                                                                                                                        |
+| `media/player-value`                   | 1     | ui           | expo-video player value hook.                                                                                                                |
+| `media/size`                           | 1     | ui           | Media size constants.                                                                                                                        |
+| `media/source`                         | 1     | ui           | Branded media and href types (structural, no app import).                                                                                    |
+| `platform/floating-tab-bar-inset`      | 3     | ui           | Tab bar inset for lists (product-agnostic shell contract).                                                                                   |
+| `platform/haptics`                     | 4     | ui           | Haptics port.                                                                                                                                |
+| `platform/leave-guard`                 | 2     | ui           | Leave guard contract.                                                                                                                        |
+| `platform/navigation`                  | 3     | ui           | Navigation port contract (apps implement it).                                                                                                |
+| `platform/open-app-settings`           | 3     | ui           | Opens OS app settings.                                                                                                                       |
+| `platform/open-external-url`           | 5     | ui           | Opens an external URL.                                                                                                                       |
+| `platform/open-lightning`              | 5     | ui           | Crypto-generic: opens a `lightning:` payment URI in a wallet app.                                                                            |
+| `platform/open-nostr-uri`              | 3     | social       | Opens `nostr:` URIs.                                                                                                                         |
+| `platform/tab-bar-accessory`           | 1     | ui           | Product-agnostic tab bar accessory contract.                                                                                                 |
+| `platform/use-back-press`              | 5     | ui           | Hardware/browser back hook.                                                                                                                  |
+| `primitives/action-sheet`              | 4     | ui (changed) | Action sheet; `Cancel` from strings provider.                                                                                                |
+| `primitives/action-sheet-slot`         | 3     | ui           | Lazy boundary for ActionSheet.                                                                                                               |
+| `primitives/alpha`                     | 1     | ui           | Colour alpha helper.                                                                                                                         |
+| `primitives/audio`                     | 5     | ui           | Audio player primitive.                                                                                                                      |
+| `primitives/audio-row`                 | 1     | ui (changed) | Audio controls row; labels from strings provider.                                                                                            |
+| `primitives/blur-target`               | 4     | ui           | Blur sampling targets.                                                                                                                       |
+| `primitives/blur-target-context`       | 1     | ui           | Blur target context.                                                                                                                         |
+| `primitives/brand-mark`                | 4     | social       | Meowl brand mark.                                                                                                                            |
+| `primitives/brand-mark-motion`         | 1     | social       | Meowl brand mark motion.                                                                                                                     |
+| `primitives/card`                      | 5     | ui           | Card primitive.                                                                                                                              |
+| `primitives/checkbox`                  | 4     | ui           | Checkbox.                                                                                                                                    |
+| `primitives/column-boundary`           | 3     | ui           | Popover collision boundary.                                                                                                                  |
+| `primitives/context-menu`              | 7     | ui           | Context menu (web, iOS, Android).                                                                                                            |
+| `primitives/date-time-field`           | 7     | ui (changed) | Date-time field; the Android file's `@meowl/i18n` formatter becomes Intl.                                                                    |
+| `primitives/date-time-field-android`   | 1     | ui           | Android date-time field test.                                                                                                                |
+| `primitives/dialog`                    | 6     | ui           | Dialog.                                                                                                                                      |
+| `primitives/edge-fade`                 | 6     | ui           | Edge fade.                                                                                                                                   |
+| `primitives/entrance`                  | 4     | ui           | Entrance motion.                                                                                                                             |
+| `primitives/entrance-motion`           | 1     | ui           | Entrance motion constants.                                                                                                                   |
+| `primitives/feedback`                  | 2     | ui (changed) | Feedback primitive tests; Lingui setup replaced by the strings provider.                                                                     |
+| `primitives/field-decorations`         | 1     | ui           | Form field decorations.                                                                                                                      |
+| `primitives/fields`                    | 2     | ui           | Form field tests.                                                                                                                            |
+| `primitives/form-controls`             | 2     | ui           | Form control tests.                                                                                                                          |
+| `primitives/glass`                     | 4     | ui           | Glass material.                                                                                                                              |
+| `primitives/glass-surface`             | 4     | ui           | Glass surface.                                                                                                                               |
+| `primitives/gradient-ring`             | 4     | social       | The zap ring (`zap` to `zapRing` gradient).                                                                                                  |
+| `primitives/growing-text-input`        | 6     | ui           | Auto-growing text input.                                                                                                                     |
+| `primitives/hover-card`                | 5     | ui           | Hover card.                                                                                                                                  |
+| `primitives/icon`                      | 6     | ui (changed) | Icon; `name` accepts an `IconSource` (core name or product glyph).                                                                           |
+| `primitives/icon-names`                | 1     | ui (changed) | Core icon names without `zap`, `relay`, `x-logo`.                                                                                            |
+| `primitives/icon-spec`                 | 1     | ui           | Icon contexts and optical scale.                                                                                                             |
+| `primitives/image`                     | 6     | ui           | Image primitive.                                                                                                                             |
+| `primitives/image-blur`                | 1     | ui           | Image blur context.                                                                                                                          |
+| `primitives/image-viewer`              | 6     | ui           | Image viewer.                                                                                                                                |
+| `primitives/image-viewer-impl`         | 3     | ui (changed) | Image viewer implementation; labels from strings provider (`thread` aside label becomes a prop).                                             |
+| `primitives/inline-image`              | 6     | ui           | Inline image in text.                                                                                                                        |
+| `primitives/inline-link`               | 6     | ui           | Inline link.                                                                                                                                 |
+| `primitives/interactive`               | 2     | ui           | Nested interactive ownership.                                                                                                                |
+| `primitives/keyboard-avoid`            | 5     | ui           | Keyboard avoidance.                                                                                                                          |
+| `primitives/keyboard-sticky`           | 4     | ui           | Keyboard-sticky footer.                                                                                                                      |
+| `primitives/line-chart`                | 3     | ui           | Line chart (prices).                                                                                                                         |
+| `primitives/link`                      | 6     | ui           | Link.                                                                                                                                        |
+| `primitives/link-nav`                  | 3     | ui           | Link navigation handler.                                                                                                                     |
+| `primitives/link-target`               | 1     | ui           | Link target classification.                                                                                                                  |
+| `primitives/list`                      | 5     | ui           | Virtualized list.                                                                                                                            |
+| `primitives/list-anchor`               | 2     | ui           | List anchoring math.                                                                                                                         |
+| `primitives/logo-shape`                | 3     | ui (changed) | Draws logo data; takes data instead of a bundled name.                                                                                       |
+| `primitives/media`                     | 2     | ui           | Media primitive tests.                                                                                                                       |
+| `primitives/menu`                      | 1     | ui (changed) | Menu item type; `icon` accepts an `IconSource`.                                                                                              |
+| `primitives/menu-button`               | 7     | ui           | Menu button (web, iOS, Android).                                                                                                             |
+| `primitives/menu-items`                | 2     | ui (changed) | Web menu items; labels from strings provider.                                                                                                |
+| `primitives/menu-placement`            | 2     | ui           | Menu placement math.                                                                                                                         |
+| `primitives/menu-styles`               | 1     | ui           | Menu styles.                                                                                                                                 |
+| `primitives/menu-swift-items`          | 2     | ui           | SwiftUI menu items.                                                                                                                          |
+| `primitives/motion`                    | 1     | ui           | Web motion keyframes, shipped inside `@qntx/ui/web.css`.                                                                                     |
+| `primitives/overlay-portal`            | 1     | ui           | Overlay portal context.                                                                                                                      |
+| `primitives/overlay-presence`          | 3     | ui           | Overlay presence.                                                                                                                            |
+| `primitives/overlays`                  | 2     | ui           | Overlay tests.                                                                                                                               |
+| `primitives/press-ownership`           | 2     | ui           | Press ownership.                                                                                                                             |
+| `primitives/pressable`                 | 5     | ui           | Pressable.                                                                                                                                   |
+| `primitives/pressable-surface`         | 6     | ui           | Pressable surface.                                                                                                                           |
+| `primitives/pressable-surface-context` | 1     | ui           | Pressable surface context.                                                                                                                   |
+| `primitives/progressive-blur`          | 4     | ui           | Progressive blur band.                                                                                                                       |
+| `primitives/reorder-list`              | 6     | ui (changed) | Reorder list; labels from strings provider.                                                                                                  |
+| `primitives/reveal`                    | 5     | ui           | Reveal motion.                                                                                                                               |
+| `primitives/root-theme-context`        | 1     | ui           | Root theme context.                                                                                                                          |
+| `primitives/run-after-dismiss`         | 3     | ui           | Sheet dismissal sequencing.                                                                                                                  |
+| `primitives/safe-area`                 | 5     | ui           | Safe area.                                                                                                                                   |
+| `primitives/scoped-theme`              | 3     | ui           | Scoped theme.                                                                                                                                |
+| `primitives/screen-focus`              | 1     | ui           | Screen focus context.                                                                                                                        |
+| `primitives/screen-settled`            | 2     | ui           | Screen settled context.                                                                                                                      |
+| `primitives/scroll-view`               | 5     | ui           | Scroll view.                                                                                                                                 |
+| `primitives/sf-symbols`                | 1     | ui (changed) | SF Symbol map for core icons; product glyphs carry their own symbol.                                                                         |
+| `primitives/sheet`                     | 6     | ui           | Sheet.                                                                                                                                       |
+| `primitives/sheet-scrollable`          | 1     | ui           | Sheet scrollable handle.                                                                                                                     |
+| `primitives/sheet-title`               | 2     | ui           | Sheet title.                                                                                                                                 |
+| `primitives/sheet-title-style`         | 1     | ui           | Sheet title style.                                                                                                                           |
+| `primitives/skeleton`                  | 4     | ui           | Skeleton.                                                                                                                                    |
+| `primitives/slider`                    | 5     | ui           | Slider.                                                                                                                                      |
+| `primitives/slider-math`               | 2     | ui           | Slider math.                                                                                                                                 |
+| `primitives/soft-edge-band`            | 6     | ui           | Soft edge band.                                                                                                                              |
+| `primitives/spacer`                    | 3     | ui           | Spacer.                                                                                                                                      |
+| `primitives/spinner`                   | 6     | ui (changed) | Spinner engine moves; its glyph is the Meowl brand mouth, see open decision D1 (§20).                                                        |
+| `primitives/spinner-mouth`             | 1     | social       | Meowl brand mark geometry (cat mouth).                                                                                                       |
+| `primitives/spring-motion`             | 1     | ui           | Spring constants.                                                                                                                            |
+| `primitives/squircle-view`             | 6     | ui           | Continuous-corner view.                                                                                                                      |
+| `primitives/sticky`                    | 5     | ui           | Sticky.                                                                                                                                      |
+| `primitives/stream-tap`                | 5     | ui           | Single/double tap layer for media stages.                                                                                                    |
+| `primitives/svg`                       | 5     | ui           | SVG primitives.                                                                                                                              |
+| `primitives/switch`                    | 4     | ui           | Switch.                                                                                                                                      |
+| `primitives/tap-slop`                  | 1     | ui           | Tap slop constant.                                                                                                                           |
+| `primitives/text`                      | 6     | ui           | Text.                                                                                                                                        |
+| `primitives/text-ancestor`             | 1     | ui           | Text nesting context.                                                                                                                        |
+| `primitives/text-area`                 | 4     | ui           | Text area.                                                                                                                                   |
+| `primitives/text-field`                | 6     | ui           | Text field.                                                                                                                                  |
+| `primitives/theme-sync`                | 5     | ui           | Theme, accent and text-size sync.                                                                                                            |
+| `primitives/toast`                     | 4     | ui           | Toast API.                                                                                                                                   |
+| `primitives/toast-host`                | 4     | ui           | Toast host.                                                                                                                                  |
+| `primitives/tooltip`                   | 4     | ui           | Tooltip.                                                                                                                                     |
+| `primitives/use-entered`               | 1     | ui           | Entered-state hook.                                                                                                                          |
+| `primitives/video`                     | 5     | ui (changed) | Video; `Unmute` from strings provider.                                                                                                       |
+| `primitives/view`                      | 6     | ui           | View (plus `view.css`, shipped inside `@qntx/ui/web.css`).                                                                                   |
+| `primitives/zap-glyph`                 | 6     | social       | Nostr zap glyph.                                                                                                                             |
+| `scroll/grow-in-place`                 | 2     | ui           | Grow-in-place scroll hook.                                                                                                                   |
+| `scroll/scroll-chrome`                 | 3     | ui           | Tab bar hide-on-scroll contract used by List and ScrollView.                                                                                 |
+| `scroll/scroll-drag`                   | 1     | ui           | Scroll drag state.                                                                                                                           |
+| `scroll/scroll-to-top`                 | 1     | ui           | Scroll-to-top controller.                                                                                                                    |
+| `scroll/scroll-to-top-scope`           | 1     | ui           | Scroll-to-top scope.                                                                                                                         |
+| `testing/brands`                       | 1     | ui           | Test-only brand constructors (tests only, not published).                                                                                    |
 
 ## 17. Phase B: cutover plan for qntx/social
 
