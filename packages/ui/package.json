@@ -1,0 +1,50 @@
+{
+  "name": "@qntx/ui",
+  "version": "0.0.0",
+  "description": "Universal React components of the qntx design system for web (DOM) and React Native from one source",
+  "keywords": [
+    "design-system",
+    "react",
+    "react-native",
+    "tailwindcss",
+    "uniwind"
+  ],
+  "homepage": "https://github.com/qntx/ui#readme",
+  "bugs": {
+    "url": "https://github.com/qntx/ui/issues"
+  },
+  "license": "MIT OR Apache-2.0",
+  "author": "QuantX <x@qntx.org>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/qntx/ui.git",
+    "directory": "packages/ui"
+  },
+  "files": [
+    "dist",
+    "LICENSE-MIT",
+    "LICENSE-APACHE"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "vp pack",
+    "typecheck": "tsc --noEmit",
+    "test": "vp test",
+    "check:pkg": "vp pack && bun ../../tools/check-dist-deps.ts . && bun ../../tools/check-api.ts . && publint && attw --pack . --profile esm-only"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2",
+    "vite-plus": "1.8.0"
+  }
+}

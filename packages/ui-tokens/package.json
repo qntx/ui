@@ -1,0 +1,49 @@
+{
+  "name": "@qntx/ui-tokens",
+  "version": "0.0.0",
+  "description": "Design tokens of the qntx design system: typed values, Tailwind v4 and Uniwind stylesheets, and the generator for product extensions",
+  "keywords": [
+    "design-system",
+    "design-tokens",
+    "tailwindcss",
+    "uniwind"
+  ],
+  "homepage": "https://github.com/qntx/ui#readme",
+  "bugs": {
+    "url": "https://github.com/qntx/ui/issues"
+  },
+  "license": "MIT OR Apache-2.0",
+  "author": "QuantX <x@qntx.org>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/qntx/ui.git",
+    "directory": "packages/ui-tokens"
+  },
+  "files": [
+    "dist",
+    "LICENSE-MIT",
+    "LICENSE-APACHE"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "vp pack",
+    "typecheck": "tsc --noEmit",
+    "test": "vp test",
+    "check:pkg": "vp pack && bun ../../tools/check-dist-deps.ts . && bun ../../tools/check-api.ts . && publint && attw --pack . --profile esm-only"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2",
+    "vite-plus": "1.8.0"
+  }
+}
