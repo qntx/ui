@@ -42,25 +42,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .meowl-loader * {
-    animation: none !important;
-  }
-
-  .meowl-loader animate {
+  .qntx-spinner animateTransform {
     display: none;
-  }
-
-  .meowl-loader {
-    animation: meowl-breathe 0.9s ease-in-out infinite alternate;
-  }
-}
-
-@keyframes meowl-breathe {
-  from {
-    opacity: 0.4;
-  }
-
-  to {
-    opacity: 1;
   }
 }

@@ -1,0 +1,76 @@
+@import "@qntx/ui-tokens/tailwind.css";
+
+@layer base {
+  .mv {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    position: relative;
+    box-sizing: border-box;
+  }
+
+  button.mv {
+    appearance: none;
+    border: 0;
+    background: none;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    text-align: inherit;
+    cursor: pointer;
+  }
+
+  button.mv:disabled {
+    cursor: default;
+  }
+
+  [data-pressable-surface] {
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 90ms cubic-bezier(0, 0, 0.58, 1);
+  }
+
+  [data-pressable-surface][data-pressed] {
+    transform: scale(0.99);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-pressable-surface],
+    [data-pressable-surface][data-pressed] {
+      transition: none;
+      transform: none;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qntx-spinner animateTransform {
+    display: none;
+  }
+}
+
+/* Base UI enter/exit motion on web. Popups scale from --transform-origin (set by the
+   Positioner to the trigger edge); dialogs scale from center; sheets slide from the bottom
+   edge below `sm` and scale like dialogs from `sm` up. `motion-reduce` drops every
+   transition. The :root fallback mirrors transform-origin's own initial value, so a popup
+   without a Positioner-provided origin still scales from center. */
+:root {
+  --transform-origin: 50% 50%;
+}
+@utility popup-motion {
+  @apply ease-standard origin-(--transform-origin) transition-[opacity,scale] duration-160 data-ending-style:scale-96 data-ending-style:opacity-0 data-ending-style:duration-120 data-starting-style:scale-96 data-starting-style:opacity-0 motion-reduce:transition-none;
+}
+
+@utility dialog-motion {
+  @apply ease-standard transition-[opacity,scale] duration-160 data-ending-style:scale-96 data-ending-style:opacity-0 data-ending-style:duration-120 data-starting-style:scale-96 data-starting-style:opacity-0 motion-reduce:transition-none;
+}
+
+@utility backdrop-motion {
+  @apply transition-opacity duration-160 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none;
+}
+
+@utility sheet-motion {
+  @apply max-sm:ease-standard sm:ease-standard motion-reduce:transition-none max-sm:transition-transform max-sm:duration-240 max-sm:data-ending-style:translate-y-full max-sm:data-starting-style:translate-y-full sm:transition-[opacity,scale] sm:duration-160 sm:data-ending-style:scale-96 sm:data-ending-style:opacity-0 sm:data-ending-style:duration-120 sm:data-starting-style:scale-96 sm:data-starting-style:opacity-0;
+}
+
+@source "./web";
