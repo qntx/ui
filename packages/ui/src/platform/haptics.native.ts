@@ -9,7 +9,7 @@ import {
 } from "expo-haptics";
 import { Platform } from "react-native";
 
-import type { Haptics } from "./haptics.types";
+import type { BindHapticsEnabled, Haptics } from "./haptics.types";
 
 // Haptics are non-critical: a rejected promise (missing view, disabled
 // feedback) must never surface to the caller.
@@ -27,9 +27,9 @@ const ignore = async (promise: Promise<void>): Promise<void> => {
 let readEnabled: () => boolean = () => true;
 
 /** Binds the settings gate; `read` is consulted at fire time, so flips apply immediately. */
-export function bindHapticsEnabled(read: () => boolean): void {
+export const bindHapticsEnabled: BindHapticsEnabled = (read) => {
   readEnabled = read;
-}
+};
 
 /**
  * The shortest gap between two haptics, from any source. Each call reaches the Taptic Engine /
@@ -58,6 +58,7 @@ const android = (type: AndroidHaptics): (() => void) => {
   };
 };
 
+/** Haptic feedback for selection, thresholds and outcomes; platforms without haptics no-op. */
 export const haptics: Haptics =
   Platform.OS === "android"
     ? {

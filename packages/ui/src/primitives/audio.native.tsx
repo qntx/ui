@@ -7,6 +7,10 @@ import type { PlaybackTarget } from "../media/playback";
 import { AudioRow } from "./audio-row";
 import type { AudioProps } from "./audio.types";
 
+/**
+ * The voice-note player row — the same controls the native side draws over a hidden media element:
+ * tonal play/pause, a scrubber that seeks only on commit, and `m:ss / m:ss`.
+ */
 export function Audio({ src, onError, className, testID }: AudioProps): ReactElement {
   const player = useAudioPlayer(src, { updateInterval: 250 });
   const status = useAudioPlayerStatus(player);

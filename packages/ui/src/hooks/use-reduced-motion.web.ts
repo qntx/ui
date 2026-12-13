@@ -12,7 +12,7 @@ function subscribe(onChange: () => void): () => void {
   };
 }
 
-/** `prefers-reduced-motion` as a live value — animations degrade to stills while it is set. */
+/** Whether the user prefers reduced motion — animations degrade to stills while it is set. */
 export const useReducedMotion: UseReducedMotion = () => {
   return useSyncExternalStore(
     subscribe,

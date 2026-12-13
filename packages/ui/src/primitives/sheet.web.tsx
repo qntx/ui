@@ -23,7 +23,7 @@ export function Sheet({
   dimmed = true,
   footer,
   children,
-}: SheetProps): ReactElement {
+}: SheetProps): ReactElement | undefined {
   const cn = useCn();
   useOverlayPresence(open);
   const navigation = useNavigation();

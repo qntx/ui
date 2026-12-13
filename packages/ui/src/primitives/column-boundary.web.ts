@@ -7,4 +7,4 @@ import type { ColumnBoundaryValue } from "./column-boundary.types";
  * inside the timeline stay inside the column instead of spilling over the side rails. Unset outside
  * the desktop shell — those menus collide with the viewport instead.
  */
-export const ColumnBoundaryContext = createContext<ColumnBoundaryValue<Element>>(undefined);
+export const ColumnBoundaryContext = createContext<ColumnBoundaryValue>(undefined);

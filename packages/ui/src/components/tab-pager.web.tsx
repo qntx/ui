@@ -1,5 +1,5 @@
 import { use } from "react";
-import type { ReactElement, ReactNode } from "react";
+import type { ReactElement } from "react";
 
 import { TabPageContext } from "./tab-page";
 import type { TabPagerProps } from "./tab-pager.types";
@@ -32,6 +32,6 @@ export function TabPager<K extends string>({
 }
 
 /** On the web the single page owns its header outright. */
-export function TabPagerHeader(): ReactNode {
-  return use(TabPageContext).header;
+export function TabPagerHeader(): ReactElement {
+  return <>{use(TabPageContext).header}</>;
 }

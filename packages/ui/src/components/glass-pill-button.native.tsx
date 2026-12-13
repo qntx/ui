@@ -41,15 +41,8 @@ const GLYPH_PX = ICON_CONTEXTS.inline.px;
  * because it dims the label. The optional RN glyph is hosted inside the button label, so the glass,
  * glyph and label answer the press as one. Older iOS and Android keep the drawn pill.
  */
-export function GlassPillButton({
-  label,
-  icon,
-  tone,
-  disabled,
-  accessibilityLabel,
-  onPress,
-  testID,
-}: GlassPillButtonProps): ReactElement {
+export function GlassPillButton(props: GlassPillButtonProps): ReactElement {
+  const { label, icon, tone, disabled, accessibilityLabel, onPress, testID } = props;
   const ink = useTokenColor(tone === "danger" ? "text-danger" : "text-ink");
   if (Platform.OS === "ios" && isLiquidGlassAvailable()) {
     return (

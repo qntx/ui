@@ -1,6 +1,6 @@
-import type { Haptics } from "./haptics.types";
+import type { BindHapticsEnabled, Haptics } from "./haptics.types";
 
-/** The web platform exposes no haptic feedback API — all calls are no-ops. */
+/** Haptic feedback for selection, thresholds and outcomes; platforms without haptics no-op. */
 export const haptics: Haptics = {
   selection: () => undefined,
   toggle: () => undefined,
@@ -10,7 +10,7 @@ export const haptics: Haptics = {
   error: () => undefined,
 };
 
-/** The native gate binding is a no-op here — every call above already does nothing. */
-export function bindHapticsEnabled(_read: () => boolean): void {
+/** Binds the settings gate; `read` is consulted at fire time, so flips apply immediately. */
+export const bindHapticsEnabled: BindHapticsEnabled = () => {
   // no-op
-}
+};

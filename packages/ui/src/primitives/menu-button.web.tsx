@@ -37,7 +37,8 @@ export function MenuButton({
 }: MenuButtonProps): ReactElement {
   const cn = useCn();
   const breakpoint = useBreakpoint();
-  const boundary = use(ColumnBoundaryContext);
+  const contextBoundary = use(ColumnBoundaryContext);
+  const boundary = contextBoundary instanceof Element ? contextBoundary : undefined;
   const portal = use(OverlayPortalContext);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [sheetMounted, setSheetMounted] = useState(false);

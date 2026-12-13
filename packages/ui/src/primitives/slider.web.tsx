@@ -11,21 +11,22 @@ import type { SliderProps } from "./slider.types";
  * of the 48px touch row that grows into a 12px rounded bar under the pointer, with a tick marking
  * where the drag began — Base UI keeps the commit/keyboard semantics identical for both.
  */
-export function Slider({
-  value,
-  onValueChange,
-  onValueCommit,
-  min,
-  max,
-  step,
-  label,
-  variant,
-  tone = "scrim",
-  onScrubStart,
-  onScrubEnd,
-  disabled,
-  testID,
-}: SliderProps): ReactElement {
+export function Slider(props: SliderProps): ReactElement {
+  const {
+    value,
+    onValueChange,
+    onValueCommit,
+    min,
+    max,
+    step,
+    label,
+    variant,
+    tone = "scrim",
+    onScrubStart,
+    onScrubEnd,
+    disabled,
+    testID,
+  } = props;
   const cn = useCn();
   const scrubber = variant === "scrubber";
   const ink = scrubber && tone === "ink";

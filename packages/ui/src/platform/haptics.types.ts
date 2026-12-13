@@ -1,3 +1,6 @@
+/** Binds the settings gate; `read` is consulted at fire time, so flips apply immediately. */
+export type BindHapticsEnabled = (read: () => boolean) => void;
+
 export type Haptics = {
   /**
    * A discrete value changed while it is being adjusted — segmented control, picker/keypad step,

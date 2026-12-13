@@ -15,7 +15,7 @@ type HostProps = SquircleViewProps &
  * Continuous-curvature surface: `borderCurve` on an animated host, so callers can drive the radius
  * and any other layout style through `style`.
  */
-export function SquircleView({
+function SquircleViewImpl({
   children,
   className,
   testID,
@@ -32,4 +32,12 @@ export function SquircleView({
       {children}
     </Animated.View>
   );
+}
+
+/**
+ * Continuous-curvature surface: `borderCurve` on an animated host, so callers can drive the radius
+ * and any other layout style through `style`.
+ */
+export function SquircleView(input: SquircleViewProps): ReactElement {
+  return <SquircleViewImpl {...input} />;
 }

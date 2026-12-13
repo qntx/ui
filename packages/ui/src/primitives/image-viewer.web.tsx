@@ -13,6 +13,10 @@ const LazyLightbox = lazy(async () => {
   return { default: lightbox.ImageViewerImpl };
 });
 
+/**
+ * The fullscreen gallery (ADR-029): the heavy implementation lives in `image-viewer-impl` so the
+ * web side can lazy-load it.
+ */
 export function ImageViewer(props: ImageViewerProps): ReactElement | undefined {
   if (!props.open) {
     return undefined;
