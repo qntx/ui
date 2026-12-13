@@ -1,0 +1,20 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["bun"],
+    "composite": true,
+    "noEmit": false,
+    "emitDeclarationOnly": true
+  },
+  "include": [
+    "scripts",
+    "vite.config.ts",
+    "jest.config.cjs",
+    "babel.config.cjs",
+    "test-support",
+    "src/primitives/icon-spec.ts",
+    "src/primitives/icon-names.ts",
+    "src/primitives/icon.types.ts",
+    "src/generated/icons.gen.ts"
+  ]
+}

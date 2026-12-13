@@ -57,7 +57,13 @@ const config: UserConfig = defineConfig({
         rules: { "eslint/no-restricted-globals": "off" },
       },
       {
-        files: ["tools/**", "**/scripts/**", "tests/**"],
+        files: [
+          "tools/**",
+          "**/scripts/**",
+          "tests/**",
+          "packages/ui/test-support/**",
+          "packages/ui/jest/**",
+        ],
         rules: {
           "eslint/no-await-in-loop": "off",
           "eslint/no-console": "off",
@@ -70,7 +76,14 @@ const config: UserConfig = defineConfig({
         },
       },
       {
-        files: ["**/*.config.cjs", "**/*.config.js", "**/testing/**/*.cjs", "**/*.setup.cjs"],
+        files: [
+          "**/*.config.cjs",
+          "**/*.config.js",
+          "**/*.mock.cjs",
+          "**/*.setup.cjs",
+          "**/testing/**/*.cjs",
+          "packages/ui/jest/**/*.cjs",
+        ],
         rules: {
           "eslint/no-implicit-globals": "off",
           "import/no-commonjs": "off",

@@ -1,4 +1,18 @@
 {
   "extends": "../../tsconfig.base.json",
-  "include": ["src", "tests", "scripts", "vite.config.ts"]
+  "files": [],
+  "references": [
+    {
+      "path": "./tsconfig.web.json"
+    },
+    {
+      "path": "./tsconfig.ios.json"
+    },
+    {
+      "path": "./tsconfig.android.json"
+    },
+    {
+      "path": "./tsconfig.node.json"
+    }
+  ]
 }
