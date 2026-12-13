@@ -231,7 +231,7 @@ function PageFrame({
  * at rest: mid-slide the pager's own copy stands in, and a hidden copy keeps its layout but is
  * neither touchable nor read aloud.
  */
-export function TabPagerHeader(): ReactElement {
+export function TabPagerHeader(): ReactNode {
   const { header, headerShown } = use(TabPageContext);
   return (
     <View

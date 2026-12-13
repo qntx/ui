@@ -1,7 +1,7 @@
-import type { ReactElement } from "react";
+import type { ReactNode } from "react";
 
 import type { TooltipProps } from "./tooltip.types";
 
-export function Tooltip({ children }: TooltipProps): ReactElement {
-  return <>{children}</>;
+export function Tooltip({ children }: TooltipProps): ReactNode {
+  return children;
 }

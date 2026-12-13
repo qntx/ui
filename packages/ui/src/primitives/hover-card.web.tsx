@@ -1,5 +1,5 @@
 import { PreviewCard } from "@base-ui/react/preview-card";
-import type { ReactElement } from "react";
+import type { ReactNode } from "react";
 
 import { useCn } from "../provider/ui-hooks";
 import type { HoverCardProps } from "./hover-card.types";
@@ -13,7 +13,7 @@ export function HoverCard({
   triggerClassName,
   testID,
   accessibilityLabel,
-}: HoverCardProps): ReactElement {
+}: HoverCardProps): ReactNode {
   const cn = useCn();
   return (
     <PreviewCard.Root>

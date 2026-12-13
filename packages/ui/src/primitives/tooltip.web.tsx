@@ -1,11 +1,11 @@
 import { Tooltip as BaseTooltip } from "@base-ui/react/tooltip";
-import type { ReactElement } from "react";
+import type { ReactNode } from "react";
 
 import { useCn } from "../provider/ui-hooks";
 import { TextAncestorContext } from "./text-ancestor";
 import type { TooltipProps } from "./tooltip.types";
 
-export function Tooltip({ label, children }: TooltipProps): ReactElement {
+export function Tooltip({ label, children }: TooltipProps): ReactNode {
   const cn = useCn();
   return (
     <BaseTooltip.Provider>

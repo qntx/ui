@@ -1,7 +1,7 @@
-import type { ReactElement } from "react";
+import type { ReactNode } from "react";
 
 import type { HoverCardProps } from "./hover-card.types";
 
-export function HoverCard({ trigger }: HoverCardProps): ReactElement {
-  return <>{trigger}</>;
+export function HoverCard({ trigger }: HoverCardProps): ReactNode {
+  return trigger;
 }
