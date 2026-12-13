@@ -32,3 +32,26 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Solar Icons 1.2.13
+
+Most SVG glyphs under `packages/ui/icons/` are copied from Solar Icons
+(`@iconify-json/solar` 1.2.13, the Iconify mirror of the Solar Icon Set). They are licensed under CC BY 4.0
+(Creative Commons Attribution 4.0 International) — <https://creativecommons.org/licenses/by/4.0/>.
+Attribution: **Solar Icons — 480 Design**. The glyphs are unmodified except colour normalisation to
+`currentColor` and the fill composition documented in `packages/ui/icons/LICENSES.md`.
+
+## Lucide `wallet-cards` from lucide-static 1.65.0
+
+`packages/ui/icons/wallet-line.svg` is Lucide's `wallet-cards`, published under the ISC License —
+<https://lucide.dev/license>. Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022
+as part of Feather (MIT); all other copyright (c) for Lucide are held by Lucide Contributors 2022.
+Unmodified except colour normalisation and moving the stroke attributes onto a wrapping group.
+
+## cryptocurrency-icons
+
+`packages/ui/logos/btc.svg` and `packages/ui/logos/eth.svg` are copied from
+`spothq/cryptocurrency-icons` (`svg/color/btc.svg` and `svg/color/eth.svg` at
+`1a63530be6e374711a8554f31b17e4cb92c25fa5`). The repository is published under CC0 1.0 —
+<https://creativecommons.org/publicdomain/zero/1.0/>. The ETH logo's two nested `<g>` wrappers are
+flattened into each path's own `fill` with identical pixels; `btc.svg` is unmodified.

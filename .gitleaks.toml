@@ -1,0 +1,4 @@
+title = "qntx ui secret scan"
+
+[extend]
+useDefault = true
