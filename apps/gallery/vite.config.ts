@@ -1,0 +1,36 @@
+import { join } from "node:path";
+
+import babel from "@rolldown/plugin-babel";
+import tailwindcss from "@tailwindcss/vite";
+import react, { reactCompilerPreset } from "@vitejs/plugin-react";
+import { defineConfig } from "vite-plus";
+import type { UserConfig } from "vite-plus";
+
+const ROOT = import.meta.dirname;
+const UI_SRC = join(ROOT, "..", "..", "packages", "ui", "src");
+
+const config: UserConfig = defineConfig({
+  plugins: [
+    react(),
+    babel({
+      presets: [
+        reactCompilerPreset({
+          target: "19",
+          environment: { enableResetCacheOnSourceFileChanges: false },
+        }),
+      ],
+    }),
+    tailwindcss(),
+  ],
+  resolve: {
+    extensions: [".web.tsx", ".web.ts", ".tsx", ".ts", ".mts", ".mjs", ".jsx", ".js", ".json"],
+    alias: [
+      { find: /^@qntx\/ui\/gallery$/, replacement: join(UI_SRC, "gallery", "index.ts") },
+      { find: /^@qntx\/ui$/, replacement: join(UI_SRC, "index.ts") },
+    ],
+  },
+  server: { port: 4950, strictPort: true },
+  preview: { port: 4950, strictPort: true },
+});
+
+export default config;
