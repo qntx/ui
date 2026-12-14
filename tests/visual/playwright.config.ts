@@ -1,5 +1,7 @@
 import { defineConfig } from "@playwright/test";
 
+import { PIXEL_THRESHOLD } from "./threshold.ts";
+
 // Baselines render only in the pinned Playwright image started by tests/visual/run.ts — never in
 // whatever browser happens to be installed on the host.
 const wsEndpoint = process.env["PW_TEST_CONNECT_WS_ENDPOINT"];
@@ -16,7 +18,7 @@ export default defineConfig({
   snapshotPathTemplate: "{testDir}/__screenshots__/{testFilePath}/{arg}{ext}",
   expect: {
     toHaveScreenshot: {
-      threshold: 0.05,
+      threshold: PIXEL_THRESHOLD,
       maxDiffPixels: 0,
       animations: "disabled",
       caret: "hide",

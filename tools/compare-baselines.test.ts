@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { PNG } from "pngjs";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { compareBaselines, writeParityReport } from "./compare-baselines.ts";
+import { compareBaselines, explainParityRows, writeParityReport } from "./compare-baselines.ts";
 
 const roots: string[] = [];
 afterEach(() => {
@@ -73,9 +73,38 @@ describe("compareBaselines", () => {
     writeFileSync(join(ours, "same.png"), black);
     writeFileSync(join(theirs, "same.png"), black);
     const report = join(root, "parity.md");
-    writeParityReport(ours, theirs, report);
+    writeParityReport(ours, theirs, report, []);
     const markdown = readFileSync(report, "utf8");
     expect(markdown).toContain("| identical      | 1     |");
-    expect(markdown).toContain("| same.png | identical | 0                | 0.0000%     |");
+    expect(markdown).toContain(
+      "| same.png | identical | 0                | 0.0000%     | —      |",
+    );
+  });
+
+  it("rejects a non-identical row with no reason", () => {
+    const rows = [{ name: "diff.png", status: "differing" as const }];
+    const { errors } = explainParityRows(rows, []);
+    expect(errors.join("\n")).toContain("diff.png: matched 0 parity reasons");
+  });
+
+  it("rejects a non-identical row with multiple reasons", () => {
+    const rows = [{ name: "diff.png", status: "differing" as const }];
+    const reasons = [
+      { match: /diff/, reason: "one" },
+      { match: /png/, reason: "two" },
+    ];
+    const { errors } = explainParityRows(rows, reasons);
+    expect(errors.join("\n")).toContain("diff.png: matched 2 parity reasons");
+  });
+
+  it("rejects a stale reason that matches no non-identical row", () => {
+    const rows = [{ name: "diff.png", status: "differing" as const }];
+    const reasons = [
+      { match: /diff/, reason: "current" },
+      { match: /stale/, reason: "old" },
+    ];
+    const { rows: explained, errors } = explainParityRows(rows, reasons);
+    expect(explained[0]?.reason).toBe("current");
+    expect(errors.join("\n")).toContain("stale parity reason");
   });
 });

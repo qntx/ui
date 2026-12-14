@@ -10,12 +10,13 @@ import { dirname, join } from "node:path";
 import pixelmatch from "pixelmatch";
 import { PNG } from "pngjs";
 
+import { PIXEL_THRESHOLD } from "../tests/visual/threshold.ts";
+import { PARITY_REASONS } from "./parity-reasons.ts";
+import type { ParityReason } from "./parity-reasons.ts";
+
 const REPO_ROOT = join(import.meta.dirname, "..");
 const QNTX_DIR = join(REPO_ROOT, "tests", "visual", "__screenshots__", "gallery.spec.ts");
 const REPORT = join(REPO_ROOT, "tests", "visual", "parity.md");
-const DEFAULT_SOCIAL_DIR =
-  "/var/folders/km/gvbs16_x5lxg0s0z92ydkkg40000gn/T/tmp.ZC9g1uKKqN/social/apps/web/e2e/visual/__screenshots__/gallery.spec.ts";
-
 export type BaselineStatus = "identical" | "differing" | "no counterpart" | "size mismatch";
 
 export type BaselineRow = {
@@ -23,6 +24,7 @@ export type BaselineRow = {
   status: BaselineStatus;
   diffPixels?: number | undefined;
   diffPercent?: number | undefined;
+  reason?: string | undefined;
 };
 
 export type BaselineSummary = Record<BaselineStatus, number> & { total: number };
@@ -57,7 +59,7 @@ export function compareBaselines(
       continue;
     }
     const diffPixels = pixelmatch(ours.data, theirs.data, undefined, ours.width, ours.height, {
-      threshold: 0.1,
+      threshold: PIXEL_THRESHOLD,
     });
     rows.push({
       name,
@@ -77,6 +79,31 @@ export function compareBaselines(
     summary[row.status] += 1;
   }
   return { rows, summary };
+}
+
+export function explainParityRows(
+  rows: ReadonlyArray<BaselineRow>,
+  reasons: ReadonlyArray<ParityReason>,
+): { rows: BaselineRow[]; errors: string[] } {
+  const errors: string[] = [];
+  const nonIdentical = rows.filter((row) => row.status !== "identical");
+  const explained = rows.map((row) => {
+    if (row.status === "identical") {
+      return { ...row };
+    }
+    const matches = reasons.filter((entry) => entry.match.test(row.name));
+    if (matches.length !== 1) {
+      errors.push(`${row.name}: matched ${matches.length} parity reasons`);
+      return { ...row };
+    }
+    return { ...row, reason: matches[0]?.reason };
+  });
+  for (const entry of reasons) {
+    if (!nonIdentical.some((row) => entry.match.test(row.name))) {
+      errors.push(`stale parity reason: ${entry.match}`);
+    }
+  }
+  return { rows: explained, errors };
 }
 
 const numberCell = (row: BaselineRow): string =>
@@ -100,8 +127,8 @@ const markdownTable = (headers: string[], rows: string[][]): string => {
 
 export function parityMarkdown(rows: BaselineRow[], summary: BaselineSummary): string {
   const body = markdownTable(
-    ["Baseline", "Result", "Differing pixels", "Differing %"],
-    rows.map((row) => [row.name, row.status, numberCell(row), percentCell(row)]),
+    ["Baseline", "Result", "Differing pixels", "Differing %", "Reason"],
+    rows.map((row) => [row.name, row.status, numberCell(row), percentCell(row), row.reason ?? "—"]),
   );
   const counts = markdownTable(
     ["Result", "Count"],
@@ -116,7 +143,7 @@ export function parityMarkdown(rows: BaselineRow[], summary: BaselineSummary): s
   return `# Gallery baseline parity
 
 Compared qntx/ui baselines in \`tests/visual/__screenshots__/gallery.spec.ts\` with the same-named
-social baselines using pixelmatch 8 (threshold 0.1). Percentages are differing pixels divided by
+social baselines using pixelmatch 8 (threshold ${PIXEL_THRESHOLD}). Percentages are differing pixels divided by
 all pixels in the same-sized image.
 
 ${counts}
@@ -129,15 +156,21 @@ export function writeParityReport(
   qntxDir: string,
   socialDir: string,
   reportPath: string,
-): { rows: BaselineRow[]; summary: BaselineSummary } {
+  reasons: ReadonlyArray<ParityReason>,
+): { rows: BaselineRow[]; summary: BaselineSummary; errors: string[] } {
   const result = compareBaselines(qntxDir, socialDir);
+  const explained = explainParityRows(result.rows, reasons);
   mkdirSync(dirname(reportPath), { recursive: true });
-  writeFileSync(reportPath, parityMarkdown(result.rows, result.summary));
-  return result;
+  writeFileSync(reportPath, parityMarkdown(explained.rows, result.summary));
+  return { rows: explained.rows, summary: result.summary, errors: explained.errors };
 }
 
 export function main(argv: string[]): number {
-  const socialDir = argv[2] ?? process.env["SOCIAL_GALLERY_BASELINES"] ?? DEFAULT_SOCIAL_DIR;
+  const socialDir = argv.at(2);
+  if (socialDir === undefined) {
+    console.error("usage: bun tools/compare-baselines.ts <social-baseline-dir>");
+    return 1;
+  }
   if (!existsSync(socialDir)) {
     console.error(`social baseline directory does not exist: ${socialDir}`);
     return 1;
@@ -146,13 +179,16 @@ export function main(argv: string[]): number {
     console.error(`qntx baseline directory does not exist: ${QNTX_DIR}`);
     return 1;
   }
-  const { summary } = writeParityReport(QNTX_DIR, socialDir, REPORT);
+  const { summary, errors } = writeParityReport(QNTX_DIR, socialDir, REPORT, PARITY_REASONS);
   console.log(
     `baseline parity: ${summary.identical} identical, ${summary.differing} differing, ` +
       `${summary["no counterpart"]} no counterpart, ${summary["size mismatch"]} size mismatch ` +
       `(${summary.total} total) — wrote ${REPORT}`,
   );
-  return 0;
+  for (const error of errors) {
+    console.error(error);
+  }
+  return errors.length === 0 ? 0 : 1;
 }
 
 if (import.meta.main) {
