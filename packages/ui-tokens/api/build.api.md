@@ -472,7 +472,7 @@ export type Extended<B extends CoreTokens, E extends TokenExtension> = Tokens & 
 };
 
 // @public
-export function extendTokens<const B extends CoreTokens, const E extends TokenExtension>(base: B, extension: E & NewKeysOnly<B, E>): Extended<B, E>;
+export function extendTokens<const B extends CoreTokens, const E extends TokenExtension>(base: B, extension: E & NewKeysOnly<B, E> & WideColorsOnly<E>): Extended<B, E>;
 
 // @public
 export type Foundation = {
@@ -600,6 +600,14 @@ export type TokenScales = {
     readonly shadows: Readonly<Record<string, ThemedString>>;
     readonly contrast: ReadonlyArray<ContrastPair>;
 };
+
+// @public
+type WideColorsOnly<E extends TokenExtension> = {
+    readonly wide?: { readonly [T in ThemeName]?: { readonly [K in keyof WideTable<E, T>]: K extends keyof NonNullable<E["colors"]> ? WideTable<E, T>[K] : never; }; };
+};
+
+// @public (undocumented)
+type WideTable<E extends TokenExtension, T extends ThemeName> = NonNullable<NonNullable<E["wide"]>[T]>;
 
 // (No @packageDocumentation comment for this package)
 

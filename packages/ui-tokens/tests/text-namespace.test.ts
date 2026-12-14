@@ -2,7 +2,6 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { classPolicy } from "../src/class-policy";
 import { core } from "../src/core";
-import { emitTailwindCss } from "../src/emit/tailwind";
 import { extendTokens } from "../src/extend";
 import { declarations, NATIVE_ENTRY, utilities, WEB_ENTRY } from "./support";
 
@@ -15,9 +14,10 @@ describe("text-* namespace collisions", () => {
     expect(classPolicy(core).textColorCollisions).toStrictEqual([]);
   });
 
-  it("refuses to emit an extension whose typography reuses a colour name", () => {
-    const tokens = extendTokens(core, { typography: { ink: { size: 15, lineHeight: 20 } } });
-    expect(() => emitTailwindCss(tokens)).toThrow(/"ink" exist in both/);
+  it("refuses an extension whose typography reuses a colour name", () => {
+    expect(() => extendTokens(core, { typography: { ink: { size: 15, lineHeight: 20 } } })).toThrow(
+      /"ink" exist in both/,
+    );
   });
 
   it("keeps base a color and body the 15px size", () => {
