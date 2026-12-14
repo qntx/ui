@@ -46,9 +46,29 @@ describe("extendTokens", () => {
   });
 
   it("refuses a wide overlay entry that is not an extension colour", () => {
-    expect(() => extendTokens(core, { wide: { light: { ink: "#000000" }, dark: {} } })).toThrow(
-      "extension wide.light.ink is not an extension colour",
-    );
+    expect(() =>
+      // @ts-expect-error -- a core colour is not one of the extension's own colours
+      extendTokens(core, { wide: { light: { ink: "#000000" }, dark: {} } }),
+    ).toThrow("extension wide.light.ink is not an extension colour");
+    expect(() =>
+      extendTokens(core, {
+        colors: { brand: { light: "#6B2DD1", dark: "#B28CFF" } },
+        // @ts-expect-error -- unknown names are not extension colours either
+        wide: { light: { missing: "#000000" }, dark: {} },
+      }),
+    ).toThrow("extension wide.light.missing is not an extension colour");
+  });
+
+  it("refuses typography names that collide with colour names", () => {
+    expect(() =>
+      extendTokens(core, {
+        colors: { brand: { light: "#6B2DD1", dark: "#B28CFF" } },
+        typography: { brand: { size: 19, lineHeight: 26 } },
+      }),
+    ).toThrow('token name(s) "brand" exist in both');
+    expect(() =>
+      extendTokens(core, { nativeTypography: { ink: { size: 16, lineHeight: 22 } } }),
+    ).toThrow('token name(s) "ink" exist in both');
   });
 
   it("checks the extension's contrast pairs and accents with the core ones", () => {

@@ -1,6 +1,22 @@
-import type { CoreTokens, TokenExtension, TokenScales, Tokens } from "./schema";
+import { assertNoTextColorCollisions } from "./emit/shared";
+import type { CoreTokens, TokenExtension, TokenScales, Tokens, ThemeName } from "./schema";
 
 type RecordTable = Exclude<keyof TokenScales, "wide" | "contrast">;
+
+type WideTable<E extends TokenExtension, T extends ThemeName> = NonNullable<
+  NonNullable<E["wide"]>[T]
+>;
+
+/** An extension wide overlay whose keys are the extension's own colour keys. */
+export type WideColorsOnly<E extends TokenExtension> = {
+  readonly wide?: {
+    readonly [T in ThemeName]?: {
+      readonly [K in keyof WideTable<E, T>]: K extends keyof NonNullable<E["colors"]>
+        ? WideTable<E, T>[K]
+        : never;
+    };
+  };
+};
 
 /** An extension whose record tables reuse no key of `B`: a reused key turns into `never`. */
 export type NewKeysOnly<B extends CoreTokens, E extends TokenExtension> = {
@@ -31,7 +47,7 @@ const RECORD_TABLES: ReadonlyArray<RecordTable> = [
  */
 export function extendTokens<const B extends CoreTokens, const E extends TokenExtension>(
   base: B,
-  extension: E & NewKeysOnly<B, E>,
+  extension: E & NewKeysOnly<B, E> & WideColorsOnly<E>,
 ): Extended<B, E>;
 export function extendTokens(
   base: CoreTokens,
@@ -52,7 +68,7 @@ export function extendTokens(
       }
     }
   }
-  return {
+  const merged = {
     ...base,
     colors,
     wide: {
@@ -69,4 +85,6 @@ export function extendTokens(
     contrast: [...base.contrast, ...(extension.contrast ?? [])],
     extension,
   };
+  assertNoTextColorCollisions(merged);
+  return merged;
 }
