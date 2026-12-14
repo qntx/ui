@@ -291,6 +291,7 @@ export const core: {
         readonly full: 9999;
     };
     readonly sizes: {
+        readonly main: 600;
         readonly rail: 350;
         readonly header: 53;
         readonly tab: 53;

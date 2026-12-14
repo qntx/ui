@@ -32,7 +32,7 @@ export const breakpoints: {
 export const classes: {
     readonly typography: readonly ["2xs", "xs", "body", "md", "lg", "xl", "2xl", "3xl", "4xl", "hero", "display", "giant"];
     readonly radii: readonly ["sm", "md", "lg", "xl", "block", "nested", "card", "sheet", "full"];
-    readonly sizes: readonly ["rail", "header", "tab", "native-header", "fab", "modal", "hover-card", "nav-logo", "gutter"];
+    readonly sizes: readonly ["main", "rail", "header", "tab", "native-header", "fab", "modal", "hover-card", "nav-logo", "gutter"];
     readonly zIndex: readonly ["content", "header", "tabbar", "fab", "popover", "modal", "toast"];
     readonly shadows: readonly ["float", "popover"];
 };
@@ -259,6 +259,7 @@ export const shadows: {
 
 // @public (undocumented)
 export const sizes: {
+    readonly main: 600;
     readonly rail: 350;
     readonly header: 53;
     readonly tab: 53;
