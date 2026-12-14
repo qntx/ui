@@ -258,7 +258,7 @@ API
 4. Every part takes `className`, merged last; web parts take Base UI's `render`. Every part sets `data-slot="<name>-<part>"` and the state attributes of §C.10 on both trees.
 5. Variants live in `<name>.styles.ts`, one `cva` call per slot; component files contain no class strings. Recipes use token utilities only (`h-control-md`, `rounded-control`, `bg-accent-solid`); the class check rejects raw values and arbitrary-value utilities.
 6. Props, parts, state attributes and recipe variants are typed in `<name>.types.ts`, which the docs extractor reads (D5). Native-only and web-only props are typed per platform file and documented as such.
-7. Native composition: every Compose control is a direct child of its own `Host` (a React Native `View` in between renders nothing on Android), slot children of Compose controls are Compose `Text`, never raw strings, and every platform control receives the brand's full colour set from the tokens (Compose otherwise falls back to Material's default violet).
+7. Native composition: every Compose control is a direct child of its own `Host` (a React Native `View` in between renders nothing on Android), slot children of Compose controls are Compose `Text`, never raw strings, every platform control receives the brand's full colour set from the tokens (Compose otherwise falls back to Material's default violet), and every SwiftUI `Host` receives the app's colour scheme (`preferredColorScheme`; a `Host` renders light by default, so a SwiftUI label was black on a dark panel in S3 until set).
 
 Accessibility
 
