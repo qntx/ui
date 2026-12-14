@@ -223,6 +223,37 @@ export function checkWebNativeImports(packed: ReadonlyArray<PackedFile>): string
   return errors;
 }
 
+const JS_RUNTIME = /\.(?:mjs|cjs|js)$/;
+
+const isPackageSpecifier = (spec: string, name: string): boolean =>
+  spec === name || spec.startsWith(`${name}/`);
+
+/**
+ * CSS-entry peers must never become JavaScript runtime imports: web output loads neither framework,
+ * and native output may use uniwind but never tailwindcss.
+ */
+export function checkFrameworkJsImports(packed: ReadonlyArray<PackedFile>): string[] {
+  const errors: string[] = [];
+  for (const file of packed) {
+    const web = file.path.startsWith("dist/web/");
+    const native = file.path.startsWith("dist/native/");
+    if ((!web && !native) || !JS_RUNTIME.test(file.path)) {
+      continue;
+    }
+    const code = stripComments(file.source);
+    for (const match of code.matchAll(SPECIFIER)) {
+      const spec = match[1] ?? match[2] ?? match[3] ?? match[4] ?? "";
+      if (
+        (web && (isPackageSpecifier(spec, "tailwindcss") || isPackageSpecifier(spec, "uniwind"))) ||
+        (native && isPackageSpecifier(spec, "tailwindcss"))
+      ) {
+        errors.push(`${file.path} imports framework JavaScript ${spec}`);
+      }
+    }
+  }
+  return errors;
+}
+
 /**
  * Both checks over one package: every runtime specifier a packed file imports is declared, and
  * every `dependencies` entry is imported by some packed file. `dir` is only used in messages.
@@ -317,6 +348,7 @@ if (import.meta.main) {
   const errors = [
     ...checkDistDeps(dir, manifest, packedSources(dir, manifest)),
     ...checkWebNativeImports(packedSources(dir, manifest)),
+    ...checkFrameworkJsImports(packedSources(dir, manifest)),
     ...checkNitroPeerFloor(manifest),
   ];
   for (const error of errors) {

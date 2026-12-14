@@ -9,6 +9,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   checkDistDeps,
+  checkFrameworkJsImports,
   checkNitroPeerFloor,
   checkWebNativeImports,
   stripComments,
@@ -131,6 +132,38 @@ describe("checkWebNativeImports", () => {
     const errors = checkWebNativeImports([
       file('import { View } from "react-native";', "dist/native/primitives/view.native.js"),
       file('// import { View } from "react-native";', "dist/web/primitives/view.web.mjs"),
+    ]);
+    expect(errors).toStrictEqual([]);
+  });
+});
+
+describe("checkFrameworkJsImports", () => {
+  it("9b: rejects tailwindcss JavaScript in dist/web", () => {
+    const errors = checkFrameworkJsImports([file('import "tailwindcss";', "dist/web/index.mjs")]);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain("tailwindcss");
+  });
+
+  it("rejects uniwind JavaScript in dist/web, including subpaths", () => {
+    const errors = checkFrameworkJsImports([
+      file('import { x } from "uniwind";', "dist/web/index.mjs"),
+      file('const x = await import("uniwind/sub");', "dist/web/lazy.js"),
+    ]);
+    expect(errors).toHaveLength(2);
+  });
+
+  it("rejects tailwindcss JavaScript in dist/native", () => {
+    const errors = checkFrameworkJsImports([
+      file('require("tailwindcss/sub")', "dist/native/index.js"),
+    ]);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain("tailwindcss/sub");
+  });
+
+  it("allows uniwind in dist/native and ignores declarations", () => {
+    const errors = checkFrameworkJsImports([
+      file('import { useUniwind } from "uniwind";', "dist/native/index.js"),
+      file('import type { T } from "tailwindcss";', "dist/web/index.d.mts"),
     ]);
     expect(errors).toStrictEqual([]);
   });
