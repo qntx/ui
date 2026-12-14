@@ -4,8 +4,8 @@
  * dist may leak into the tarball.
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
 
 const PACKAGES = ["packages/ui-tokens", "packages/ui"] as const;
 
@@ -33,6 +33,42 @@ export function packList(root: string, packageDir: string): { files: string[]; e
     .filter((path): path is string => path !== undefined)
     .toSorted();
   return { files };
+}
+
+const FRAMEWORK_IMPORT = /@import\s+["'](tailwindcss|uniwind)["']/;
+
+function cssFiles(directory: string): string[] {
+  if (!existsSync(directory)) {
+    return [];
+  }
+  return readdirSync(directory, { withFileTypes: true })
+    .flatMap((entry) => {
+      const path = join(directory, entry.name);
+      if (entry.isDirectory()) {
+        return cssFiles(path);
+      }
+      return entry.isFile() && entry.name.endsWith(".css") ? [path] : [];
+    })
+    .toSorted();
+}
+
+export function frameworkCssImportErrors(
+  root: string,
+  packages: ReadonlyArray<string> = PACKAGES,
+): string[] {
+  const errors: string[] = [];
+  for (const packageDir of packages) {
+    const packageRoot = join(root, packageDir);
+    for (const file of cssFiles(join(packageRoot, "dist"))) {
+      const match = FRAMEWORK_IMPORT.exec(readFileSync(file, "utf8"));
+      if (match !== null) {
+        errors.push(
+          `${packageDir}: ${relative(packageRoot, file)} must not import framework stylesheet ${match[1]!}`,
+        );
+      }
+    }
+  }
+  return errors;
 }
 
 export function nativeCssErrors(root: string, packageDir = "packages/ui"): string[] {
@@ -78,6 +114,7 @@ export function checkPack(root: string, packages: ReadonlyArray<string> = PACKAG
       errors.push(...nativeCssErrors(root, packageDir));
     }
   }
+  errors.push(...frameworkCssImportErrors(root, packages));
   return errors;
 }
 
