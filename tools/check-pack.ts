@@ -4,7 +4,7 @@
  * dist may leak into the tarball.
  */
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const PACKAGES = ["packages/ui-tokens", "packages/ui"] as const;
@@ -35,6 +35,17 @@ export function packList(root: string, packageDir: string): { files: string[]; e
   return { files };
 }
 
+export function nativeCssErrors(root: string, packageDir = "packages/ui"): string[] {
+  const path = join(root, packageDir, "dist", "native.css");
+  if (!existsSync(path)) {
+    return [`${packageDir}: missing dist/native.css`];
+  }
+  if (readFileSync(path, "utf8").includes("@import")) {
+    return [`${packageDir}: dist/native.css must be self-contained but contains @import`];
+  }
+  return [];
+}
+
 export function checkPack(root: string, packages: ReadonlyArray<string> = PACKAGES): string[] {
   const errors: string[] = [];
   for (const packageDir of packages) {
@@ -62,6 +73,9 @@ export function checkPack(root: string, packages: ReadonlyArray<string> = PACKAG
     }
     if (existsSync(join(root, packageDir, "README.md")) && !files.includes("README.md")) {
       errors.push(`${packageDir}: README.md exists but is not packed`);
+    }
+    if (packageDir === "packages/ui") {
+      errors.push(...nativeCssErrors(root, packageDir));
     }
   }
   return errors;

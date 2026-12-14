@@ -1,4 +1,5 @@
 import { readdirSync, statSync } from "node:fs";
+import { writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 
 import babel from "@rolldown/plugin-babel";
@@ -8,6 +9,8 @@ import type { Plugin } from "vite";
 import { coverageConfigDefaults, defineConfig } from "vite-plus";
 import type { UserConfig } from "vite-plus";
 import type { PackUserConfig } from "vite-plus/pack";
+
+import { core, emitUniwindCss } from "@qntx/ui-tokens/build";
 
 import { TEST_TIMEOUT_MS, testWorkers } from "./jest/test-budget.cjs";
 import { reExportBarrels } from "./test-support/barrels";
@@ -291,7 +294,14 @@ const pack: PackUserConfig[] = [
       },
     },
     outDir: "dist/native",
-    copy: [{ from: "css/native.css", to: "dist" }],
+    hooks: {
+      "build:done": async () => {
+        await writeFile(
+          join(ROOT, "dist", "native.css"),
+          `${emitUniwindCss(core)}@source "./native";\n`,
+        );
+      },
+    },
     outExtensions: () => ({ js: ".js" }),
     deps: { neverBundle: [/^[^./]/, /^\./] },
     dts: false,

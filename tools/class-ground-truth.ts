@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 
-import { classPolicy, core } from "../packages/ui-tokens/src/build";
+import { classPolicy, core, emitUniwindCss } from "../packages/ui-tokens/src/build";
 
 type Compiler = {
   sources: Array<{ base: string; pattern: string; negated: boolean }>;
@@ -61,7 +61,7 @@ export const PLATFORM_ENTRIES: Readonly<Record<Platform, PlatformEntry>> = {
     base: join(import.meta.dirname, "..", "packages", "ui"),
   },
   native: {
-    css: `@import "tailwindcss";\n@import "uniwind";\n@import "./css/native.css";`,
+    css: `@import "tailwindcss";\n@import "uniwind";\n${emitUniwindCss(core)}@source "./native";`,
     base: join(import.meta.dirname, "..", "packages", "ui"),
   },
 };
