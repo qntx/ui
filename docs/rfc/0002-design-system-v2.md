@@ -4,7 +4,7 @@
 - Author: QuantX
 - Date: 2026-12-14
 - Baseline: Phase A, `feat/design-system-v1` at `b962d6b` (RFC 0001)
-- Appendices: [A benchmark](0002/benchmark.md), [B gap analysis](0002/gap-analysis.md), C design language (§7), figures in `docs/rfc/0002/`
+- Appendices: [A benchmark](0002/benchmark.md), [B gap analysis](0002/gap-analysis.md), [C design language](0002/design-language.md) (draft), [D spikes](0002/spikes.md); figures in `docs/rfc/0002/`
 
 ## 1. Summary
 
@@ -93,13 +93,73 @@ Decision: own views for controls without a usable platform equivalent, built on 
 
 Native theming shape (same spike): one Uniwind theme per theme × brand × density permutation (`qntx-light-default` …, twelve names, registered with `extraThemes`) and `ScopedTheme` for subtrees; two brands render side by side on one screen. The generator must nest each `@variant` inside `:root` in `@layer theme` (bare variants resolve nothing, silently); an unregistered variant name fails the bundle; Metro needs `--clear` after `extraThemes` changes. Android was not run in this spike (no booted emulator at API level ≥ 31 and the Gradle build too heavy for the shared machine); the same rule is checked on Android in tier 1 with `@expo/ui` Compose.
 
-### D3. Authoring pattern: <!-- S2 -->
+### D3. Authoring pattern: compound parts, recipes, state attributes on both trees
 
-### D4. Behaviour on web beyond Base UI: <!-- S3 web -->
+Decision: every component follows §8. In short: one entry point per component; compound `Name.Part` parts that mirror Base UI's part names on web; content as `children`; one vocabulary (`variant` solid | soft | outline | ghost, `tone` neutral | accent | danger | success | warning, `size` sm | md | lg); Base UI's state names (`value`/`onValueChange`, `open`/`onOpenChange`, `checked`/`onCheckedChange`) and `onPress` for actions on both platforms; `className` on every part, merged last; `data-slot="<name>-<part>"` and state attributes (`data-disabled`, `data-pressed`, `data-hovered`, `data-focus-visible`, `data-selected`, `data-open`, `data-invalid`, `data-loading`) on both trees; variants in `<name>.styles.ts`, one `cva` call per slot.
 
-### D5. Documentation site: <!-- S4 -->
+Evidence (spike S2: Button, TextField, Dialog, Select, Tabs on web and native; figures `0002/s2-form-web.png`, `0002/s2-form-native.png`):
 
-### D6. Testing: <!-- S5 -->
+- One consumer file (a form with TextField, Select and Button inside a Dialog, plus Tabs) runs unchanged on web and native, in the QNTX and Meowl brands, with the Select open and an invalid field.
+- Uniwind applies `data-[selected=true]:…` variants on the native element that carries the attribute; class strings inside the installed package compile. State attributes therefore work on both trees; they do not cascade to children on native, so each part sets its own.
+- A packed tarball installs in a Vite app with no React Native package in `node_modules`, provided every native peer is marked optional in `peerDependenciesMeta` (npm installs required peers automatically).
+- Bundle cost on web: Button adds 13.3 KB gzip, of which 12.4 KB is tailwind-variants 3.3.1 (it bundles tailwind-merge even with `twMerge: false`, which is a global setting, not per recipe); Select adds 52 KB, mostly Base UI.
+- Native traps found and fixed: a closed Select cannot read item labels that mount only in the sheet (the trigger reads labels from its children statically); a `Pressable` inside `Dialog.Trigger` swallows the press on native (triggers compose `onPress` into their child, Base UI's `render` on web); true-sheet's present-by-name races on the first call and two sheets with fixed names collide (sheets are addressed by instance ref).
+- The token package must emit component-tier utilities (`h-button-md`, `rounded-control`): the spike fell back to `h-(--var)` arbitrary values, and brand radii did not reach the recipes.
+
+Rejected: tailwind-variants (12.4 KB gzip for what `cva`, already a dependency, does per slot); a single `classNames` object per component (Mantine) instead of `className` per part (one channel is enough, and parts already exist); `asChild` (Radix) on web where Base UI has `render`; required peers.
+
+### D4. Web behaviour beyond Base UI: own calendar on `@internationalized/date`, TanStack Table for the data table
+
+Decision: Base UI stays the only behaviour library for components it covers. The calendar, range calendar and date pickers are qntx/ui's own grid on Base UI parts (Popover, Button) with date math from `@internationalized/date` 3.12.4 (Apache-2.0, published 2026-09-01, 5.0 KB gzip for the functions a calendar needs). The static `Table` is our own markup; `DataTable` (sorting, selection, later filtering, pagination and virtualisation) uses `@tanstack/react-table` 9.3.1 (MIT, published 2026-10-12) for its state model and renders our parts.
+
+Evidence (spike S3-web: one calendar with single and range selection, inside a Base UI Popover as a date picker, and one 50-row sortable, selectable table, built three ways; figures `0002/s3-web-calendar.png`, `0002/s3-web-table.png`, `0002/s3-web-rtl.png`):
+
+|                        | Own on Base UI                                                                          | React Aria Components 1.23.0                                | react-day-picker + TanStack Table                                                                                  |
+| ---------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| gzip over the base app | +37.3 KB (both)                                                                         | +119 KB                                                     | +19.7 KB (day picker), +11.7 KB (table)                                                                            |
+| Authored lines         | calendar 178, table 82                                                                  | 190 (both)                                                  | calendar 59, table 104                                                                                             |
+| axe                    | 1 minor (empty selection header, ours to fix)                                           | 0                                                           | 1 serious on 62 nodes (`label-content-name-mismatch`: day buttons labelled "Tuesday, December 1st, 2026" show "1") |
+| Keyboard (APG grid)    | complete: arrows, Home/End to week bounds, PageUp/PageDown, one tab stop; sort by Enter | Home/End jump to month bounds; cells are `div[role=button]` | correct; navigation buttons have no visible text                                                                   |
+| RTL, ar-EG and fr-FR   | correct                                                                                 | correct                                                     | correct                                                                                                            |
+| Styling hooks          | our `data-*`                                                                            | `data-*` and render props                                   | class names per modifier                                                                                           |
+
+Why: our calendar was the smallest and the most correct, and it matches the state-attribute contract of every other component; the spike's hand-written `Date` helpers are replaced by `@internationalized/date` (time zones, daylight saving, non-Gregorian calendars) for 5 KB. For the table, the spike's own code covered sorting in 82 lines, but `DataTable`'s later features (column visibility, pinning, filtering, pagination, virtualisation) are exactly TanStack Table's headless model at 11.7 KB.
+
+Rejected: React Aria Components as a second behaviour layer (three times the weight, a second state and styling model next to Base UI, Home/End deviating from the APG grid); react-day-picker (axe serious failure by default, its own class-name styling model).
+
+### D5. Documentation site: fumadocs on Next.js, API tables from our types
+
+Decision: `apps/docs` is fumadocs 16.20.0 (MIT) on Next.js 16.5.1. Prop, part and state tables come from a generator in qntx/ui (TypeScript compiler API over `*.types.ts` and the recipes) that writes JSON during the docs build; the same generator feeds the drift check, so a table cannot fall behind its type.
+
+Evidence (spike S4: the Button page built in both stacks with a live variant × tone × size grid generated from the recipe, a native screenshot, an API table and a slot and state table; figures `0002/s4-docs-fumadocs.png`, `0002/s4-docs-starlight.png`):
+
+|                              | fumadocs on Next.js                                                                                                          | Astro Starlight 0.43.2                                         |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Glue and config              | about 157 lines                                                                                                              | about 139 lines                                                |
+| Direct dependencies          | 8                                                                                                                            | 9                                                              |
+| Build                        | 1.9–3.0 s                                                                                                                    | 2.0 s                                                          |
+| Dev server ready             | 0.13 s                                                                                                                       | 1.3 s                                                          |
+| Page JS                      | about 1,080 KB                                                                                                               | about 815 KB                                                   |
+| Compound parts in API tables | one table per part (Select: 5)                                                                                               | same                                                           |
+| Dark mode with our tokens    | no glue                                                                                                                      | no glue                                                        |
+| Problem met                  | `fumadocs-ui` preset's `@plugin` typography does not resolve under Turbopack's PostCSS; fixed by importing the generated CSS | `jsxDEV` from a dev build of the library (fixed at the source) |
+
+Why: both stacks meet the requirement; fumadocs is the stack docs.qntx.org already runs, every example and future playground is plain React without island boundaries, and the docs chrome can later be built from qntx/ui itself. The 30 % larger page JS of Next.js is acceptable for a documentation site.
+
+Rejected: Starlight (an island boundary around every interactive example and a second documentation stack for the same organisation); `fumadocs-typescript` (it renders props only; our generator also emits parts, state attributes and recipe variants from the same pass).
+
+### D6. Testing: interaction states and open overlays on web, simulator screenshots of every specimen, automated accessibility
+
+Decision:
+
+- Web visual: specimens declare a state either by props (`defaultOpen`) or by a driver (`hover`, `press`, `focus` by keyboard, `click`) that the Playwright suite runs before the screenshot. Waits: reduced motion, animations off, `data-open` present with no `data-starting-style`/`data-ending-style`, fonts ready. Phase A's pinned container runner gains the driver hook (today `gallery.spec.ts` only renders static states).
+- Accessibility on web: `@axe-core/playwright` 4.14.1 (MPL-2.0, test-only, never shipped) over every specimen, open overlays included; any serious or critical violation fails the gate.
+- Native visual: `apps/gallery-native` registers every specimen behind a deep link (`qntxgallery://specimen/<id>?brand=&theme=&density=`); the runner overrides the status bar, cold-starts per specimen (sheets otherwise survive between specimens), waits for a `specimen-ready` test ID and screenshots. Build, simulator and Metro management come from qntx/social's `tools/native-preview` (per-worktree build keyed by an input hash, a dedicated simulator per lane, its own Metro port), ported into qntx/ui; Maestro drives interaction flows.
+- Accessibility on native: a golden file per specimen of label, value and state from Maestro's hierarchy, plus unit assertions of `accessibilityRole` and `accessibilityState`, because Maestro does not expose roles or traits.
+
+Evidence (spike S5; figures `0002/s5-web-states.png`, `0002/s5-native-specimens.png`): 10 web state specimens (Dialog and Select open, Tabs focus-visible, Button rest/hover/pressed/focus-visible/disabled/loading, TextField invalid) gave 0 pixel differences over three runs. axe found two real defects in the S2 components, both convention gaps now in §8: a Close button nested in a trigger (`nested-interactive`) and a Select trigger with no name when it shows only an icon or value (`button-name`). Native: 7 specimens × 2 runs, 0.000 % difference except the loading spinner (0.028 %, masked as on web), about 22 s per specimen with cold starts; the accessibility golden was stable across runs after filtering the clock and carrier.
+
+Rejected: a static-only visual suite (misses every overlay and interaction state); Detox (a second test runtime next to Maestro and native-preview); per-component manual screenshots.
 
 ### D7. Visual direction: <!-- Part 4 -->
 
