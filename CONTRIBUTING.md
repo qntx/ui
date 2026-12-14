@@ -33,6 +33,12 @@ below and writes its output to `.logs/<step>.log`:
 
 Resume from a step with `bun tools/gate.ts --from <step>` or run one with `--only <step>`.
 
+## Gallery media fixtures
+
+`bun run gen:media` regenerates the committed audio/video fixtures with the system `ffmpeg` on
+PATH. Encoder output is not byte-reproducible across ffmpeg versions, so there is no drift check;
+regenerate and commit the files only when the fixture definition changes.
+
 ## Releases
 
 Both packages carry one version. `bun run release` (bumpp) bumps both manifests, commits

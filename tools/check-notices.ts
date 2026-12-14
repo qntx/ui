@@ -225,6 +225,43 @@ const checkSectionContent = (item: string, section: NoticeSection): string[] => 
   return errors;
 };
 
+function checkFixtureMediaRows(root: string): string[] {
+  const directory = join(root, "packages", "ui", "src", "gallery", "fixtures");
+  if (!existsSync(directory)) {
+    return [];
+  }
+  const licenses = join(directory, "LICENSES.md");
+  if (!existsSync(licenses)) {
+    return ["packages/ui/src/gallery/fixtures/LICENSES.md: missing media licence table"];
+  }
+  const binaries = readdirSync(directory)
+    .filter((file) => !file.endsWith(".ts") && !file.endsWith(".tsx") && !file.endsWith(".md"))
+    .toSorted();
+  const rows = new Map<string, number>();
+  for (const line of readFileSync(licenses, "utf8").split("\n")) {
+    const match = /^\|\s*`([^`]+)`\s*\|/.exec(line);
+    const file = match?.[1];
+    if (file !== undefined) {
+      rows.set(file, (rows.get(file) ?? 0) + 1);
+    }
+  }
+  const errors: string[] = [];
+  for (const file of binaries) {
+    const count = rows.get(file) ?? 0;
+    if (count !== 1) {
+      errors.push(
+        `packages/ui/src/gallery/fixtures/LICENSES.md: ${file} must have exactly one table row (found ${count})`,
+      );
+    }
+  }
+  for (const file of rows.keys()) {
+    if (!binaries.includes(file)) {
+      errors.push(`packages/ui/src/gallery/fixtures/LICENSES.md: row names missing file ${file}`);
+    }
+  }
+  return errors;
+}
+
 export function checkNotices(root: string, parseJsonc: (source: string) => unknown): string[] {
   const errors: string[] = [];
   const sections = noticeSections(root);
@@ -254,7 +291,7 @@ export function checkNotices(root: string, parseJsonc: (source: string) => unkno
       }
     }
   }
-  errors.push(...checkIconLicenseRows(root));
+  errors.push(...checkIconLicenseRows(root), ...checkFixtureMediaRows(root));
   for (const directory of vendoredDirectories(root)) {
     const mention = `\`${directory}/\``;
     const count = sections.filter((section) => section.body.includes(mention)).length;

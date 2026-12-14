@@ -1,9 +1,9 @@
 import { Asset } from "expo-asset";
 
 import { ownedSource } from "../../media/source";
-import audioModule from "./dev-audio.m4a";
-import videoModule from "./dev-video.mp4";
 import type { MediaFixtureSources } from "./media-sources.types";
+import videoModule from "./test-pattern.mp4";
+import audioModule from "./test-tone.m4a";
 
 const videoAsset = Asset.fromModule(videoModule);
 const audioAsset = Asset.fromModule(audioModule);

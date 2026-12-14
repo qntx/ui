@@ -22,6 +22,6 @@ describe("mediaHost", () => {
   });
 
   it("returns a non-absolute URI unchanged", () => {
-    expect(mediaHost("dev-photo-landscape.png", "media.localhost")).toBe("dev-photo-landscape.png");
+    expect(mediaHost("test-pattern.mp4", "media.localhost")).toBe("test-pattern.mp4");
   });
 });

@@ -158,6 +158,32 @@ describe("checkNotices", () => {
     );
   });
 
+  it("rejects a fixture medium with no licence-table row", () => {
+    const root = fixture();
+    write(root, "packages/ui/src/gallery/fixtures/test-tone.m4a", "binary");
+    write(
+      root,
+      "packages/ui/src/gallery/fixtures/LICENSES.md",
+      "| File | Contents | Production |\n",
+    );
+    expect(checkNotices(root, JSON.parse).join("\n")).toContain(
+      "test-tone.m4a must have exactly one table row",
+    );
+  });
+
+  it("rejects a fixture licence row for a missing medium", () => {
+    const root = fixture();
+    write(root, "packages/ui/src/gallery/fixtures/test-tone.m4a", "binary");
+    write(
+      root,
+      "packages/ui/src/gallery/fixtures/LICENSES.md",
+      "| File | Contents | Production |\n| `test-tone.m4a` | tone | generated |\n| `missing.webm` | video | generated |\n",
+    );
+    expect(checkNotices(root, JSON.parse).join("\n")).toContain(
+      "row names missing file missing.webm",
+    );
+  });
+
   it("passes the real tree through the Bun entrypoint", () => {
     const result = spawnSync("bun", ["tools/check-notices.ts"], {
       cwd: join(import.meta.dirname, ".."),
