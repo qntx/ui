@@ -22,14 +22,15 @@ import { join, relative } from "node:path";
 import { chromium, expect } from "@playwright/test";
 import { spawn } from "bun";
 
+import { CONSUMER_PREVIEW_PORT, CONSUMER_RUN_SERVER_PORT } from "../../tools/ports.ts";
 import { busyPort, spawnTracked, stopChildren, waitForPort } from "../visual/dev-env.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 const FIXTURES = ["vite", "next", "astro", "expo"] as const;
 type FixtureName = (typeof FIXTURES)[number];
 
-const PREVIEW_PORT = 4951;
-const RUN_SERVER_PORT = 4953;
+const PREVIEW_PORT = CONSUMER_PREVIEW_PORT;
+const RUN_SERVER_PORT = CONSUMER_RUN_SERVER_PORT;
 const PLAYWRIGHT_VERSION = "1.65.1";
 const PLAYWRIGHT_IMAGE = `mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION}-noble`;
 

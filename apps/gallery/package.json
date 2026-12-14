@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vp dev --host 127.0.0.1 --port 4950 --strictPort",
-    "preview": "vp preview --host 127.0.0.1 --port 4950 --strictPort"
+    "dev": "vp dev --host 127.0.0.1",
+    "preview": "vp preview --host 127.0.0.1"
   },
   "dependencies": {
     "@qntx/ui": "workspace:*",

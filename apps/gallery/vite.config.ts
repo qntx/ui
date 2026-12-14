@@ -6,6 +6,8 @@ import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { defineConfig } from "vite-plus";
 import type { UserConfig } from "vite-plus";
 
+import { GALLERY_PORT } from "../../tools/ports.ts";
+
 const ROOT = import.meta.dirname;
 const UI_SRC = join(ROOT, "..", "..", "packages", "ui", "src");
 
@@ -37,8 +39,8 @@ const config: UserConfig = defineConfig({
       { find: /^@qntx\/ui$/, replacement: join(UI_SRC, "index.ts") },
     ],
   },
-  server: { port: 4950, strictPort: true },
-  preview: { port: 4950, strictPort: true },
+  server: { port: GALLERY_PORT, strictPort: true },
+  preview: { port: GALLERY_PORT, strictPort: true },
 });
 
 export default config;

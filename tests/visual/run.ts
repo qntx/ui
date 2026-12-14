@@ -1,7 +1,7 @@
 /**
  * `bun tests/visual/run.ts` — pixel-exact gallery baselines. Builds apps/gallery for production,
- * serves `dist` with `vite preview` on port 4950, starts `playwright run-server` inside the pinned
- * Playwright image as `linux/amd64` on port 4952, then runs the host-side spec connected through
+ * serves `dist` with `vite preview` on the gallery port, starts `playwright run-server` inside the
+ * pinned Playwright image as `linux/amd64`, then runs the host-side spec connected through
  * `connectOptions.wsEndpoint` with `exposeNetwork: "<loopback>"` so the containerized browser
  * reaches the host preview. Docker is a prerequisite: the script checks `docker info` and never
  * starts, stops, installs, or reconfigures the engine itself. The run-server container and preview
@@ -13,12 +13,13 @@ import { join } from "node:path";
 
 import { spawn } from "bun";
 
+import { GALLERY_PORT, VISUAL_RUN_SERVER_PORT } from "../../tools/ports.ts";
 import { busyPort, run, runMain, spawnTracked, stopChildren, waitForPort } from "./dev-env.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 const GALLERY = join(ROOT, "apps", "gallery");
-const WEB_PORT = 4950;
-const WS_PORT = 4952;
+const WEB_PORT = GALLERY_PORT;
+const WS_PORT = VISUAL_RUN_SERVER_PORT;
 const PLAYWRIGHT_VERSION = "1.65.1";
 const IMAGE = `mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION}-noble`;
 

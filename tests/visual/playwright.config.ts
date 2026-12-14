@@ -1,5 +1,6 @@
 import { defineConfig } from "@playwright/test";
 
+import { GALLERY_PORT } from "../../tools/ports.ts";
 import { PIXEL_THRESHOLD } from "./threshold.ts";
 
 // Baselines render only in the pinned Playwright image started by tests/visual/run.ts — never in
@@ -34,7 +35,7 @@ export default defineConfig({
   projects: [
     {
       name: "gallery",
-      use: { browserName: "chromium", baseURL: "http://127.0.0.1:4950" },
+      use: { browserName: "chromium", baseURL: `http://127.0.0.1:${GALLERY_PORT}` },
     },
   ],
 });

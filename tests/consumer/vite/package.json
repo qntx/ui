@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "vite build",
-    "preview": "vite preview --host 127.0.0.1 --port 4951 --strictPort"
+    "preview": "vite preview --host 127.0.0.1 --strictPort"
   },
   "dependencies": {
     "@qntx/ui": "file:../packs/qntx-ui-0.0.0.tgz",
