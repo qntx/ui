@@ -192,6 +192,43 @@ function vendoredDirectories(root: string): string[] {
   return [...directories].toSorted();
 }
 
+function checkIconLicenseRows(root: string): string[] {
+  const directory = join(root, "packages", "ui", "icons");
+  if (!existsSync(directory)) {
+    return [];
+  }
+  const licenses = join(directory, "LICENSES.md");
+  if (!existsSync(licenses)) {
+    return ["packages/ui/icons/LICENSES.md: missing per-icon source table"];
+  }
+  const svgs = readdirSync(directory)
+    .filter((file) => file.endsWith(".svg"))
+    .toSorted();
+  const rows = new Map<string, number>();
+  for (const line of readFileSync(licenses, "utf8").split("\n")) {
+    const match = /^\|\s*`([^`]+\.svg)`\s*\|/.exec(line);
+    const file = match?.[1];
+    if (file !== undefined) {
+      rows.set(file, (rows.get(file) ?? 0) + 1);
+    }
+  }
+  const errors: string[] = [];
+  for (const file of svgs) {
+    const count = rows.get(file) ?? 0;
+    if (count !== 1) {
+      errors.push(
+        `packages/ui/icons/LICENSES.md: ${file} must have exactly one table row (found ${count})`,
+      );
+    }
+  }
+  for (const file of rows.keys()) {
+    if (!svgs.includes(file)) {
+      errors.push(`packages/ui/icons/LICENSES.md: row names missing file ${file}`);
+    }
+  }
+  return errors;
+}
+
 export function checkNotices(root: string): string[] {
   const errors: string[] = [];
   const sections = noticeSections(root);
@@ -218,6 +255,7 @@ export function checkNotices(root: string): string[] {
       }
     }
   }
+  errors.push(...checkIconLicenseRows(root));
   for (const directory of vendoredDirectories(root)) {
     const mention = `\`${directory}/\``;
     const count = sections.filter((section) => section.body.includes(mention)).length;

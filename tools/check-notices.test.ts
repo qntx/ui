@@ -56,6 +56,11 @@ function fixture(): string {
   write(root, "THIRD_PARTY_NOTICES.md", NOTICES);
   write(root, "packages/ui-tokens/vite.config.ts", CONFIG);
   write(root, "packages/ui/icons/example.svg", "<svg/>");
+  write(
+    root,
+    "packages/ui/icons/LICENSES.md",
+    "| File | Source |\n| --- | --- |\n| `example.svg` | `original` |\n",
+  );
   write(root, "packages/ui/logos/example.svg", "<svg/>");
   return root;
 }
@@ -73,6 +78,22 @@ describe("checkNotices", () => {
       `export default { pack: [{ deps: { alwaysBundle: ["tailwindcss"] } }] };\n`,
     );
     expect(checkNotices(root).join("\n")).toContain("## tailwindcss 4.3.5");
+  });
+
+  it("rejects an SVG with no license-table row", () => {
+    const root = fixture();
+    write(root, "packages/ui/icons/LICENSES.md", "| File | Source |\n| --- | --- |\n");
+    expect(checkNotices(root).join("\n")).toContain("example.svg must have exactly one table row");
+  });
+
+  it("rejects a license-table row for a missing SVG", () => {
+    const root = fixture();
+    write(
+      root,
+      "packages/ui/icons/LICENSES.md",
+      "| File | Source |\n| --- | --- |\n| `example.svg` | `original` |\n| `missing.svg` | `original` |\n",
+    );
+    expect(checkNotices(root).join("\n")).toContain("row names missing file missing.svg");
   });
 
   it("x3: rejects a vendor directory with no notice section", () => {
