@@ -32,7 +32,8 @@ Resume from a step with `bun tools/gate.ts --from <step>` or run one with `--onl
 ## Releases
 
 Both packages carry one version. `bun run release` (bumpp) bumps both manifests, commits
-`chore(release): v<version>` and tags `v<version>` after confirmation; a `v*` tag on `main`
-publishes them through qntx/workflows `publish-npm.yml` with npm provenance. For a dry run,
-use a scratch copy and pass `--no-commit --no-tag --no-push --yes` to bumpp; `bun pm pack
---dry-run` in each package lists the tarball contents without writing one.
+`chore(release): v<version>`, tags `v<version>`, and pushes the release commit and tag after
+confirmation; a `v*` tag on `main` publishes them through qntx/workflows `publish-npm.yml`
+with npm provenance. For a dry run, use a scratch copy and pass
+`--no-commit --no-tag --no-push --yes` to bumpp; `bun pm pack --dry-run` in each package lists
+the tarball contents without writing one.
