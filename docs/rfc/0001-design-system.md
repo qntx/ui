@@ -461,11 +461,11 @@ Last layer of Phase A: fixture d is built as a development build for the iOS sim
 
 ## 14. Versioning and release
 
-Lockstep: one version for both packages, bumped by `bumpp` 12.3.0 (`bump.config.ts` lists both manifests; `execute` syncs `@qntx/ui`'s exact dependency on `@qntx/ui-tokens`). Independent versions were rejected: `@qntx/ui` already pins the tokens exactly, so independent versions would only add a compatibility matrix.
+Lockstep: one version for both packages, bumped by `bumpp` 12.3.0 (`bump.config.ts` lists both manifests). `@qntx/ui` keeps `workspace:*` in the repository because Bun's pack rewrites it to the exact lockstep version in the tarball (2026-12-14 evidence `/Users/xu/.orca/bots/meowl/evidence/ui-w1b/workspace-pack-probe.log`: `@qntx/ui-tokens` is packed as `0.0.0`). Independent versions were rejected: `@qntx/ui` already pins the tokens exactly, so independent versions would only add a compatibility matrix.
 
 Publishing (after Phase A): a `v*` tag runs qntx/workflows `publish-npm.yml` with npm trusted publishing (OIDC provenance). npm provenance requires a public repository. The owner decided on 2026-12-13 that the repository becomes public after Phase A merges (Meowl changes the setting), so the first release can use OIDC provenance.
 
-Phase A release dry run: `bunx bumpp --dry-run` style preview of the next version and `bun pm pack --dry-run` per package, with `tools/check-pack.ts` comparing the file list to an expected list (`dist/**`, `LICENSE-MIT`, `LICENSE-APACHE`, `README.md`, `package.json`; no `src`, specimens, tests or maps outside `dist`). No publish.
+Phase A release dry run: bumpp 12.3.0 has no dry-run flag, so `bunx bumpp patch --no-commit --no-tag --no-push --yes` runs in a scratch copy and both manifests are diffed against the worktree; `bun pm pack --dry-run` runs per package, with `tools/check-pack.ts` comparing the file list to an expected list (`dist/**`, `LICENSE-MIT`, `LICENSE-APACHE`, `README.md`, `package.json`; no `src`, specimens, tests or maps outside `dist`). No publish.
 
 ## 15. Gates
 
