@@ -28,7 +28,7 @@ const config: UserConfig = defineConfig({
     tasks: {
       "repo:lint": {
         command:
-          "vp check && bun tools/check-boundaries.ts && bun tools/check-classnames.ts && bun tools/check-generated.ts && bun tools/check-gallery.ts && bun tools/check-versions.ts && bun tools/check-notices.ts && bun tools/check-secrets.ts",
+          "vp check && bun tools/check-boundaries.ts && bun tools/check-classnames.ts && bun tools/check-generated.ts && bun tools/check-gallery.ts && bun tools/check-versions.ts && bun tools/check-notices.ts && bun tools/check-secrets.ts && bun tools/check-workflows.ts",
         cache: false,
         dependsOn: ["@qntx/ui#build"],
       },
