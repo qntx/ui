@@ -178,7 +178,17 @@ Evidence (spike S5; figures `0002/s5-web-states.png`, `0002/s5-native-specimens.
 
 Rejected: a static-only visual suite (misses every overlay and interaction state); Detox (a second test runtime next to Maestro and native-preview); per-component manual screenshots.
 
-### D7. Visual direction: <!-- Part 4 -->
+### D7. Visual direction: soft depth (B) for QNTX, the Meowl look (C) for Meowl
+
+Decision (coordinator, 2026-12-14): the QNTX brand is direction B "soft depth": ink accent on an achromatic neutral, a grey canvas with floating white cards, pill controls with 12 px fields, 20/28 surface and modal radii, two-layer soft shadows, glass on transient overlays and on the mobile tab bar, depth in dark through lighter layers, top highlights and hairline edges. Data views use compact density, and grouped lists use inset hairline separators. Meowl is direction C, its current look expressed in the new tokens. QNTX gets no hue accent: hue marks status only. Inter and Geist Mono are accepted on the web under the conditions of §C.2. Values are in §C.15.
+
+Evidence (`0002/directions/`, README there): three directions rendered from one component set and one pair of composed screens (13 component pages, a 375 px wallet home and a 1280 px dashboard, light and dark, 2x), each a token configuration with no recipe branch; three quality rounds against the documentation of shadcn/ui and HeroUI v3; the B wallet on the iOS simulator with the platform glass tab bar matching the web render. The brand facts come from qntx/qntx.org (§C.0): monochrome, ink `#171717` as the only action colour, a pill call to action, system fonts.
+
+Why: B answers the owner's complaint ("plain, no modern aesthetics") with shape, depth and material, not with a colour the brand lacks; its pill is the site's own button; its glass and concentric radii follow Apple's rules on the platform where the wallet runs; it needs no recipe branch, only token data.
+
+Conditions the coordinator set, met before B was final: the switch thumb, segmented thumb, control borders and invalid borders reach 3:1 (WCAG 1.4.11) in every theme, through two generator-computed roles (`border.control`, `danger.borderStrong`) and the ink thumb; the contrast gate covers every state-identifying non-text pair; web and iOS follow one list rule (inset hairlines, row height from the density token) and differ only by the platform type ramp; `tone="accent"` and `tone="neutral"` stay in the API and are documented as identical in QNTX.
+
+Rejected: A "quiet precision" (strongest on dense tables and closest to the site's tone, but flat: hierarchy by weight alone, utilitarian on mobile; its density and separators survive as settings of B); a hue accent for QNTX (no basis in the identity, and it would compete with status hues).
 
 ## 6. Packages
 
