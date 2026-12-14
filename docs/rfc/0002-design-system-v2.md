@@ -8,7 +8,15 @@
 
 ## 1. Summary
 
-<!-- written last -->
+qntx/ui version 2 turns Phase A, the component library extracted from Meowl, into the design system for every qntx front end. It keeps what works: one API over a DOM tree on Base UI and a native tree on platform controls, Tailwind v4 and Uniwind, precompiled packages and the local gate. It replaces what the study found weak (appendix B: 10 of 48 catalogue components present, no compound parts, one tier of 36 colour roles, no interaction states or native screenshots in the tests):
+
+- Tokens: typed TypeScript source and our own emitters, three tiers (scales, roles, component tokens) across theme, brand and density; role names are a typed union and every state-identifying colour pair is in the contrast gate (D1).
+- Native: the platform control only where a written rule says it carries the brand and the web API, our own view otherwise; the six tested controls get the same verdict on iOS and Android (D2).
+- One authoring pattern: compound parts, one `cva` recipe per slot, `className`, `data-slot` and state attributes on every part on both trees (D3), with a definition of done for every component (§8).
+- Calendar as our own grid on `@internationalized/date` with an accessibility test plan, and `DataTable` on TanStack Table (D4); fumadocs with API tables generated from our types (D5); visual tests of interaction states, open overlays and native screenshots, with axe as a gate (D6).
+- The look: QNTX takes direction B, soft depth (ink on achromatic neutrals, pill controls, layered soft shadows, glass on the functional layer), drawn from qntx.org's identity; Meowl keeps its look as a second brand from the same tokens (D7, appendix C).
+
+Work proceeds in five tiers (§9); each is accepted when qntx/social runs it on web, iOS, Android and Electron (§12). This RFC asks for approval of D1 to D7, the packages and dependencies (§6), the definition of done (§8) and the tier order (§9).
 
 ## 2. Context
 
@@ -72,18 +80,18 @@ Rule (written before the spike, applied to each component, never per variant):
 - Own view when any holds. O1: the design language needs a look or a state the platform control cannot show. O2: the control must look the same on web and native inside one composed component.
 - A need for rich content (icons, balances, descriptions in options) is a different component (`Combobox`, `Listbox`), not a prop on the platform one.
 
-Evidence (spike S3-native, iOS 27.2 simulator, Expo SDK 58, `@expo/ui` 58.1.0; figures `0002/s3-rule-*.png`, `0002/s3-select-*.png`, `0002/s3-accordion-*.png`):
+Evidence (spike S3-native, Expo SDK 58, `@expo/ui` 58.1.0, true-sheet 4.1.0, QNTX and Meowl brands, light and dark): iOS 27.2 simulator with SwiftUI (figures `0002/s3-rule-*.png`, `0002/s3-select-*.png`, `0002/s3-accordion-*.png`); Android emulator API 36 with Jetpack Compose (figures and the full table in [`0002/android-d2/`](0002/android-d2/README.md)).
 
-| Control          | Platform control tested       | Brand that applies                          | Brand that cannot apply                        | Events                      | Verdict                                                                                                      |
-| ---------------- | ----------------------------- | ------------------------------------------- | ---------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Switch           | SwiftUI `Toggle`, `UISwitch`  | accent tint, light and dark                 | size, density                                  | `checked`/`onCheckedChange` | platform (P1–P3 hold; invalid is shown by `Field`)                                                           |
-| SegmentedControl | SwiftUI `Picker` segmented    | none: the selection pill stays system white | accent, radius, density                        | value                       | own view (P2 fails)                                                                                          |
-| Select           | SwiftUI menu `Picker`         | label accent                                | invalid, density, radius; no open/close events | value only                  | own view (P3 fails: no `open`/`onOpenChange`, so the web API cannot be kept): trigger and list in true-sheet |
-| Date picker      | SwiftUI `DatePicker`          | accent inside the popover only              | trigger tint, invalid                          | value                       | platform (P1 strong; invalid through `Field`; trigger styling is recorded as a limit)                        |
-| Menu             | SwiftUI `Menu`, `ContextMenu` | accent                                      | radius, density (system menus)                 | actions                     | platform (P1–P3 hold for action menus)                                                                       |
-| Sheet            | true-sheet                    | platform chrome, fully themed content       | grabber and detent motion are the system's     | `open`/`onOpenChange`       | platform                                                                                                     |
+| Control          | iOS control                   | iOS: what the brand cannot reach                                          | Android control                  | Android: what the brand cannot reach                                                                                          | Verdict (both platforms)                                           |
+| ---------------- | ----------------------------- | ------------------------------------------------------------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Switch           | SwiftUI `Toggle`, `UISwitch`  | size, density (accent tint applies, light and dark)                       | Compose `Switch`                 | size, density (every track, thumb and border colour applies, disabled included)                                               | platform (P1–P3 hold; invalid is shown by `Field`)                 |
+| SegmentedControl | SwiftUI segmented `Picker`    | accent, radius, density: the selection pill stays system white (P2 fails) | `SingleChoiceSegmentedButtonRow` | the accent applies, but the outlined connected shape and the mandatory check icon are fixed (O1)                              | own view                                                           |
+| Select           | SwiftUI menu `Picker`         | invalid, density, radius; no open or close events (P3 fails)              | `ExposedDropdownMenuBox`         | open and close events exist, but the trigger is a fixed Material text field and the popup width follows the anchor (P2 fails) | own view: trigger and list in true-sheet                           |
+| Date picker      | SwiftUI `DatePicker`          | trigger tint, invalid (the accent reaches the popover only)               | `DatePickerDialog`               | calendar geometry (the accent reaches the selected day, headline and buttons); the trigger is not part of the control         | platform (P1 strong; the trigger is ours, invalid through `Field`) |
+| Menu             | SwiftUI `Menu`, `ContextMenu` | radius, density (system menus; the accent applies)                        | Compose `DropdownMenu`           | Material surface and elevation (`color` and `cornerRadius` apply); the trigger is themed separately                           | platform (P1–P3 hold for action menus)                             |
+| Sheet            | true-sheet                    | grabber and detent motion (content fully themed)                          | true-sheet                       | grabber and detent motion; the content is a separate window and sets its own scoped theme                                     | platform                                                           |
 
-No platform control shows an invalid state; every invalid state in v2 is drawn by `Field` (border and message) around the control.
+No platform control shows an invalid state; every invalid state in v2 is drawn by `Field` (border and message) around the control. The verdicts are the same on both platforms; the reasons differ for SegmentedControl and Select, so neither verdict depends on one platform's gap. Two Android findings bind the native tree: Compose controls render Material's default violet unless every colour is passed, so the native tree always passes the brand's colours from the tokens; and true-sheet content on Android does not inherit the Uniwind scope, so sheet content wraps itself in `ScopedTheme`.
 
 Controls with no platform equivalent (Select's list, Accordion) were built three ways:
 
@@ -96,7 +104,7 @@ Controls with no platform equivalent (Select's list, Accordion) were built three
 
 Decision: own views for controls without a usable platform equivalent, built on qntx/ui's `Pressable`, Reanimated and true-sheet, with the accessibility semantics HeroUI Native shows as the bar (role, state and value on each option). Rejected: RN Primitives (portal styling under Uniwind, silent setup failures, detached accessibility tree) and HeroUI Native as a dependency (about 50 times the weight, a second theme vocabulary, not themable by our tokens).
 
-Native theming shape (same spike): one Uniwind theme per theme × brand × density permutation (`qntx-light-default` …, twelve names, registered with `extraThemes`) and `ScopedTheme` for subtrees; two brands render side by side on one screen. The generator must nest each `@variant` inside `:root` in `@layer theme` (bare variants resolve nothing, silently); an unregistered variant name fails the bundle; Metro needs `--clear` after `extraThemes` changes. Android (emulator API 36, `@expo/ui` 58.1.0 Jetpack Compose, true-sheet 4.1.0, QNTX and Meowl, light and dark; evidence in [`0002/android-d2/`](0002/android-d2/README.md)): the same six verdicts hold. Switch (Compose `Switch`), date picker (`DatePickerDialog`), menu (`DropdownMenu`) and sheet are platform controls. SegmentedControl and Select stay our own views, for different reasons than on iOS. Compose's segmented row takes the accent, but its fixed outlined shape and mandatory check icon cannot show direction B (O1). `ExposedDropdownMenuBox` does report open and close, but its trigger is a fixed Material text field and its popup width follows the anchor (P2). Compose controls render Material's default violet unless the accent is passed explicitly, so the native tree must always pass the brand. true-sheet content on Android does not inherit the Uniwind theme context (the sheet is a separate native window), so sheet content must set its scoped theme itself.
+Native theming shape (same spike): one Uniwind theme per theme × brand × density permutation (`qntx-light-default` …, twelve names, registered with `extraThemes`) and `ScopedTheme` for subtrees; two brands render side by side on one screen. The generator must nest each `@variant` inside `:root` in `@layer theme` (bare variants resolve nothing, silently); an unregistered variant name fails the bundle; Metro needs `--clear` after `extraThemes` changes.
 
 ### D3. Authoring pattern: compound parts, recipes, state attributes on both trees
 
@@ -205,6 +213,28 @@ Rejected: A "quiet precision" (strongest on dense tables and closest to the site
 
 All published packages share one version (lockstep, as RFC 0001 §14). `@qntx/ui-icons` reverses RFC 0001 §8: the docs site, qntx.org (Astro, no React) and `@qntx/ui-crypto` now consume glyphs without the components, and the Android Material Symbol mapping needs a home next to the SF Symbol one. A copy-paste registry is added later only for page-level blocks (§12).
 
+Dependencies. Exact pins; every version was published at least 7 days before 2026-12-14 and is licensed compatibly with MIT OR Apache-2.0 (MPL-2.0 for a test-only tool that is never shipped). Dates from the npm registry, checked 2026-12-14.
+
+| Package                            | Version | Published  | Licence    | Used by                                    | Status                      |
+| ---------------------------------- | ------- | ---------- | ---------- | ------------------------------------------ | --------------------------- |
+| `@base-ui/react`                   | 1.9.0   | 2026-10-09 | MIT        | `@qntx/ui` web behaviour                   | Phase A                     |
+| `class-variance-authority`         | 0.7.1   | 2024-11-26 | Apache-2.0 | recipes (D3)                               | Phase A                     |
+| `culori`                           | 4.0.2   | 2025-06-27 | MIT        | token generator (D1)                       | Phase A                     |
+| `tailwindcss`                      | 4.3.5   | 2026-11-06 | MIT        | web styling                                | Phase A                     |
+| `uniwind`                          | 1.13.2  | 2026-11-05 | MIT        | native styling and permutation themes (D2) | Phase A                     |
+| `@expo/ui`                         | 58.1.0  | 2026-12-02 | MIT        | SwiftUI and Compose controls (D2)          | Phase A (58.1.2 is too new) |
+| `expo-glass-effect`                | 58.0.6  | 2026-11-26 | MIT        | Liquid Glass (§C.6)                        | Phase A                     |
+| `@lodev09/react-native-true-sheet` | 4.1.0   | 2026-11-07 | MIT        | native sheets (D2)                         | Phase A                     |
+| `@internationalized/date`          | 3.12.4  | 2026-09-01 | Apache-2.0 | calendar and date pickers (D4)             | new                         |
+| `@tanstack/react-table`            | 9.3.1   | 2026-10-12 | MIT        | `DataTable` state (D4)                     | new                         |
+| `fumadocs-core`, `fumadocs-ui`     | 16.20.0 | 2026-12-07 | MIT        | `apps/docs` (D5)                           | new (16.20.5 is too new)    |
+| `next`                             | 16.5.1  | 2026-12-07 | MIT        | `apps/docs` (D5)                           | new for docs                |
+| `@fontsource-variable/inter`       | 5.3.1   | 2026-12-06 | OFL-1.1    | QNTX web text face (§C.2)                  | new, font files self-hosted |
+| `@fontsource-variable/geist-mono`  | 5.3.1   | 2026-12-06 | OFL-1.1    | QNTX web mono face (§C.2)                  | new, font files self-hosted |
+| `@axe-core/playwright`             | 4.14.1  | 2026-11-24 | MPL-2.0    | accessibility gate (D6), test only         | new, never shipped          |
+
+Maestro (Apache-2.0) drives native flows (D6); it is a command-line tool installed outside npm (the npm package named `maestro` is unrelated). Rejected in D1–D5 and not proposed: tailwind-variants, Terrazzo, React Aria Components, react-day-picker, RN Primitives, HeroUI Native, Astro Starlight.
+
 ## 7. Design language
 
 The rules are appendix C; each is checkable in review, by a recipe or by a test. The ones that shape every component:
@@ -228,32 +258,33 @@ API
 4. Every part takes `className`, merged last; web parts take Base UI's `render`. Every part sets `data-slot="<name>-<part>"` and the state attributes of §C.10 on both trees.
 5. Variants live in `<name>.styles.ts`, one `cva` call per slot; component files contain no class strings. Recipes use token utilities only (`h-control-md`, `rounded-control`, `bg-accent-solid`); the class check rejects raw values and arbitrary-value utilities.
 6. Props, parts, state attributes and recipe variants are typed in `<name>.types.ts`, which the docs extractor reads (D5). Native-only and web-only props are typed per platform file and documented as such.
+7. Native composition: every Compose control is a direct child of its own `Host` (a React Native `View` in between renders nothing on Android), slot children of Compose controls are Compose `Text`, never raw strings, and every platform control receives the brand's full colour set from the tokens (Compose otherwise falls back to Material's default violet).
 
 Accessibility
 
-7. Keyboard model per the WAI-ARIA APG pattern the component implements, tested by interaction tests on web (the pattern is named on the docs page).
-8. Accessible name enforced by types: a part with no visible label requires `aria-label` (union type), so `button-name` and `label` violations cannot compile. A Select trigger always has a name, also when it shows only an icon or a value (S5 defect).
-9. No interactive element inside a trigger or another interactive part (S5 `nested-interactive` defect): close buttons, clear buttons and inline actions are siblings, positioned by the parent.
-10. Native: `accessibilityRole`, `accessibilityState` (`selected`, `checked`, `disabled`, `busy`, `expanded`) and `accessibilityValue` set on the element that carries the state; asserted by unit tests and by the Maestro accessibility golden (D6).
-11. axe on every specimen, overlays open: zero serious or critical violations.
-12. Reduce Motion, Reduce Transparency and the text size settings (Dynamic Type up to AX5 with the per-role caps of §C.2; browser text size and `data-text-size`) change the component as §C.6, §C.11 and §C.2 say; specimens exist for each.
-13. Right-to-left: logical classes only (`ms-`, `pe-`, `start-`), directional icons mirror, a right-to-left specimen per component (Arabic content) on web and native.
+8. Keyboard model per the WAI-ARIA APG pattern the component implements, tested by interaction tests on web (the pattern is named on the docs page).
+9. Accessible name enforced by types: a part with no visible label requires `aria-label` (union type), so `button-name` and `label` violations cannot compile. A Select trigger always has a name, also when it shows only an icon or a value (S5 defect).
+10. No interactive element inside a trigger or another interactive part (S5 `nested-interactive` defect): close buttons, clear buttons and inline actions are siblings, positioned by the parent.
+11. Native: `accessibilityRole`, `accessibilityState` (`selected`, `checked`, `disabled`, `busy`, `expanded`) and `accessibilityValue` set on the element that carries the state; asserted by unit tests and by the Maestro accessibility golden (D6).
+12. axe on every specimen, overlays open: zero serious or critical violations.
+13. Reduce Motion, Reduce Transparency and the text size settings (Dynamic Type up to AX5 with the per-role caps of §C.2; browser text size and `data-text-size`) change the component as §C.6, §C.11 and §C.2 say; specimens exist for each.
+14. Right-to-left: logical classes only (`ms-`, `pe-`, `start-`), directional icons mirror, a right-to-left specimen per component (Arabic content) on web and native.
 
 States, themes, brands and density
 
-14. Every state of §C.10 that applies to the component has a specimen, forced by props or by a driver (D6): rest, hover, pressed, focus-visible, selected or checked, disabled, loading, invalid, open.
-15. Specimens render in every theme × brand × density permutation; the contrast gate covers every colour pair the recipe uses (WCAG 2.2 and APCA, §C.7).
+15. Every state of §C.10 that applies to the component has a specimen, forced by props or by a driver (D6): rest, hover, pressed, focus-visible, selected or checked, disabled, loading, invalid, open.
+16. Specimens render in every theme × brand × density permutation; the contrast gate covers every colour pair the recipe uses (WCAG 2.2 and APCA, §C.7).
 
 Tests and baselines
 
-16. Unit and interaction tests for the behaviour qntx/ui adds on top of Base UI or the platform control (composition, controlled and uncontrolled state, events on both trees).
-17. Web visual baselines for every specimen (states and open overlays) in the pinned container runner; native baselines from the iOS simulator and the Android emulator through the deep-link specimen registry (D6).
-18. A consumer fixture compiles and renders the component from the packed tarball in a Vite app with no React Native packages installed (Phase A's fixtures).
+17. Unit and interaction tests for the behaviour qntx/ui adds on top of Base UI or the platform control (composition, controlled and uncontrolled state, events on both trees).
+18. Web visual baselines for every specimen (states and open overlays) in the pinned container runner; native baselines from the iOS simulator and the Android emulator through the deep-link specimen registry (D6).
+19. A consumer fixture compiles and renders the component from the packed tarball in a Vite app with no React Native packages installed (Phase A's fixtures).
 
 Documentation and release
 
-19. A docs page (§11) with description, live example, variant grid generated from the recipe, anatomy, generated API tables per part, state attribute table, keyboard table, native screenshots (iOS and Android, light and dark), the behaviour base (Base UI part, platform control or own view) and the lifecycle badge.
-20. A changelog entry under the component's name in the release notes; a breaking change states the migration in one paragraph.
+20. A docs page (§11) with description, live example, variant grid generated from the recipe, anatomy, generated API tables per part, state attribute table, keyboard table, native screenshots (iOS and Android, light and dark), the behaviour base (Base UI part, platform control or own view) and the lifecycle badge.
+21. A changelog entry under the component's name in the release notes; a breaking change states the migration in one paragraph.
 
 ## 9. Catalogue in tiers
 
@@ -330,7 +361,7 @@ Carousel, resizable panels and a general chart library are out of the catalogue 
 - Every export carries one stage in its TSDoc, read by the docs extractor (D5) and checked by the gate: `@experimental` (API may change in any minor; docs badge "Experimental"), stable (no tag; breaking changes only in a major), `@deprecated <replacement>` (TypeScript strikes it through in editors; removed in the next major). No new tool is needed: the extractor that writes the API tables reads the tags.
 - A component enters as experimental and becomes stable when it meets §8 and one product has shipped it for one release.
 - The gate fails when a stable export references an experimental type, or when a deprecated export has no replacement named.
-- Versions: one version for every published package (lockstep, RFC 0001 §14), semver. Phase A was never published (`0.0.0`); v2 publishes `0.x` from tier 0, and `1.0.0` when tiers 0–2 are stable and qntx/social runs on them. Release notes group entries by component (§8 item 20).
+- Versions: one version for every published package (lockstep, RFC 0001 §14), semver. Phase A was never published (`0.0.0`); v2 publishes `0.x` from tier 0, and `1.0.0` when tiers 0–2 are stable and qntx/social runs on them. Release notes group entries by component (§8 item 21).
 - No compatibility layers (AGENTS.md): a replaced API is removed in the release that replaces it while the version is `0.x`, and deprecated for one minor after `1.0.0`.
 
 ## 11. Documentation site
@@ -338,7 +369,7 @@ Carousel, resizable panels and a general chart library are out of the catalogue 
 `apps/docs` (D5) is fumadocs on Next.js, built and link-checked by `bun run check`, deployed with docs.qntx.org.
 
 - Structure: Getting started (installation per consumer: Vite, Next.js, Astro, Expo, Tauri, Electron), Foundations (colour scales with their contrast tables, typography, spacing, radius, elevation, materials, motion with live springs, icons, density, all generated from `@qntx/ui-tokens`), Components (tiers 1–3), Crypto, Patterns, Brands, Changelog.
-- Component page: §8 item 19. The variant grid, API tables and state tables are generated; the prose (when to use, when not, content rules) is written.
+- Component page: §8 item 20. The variant grid, API tables and state tables are generated; the prose (when to use, when not, content rules) is written.
 - The docs chrome has a theme × brand × density switcher that sets the root attributes, so every example renders in each brand without a rebuild.
 - Native screenshots on the page are the visual baselines of `apps/gallery-native` (D6), so the docs show what the tests check.
 - The docs site is built from qntx/ui itself once tier 2 is stable (navigation, menus, command menu), which makes it the first consumer of every release.
@@ -360,16 +391,61 @@ Replaced: the one-tier token set (36 roles) by three tiers with scales, brands a
 
 ## 14. Risks
 
-| Risk                                                                                              | Effect                                                                                   | Mitigation                                                                                                                                |
-| ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Uniwind themes per permutation (theme × brand × density = 12 per brand pair, growing with brands) | Larger native CSS, slower Metro, silent failures when a variant is not nested in `:root` | The generator emits and registers the themes; a test bundles every permutation; brands beyond two are added only with a measured CSS size |
-| true-sheet presents by instance ref, naming collisions, sheets surviving navigation               | Wrong sheet open, flaky native screenshots                                               | Instance refs only (D3), cold start per specimen (D6)                                                                                     |
-| Android less proven than iOS (D2 tested on Android in Part 4, Electron not yet)                   | Platform-control verdicts may differ                                                     | Android and Electron are required in every tier's acceptance (§12)                                                                        |
-| APCA-constrained palettes                                                                         | A future brand hue may not reach Lc 75 with either text colour                           | The generator moves the solid's lightness and fails the build if no step passes                                                           |
-| fumadocs and Next.js under Turbopack (PostCSS `@plugin` did not resolve in S4)                    | Docs build breaks on an upgrade                                                          | Docs import the generated CSS; docs build is in the gate                                                                                  |
-| Native screenshot time (about 22 s per specimen with cold starts)                                 | Native suite of a few hundred specimens takes hours                                      | Run native baselines per changed component, full runs nightly on a dedicated simulator                                                    |
-| Own calendar (D4)                                                                                 | Accessibility defects that a library would have fixed                                    | The test plan in D4 is a gate; replace our grid when Base UI ships a calendar that passes it                                              |
-| Ink accent (QNTX brand)                                                                           | Selection and focus rely on lightness only                                               | Links underlined, selection paired with a check or indicator, focus ring contrast in the gate                                             |
-| Liquid Glass changes across iOS releases                                                          | Materials look different per release                                                     | Glass only on the functional layer through `expo-glass-effect`, opaque fallback with Reduce Transparency                                  |
+| Risk                                                                                                                                                                                                | Effect                                                                                   | Mitigation                                                                                                                                                                                     |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Uniwind themes per permutation (theme × brand × density = 12 per brand pair, growing with brands)                                                                                                   | Larger native CSS, slower Metro, silent failures when a variant is not nested in `:root` | The generator emits and registers the themes; a test bundles every permutation; brands beyond two are added only with a measured CSS size                                                      |
+| true-sheet presents by instance ref, naming collisions, sheets surviving navigation                                                                                                                 | Wrong sheet open, flaky native screenshots                                               | Instance refs only (D3), cold start per specimen (D6)                                                                                                                                          |
+| Platform coverage: D2 holds on iOS and Android, Electron is unproven; Compose controls fall back to Material violet unless themed; true-sheet content on Android does not inherit the Uniwind scope | A control off-brand on Android, unthemed sheet content, Electron-only defects found late | §8 item 7 (full colour set to every platform control, checked by the conformance suite); sheet content wraps itself in `ScopedTheme`; Electron is in every tier's acceptance from tier 1 (§12) |
+| APCA-constrained palettes                                                                                                                                                                           | A future brand hue may not reach Lc 75 with either text colour                           | The generator moves the solid's lightness and fails the build if no step passes                                                                                                                |
+| fumadocs and Next.js under Turbopack (PostCSS `@plugin` did not resolve in S4)                                                                                                                      | Docs build breaks on an upgrade                                                          | Docs import the generated CSS; docs build is in the gate                                                                                                                                       |
+| Native screenshot time (about 22 s per specimen with cold starts)                                                                                                                                   | Native suite of a few hundred specimens takes hours                                      | Run native baselines per changed component, full runs nightly on a dedicated simulator                                                                                                         |
+| Own calendar (D4)                                                                                                                                                                                   | Accessibility defects that a library would have fixed                                    | The test plan in D4 is a gate; replace our grid when Base UI ships a calendar that passes it                                                                                                   |
+| Ink accent (QNTX brand)                                                                                                                                                                             | Selection and focus rely on lightness only                                               | Links underlined, selection paired with a check or indicator, focus ring contrast in the gate                                                                                                  |
+| Liquid Glass changes across iOS releases                                                                                                                                                            | Materials look different per release                                                     | Glass only on the functional layer through `expo-glass-effect`, opaque fallback with Reduce Transparency                                                                                       |
+| Dependencies near the 7-day line (fumadocs 16.20.0 and Next.js 16.5.1 were 7 days old when chosen)                                                                                                  | A defect fixed in a later patch                                                          | Exact pins; each upgrade is a reviewed change that meets the 7-day rule and passes the docs build in the gate                                                                                  |
+| Web fonts (Inter, Geist Mono) on the QNTX brand                                                                                                                                                     | Layout shift and a heavier first load                                                    | Self-hosted variable woff2, Latin subset, `font-display: swap`, metric-matched fallback with `size-adjust` (§C.2)                                                                              |
 
 ## 15. References (accessed 2026-12-14)
+
+Every link below returned HTTP 200 on 2026-12-14 (two moved and are given at their new address); qntx/qntx.org is private and resolves for organisation members.
+
+Behaviour and components
+
+- Base UI, quick start: <https://base-ui.com/react/overview/quick-start>
+- TanStack Table: <https://tanstack.com/table/latest>
+- `@internationalized/date`: <https://react-aria.adobe.com/internationalized/date/>
+- shadcn/ui (benchmark and reference renders only): <https://ui.shadcn.com/>
+- HeroUI v3 components (benchmark and reference renders only): <https://heroui.com/en/docs/react/components>
+
+Native
+
+- Expo UI (SwiftUI and Jetpack Compose): <https://docs.expo.dev/versions/latest/sdk/ui/>
+- Expo GlassEffect: <https://docs.expo.dev/versions/latest/sdk/glass-effect/>
+- Uniwind: <https://docs.uniwind.dev/>
+- Apple Human Interface Guidelines, Materials: <https://developer.apple.com/design/human-interface-guidelines/materials>
+- Apple, Liquid Glass technology overview: <https://developer.apple.com/documentation/technologyoverviews/liquid-glass>
+- Material 3 motion: <https://m3.material.io/styles/motion/overview>
+
+Tokens and colour
+
+- Design Tokens Format Module 2025.10: <https://www.designtokens.org/tr/2025.10/format/>
+- Radix Colors, understanding the scale: <https://www.radix-ui.com/colors/docs/palette-composition/understanding-the-scale>
+- APCA in a nutshell: <https://git.apcacontrast.com/documentation/APCA_in_a_Nutshell>
+
+Accessibility and testing
+
+- WCAG 2.2: <https://www.w3.org/TR/WCAG22/>
+- WAI-ARIA APG grid pattern: <https://www.w3.org/WAI/ARIA/apg/patterns/grid/>
+- WAI-ARIA APG date picker dialog example: <https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/examples/datepicker-dialog/>
+- axe-core: <https://github.com/dequelabs/axe-core>
+- Maestro: <https://docs.maestro.dev/>
+
+Documentation
+
+- Fumadocs: <https://www.fumadocs.dev/>
+
+qntx sources
+
+- RFC 0001, design system Phase A: [`docs/rfc/0001-design-system.md`](0001-design-system.md)
+- QNTX identity: qntx/qntx.org (private repository; facts in appendix C §C.0)
+- Appendices of this RFC: [A](0002/benchmark.md), [B](0002/gap-analysis.md), [C](0002/design-language.md), [visual directions](0002/directions/README.md), [Android D2](0002/android-d2/README.md), [D](0002/spikes.md)
