@@ -59,7 +59,39 @@ Rejected: DTCG source with Terrazzo (above); Style Dictionary 5.8 (no resolver m
 
 Constraint found by S1, carried into the design language: APCA makes white text on a solid require lightness ≤ 0.53, and dark text on mid-lightness solids never reaches Lc 75. Solids are therefore either dark enough for white text or light enough for near-black text (amber and other bright hues use dark text); dark-theme solids stay at the light-theme lightness, so in dark themes step 8 can be lighter than step 9.
 
-### D2. Behaviour on native: <!-- S3 -->
+### D2. Native: platform control or own view, by rule
+
+Rule (written before the spike, applied to each component, never per variant):
+
+- Platform control when all hold. P1: users expect the platform's look and behaviour for this control. P2: it carries the brand through tokens: accent tint, size, density, disabled, and the invalid state on the control or through the `Field` around it. P3: it reports the same state and events as the web part (`value`/`onValueChange`, `checked`/`onCheckedChange`, `open`/`onOpenChange`, `disabled`), so the public API stays one.
+- Own view when any holds. O1: the design language needs a look or a state the platform control cannot show. O2: the control must look the same on web and native inside one composed component.
+- A need for rich content (icons, balances, descriptions in options) is a different component (`Combobox`, `Listbox`), not a prop on the platform one.
+
+Evidence (spike S3-native, iOS 27.2 simulator, Expo SDK 58, `@expo/ui` 58.1.0; figures `0002/s3-rule-*.png`, `0002/s3-select-*.png`, `0002/s3-accordion-*.png`):
+
+| Control          | Platform control tested       | Brand that applies                          | Brand that cannot apply                        | Events                      | Verdict                                                                                                      |
+| ---------------- | ----------------------------- | ------------------------------------------- | ---------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Switch           | SwiftUI `Toggle`, `UISwitch`  | accent tint, light and dark                 | size, density                                  | `checked`/`onCheckedChange` | platform (P1–P3 hold; invalid is shown by `Field`)                                                           |
+| SegmentedControl | SwiftUI `Picker` segmented    | none: the selection pill stays system white | accent, radius, density                        | value                       | own view (P2 fails)                                                                                          |
+| Select           | SwiftUI menu `Picker`         | label accent                                | invalid, density, radius; no open/close events | value only                  | own view (P3 fails: no `open`/`onOpenChange`, so the web API cannot be kept): trigger and list in true-sheet |
+| Date picker      | SwiftUI `DatePicker`          | accent inside the popover only              | trigger tint, invalid                          | value                       | platform (P1 strong; invalid through `Field`; trigger styling is recorded as a limit)                        |
+| Menu             | SwiftUI `Menu`, `ContextMenu` | accent                                      | radius, density (system menus)                 | actions                     | platform (P1–P3 hold for action menus)                                                                       |
+| Sheet            | true-sheet                    | platform chrome, fully themed content       | grabber and detent motion are the system's     | `open`/`onOpenChange`       | platform                                                                                                     |
+
+No platform control shows an invalid state; every invalid state in v2 is drawn by `Field` (border and message) around the control.
+
+Controls with no platform equivalent (Select's list, Accordion) were built three ways:
+
+|                          | Own views               | RN Primitives 1.5.2 (MIT)                                                                         | HeroUI Native 1.1.1 (Apache-2.0)                                                                                                                       |
+| ------------------------ | ----------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| JS added (`expo export`) | baseline                | about 20 KB                                                                                       | about 991 KB, plus `expo-blur`                                                                                                                         |
+| Styling with our tokens  | every part              | in-flow parts style; the portaled select popover renders unstyled and mispositioned under Uniwind | needs its own variable names in themes called `light`/`dark`; Metro reports missing `--color-warning-*`, `--color-foreground`; looks good but not ours |
+| Setup traps              | none                    | crashes without `SafeAreaProvider`; renders an empty popover without `<PortalHost/>`, silently    | theme collision with our stylesheet                                                                                                                    |
+| VoiceOver                | roles and states we set | options detached from the trigger at the root of the hierarchy                                    | best out of the box (`menuitem`, `unchecked`)                                                                                                          |
+
+Decision: own views for controls without a usable platform equivalent, built on qntx/ui's `Pressable`, Reanimated and true-sheet, with the accessibility semantics HeroUI Native shows as the bar (role, state and value on each option). Rejected: RN Primitives (portal styling under Uniwind, silent setup failures, detached accessibility tree) and HeroUI Native as a dependency (about 50 times the weight, a second theme vocabulary, not themable by our tokens).
+
+Native theming shape (same spike): one Uniwind theme per theme × brand × density permutation (`qntx-light-default` …, twelve names, registered with `extraThemes`) and `ScopedTheme` for subtrees; two brands render side by side on one screen. The generator must nest each `@variant` inside `:root` in `@layer theme` (bare variants resolve nothing, silently); an unregistered variant name fails the bundle; Metro needs `--clear` after `extraThemes` changes. Android was not run in this spike (no booted emulator at API level ≥ 31 and the Gradle build too heavy for the shared machine); the same rule is checked on Android in tier 1 with `@expo/ui` Compose.
 
 ### D3. Authoring pattern: <!-- S2 -->
 
