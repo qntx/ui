@@ -10,6 +10,14 @@ const ROOT = import.meta.dirname;
 const UI_SRC = join(ROOT, "..", "..", "packages", "ui", "src");
 
 const config: UserConfig = defineConfig({
+  run: {
+    tasks: {
+      build: {
+        command: "vp build",
+        dependsOn: [{ task: "build", from: "dependencies" }],
+      },
+    },
+  },
   plugins: [
     react(),
     babel({

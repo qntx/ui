@@ -24,6 +24,27 @@ const GENERATED = [
 ];
 
 const config: UserConfig = defineConfig({
+  run: {
+    tasks: {
+      "repo:lint": {
+        command:
+          "vp check && bun tools/check-boundaries.ts && bun tools/check-classnames.ts && bun tools/check-generated.ts && bun tools/check-gallery.ts && bun tools/check-versions.ts && bun tools/check-notices.ts && bun tools/check-secrets.ts",
+        cache: false,
+        dependsOn: ["@qntx/ui#build"],
+      },
+      "repo:typecheck": {
+        command:
+          'tsc --noEmit && tsc --noEmit -p apps/gallery/tsconfig.json && tsc --noEmit -p tests/visual/tsconfig.json && tsc --noEmit -p tests/consumer/tsconfig.json && vp run --concurrency-limit 1 --filter "./packages/*" typecheck',
+        cache: false,
+        dependsOn: ["@qntx/ui#build"],
+      },
+      "repo:test": {
+        command: 'vp test && vp run --concurrency-limit 1 --filter "./packages/*" test',
+        cache: false,
+        dependsOn: ["@qntx/ui#build"],
+      },
+    },
+  },
   staged: {
     "*": "vp check --fix",
   },

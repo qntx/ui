@@ -10,8 +10,6 @@ import { coverageConfigDefaults, defineConfig } from "vite-plus";
 import type { UserConfig } from "vite-plus";
 import type { PackUserConfig } from "vite-plus/pack";
 
-import { core, emitUniwindCss } from "@qntx/ui-tokens/build";
-
 import { TEST_TIMEOUT_MS, testWorkers } from "./jest/test-budget.cjs";
 import { reExportBarrels } from "./test-support/barrels";
 import { testBabel } from "./test-support/vitest-babel";
@@ -296,6 +294,7 @@ const pack: PackUserConfig[] = [
     outDir: "dist/native",
     hooks: {
       "build:done": async () => {
+        const { core, emitUniwindCss } = await import("@qntx/ui-tokens/build");
         await writeFile(
           join(ROOT, "dist", "native.css"),
           `${emitUniwindCss(core)}@source "./native";\n`,
@@ -357,6 +356,23 @@ const pack: PackUserConfig[] = [
 ];
 
 const config: UserConfig = defineConfig({
+  run: {
+    tasks: {
+      build: {
+        command: "vp pack",
+        dependsOn: [{ task: "build", from: "dependencies" }],
+      },
+      typecheck: {
+        command:
+          "tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.ios.json && tsc --noEmit -p tsconfig.android.json && tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
+        dependsOn: [{ task: "build", from: "dependencies" }],
+      },
+      test: {
+        command: "vp test --coverage && jest --coverage",
+        dependsOn: [{ task: "build", from: "dependencies" }],
+      },
+    },
+  },
   plugins: [testBabel()],
   resolve: {
     extensions: [".web.tsx", ".web.ts", ".tsx", ".ts", ".mts", ".mjs", ".jsx", ".js", ".json"],

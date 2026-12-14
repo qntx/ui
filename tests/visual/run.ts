@@ -56,7 +56,7 @@ export async function main(): Promise<number> {
   }
 
   console.log("building apps/gallery (production)…");
-  const buildCode = await run(["bun", "run", "build"], undefined, GALLERY);
+  const buildCode = await run(["bunx", "vp", "run", "@qntx/gallery#build"], undefined, ROOT);
   if (buildCode !== 0) {
     return buildCode;
   }

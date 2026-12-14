@@ -59,9 +59,6 @@
     "access": "public"
   },
   "scripts": {
-    "build": "vp pack",
-    "typecheck": "tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.ios.json && tsc --noEmit -p tsconfig.android.json && tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
-    "test": "vp test --coverage && jest --coverage",
     "check:pkg": "vp pack && bun ../../tools/check-dist-deps.ts . && bun ../../tools/check-api.ts . && bun ../../tools/check-compiled-output.ts && bun ../../tools/check-worklets.ts && bun ../../tools/check-pack.ts && publint && attw --pack . --profile esm-only --exclude-entrypoints ./web.css ./native.css './testing/*'",
     "gen:icons": "bun scripts/gen-icons.ts"
   },

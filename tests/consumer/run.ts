@@ -518,7 +518,10 @@ const buildAndPack = (packDirectory: string): { ui: string; tokens: string } => 
     join(ROOT, "packages", "ui-tokens"),
     join(ROOT, "packages", "ui"),
   ]) {
-    requireSuccess(execute(["bun", "run", "build"], packageDirectory), `build ${packageDirectory}`);
+    requireSuccess(
+      execute(["bunx", "vp", "run", "build"], packageDirectory),
+      `build ${packageDirectory}`,
+    );
     requireSuccess(
       execute(["bun", "pm", "pack", "--destination", packDirectory], packageDirectory),
       `pack ${packageDirectory}`,

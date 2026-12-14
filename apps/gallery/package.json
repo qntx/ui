@@ -5,7 +5,6 @@
   "type": "module",
   "scripts": {
     "dev": "vp dev --host 127.0.0.1 --port 4950 --strictPort",
-    "build": "vp build",
     "preview": "vp preview --host 127.0.0.1 --port 4950 --strictPort"
   },
   "dependencies": {
