@@ -4,8 +4,6 @@
 
 ```ts
 
-import { ComponentType } from 'react';
-
 // @public
 export function ScopedTheme(input: {
     theme: string;
@@ -27,13 +25,7 @@ export function useUniwind(): {
 };
 
 // @public (undocumented)
-export function withUniwind(component: ComponentType<unknown>, options?: WithUniwindOptions): ComponentType<unknown>;
-
-// @public (undocumented)
-type WithUniwindOptions = Record<string, {
-    fromClassName: string;
-    styleProperty?: string;
-}>;
+export function withUniwind<T>(component: T): T;
 
 // (No @packageDocumentation comment for this package)
 
