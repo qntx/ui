@@ -7,15 +7,7 @@
  */
 
 import { spawnSync } from "node:child_process";
-import {
-  cpSync,
-  existsSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 
@@ -24,8 +16,15 @@ import { spawn } from "bun";
 
 import { CONSUMER_PREVIEW_PORT, CONSUMER_RUN_SERVER_PORT } from "../../tools/ports.ts";
 import { busyPort, spawnTracked, stopChildren, waitForPort } from "../visual/dev-env.ts";
+import {
+  buildAndPack,
+  execute,
+  installFixture,
+  requireSuccess,
+  tail,
+  walkFiles,
+} from "./prepare.ts";
 
-const ROOT = join(import.meta.dirname, "..", "..");
 const FIXTURES = ["vite", "next", "astro", "expo"] as const;
 type FixtureName = (typeof FIXTURES)[number];
 
@@ -33,44 +32,6 @@ const PREVIEW_PORT = CONSUMER_PREVIEW_PORT;
 const RUN_SERVER_PORT = CONSUMER_RUN_SERVER_PORT;
 const PLAYWRIGHT_VERSION = "1.65.1";
 const PLAYWRIGHT_IMAGE = `mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION}-noble`;
-
-type CommandResult = {
-  readonly code: number;
-  readonly output: string;
-};
-
-const execute = (cmd: ReadonlyArray<string>, cwd: string): CommandResult => {
-  const result = Bun.spawnSync({ cmd: [...cmd], cwd, stdout: "pipe", stderr: "pipe" });
-  return {
-    code: result.exitCode,
-    output: `${result.stdout.toString()}${result.stderr.toString()}`,
-  };
-};
-
-const tail = (output: string, lines = 80): string =>
-  output.trim().split("\n").slice(-lines).join("\n");
-
-const requireSuccess = (result: CommandResult, label: string): void => {
-  if (result.code !== 0) {
-    throw new Error(`${label} exited ${result.code}\n${tail(result.output)}`);
-  }
-};
-
-const walkFiles = (directory: string): string[] => {
-  if (!existsSync(directory)) {
-    return [];
-  }
-  const files: string[] = [];
-  for (const entry of readdirSync(directory, { withFileTypes: true })) {
-    const path = join(directory, entry.name);
-    if (entry.isDirectory()) {
-      files.push(...walkFiles(path));
-    } else if (entry.isFile()) {
-      files.push(path);
-    }
-  }
-  return files;
-};
 
 const readTextFiles = (files: string[]): Array<{ path: string; text: string }> =>
   files.flatMap((path) => {
@@ -95,36 +56,6 @@ class FixtureReporter {
     console.log(`ok ${this.name}: ${message}`);
   }
 }
-
-const installFixture = (
-  fixture: FixtureName,
-  packPaths: { ui: string; tokens: string },
-  temporaryRoot: string,
-): string => {
-  const source = join(ROOT, "tests", "consumer", fixture);
-  const directory = mkdtempSync(join(temporaryRoot, `${fixture}-`));
-  cpSync(source, directory, { recursive: true });
-  const manifestPath = join(directory, "package.json");
-  const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as {
-    dependencies?: Record<string, string>;
-    devDependencies?: Record<string, string>;
-    overrides?: Record<string, string>;
-  };
-  if (fixture !== "astro") {
-    manifest.dependencies = { ...manifest.dependencies, "@qntx/ui": `file:${packPaths.ui}` };
-  }
-  manifest.dependencies = {
-    ...manifest.dependencies,
-    "@qntx/ui-tokens": `file:${packPaths.tokens}`,
-  };
-  manifest.overrides = {
-    ...manifest.overrides,
-    "@qntx/ui": `file:${packPaths.ui}`,
-    "@qntx/ui-tokens": `file:${packPaths.tokens}`,
-  };
-  writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
-  return directory;
-};
 
 const assertExactPins = (directory: string, report: FixtureReporter): void => {
   const manifest = JSON.parse(readFileSync(join(directory, "package.json"), "utf8")) as {
@@ -586,26 +517,6 @@ const FIXTURE_TESTS: Record<FixtureName, (directory: string) => void | Promise<v
   next: testNext,
   astro: testAstro,
   expo: testExpo,
-};
-
-const buildAndPack = (packDirectory: string): { ui: string; tokens: string } => {
-  for (const packageDirectory of [
-    join(ROOT, "packages", "ui-tokens"),
-    join(ROOT, "packages", "ui"),
-  ]) {
-    requireSuccess(
-      execute(["bunx", "vp", "run", "build"], packageDirectory),
-      `build ${packageDirectory}`,
-    );
-    requireSuccess(
-      execute(["bun", "pm", "pack", "--destination", packDirectory], packageDirectory),
-      `pack ${packageDirectory}`,
-    );
-  }
-  return {
-    ui: join(packDirectory, "qntx-ui-0.0.0.tgz"),
-    tokens: join(packDirectory, "qntx-ui-tokens-0.0.0.tgz"),
-  };
 };
 
 const main = async (): Promise<number> => {

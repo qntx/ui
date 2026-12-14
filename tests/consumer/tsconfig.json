@@ -4,5 +4,5 @@
     "lib": ["es2023", "dom", "dom.iterable"],
     "types": ["bun"]
   },
-  "include": ["run.ts", "../visual/dev-env.ts"]
+  "include": ["run.ts", "prepare.ts", "../visual/dev-env.ts"]
 }
