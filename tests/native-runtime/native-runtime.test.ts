@@ -1,9 +1,9 @@
 import { PNG } from "pngjs";
 import { describe, expect, it } from "vite-plus/test";
 
-import { parseRuntimeState } from "../consumer/expo/src/runtime-state.ts";
 import { findLogErrors } from "./log-scan.ts";
 import { fatalRedShare, isErrorScreen } from "./redbox.ts";
+import { parseRuntimeState } from "./states.ts";
 
 const solidPng = (r: number, g: number, b: number, width = 8, height = 8): PNG => {
   const png = new PNG({ width, height });

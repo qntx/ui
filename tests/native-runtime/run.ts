@@ -13,7 +13,6 @@ import { join } from "node:path";
 import { spawn } from "bun";
 import { PNG } from "pngjs";
 
-import { RUNTIME_STATES } from "../consumer/expo/src/runtime-state.ts";
 import {
   buildAndPack,
   execute,
@@ -24,6 +23,7 @@ import {
 import { portFree, runMain } from "../visual/dev-env.ts";
 import { findLogErrors } from "./log-scan.ts";
 import { isErrorScreen } from "./redbox.ts";
+import { RUNTIME_STATES } from "./states.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 const CACHE = join(ROOT, ".cache", "native-runtime");
