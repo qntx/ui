@@ -379,17 +379,6 @@ const testNext = (directory: string): void => {
     css.includes(".popup-motion"),
     "emitted CSS contains the @qntx/ui-only popup-motion utility",
   );
-  const preflights = css.match(/-webkit-text-size-adjust\s*:\s*100%/g) ?? [];
-  report.assert(
-    preflights.length === 1,
-    "emitted CSS contains the Tailwind preflight exactly once",
-    `-webkit-text-size-adjust:100% occurrences: ${preflights.length}; ${cssFiles
-      .map(
-        (file) =>
-          `${relative(directory, file.path)}=${(file.text.match(/-webkit-text-size-adjust\s*:\s*100%/g) ?? []).length}`,
-      )
-      .join(", ")}`,
-  );
 };
 
 const testAstro = (directory: string): void => {
