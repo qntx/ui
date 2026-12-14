@@ -13,35 +13,165 @@ afterEach(() => {
   }
 });
 
-function fixture(manifest: object): string {
+function fixture(files: Record<string, object>): string {
   const root = mkdtempSync(join(tmpdir(), "versions-fixture-"));
   roots.push(root);
-  for (const dir of ["", "packages/ui", "packages/ui-tokens"]) {
-    mkdirSync(join(root, dir), { recursive: true });
-    writeFileSync(join(root, dir, "package.json"), JSON.stringify(manifest));
+  for (const [path, manifest] of Object.entries(files)) {
+    const file = join(root, path);
+    mkdirSync(join(file, ".."), { recursive: true });
+    writeFileSync(file, JSON.stringify(manifest));
   }
   return root;
 }
 
+const workspace = (rootManifest: object, tokens: object, ui: object): Record<string, object> => ({
+  "package.json": {
+    name: "root",
+    private: true,
+    workspaces: ["packages/*"],
+    ...rootManifest,
+  },
+  "packages/ui-tokens/package.json": {
+    name: "@qntx/ui-tokens",
+    version: "0.0.0",
+    publishConfig: {},
+    ...tokens,
+  },
+  "packages/ui/package.json": {
+    name: "@qntx/ui",
+    version: "0.0.0",
+    publishConfig: {},
+    ...ui,
+  },
+});
+
 describe("checkVersions", () => {
   it("accepts exact pins with matching peer floors", () => {
+    const root = fixture(
+      workspace(
+        {},
+        {},
+        {
+          dependencies: { exact: "1.2.3" },
+          peerDependencies: { exact: "^1.2.3" },
+          devDependencies: { exact: "1.2.3" },
+        },
+      ),
+    );
+    expect(checkVersions(root)).toStrictEqual([]);
+  });
+
+  it("4a: rejects a caret range in a package dependency", () => {
+    const root = fixture(workspace({}, {}, { dependencies: { exact: "^1.2.3" } }));
+    expect(checkVersions(root).join("\n")).toContain("not an exact version");
+  });
+
+  it("5b: rejects a peer floor below the dev pin", () => {
+    const root = fixture(
+      workspace(
+        {},
+        {},
+        {
+          peerDependencies: { exact: "^1.2.3" },
+          devDependencies: { exact: "1.2.4" },
+        },
+      ),
+    );
+    expect(checkVersions(root).join("\n")).toContain("floor 1.2.3");
+  });
+
+  it("5a: rejects two versions of one dependency and names both manifests", () => {
+    const root = fixture(
+      workspace(
+        { devDependencies: { typescript: "7.0.2" } },
+        { devDependencies: { typescript: "7.0.1" } },
+        {},
+      ),
+    );
+    const errors = checkVersions(root).join("\n");
+    expect(errors).toContain("package.json");
+    expect(errors).toContain("packages/ui-tokens/package.json");
+    expect(errors).toContain("typescript");
+  });
+
+  it("x5: rejects a range in an npm alias target", () => {
+    const root = fixture(
+      workspace(
+        {
+          devDependencies: { vite: "npm:@voidzero-dev/vite-plus-core@^8.3.8001" },
+        },
+        {},
+        {},
+      ),
+    );
+    expect(checkVersions(root).join("\n")).toContain("not an exact version");
+  });
+
+  it("treats an npm alias target and a real package under one key as different identities", () => {
     const root = fixture({
-      version: "0.0.0",
-      dependencies: { exact: "1.2.3" },
-      peerDependencies: { exact: "^1.2.3" },
-      devDependencies: { exact: "1.2.3" },
+      ...workspace(
+        {
+          devDependencies: { vite: "npm:@voidzero-dev/vite-plus-core@8.3.8001" },
+        },
+        {},
+        {},
+      ),
+      "tests/consumer/vite/package.json": {
+        name: "fixture",
+        private: true,
+        devDependencies: { vite: "8.3.8" },
+      },
     });
     expect(checkVersions(root)).toStrictEqual([]);
   });
 
-  it("rejects range dependencies and mismatched peer floors", () => {
+  it("rejects two aliases to one target at different versions", () => {
+    const root = fixture(
+      workspace(
+        {
+          devDependencies: {
+            vite: "npm:@voidzero-dev/vite-plus-core@8.3.8001",
+            "vite-copy": "npm:@voidzero-dev/vite-plus-core@8.3.8000",
+          },
+        },
+        {},
+        {},
+      ),
+    );
+    const errors = checkVersions(root).join("\n");
+    expect(errors).toContain("@voidzero-dev/vite-plus-core");
+    expect(errors).toContain("devDependencies.vite@");
+    expect(errors).toContain("devDependencies.vite-copy@");
+  });
+
+  it("rejects a caret range in a consumer fixture manifest", () => {
     const root = fixture({
-      version: "0.0.0",
-      dependencies: { exact: "^1.2.3" },
-      peerDependencies: { exact: "^1.2.4" },
-      devDependencies: { exact: "1.2.3" },
+      ...workspace({}, {}, {}),
+      "tests/consumer/vite/package.json": {
+        name: "fixture",
+        private: true,
+        dependencies: { react: "^19.3.0" },
+      },
     });
-    expect(checkVersions(root).join("\n")).toContain("not an exact version");
-    expect(checkVersions(root).join("\n")).toContain("floor 1.2.4");
+    expect(checkVersions(root).join("\n")).toContain("tests/consumer/vite/package.json");
+  });
+
+  it("accepts the fixture packed-tarball file form", () => {
+    const root = fixture({
+      ...workspace({}, {}, {}),
+      "tests/consumer/vite/package.json": {
+        name: "fixture",
+        private: true,
+        dependencies: {
+          "@qntx/ui": "file:../packs/qntx-ui-0.0.0.tgz",
+          "@qntx/ui-tokens": "file:../packs/qntx-ui-tokens-0.0.0.tgz",
+        },
+      },
+    });
+    expect(checkVersions(root)).toStrictEqual([]);
+  });
+
+  it("passes the real tree", () => {
+    expect(checkVersions(join(import.meta.dirname, ".."))).toStrictEqual([]);
   });
 });

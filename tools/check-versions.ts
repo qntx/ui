@@ -1,26 +1,119 @@
 /**
- * Version discipline: every dependency and devDependency is pinned exactly (`workspace:*` and the
- * vite npm-alias override excepted), each peer range's floor equals the matching devDependency pin,
- * and both publishable packages share one lockstep version.
+ * Version discipline: dependencies are pinned exactly, each peer range's floor equals the matching
+ * devDependency pin, every resolved package identity has one version across the workspace and
+ * consumer fixtures, and all publishable workspace packages share one lockstep version.
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const EXACT = /^\d+\.\d+\.\d+(?:-[\w.]+)?$/;
+const NPM_ALIAS = /^npm:(.+)@(\d+\.\d+\.\d+(?:-[\w.]+)?)$/;
+const PACKED_TARBALL = /^file:\.\.\/packs\/.+-\d+\.\d+\.\d+(?:-[\w.]+)?\.tgz$/;
 
 type Manifest = {
+  name?: string;
   version?: string;
+  private?: boolean;
+  workspaces?: string[];
   dependencies?: Record<string, string>;
   devDependencies?: Record<string, string>;
   peerDependencies?: Record<string, string>;
   overrides?: Record<string, string>;
+  publishConfig?: unknown;
 };
 
-const read = (root: string, rel: string): Manifest =>
-  JSON.parse(readFileSync(join(root, rel, "package.json"), "utf8")) as Manifest;
+type ManifestFile = {
+  readonly path: string;
+  readonly manifest: Manifest;
+};
 
-function exactPinned(spec: string): boolean {
-  return EXACT.test(spec) || spec === "workspace:*" || spec.startsWith("npm:");
+type SpecEntry = {
+  readonly key: string;
+  readonly identity: string;
+  readonly spec: string;
+  readonly normalized: string;
+  readonly path: string;
+  readonly kind: string;
+};
+
+const readManifest = (path: string): Manifest => JSON.parse(readFileSync(path, "utf8")) as Manifest;
+
+function workspaceDirectories(root: string, pattern: string): string[] {
+  const parts = pattern.split("/").filter((part) => part !== "");
+  const out: string[] = [];
+  const visit = (directory: string, index: number): void => {
+    if (index === parts.length) {
+      out.push(directory);
+      return;
+    }
+    const part = parts[index];
+    if (part === "*") {
+      if (!existsSync(directory)) {
+        return;
+      }
+      for (const entry of readdirSync(directory, { withFileTypes: true })) {
+        if (entry.isDirectory()) {
+          visit(join(directory, entry.name), index + 1);
+        }
+      }
+      return;
+    }
+    if (part !== undefined) {
+      const next = join(directory, part);
+      if (existsSync(next)) {
+        visit(next, index + 1);
+      }
+    }
+  };
+  visit(root, 0);
+  return out;
+}
+
+function manifests(root: string): ManifestFile[] {
+  const rootPath = join(root, "package.json");
+  if (!existsSync(rootPath)) {
+    return [];
+  }
+  const rootManifest = readManifest(rootPath);
+  const files: ManifestFile[] = [{ path: "package.json", manifest: rootManifest }];
+  const seen = new Set<string>([rootPath]);
+  for (const pattern of rootManifest.workspaces ?? []) {
+    for (const directory of workspaceDirectories(root, pattern)) {
+      const path = join(directory, "package.json");
+      if (!seen.has(path) && existsSync(path)) {
+        seen.add(path);
+        files.push({ path: path.slice(root.length + 1), manifest: readManifest(path) });
+      }
+    }
+  }
+  const consumer = join(root, "tests", "consumer");
+  if (existsSync(consumer)) {
+    for (const entry of readdirSync(consumer, { withFileTypes: true })) {
+      const path = join(consumer, entry.name, "package.json");
+      if (entry.isDirectory() && existsSync(path)) {
+        files.push({ path: path.slice(root.length + 1), manifest: readManifest(path) });
+      }
+    }
+  }
+  return files;
+}
+
+function parseSpec(spec: string): { identity?: string; normalized?: string; valid: boolean } {
+  if (spec === "workspace:*") {
+    return { valid: true };
+  }
+  if (EXACT.test(spec) || PACKED_TARBALL.test(spec)) {
+    return { normalized: spec, valid: true };
+  }
+  const alias = NPM_ALIAS.exec(spec);
+  if (alias !== null) {
+    const [, target, version] = alias;
+    if (target === undefined || version === undefined) {
+      return { valid: false };
+    }
+    return { identity: target, normalized: version, valid: true };
+  }
+  return { valid: false };
 }
 
 function peerFloor(spec: string): string | undefined {
@@ -30,22 +123,29 @@ function peerFloor(spec: string): string | undefined {
 
 export function checkVersions(root: string): string[] {
   const errors: string[] = [];
-  const packages = [
-    ["package.json", read(root, "")] as const,
-    ["packages/ui-tokens/package.json", read(root, "packages/ui-tokens")] as const,
-    ["packages/ui/package.json", read(root, "packages/ui")] as const,
-  ];
-  for (const [path, manifest] of packages) {
-    for (const kind of ["dependencies", "devDependencies"] as const) {
-      for (const [name, spec] of Object.entries(manifest[kind] ?? {})) {
-        if (!exactPinned(spec)) {
-          errors.push(`${path}: ${kind}.${name}@${spec} is not an exact version`);
+  const files = manifests(root);
+  const byIdentity = new Map<string, SpecEntry[]>();
+  for (const { path, manifest } of files) {
+    for (const kind of ["dependencies", "devDependencies", "overrides"] as const) {
+      for (const [key, spec] of Object.entries(manifest[kind] ?? {})) {
+        const parsed = parseSpec(spec);
+        if (!parsed.valid) {
+          errors.push(`${path}: ${kind}.${key}@${spec} is not an exact version`);
+          continue;
         }
-      }
-    }
-    for (const [name, spec] of Object.entries(manifest.overrides ?? {})) {
-      if (!exactPinned(spec)) {
-        errors.push(`${path}: overrides.${name}@${spec} is not an exact version`);
+        if (spec === "workspace:*" || parsed.normalized === undefined) {
+          continue;
+        }
+        const identity = parsed.identity ?? key;
+        const entry: SpecEntry = {
+          key,
+          identity,
+          spec,
+          normalized: parsed.normalized,
+          path,
+          kind,
+        };
+        byIdentity.set(identity, [...(byIdentity.get(identity) ?? []), entry]);
       }
     }
     for (const [name, range] of Object.entries(manifest.peerDependencies ?? {})) {
@@ -58,12 +158,28 @@ export function checkVersions(root: string): string[] {
       }
     }
   }
-  const tokens = packages[1]?.[1];
-  const ui = packages[2]?.[1];
-  if (tokens?.version !== ui?.version) {
-    errors.push(
-      `packages/ui-tokens and packages/ui must share one version (${tokens?.version ?? "missing"} vs ${ui?.version ?? "missing"})`,
-    );
+  for (const [identity, entries] of byIdentity) {
+    const versions = new Set(entries.map((entry) => entry.normalized));
+    if (versions.size <= 1) {
+      continue;
+    }
+    const details = entries
+      .map(
+        (entry) =>
+          `${entry.path}: ${entry.kind}.${entry.key}@${entry.spec} (identity ${entry.identity}, version ${entry.normalized})`,
+      )
+      .join("; ");
+    errors.push(`${identity} has more than one version: ${details}`);
+  }
+  const publishable = files.filter(
+    ({ manifest }) => manifest.private !== true && manifest.publishConfig !== undefined,
+  );
+  const versions = new Set(publishable.map(({ manifest }) => manifest.version));
+  if (versions.size > 1) {
+    const details = publishable
+      .map(({ path, manifest }) => `${path}=${manifest.version ?? "missing"}`)
+      .join("; ");
+    errors.push(`publishable workspace packages must share one version: ${details}`);
   }
   return errors;
 }
