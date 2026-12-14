@@ -172,6 +172,7 @@ export const zIndex = {
 } as const;
 
 export const sizes = {
+  "main": 600,
   "rail": 350,
   "header": 53,
   "tab": 53,
@@ -204,7 +205,7 @@ export const accents = {
 export const classes = {
   "typography": ["2xs", "xs", "body", "md", "lg", "xl", "2xl", "3xl", "4xl", "hero", "display", "giant"],
   "radii": ["sm", "md", "lg", "xl", "block", "nested", "card", "sheet", "full"],
-  "sizes": ["rail", "header", "tab", "native-header", "fab", "modal", "hover-card", "nav-logo", "gutter"],
+  "sizes": ["main", "rail", "header", "tab", "native-header", "fab", "modal", "hover-card", "nav-logo", "gutter"],
   "zIndex": ["content", "header", "tabbar", "fab", "popover", "modal", "toast"],
   "shadows": ["float", "popover"],
 } as const;

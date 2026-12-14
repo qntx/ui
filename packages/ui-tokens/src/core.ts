@@ -133,6 +133,8 @@ export const core = {
     full: 9999,
   },
   sizes: {
+    /** The app shell's central content column. */
+    main: 600,
     rail: 350,
     header: 53,
     tab: 53,

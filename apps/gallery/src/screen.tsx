@@ -248,8 +248,16 @@ export function GalleryScreen({
   }
 
   return (
-    <View className="bg-base flex-1" testID="gallery">
-      {body}
+    <View className="bg-base min-h-screen flex-row justify-center">
+      <View
+        role="main"
+        className={
+          wide ? "border-line w-main min-h-screen shrink-0 border-x" : "bg-base flex-1"
+        }
+        testID="gallery"
+      >
+        {body}
+      </View>
     </View>
   );
 }

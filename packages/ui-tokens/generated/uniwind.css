@@ -57,6 +57,7 @@
   --transition-duration-slow: 300ms;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ease-inOut: cubic-bezier(0.4, 0, 0.2, 1);
+  --spacing-main: 600px;
   --spacing-rail: 350px;
   --spacing-header: 53px;
   --spacing-tab: 53px;
