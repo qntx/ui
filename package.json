@@ -24,7 +24,8 @@
     "prepare": "vp config",
     "test:visual": "bun tests/visual/run.ts",
     "test:consumer": "bun tests/consumer/run.ts",
-    "check:commits": "bun tools/check-commits.ts origin/main"
+    "check:commits": "bun tools/check-commits.ts origin/main",
+    "check:secrets": "bun tools/check-secrets.ts --history origin/main..HEAD"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.5",

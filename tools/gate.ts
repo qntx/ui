@@ -13,6 +13,7 @@ export const STEPS: ReadonlyArray<Step> = [
   { name: "clean", command: ["bun", "tools/clean.ts"] },
   { name: "cache-clean", command: ["bunx", "vp", "cache", "clean"] },
   { name: "commits", command: ["bun", "run", "check:commits"] },
+  { name: "secrets", command: ["bun", "run", "check:secrets"] },
   { name: "lint", command: ["bun", "run", "lint"] },
   { name: "typecheck", command: ["bun", "run", "typecheck"] },
   { name: "test", command: ["bun", "run", "test"] },

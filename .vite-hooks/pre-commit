@@ -1,0 +1,2 @@
+#!/usr/bin/env sh
+bun tools/check-secrets.ts --staged

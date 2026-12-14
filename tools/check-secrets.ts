@@ -3,9 +3,9 @@
  *
  * - `bun tools/check-secrets.ts`: the working tree, tracked and untracked but not ignored
  *   (`g:secrets`)
- * - `bun tools/check-secrets.ts --staged`: the staged changes (lefthook pre-commit)
- * - `bun tools/check-secrets.ts --history`: every commit reachable from any ref (manual audit; the
- *   report lands in `.cache/gitleaks/history.json`)
+ * - `bun tools/check-secrets.ts --staged`: the staged changes (vite-plus pre-commit hook)
+ * - `bun tools/check-secrets.ts --history <range>`: commits in that git range (the report lands in
+ *   `.cache/gitleaks/history.json`)
  *
  * The binary is the upstream release archive for this platform, verified against its pinned SHA-256
  * and unpacked once into `.cache/bin/gitleaks-<version>/`. The tree scan runs `gitleaks dir` on a
@@ -110,7 +110,7 @@ const COMMON_ARGS = ["--no-banner", "--redact", "--log-level", "warn"];
 export async function scanSecrets(
   root: string,
   mode: ScanMode,
-  opts: { quiet?: boolean } = {},
+  opts: { quiet?: boolean; historyRange?: string } = {},
 ): Promise<number> {
   const bin = await ensureGitleaks(root);
   const config = join(root, ".gitleaks.toml");
@@ -131,12 +131,15 @@ export async function scanSecrets(
       rmSync(mirror, { recursive: true, force: true });
     }
   }
+  if (mode === "history" && opts.historyRange === undefined) {
+    throw new Error("history scan requires a git range");
+  }
   const args =
     mode === "staged"
       ? ["git", "--pre-commit", "--staged", "."]
       : [
           "git",
-          "--log-opts=--all",
+          `--log-opts=${opts.historyRange ?? ""}`,
           "--report-format",
           "json",
           "--report-path",
@@ -151,19 +154,21 @@ export async function scanSecrets(
 
 if (import.meta.main) {
   const flag = process.argv.at(2);
+  const historyRange = flag === "--history" ? process.argv.at(3) : undefined;
   const mode: ScanMode | undefined =
     flag === undefined
       ? "tree"
       : flag === "--staged"
         ? "staged"
-        : flag === "--history"
+        : flag === "--history" && historyRange !== undefined
           ? "history"
           : undefined;
-  if (mode === undefined) {
-    console.error("usage: bun tools/check-secrets.ts [--staged|--history]");
+  if (mode === undefined || process.argv.length > (mode === "history" ? 4 : 3)) {
+    console.error("usage: bun tools/check-secrets.ts [--staged|--history <range>]");
     process.exit(2);
   }
-  const code = await scanSecrets(join(import.meta.dirname, ".."), mode);
+  const options = historyRange === undefined ? {} : { historyRange };
+  const code = await scanSecrets(join(import.meta.dirname, ".."), mode, options);
   if (code === 0) {
     console.log(`secret scan (${mode}) passed`);
   }
