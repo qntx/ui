@@ -1,6 +1,16 @@
 import { render, screen } from "@testing-library/react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
+// Metro rewrites react-native's core components to uniwind wrappers in the app; jest-expo does
+// not run that resolver, so wrap the one host component this test inspects with the packed mock.
+jest.mock("react-native", () => {
+  const actual = jest.requireActual("react-native");
+  const { withUniwind } = jest.requireActual("@qntx/ui/testing/uniwind");
+  return Object.create(actual, {
+    Pressable: { value: withUniwind(actual.Pressable), enumerable: true, writable: true },
+  });
+});
+
 jest.mock("react-native-reanimated", () => {
   const ReactNative = jest.requireActual("react-native");
   const chain = {
@@ -47,6 +57,7 @@ jest.mock("react-native-reanimated", () => {
 });
 
 import { Button } from "@qntx/ui";
+import { colors } from "@qntx/ui-tokens";
 
 test("renders a packed qntx Button", async () => {
   await render(
@@ -56,4 +67,15 @@ test("renders a packed qntx Button", async () => {
   );
   expect(screen.getByTestId("packed-button")).toBeTruthy();
   expect(screen.getByText("Packed native button")).toBeTruthy();
+});
+
+test("resolves the danger Button background through the published uniwind mock", async () => {
+  await render(
+    <GestureHandlerRootView>
+      <Button label="Delete" variant="danger" testID="danger-button" />
+    </GestureHandlerRootView>,
+  );
+  expect(screen.getByTestId("danger-button")).toHaveStyle({
+    backgroundColor: colors.light.dangerFill,
+  });
 });

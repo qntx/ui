@@ -456,54 +456,128 @@ const uniwindStylesheet = (javaScript: string): string | undefined =>
 const uniwindUtilityEntry =
   /["']bg-danger-fill["']\s*:\s*\[\s*\{\s*entries\s*:\s*\[\s*\[\s*["']backgroundColor["']\s*,\s*function\(/;
 
+type ExpoCheck = (condition: boolean, message: string, details?: string) => void;
+
+const runExpoPart = (name: string, body: (check: ExpoCheck) => void): string[] => {
+  const failures: string[] = [];
+  const check: ExpoCheck = (condition, message, details) => {
+    if (!condition) {
+      failures.push(`${message}${details === undefined ? "" : `\n${details}`}`);
+    }
+  };
+  try {
+    body(check);
+  } catch (error) {
+    failures.push(error instanceof Error ? error.message : String(error));
+  }
+  if (failures.length === 0) {
+    console.log(`0 expo ${name}: passed`);
+  } else {
+    for (const failure of failures) {
+      console.error(`1 expo ${name}: ${failure}`);
+    }
+  }
+  return failures;
+};
+
 const testExpo = (directory: string): void => {
   const report = new FixtureReporter("expo");
   assertExactPins(directory, report);
+  const failures: string[] = runExpoPart("typecheck", (check) => {
+    const typesPath = join(
+      directory,
+      "node_modules",
+      "@qntx",
+      "ui",
+      "dist",
+      "native",
+      "index.d.ts",
+    );
+    check(existsSync(typesPath), `native types resolve at ${relative(directory, typesPath)}`);
+    const typecheck = execute(["bun", "run", "typecheck"], directory);
+    check(
+      typecheck.code === 0,
+      `tsc --noEmit exits 0 against native declarations (exit ${typecheck.code})`,
+      tail(typecheck.output),
+    );
+    const listFiles = execute(["bunx", "tsc", "--listFilesOnly"], directory);
+    check(
+      listFiles.code === 0,
+      `tsc --listFilesOnly exits 0 (exit ${listFiles.code})`,
+      tail(listFiles.output),
+    );
+    const lines = listFiles.output.split("\n").map((line) => line.trim());
+    const nativeLines = lines.filter((line) =>
+      line.endsWith("node_modules/@qntx/ui/dist/native/index.d.ts"),
+    );
+    for (const line of nativeLines) {
+      console.log(`expo typecheck native declaration: ${line}`);
+    }
+    check(
+      nativeLines.length > 0,
+      "tsc --listFilesOnly loads node_modules/@qntx/ui/dist/native/index.d.ts",
+      `matching lines: ${nativeLines.length}`,
+    );
+    const webLines = lines.filter((line) => line.includes("node_modules/@qntx/ui/dist/web/"));
+    check(
+      webLines.length === 0,
+      "tsc --listFilesOnly never loads @qntx/ui dist/web declarations",
+      webLines.join("\n"),
+    );
+  });
 
-  const typesPath = join(directory, "node_modules", "@qntx", "ui", "dist", "native", "index.d.ts");
-  report.assert(existsSync(typesPath), `native types resolve at ${relative(directory, typesPath)}`);
-  const typecheck = execute(["bun", "run", "typecheck"], directory);
-  requireSuccess(typecheck, "expo tsc --noEmit");
-  report.assert(true, "tsc --noEmit exits 0 against native declarations");
+  const platformPart = (platform: "iOS" | "Android"): string[] =>
+    runExpoPart(`${platform} export`, (check) => {
+      const script = platform === "iOS" ? "export:ios" : "export:android";
+      const dist = join(directory, platform === "iOS" ? "dist-ios" : "dist-android");
+      const exported = execute(["bun", "run", script], directory);
+      check(
+        exported.code === 0,
+        `expo export --platform ${platform.toLowerCase()} exits 0 (exit ${exported.code})`,
+        tail(exported.output),
+      );
+      const javaScriptFiles = walkFiles(dist).filter(
+        (file) => file.endsWith(".js") && !file.endsWith(".map"),
+      );
+      check(
+        javaScriptFiles.length > 0,
+        `${platform} export produced a JavaScript bundle`,
+        `files: ${javaScriptFiles.map((file) => relative(directory, file)).join(", ")}`,
+      );
+      if (javaScriptFiles.length === 0) {
+        return;
+      }
+      const text = bundleText(dist);
+      const contextFile = platform === "iOS" ? "context-menu.ios.js" : "context-menu.android.js";
+      check(
+        text.includes(`@qntx/ui/dist/native/primitives/${contextFile}`),
+        `${platform} bundle or source map references ${contextFile}`,
+      );
+      check(!text.includes("@qntx/ui/dist/web"), `${platform} output never references dist/web`);
+      const javaScript = bundleJavaScript(dist);
+      const stylesheet = uniwindStylesheet(javaScript);
+      check(
+        stylesheet !== undefined && uniwindUtilityEntry.test(stylesheet),
+        `${platform} Uniwind stylesheet object contains the @qntx/ui-only bg-danger-fill utility entry`,
+      );
+    });
 
-  const test = execute(["bun", "run", "test", "--", "--runInBand"], directory);
-  requireSuccess(test, "expo jest");
-  report.assert(true, "jest-expo renders a packed @qntx/ui component with published testing mocks");
+  failures.push(
+    ...platformPart("iOS"),
+    ...platformPart("Android"),
+    ...runExpoPart("jest", (check) => {
+      const test = execute(["bun", "run", "test", "--", "--runInBand"], directory);
+      check(
+        test.code === 0,
+        `jest-expo renders a packed @qntx/ui component with published testing mocks (exit ${test.code})`,
+        tail(test.output),
+      );
+    }),
+  );
 
-  const iosExport = execute(["bun", "run", "export:ios"], directory);
-  requireSuccess(iosExport, "expo export --platform ios");
-  report.assert(true, "expo export --platform ios exits 0");
-  const androidExport = execute(["bun", "run", "export:android"], directory);
-  requireSuccess(androidExport, "expo export --platform android");
-  report.assert(true, "expo export --platform android exits 0");
-
-  const iosText = bundleText(join(directory, "dist-ios"));
-  const androidText = bundleText(join(directory, "dist-android"));
-  report.assert(
-    iosText.includes("@qntx/ui/dist/native/primitives/context-menu.ios.js"),
-    "iOS bundle or source map references context-menu.ios.js",
-  );
-  report.assert(
-    androidText.includes("@qntx/ui/dist/native/primitives/context-menu.android.js"),
-    "Android bundle or source map references context-menu.android.js",
-  );
-  report.assert(!iosText.includes("@qntx/ui/dist/web"), "iOS output never references dist/web");
-  report.assert(
-    !androidText.includes("@qntx/ui/dist/web"),
-    "Android output never references dist/web",
-  );
-  const iosJavaScript = bundleJavaScript(join(directory, "dist-ios"));
-  const androidJavaScript = bundleJavaScript(join(directory, "dist-android"));
-  const iosStylesheet = uniwindStylesheet(iosJavaScript);
-  const androidStylesheet = uniwindStylesheet(androidJavaScript);
-  report.assert(
-    iosStylesheet !== undefined && uniwindUtilityEntry.test(iosStylesheet),
-    "iOS Uniwind stylesheet object contains the @qntx/ui-only bg-danger-fill utility entry",
-  );
-  report.assert(
-    androidStylesheet !== undefined && uniwindUtilityEntry.test(androidStylesheet),
-    "Android Uniwind stylesheet object contains the @qntx/ui-only bg-danger-fill utility entry",
-  );
+  if (failures.length > 0) {
+    throw new Error(`expo: ${failures.length} assertion(s) failed`);
+  }
 };
 
 const FIXTURE_TESTS: Record<FixtureName, (directory: string) => void | Promise<void>> = {
