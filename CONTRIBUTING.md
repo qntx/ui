@@ -8,24 +8,26 @@ bun install
 
 `bun install` runs `vp config`, which installs the commit hooks in `.vite-hooks/`. Commit messages
 follow Conventional Commits in English, with a subject of at most 50 characters
-(`tools/check-commits.ts`).
+(`tools/check-commits.ts`). Bun blocks `@parcel/watcher`'s build script; Jest uses that package only
+for watch mode, which this repository does not use, so it stays untrusted.
 
 ## Gates
 
 `bun run check` is the gate before every pull request. It runs, from an empty cache, each step
 below and writes its output to `.logs/<step>.log`:
 
-| Step        | Command                                  |
-| ----------- | ---------------------------------------- |
-| cache-clean | `bunx vp cache clean`                    |
-| commits     | `bun tools/check-commits.ts origin/main` |
-| lint        | `bun run lint`                           |
-| typecheck   | `bun run typecheck`                      |
-| test        | `bun run test`                           |
-| build       | `bun run build`                          |
-| check-pkg   | `bun run check:pkg`                      |
-| visual      | `bun run test:visual`                    |
-| consumer    | `bun run test:consumer`                  |
+| Step        | Command                 |
+| ----------- | ----------------------- |
+| clean       | `bun tools/clean.ts`    |
+| cache-clean | `bunx vp cache clean`   |
+| commits     | `bun run check:commits` |
+| lint        | `bun run lint`          |
+| typecheck   | `bun run typecheck`     |
+| test        | `bun run test`          |
+| build       | `bun run build`         |
+| check-pkg   | `bun run check:pkg`     |
+| visual      | `bun run test:visual`   |
+| consumer    | `bun run test:consumer` |
 
 Resume from a step with `bun tools/gate.ts --from <step>` or run one with `--only <step>`.
 

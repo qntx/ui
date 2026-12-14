@@ -10,8 +10,9 @@ import { join } from "node:path";
 export type Step = { readonly name: string; readonly command: ReadonlyArray<string> };
 
 export const STEPS: ReadonlyArray<Step> = [
+  { name: "clean", command: ["bun", "tools/clean.ts"] },
   { name: "cache-clean", command: ["bunx", "vp", "cache", "clean"] },
-  { name: "commits", command: ["bun", "tools/check-commits.ts", "origin/main"] },
+  { name: "commits", command: ["bun", "run", "check:commits"] },
   { name: "lint", command: ["bun", "run", "lint"] },
   { name: "typecheck", command: ["bun", "run", "typecheck"] },
   { name: "test", command: ["bun", "run", "test"] },
