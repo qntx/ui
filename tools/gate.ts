@@ -18,6 +18,7 @@ export const STEPS: ReadonlyArray<Step> = [
   { name: "build", command: ["bun", "run", "build"] },
   { name: "check-pkg", command: ["bun", "run", "check:pkg"] },
   { name: "visual", command: ["bun", "run", "test:visual"] },
+  { name: "consumer", command: ["bun", "run", "test:consumer"] },
 ];
 
 const ROOT = join(import.meta.dirname, "..");

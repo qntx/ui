@@ -15,14 +15,15 @@
   "type": "module",
   "scripts": {
     "lint": "vp check && bun tools/check-boundaries.ts && bun tools/check-classnames.ts && bun tools/check-generated.ts && bun tools/check-gallery.ts && bun tools/check-versions.ts && bun tools/check-notices.ts && bun tools/check-secrets.ts",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p apps/gallery/tsconfig.json && tsc --noEmit -p tests/visual/tsconfig.json && vp run --concurrency-limit 1 -r typecheck",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p apps/gallery/tsconfig.json && tsc --noEmit -p tests/visual/tsconfig.json && tsc --noEmit -p tests/consumer/tsconfig.json && vp run --concurrency-limit 1 -r typecheck",
     "test": "vp test && vp run --concurrency-limit 1 -r test",
     "build": "vp run @qntx/ui-tokens#build && vp run @qntx/ui#build",
     "check:pkg": "vp run @qntx/ui-tokens#check:pkg && vp run @qntx/ui#check:pkg",
     "check": "bun tools/gate.ts",
     "release": "bumpp",
     "prepare": "vp config",
-    "test:visual": "bun tests/visual/run.ts"
+    "test:visual": "bun tests/visual/run.ts",
+    "test:consumer": "bun tests/consumer/run.ts"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.5",

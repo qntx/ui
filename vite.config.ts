@@ -31,7 +31,7 @@ const config: UserConfig = defineConfig({
     include: ["tools/**/*.test.ts"],
   },
   lint: merge(react, {
-    ignorePatterns: [...react.ignorePatterns, ...GENERATED, "tests/consumer/**"],
+    ignorePatterns: [...react.ignorePatterns, ...GENERATED, "tests/consumer/*/**"],
     rules: {
       "eslint/no-restricted-imports": [
         "error",
