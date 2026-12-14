@@ -43,7 +43,20 @@ regenerate and commit the files only when the fixture definition changes.
 
 Both packages carry one version. `bun run release` (bumpp) bumps both manifests, commits
 `chore(release): v<version>`, tags `v<version>`, and pushes the release commit and tag after
-confirmation; a `v*` tag on `main` publishes them through qntx/workflows `publish-npm.yml`
-with npm provenance. For a dry run, use a scratch copy and pass
+confirmation. Publishing is not set up yet: there is no publish workflow and a `v*` tag
+publishes nothing. For a dry run, use a scratch copy and pass
 `--no-commit --no-tag --no-push --yes` to bumpp; `bun pm pack --dry-run` in each package lists
 the tarball contents without writing one.
+
+## CI
+
+`.github/workflows/ci.yml` runs on pull requests and pushes to `main` through qntx/workflows
+`ci-bun.yml` pinned by commit: lint, typecheck, build and test, then `check:commits`,
+`check:secrets`, `check:pkg`, `test:visual` and `test:consumer` — every gate step. The local
+gate and the commit hooks remain the way to run it before pushing.
+
+## Ports
+
+`QNTX_UI_PORT_BASE` (default 4950, in `tools/ports.ts`) allocates every dev and test port: the
+gallery is the base (4950), the consumer vite preview base + 1 (4951), the visual Playwright
+run-server base + 2 (4952) and the consumer Playwright run-server base + 3 (4953).
