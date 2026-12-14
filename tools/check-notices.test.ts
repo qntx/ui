@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -23,22 +24,24 @@ const NOTICES = `# Third-party notices
 
 ## culori 4.0.2
 
-Bundled colour maths.
+Bundled colour maths. Source: <https://example.com/culori>. MIT License.
 
 ## Icons
 
-The glyphs under \`packages/ui/icons/\` are noticed here.
+The glyphs under \`packages/ui/icons/\` are noticed here. Source: <https://example.com/icons>.
+CC BY 4.0. Solar Icons — 480 Design. ISC License. Cole Bemis 2013-2022. Lucide Contributors 2022.
 
 ## Logos
 
-The marks under \`packages/ui/logos/\` are noticed here.
+The marks under \`packages/ui/logos/\` are noticed here. Source: <https://example.com/logos>.
+CC0 1.0.
 `;
 
 const LOCK = `{
   "packages": {
-    "culori": ["culori@4.0.2", "", {}, "sha512-test",],
-    "tailwindcss": ["tailwindcss@4.3.5", "", {}, "sha512-test",],
-  },
+    "culori": ["culori@4.0.2", "", {}, "sha512-test"],
+    "tailwindcss": ["tailwindcss@4.3.5", "", {}, "sha512-test"]
+  }
 }
 `;
 
@@ -67,7 +70,7 @@ function fixture(): string {
 
 describe("checkNotices", () => {
   it("accepts bundled package and vendored-directory notices", () => {
-    expect(checkNotices(fixture())).toStrictEqual([]);
+    expect(checkNotices(fixture(), JSON.parse)).toStrictEqual([]);
   });
 
   it("collects alwaysBundle entries when pack is an array", () => {
@@ -77,13 +80,15 @@ describe("checkNotices", () => {
       "packages/ui-tokens/vite.config.ts",
       `export default { pack: [{ deps: { alwaysBundle: ["tailwindcss"] } }] };\n`,
     );
-    expect(checkNotices(root).join("\n")).toContain("## tailwindcss 4.3.5");
+    expect(checkNotices(root, JSON.parse).join("\n")).toContain("## tailwindcss 4.3.5");
   });
 
   it("rejects an SVG with no license-table row", () => {
     const root = fixture();
     write(root, "packages/ui/icons/LICENSES.md", "| File | Source |\n| --- | --- |\n");
-    expect(checkNotices(root).join("\n")).toContain("example.svg must have exactly one table row");
+    expect(checkNotices(root, JSON.parse).join("\n")).toContain(
+      "example.svg must have exactly one table row",
+    );
   });
 
   it("rejects a license-table row for a missing SVG", () => {
@@ -93,13 +98,15 @@ describe("checkNotices", () => {
       "packages/ui/icons/LICENSES.md",
       "| File | Source |\n| --- | --- |\n| `example.svg` | `original` |\n| `missing.svg` | `original` |\n",
     );
-    expect(checkNotices(root).join("\n")).toContain("row names missing file missing.svg");
+    expect(checkNotices(root, JSON.parse).join("\n")).toContain(
+      "row names missing file missing.svg",
+    );
   });
 
   it("x3: rejects a vendor directory with no notice section", () => {
     const root = fixture();
     write(root, "packages/ui/vendor/review-probe.txt", "probe");
-    expect(checkNotices(root).join("\n")).toContain("`packages/ui/vendor/`");
+    expect(checkNotices(root, JSON.parse).join("\n")).toContain("`packages/ui/vendor/`");
   });
 
   it("x3b: rejects a bundled package with no notice section", () => {
@@ -109,13 +116,13 @@ describe("checkNotices", () => {
       "packages/ui-tokens/vite.config.ts",
       CONFIG.replace('"culori"', '"culori", "tailwindcss"'),
     );
-    expect(checkNotices(root).join("\n")).toContain("## tailwindcss 4.3.5");
+    expect(checkNotices(root, JSON.parse).join("\n")).toContain("## tailwindcss 4.3.5");
   });
 
   it("rejects a bundled-package heading with the wrong version", () => {
     const root = fixture();
     write(root, "THIRD_PARTY_NOTICES.md", NOTICES.replace("culori 4.0.2", "culori 4.0.1"));
-    expect(checkNotices(root).join("\n")).toContain("## culori 4.0.2");
+    expect(checkNotices(root, JSON.parse).join("\n")).toContain("## culori 4.0.2");
   });
 
   it("rejects a directory named by two sections", () => {
@@ -125,10 +132,37 @@ describe("checkNotices", () => {
       "THIRD_PARTY_NOTICES.md",
       `${NOTICES}\n## Duplicate icons\n\nAlso \`packages/ui/icons/\`.\n`,
     );
-    expect(checkNotices(root).join("\n")).toContain("exactly one section (found 2)");
+    expect(checkNotices(root, JSON.parse).join("\n")).toContain("exactly one section (found 2)");
   });
 
-  it("passes the real tree", () => {
-    expect(checkNotices(join(import.meta.dirname, ".."))).toStrictEqual([]);
+  it("rejects a missing required attribution string", () => {
+    const root = fixture();
+    write(
+      root,
+      "THIRD_PARTY_NOTICES.md",
+      NOTICES.replace("Solar Icons — 480 Design", "Solar Icons"),
+    );
+    expect(checkNotices(root, JSON.parse).join("\n")).toContain("Solar Icons — 480 Design");
+  });
+
+  it("rejects a vendor section without a licence name", () => {
+    const root = fixture();
+    write(root, "packages/ui/vendor/review-probe.txt", "probe");
+    write(
+      root,
+      "THIRD_PARTY_NOTICES.md",
+      `${NOTICES}\n## Probe\n\nVendor \`packages/ui/vendor/\` from <https://example.com/probe>.\n`,
+    );
+    expect(checkNotices(root, JSON.parse).join("\n")).toContain(
+      "packages/ui/vendor/ section must name a licence",
+    );
+  });
+
+  it("passes the real tree through the Bun entrypoint", () => {
+    const result = spawnSync("bun", ["tools/check-notices.ts"], {
+      cwd: join(import.meta.dirname, ".."),
+      encoding: "utf8",
+    });
+    expect(result.status, `${result.stdout}${result.stderr}`).toBe(0);
   });
 });

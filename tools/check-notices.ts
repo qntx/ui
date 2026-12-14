@@ -78,45 +78,9 @@ function bundledInConfig(path: string): string[] {
   return [...bundled].toSorted();
 }
 
-function stripTrailingCommas(source: string): string {
-  let out = "";
-  let inString = false;
-  let escaped = false;
-  for (let index = 0; index < source.length; index += 1) {
-    const char = source[index];
-    if (inString) {
-      out += char;
-      if (escaped) {
-        escaped = false;
-      } else if (char === "\\") {
-        escaped = true;
-      } else if (char === '"') {
-        inString = false;
-      }
-      continue;
-    }
-    if (char === '"') {
-      inString = true;
-      out += char;
-      continue;
-    }
-    if (char === ",") {
-      let next = index + 1;
-      while (next < source.length && /\s/.test(source[next] ?? "")) {
-        next += 1;
-      }
-      if (source[next] === "}" || source[next] === "]") {
-        continue;
-      }
-    }
-    out += char;
-  }
-  return out;
-}
-
-function lockVersions(root: string): Map<string, string> {
+function lockVersions(root: string, parseJsonc: (source: string) => unknown): Map<string, string> {
   const lockPath = join(root, "bun.lock");
-  const parsed = JSON.parse(stripTrailingCommas(readFileSync(lockPath, "utf8"))) as {
+  const parsed = parseJsonc(readFileSync(lockPath, "utf8")) as {
     packages?: Record<string, unknown>;
   };
   const versions = new Map<string, string>();
@@ -229,10 +193,42 @@ function checkIconLicenseRows(root: string): string[] {
   return errors;
 }
 
-export function checkNotices(root: string): string[] {
+const REQUIRED_NOTICE_TEXT: Readonly<Record<string, ReadonlyArray<string>>> = {
+  culori: ["MIT License"],
+  "packages/ui/icons/": [
+    "CC BY 4.0",
+    "Solar Icons — 480 Design",
+    "ISC License",
+    "Cole Bemis 2013-2022",
+    "Lucide Contributors 2022",
+  ],
+  "packages/ui/logos/": ["CC0 1.0"],
+};
+
+const LICENCE_NAME = /\b(?:MIT|ISC|Apache-2\.0|BSD|CC BY 4\.0|CC0 1\.0)\b/u;
+
+const checkSectionContent = (item: string, section: NoticeSection): string[] => {
+  const errors: string[] = [];
+  for (const required of REQUIRED_NOTICE_TEXT[item] ?? []) {
+    if (!section.body.includes(required)) {
+      errors.push(
+        `THIRD_PARTY_NOTICES.md: ${item} section must contain ${JSON.stringify(required)}`,
+      );
+    }
+  }
+  if (!section.body.includes("<https://")) {
+    errors.push(`THIRD_PARTY_NOTICES.md: ${item} section must contain a <https://…> link`);
+  }
+  if (!LICENCE_NAME.test(section.body)) {
+    errors.push(`THIRD_PARTY_NOTICES.md: ${item} section must name a licence`);
+  }
+  return errors;
+};
+
+export function checkNotices(root: string, parseJsonc: (source: string) => unknown): string[] {
   const errors: string[] = [];
   const sections = noticeSections(root);
-  const versions = lockVersions(root);
+  const versions = lockVersions(root, parseJsonc);
   const packagesDirectory = join(root, "packages");
   if (existsSync(packagesDirectory)) {
     for (const entry of readdirSync(packagesDirectory, { withFileTypes: true })) {
@@ -249,8 +245,11 @@ export function checkNotices(root: string): string[] {
           continue;
         }
         const required = `${name} ${version}`;
-        if (!sections.some((section) => section.heading === required)) {
+        const section = sections.find((candidate) => candidate.heading === required);
+        if (section === undefined) {
           errors.push(`THIRD_PARTY_NOTICES.md: missing required heading "## ${required}"`);
+        } else {
+          errors.push(...checkSectionContent(name, section));
         }
       }
     }
@@ -259,7 +258,12 @@ export function checkNotices(root: string): string[] {
   for (const directory of vendoredDirectories(root)) {
     const mention = `\`${directory}/\``;
     const count = sections.filter((section) => section.body.includes(mention)).length;
-    if (count !== 1) {
+    if (count === 1) {
+      const section = sections.find((candidate) => candidate.body.includes(mention));
+      if (section !== undefined) {
+        errors.push(...checkSectionContent(`${directory}/`, section));
+      }
+    } else {
       errors.push(
         `THIRD_PARTY_NOTICES.md: ${mention} must be named by exactly one section (found ${count})`,
       );
@@ -269,7 +273,7 @@ export function checkNotices(root: string): string[] {
 }
 
 if (import.meta.main) {
-  const errors = checkNotices(join(import.meta.dirname, ".."));
+  const errors = checkNotices(join(import.meta.dirname, ".."), Bun.JSONC.parse);
   for (const error of errors) {
     console.error(error);
   }
