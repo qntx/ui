@@ -26,7 +26,8 @@
     "test:consumer": "bun tests/consumer/run.ts",
     "check:commits": "bun tools/check-commits.ts origin/main",
     "check:secrets": "bun tools/check-secrets.ts --history origin/main..HEAD",
-    "gen:media": "bun tools/gen-media.ts"
+    "gen:media": "bun tools/gen-media.ts",
+    "test:native-runtime": "bun tests/native-runtime/run.ts"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.5",

@@ -33,6 +33,11 @@ below and writes its output to `.logs/<step>.log`:
 
 Resume from a step with `bun tools/gate.ts --from <step>` or run one with `--only <step>`.
 
+## Native runtime proof
+
+`bun run test:native-runtime` runs the iOS simulator runtime proof (outside the gate; needs a
+booted iPhone simulator); `--prepare-only` stops before the first simulator step.
+
 ## Gallery media fixtures
 
 `bun run gen:media` regenerates the committed audio/video fixtures with the system `ffmpeg` on

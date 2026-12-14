@@ -34,7 +34,7 @@ const config: UserConfig = defineConfig({
       },
       "repo:typecheck": {
         command:
-          'tsc --noEmit && tsc --noEmit -p apps/gallery/tsconfig.json && tsc --noEmit -p tests/visual/tsconfig.json && tsc --noEmit -p tests/consumer/tsconfig.json && vp run --concurrency-limit 1 --filter "./packages/*" typecheck',
+          'tsc --noEmit && tsc --noEmit -p apps/gallery/tsconfig.json && tsc --noEmit -p tests/visual/tsconfig.json && tsc --noEmit -p tests/consumer/tsconfig.json && tsc --noEmit -p tests/native-runtime/tsconfig.json && vp run --concurrency-limit 1 --filter "./packages/*" typecheck',
         cache: false,
         dependsOn: ["@qntx/ui#build"],
       },
@@ -49,7 +49,7 @@ const config: UserConfig = defineConfig({
     "*": "vp check --fix",
   },
   test: {
-    include: ["tools/**/*.test.ts"],
+    include: ["tools/**/*.test.ts", "tests/native-runtime/**/*.test.ts"],
   },
   lint: merge(react, {
     ignorePatterns: [...react.ignorePatterns, ...GENERATED, "tests/consumer/*/**"],
