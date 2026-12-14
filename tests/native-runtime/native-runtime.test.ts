@@ -1,9 +1,9 @@
 import { PNG } from "pngjs";
 import { describe, expect, it } from "vite-plus/test";
 
+import { parseRuntimeState } from "../consumer/expo/src/runtime-state.ts";
 import { findLogErrors } from "./log-scan.ts";
 import { fatalRedShare, isErrorScreen } from "./redbox.ts";
-import { parseRuntimeState } from "./runtime-state.ts";
 
 const solidPng = (r: number, g: number, b: number, width = 8, height = 8): PNG => {
   const png = new PNG({ width, height });
@@ -61,10 +61,8 @@ describe("isErrorScreen", () => {
 
 describe("parseRuntimeState", () => {
   it("parses every runtime deep link", () => {
-    expect(parseRuntimeState("qntxfixture://runtime/pressable")).toBe("pressable");
-    expect(parseRuntimeState("qntxfixture://runtime/pressable-pressed")).toBe("pressable-pressed");
+    expect(parseRuntimeState("qntxfixture://runtime/screen")).toBe("screen");
     expect(parseRuntimeState("qntxfixture://runtime/sheet-open")).toBe("sheet-open");
-    expect(parseRuntimeState("qntxfixture://runtime/context-menu")).toBe("context-menu");
   });
 
   it("ignores other urls and null", () => {

@@ -1,10 +1,5 @@
 /** Deep-link state selection for the runtime proof: `qntxfixture://runtime/<state>`. */
-export const RUNTIME_STATES = [
-  "pressable",
-  "pressable-pressed",
-  "sheet-open",
-  "context-menu",
-] as const;
+export const RUNTIME_STATES = ["screen", "sheet-open"] as const;
 export type RuntimeState = (typeof RUNTIME_STATES)[number];
 
 export function parseRuntimeState(url: string | null | undefined): RuntimeState | undefined {

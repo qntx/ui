@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { spawn } from "bun";
 import { PNG } from "pngjs";
 
+import { RUNTIME_STATES } from "../consumer/expo/src/runtime-state.ts";
 import {
   buildAndPack,
   execute,
@@ -23,7 +24,6 @@ import {
 import { portFree, runMain } from "../visual/dev-env.ts";
 import { findLogErrors } from "./log-scan.ts";
 import { isErrorScreen } from "./redbox.ts";
-import { RUNTIME_STATES } from "./runtime-state.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 const CACHE = join(ROOT, ".cache", "native-runtime");
@@ -58,7 +58,7 @@ const preflight = async (): Promise<{ checks: Preflight[]; udid: string | undefi
         devices: Record<string, Array<{ udid: string; name: string }>>;
       };
       const booted = Object.values(parsed.devices).flat();
-      udid = booted[0]?.udid;
+      udid = booted.find((device) => device.name.includes("iPhone"))?.udid;
     } catch {
       udid = undefined;
     }
@@ -149,6 +149,9 @@ export async function main(): Promise<number> {
       throw new Error(`expo run:ios exited ${build.code}\n${tail(build.output)}`);
     }
 
+    console.log(
+      "not shot: press feedback and the open context menu need touch injection, which simctl does not provide",
+    );
     const summary: Record<string, string> = {};
     for (const state of RUNTIME_STATES) {
       console.log(`state ${state}: opening deep link…`);

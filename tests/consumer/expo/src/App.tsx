@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
-import { Linking, View as RNView } from "react-native";
+import { Linking } from "react-native";
 
 import { Button, ContextMenu, Pressable, Sheet, Text, UiProvider, View } from "@qntx/ui";
-import { motion } from "@qntx/ui-tokens";
 
 import { parseRuntimeState } from "./runtime-state";
 import type { RuntimeState } from "./runtime-state";
@@ -41,41 +40,30 @@ function RuntimeScreen({ state }: { state: RuntimeState }) {
   useEffect(() => {
     console.log(`QNTX_RUNTIME_READY ${state}`);
   }, [state]);
+  // Press feedback and the open context menu are not shot: both need touch injection, which
+  // simctl does not provide. The states shoot the same screen with the sheet closed and open.
   return (
     <View className="flex-1 items-center justify-center gap-4 p-6">
-      {state === "pressable" || state === "pressable-pressed" ? (
-        // The press feedback is reanimated shared-value work driven by gesture-handler touches,
-        // so testOnly_pressed never reaches it; the pressed state renders the feedback's end
-        // state — the control scale the spring animates to — as a static transform.
-        <RNView
-          style={
-            state === "pressable-pressed"
-              ? { transform: [{ scale: motion.press.scale.control }] }
-              : undefined
-          }
-        >
-          <Pressable feedback="control" accessibilityLabel="Runtime pressable">
-            <Text>Runtime pressable control</Text>
-          </Pressable>
-        </RNView>
-      ) : null}
-      {state === "sheet-open" ? (
-        <Sheet open onOpenChange={() => undefined} title="Runtime sheet" snapPoints={["auto"]}>
-          <Text>Runtime sheet body</Text>
-        </Sheet>
-      ) : null}
-      {state === "context-menu" ? (
-        // The open menu is not shot: opening it needs a long press, which simctl cannot inject.
-        <ContextMenu
-          feedback="control"
-          accessibilityLabel="Runtime menu"
-          items={[{ key: "share", label: "Share", onSelect: () => undefined }]}
-        >
-          <View className="bg-surface rounded-card p-3">
-            <Text>Runtime menu target</Text>
-          </View>
-        </ContextMenu>
-      ) : null}
+      <Pressable feedback="control" accessibilityLabel="Runtime pressable">
+        <Text>Runtime pressable control</Text>
+      </Pressable>
+      <ContextMenu
+        feedback="control"
+        accessibilityLabel="Runtime menu"
+        items={[{ key: "share", label: "Share", onSelect: () => undefined }]}
+      >
+        <View className="bg-surface rounded-card p-3">
+          <Text>Runtime menu target</Text>
+        </View>
+      </ContextMenu>
+      <Sheet
+        open={state === "sheet-open"}
+        onOpenChange={() => undefined}
+        title="Runtime sheet"
+        snapPoints={["auto"]}
+      >
+        <Text>Runtime sheet body</Text>
+      </Sheet>
     </View>
   );
 }

@@ -4,5 +4,10 @@
     "lib": ["es2023", "dom", "dom.iterable"],
     "types": ["bun"]
   },
-  "include": [".", "../consumer/prepare.ts", "../visual/dev-env.ts"]
+  "include": [
+    ".",
+    "../consumer/prepare.ts",
+    "../visual/dev-env.ts",
+    "../consumer/expo/src/runtime-state.ts"
+  ]
 }
