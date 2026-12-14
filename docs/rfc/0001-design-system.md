@@ -1,7 +1,7 @@
 # RFC 0001: The qntx design system (`@qntx/ui-tokens`, `@qntx/ui`)
 
 - Status: approved by Meowl with required changes on 2026-12-13 (D1 to D4 decided, R1 to R5 folded in); owner decisions recorded in §9.3 and §14
-- Author: worker W1 (task `task_5ac9e221f7f0`)
+- Author: worker W1
 - Date: 2026-12-13
 - Seed: qntx/social `main` at `be3d35e36033ccd988f6476a1e35be021033e591`, `packages/ui` (807 files: 683 under `src/`, 124 elsewhere)
 - Scope: Phase A only. qntx/social is not changed; Phase B moves Meowl onto the published packages (§17).
@@ -32,7 +32,7 @@ Read from a scratch clone at the seed SHA on 2026-12-13.
 - Coverage: `packages/ui` Vitest thresholds lines 80, branches 70. The native Jest run has no threshold.
 - Authors of every commit touching `packages/ui`: the owner's identities (`Jinhao Xu`, `x.qntx.eth`, `Jasper Xu`) and Devin bots acting for the owner. No third-party contributor (§9.3).
 - ADR-003 and ADR-004 (qntx/handbook `architecture/decisions.mdx`) reject `ui-contract` + `ui-web` + `ui-native` and full react-native-web. This RFC keeps the universal single package.
-- Consumers: q and poker live outside the qntx organization, in `qntx-labs` (read-only here): `qntx-labs/q` (Vite React, Tailwind 4.3.3, React 19.3.1) and `qntx-labs/poker` (Vite React, Tailwind 4.3.3, wagmi, viem, React 19.3.1). qntx/bot desktop uses React 19.3.1 without Tailwind. docs.qntx.org is Next.js 16.4.3 with fumadocs and Tailwind 4.3.3. qntx.org is Astro 7.3.8 with Tailwind 4.3.3.
+- Consumers: two Vite React apps outside this organization use Tailwind 4.3.3 and React 19.3.1; one of them also uses wagmi and viem. qntx/bot desktop uses React 19.3.1 without Tailwind. docs.qntx.org is Next.js 16.4.3 with fumadocs and Tailwind 4.3.3. qntx.org is Astro 7.3.8 with Tailwind 4.3.3.
 
 ## 3. Goals and non-goals
 
@@ -781,8 +781,7 @@ Local development loop (no publishing): in qntx/ui, `bun run dev` (`vp pack --wa
 
 These repositories are not changed in Phase A.
 
-- q (`qntx-labs/q`, Vite React, Tailwind 4.3.3): adopt `@qntx/ui/web.css` and the primitives (Text, View, Pressable, Button, Sheet, Dialog, Toast) first, since the pet scene itself is custom drawing; bump Tailwind to 4.3.5 to meet the peer floor.
-- poker (`qntx-labs/poker`, Vite React, Tailwind 4.3.3, wagmi/viem): adopt the full library including the crypto-generic components (AddressText, Amount, AssetMark, NetworkMark, QrCode, NumericKeypad), which match its wallet and table flows; same Tailwind bump.
+- Two Vite React apps outside this organization (Tailwind 4.3.3; one with wagmi/viem): both bump Tailwind to 4.3.5 to meet the peer floor. The app whose pet scene is custom drawing adopts `@qntx/ui/web.css` and the primitives (Text, View, Pressable, Button, Sheet, Dialog, Toast) first; the wagmi/viem app adopts the full library including the crypto-generic components (AddressText, Amount, AssetMark, NetworkMark, QrCode, NumericKeypad), which match its wallet and table flows.
 - bot (qntx/bot, Tauri desktop, React 19.3.1, no Tailwind): add Tailwind 4 with `@qntx/ui-tokens/tailwind.css` first to align colours and type, then `@qntx/ui/web.css` to use components (no Tailwind-free stylesheet is shipped, by decision); Tauri's webview takes the web tree.
 - docs.qntx.org (Next.js 16.4.3, fumadocs on Base UI, Tailwind 4.3.3): tokens only first, mapping fumadocs' CSS variables onto `--qntx-*` from `@qntx/ui-tokens/tailwind.css`; components later for interactive examples in client components.
 - qntx.org (Astro 7.3.8, Tailwind 4.3.3, no React): tokens only, `@import "@qntx/ui-tokens/tailwind.css"` after `@import "tailwindcss"` (fixture c is this setup).
