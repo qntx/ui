@@ -23,7 +23,8 @@
   "files": [
     "dist",
     "LICENSE-MIT",
-    "LICENSE-APACHE"
+    "LICENSE-APACHE",
+    "README.md"
   ],
   "type": "module",
   "sideEffects": false,
