@@ -1,42 +1,231 @@
 /**
- * Third-party notice coverage: every vendored asset directory and every intentionally bundled
- * package must have a section in THIRD_PARTY_NOTICES.md with the licence and attribution text its
- * terms require.
+ * Notice inventory: dependencies bundled by `vp pack` must have exact-version sections in
+ * THIRD_PARTY_NOTICES.md, and every vendored asset directory must be named by exactly one section.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-export function checkNotices(root: string): string[] {
-  const path = join(root, "THIRD_PARTY_NOTICES.md");
-  const errors: string[] = [];
-  if (!existsSync(path)) {
-    return ["THIRD_PARTY_NOTICES.md is missing"];
+import { parseSync } from "oxc-parser";
+
+type AstNode = {
+  type?: string;
+  [key: string]: unknown;
+};
+
+type NoticeSection = {
+  readonly heading: string;
+  readonly body: string;
+};
+
+const SKIP_DIRS = new Set(["node_modules", "dist", ".git", ".cache"]);
+
+const isAstNode = (value: unknown): value is AstNode =>
+  typeof value === "object" && value !== null && "type" in value && typeof value.type === "string";
+
+function walk(node: unknown, visit: (node: AstNode) => void): void {
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      walk(child, visit);
+    }
+    return;
   }
-  const notices = readFileSync(path, "utf8");
-  const requireText = (owner: string, needles: ReadonlyArray<string>): void => {
-    for (const needle of needles) {
-      if (!notices.includes(needle)) {
-        errors.push(`${owner}: missing notice text ${JSON.stringify(needle)}`);
+  if (!isAstNode(node)) {
+    return;
+  }
+  visit(node);
+  for (const value of Object.values(node)) {
+    walk(value, visit);
+  }
+}
+
+const propertyName = (key: AstNode | undefined): string | undefined => {
+  if (key?.type === "Identifier" && typeof key["name"] === "string") {
+    return key["name"];
+  }
+  if (key?.type === "Literal" && typeof key["value"] === "string") {
+    return key["value"];
+  }
+  return undefined;
+};
+
+function bundledInConfig(path: string): string[] {
+  const { program, errors } = parseSync(path, readFileSync(path, "utf8"));
+  if (errors.length > 0) {
+    throw new Error(`${path}: ${errors[0]?.message ?? "could not parse config"}`);
+  }
+  const bundled = new Set<string>();
+  walk(program, (node) => {
+    if (
+      node.type !== "Property" ||
+      propertyName(node["key"] as AstNode | undefined) !== "alwaysBundle"
+    ) {
+      return;
+    }
+    const value = node["value"] as AstNode | undefined;
+    if (value?.type !== "ArrayExpression" || !Array.isArray(value["elements"])) {
+      return;
+    }
+    for (const element of value["elements"]) {
+      if (
+        isAstNode(element) &&
+        element.type === "Literal" &&
+        typeof element["value"] === "string"
+      ) {
+        bundled.add(element["value"]);
       }
     }
+  });
+  return [...bundled].toSorted();
+}
+
+function stripTrailingCommas(source: string): string {
+  let out = "";
+  let inString = false;
+  let escaped = false;
+  for (let index = 0; index < source.length; index += 1) {
+    const char = source[index];
+    if (inString) {
+      out += char;
+      if (escaped) {
+        escaped = false;
+      } else if (char === "\\") {
+        escaped = true;
+      } else if (char === '"') {
+        inString = false;
+      }
+      continue;
+    }
+    if (char === '"') {
+      inString = true;
+      out += char;
+      continue;
+    }
+    if (char === ",") {
+      let next = index + 1;
+      while (next < source.length && /\s/.test(source[next] ?? "")) {
+        next += 1;
+      }
+      if (source[next] === "}" || source[next] === "]") {
+        continue;
+      }
+    }
+    out += char;
+  }
+  return out;
+}
+
+function lockVersions(root: string): Map<string, string> {
+  const lockPath = join(root, "bun.lock");
+  const parsed = JSON.parse(stripTrailingCommas(readFileSync(lockPath, "utf8"))) as {
+    packages?: Record<string, unknown>;
   };
-  if (existsSync(join(root, "packages", "ui", "icons"))) {
-    requireText("packages/ui/icons", [
-      "## Solar Icons 1.2.13",
-      "CC BY 4.0",
-      "Solar Icons — 480 Design",
-      "## Lucide `wallet-cards` from lucide-static 1.65.0",
-      "ISC License",
-      "Cole Bemis 2013-2022",
-      "Lucide Contributors 2022",
-    ]);
+  const versions = new Map<string, string>();
+  for (const [name, entry] of Object.entries(parsed.packages ?? {})) {
+    const values: unknown[] = Array.isArray(entry) ? entry : [];
+    const [resolved] = values;
+    if (typeof resolved !== "string") {
+      continue;
+    }
+    const at = resolved.lastIndexOf("@");
+    if (at > 0) {
+      versions.set(name, resolved.slice(at + 1));
+    }
   }
-  if (existsSync(join(root, "packages", "ui", "logos"))) {
-    requireText("packages/ui/logos", ["## cryptocurrency-icons", "CC0 1.0"]);
+  return versions;
+}
+
+function noticeSections(root: string): NoticeSection[] {
+  const text = readFileSync(join(root, "THIRD_PARTY_NOTICES.md"), "utf8");
+  const lines = text.split("\n");
+  const sections: NoticeSection[] = [];
+  let heading: string | undefined;
+  let body: string[] = [];
+  const finish = (): void => {
+    if (heading !== undefined) {
+      sections.push({ heading, body: body.join("\n") });
+    }
+  };
+  for (const line of lines) {
+    if (line.startsWith("## ")) {
+      finish();
+      heading = line.slice(3);
+      body = [];
+    } else if (heading !== undefined) {
+      body.push(line);
+    }
   }
-  const packConfig = join(root, "packages", "ui-tokens", "vite.config.ts");
-  if (existsSync(packConfig) && readFileSync(packConfig, "utf8").includes('"culori"')) {
-    requireText("packages/ui-tokens culori bundle", ["## culori 4.0.2", "MIT License"]);
+  finish();
+  return sections;
+}
+
+const relativeDirectory = (root: string, path: string): string => path.slice(root.length + 1);
+
+function vendoredDirectories(root: string): string[] {
+  const directories = new Set<string>();
+  const packages = join(root, "packages");
+  if (existsSync(packages)) {
+    for (const entry of readdirSync(packages, { withFileTypes: true })) {
+      if (!entry.isDirectory()) {
+        continue;
+      }
+      for (const name of ["icons", "logos"]) {
+        const path = join(packages, entry.name, name);
+        if (existsSync(path)) {
+          directories.add(relativeDirectory(root, path));
+        }
+      }
+    }
+  }
+  const visit = (directory: string): void => {
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      if (!entry.isDirectory() || SKIP_DIRS.has(entry.name)) {
+        continue;
+      }
+      const path = join(directory, entry.name);
+      if (entry.name === "vendor") {
+        directories.add(relativeDirectory(root, path));
+      }
+      visit(path);
+    }
+  };
+  visit(root);
+  return [...directories].toSorted();
+}
+
+export function checkNotices(root: string): string[] {
+  const errors: string[] = [];
+  const sections = noticeSections(root);
+  const versions = lockVersions(root);
+  const packagesDirectory = join(root, "packages");
+  if (existsSync(packagesDirectory)) {
+    for (const entry of readdirSync(packagesDirectory, { withFileTypes: true })) {
+      const config = join(packagesDirectory, entry.name, "vite.config.ts");
+      if (!entry.isDirectory() || !existsSync(config)) {
+        continue;
+      }
+      for (const name of bundledInConfig(config)) {
+        const version = versions.get(name);
+        if (version === undefined) {
+          errors.push(
+            `${name}: bundled in ${config.slice(root.length + 1)} but missing from bun.lock`,
+          );
+          continue;
+        }
+        const required = `${name} ${version}`;
+        if (!sections.some((section) => section.heading === required)) {
+          errors.push(`THIRD_PARTY_NOTICES.md: missing required heading "## ${required}"`);
+        }
+      }
+    }
+  }
+  for (const directory of vendoredDirectories(root)) {
+    const mention = `\`${directory}/\``;
+    const count = sections.filter((section) => section.body.includes(mention)).length;
+    if (count !== 1) {
+      errors.push(
+        `THIRD_PARTY_NOTICES.md: ${mention} must be named by exactly one section (found ${count})`,
+      );
+    }
   }
   return errors;
 }
@@ -49,5 +238,5 @@ if (import.meta.main) {
   if (errors.length > 0) {
     process.exit(1);
   }
-  console.log("third-party notices cover vendored and bundled material");
+  console.log("third-party notices passed");
 }

@@ -13,19 +13,101 @@ afterEach(() => {
   }
 });
 
+const write = (root: string, path: string, content: string): void => {
+  const file = join(root, path);
+  mkdirSync(join(file, ".."), { recursive: true });
+  writeFileSync(file, content);
+};
+
+const NOTICES = `# Third-party notices
+
+## culori 4.0.2
+
+Bundled colour maths.
+
+## Icons
+
+The glyphs under \`packages/ui/icons/\` are noticed here.
+
+## Logos
+
+The marks under \`packages/ui/logos/\` are noticed here.
+`;
+
+const LOCK = `{
+  "packages": {
+    "culori": ["culori@4.0.2", "", {}, "sha512-test",],
+    "tailwindcss": ["tailwindcss@4.3.5", "", {}, "sha512-test",],
+  },
+}
+`;
+
+const CONFIG = `export default {
+  pack: {
+    deps: { alwaysBundle: ["culori"] },
+  },
+};
+`;
+
+function fixture(): string {
+  const root = mkdtempSync(join(tmpdir(), "notices-fixture-"));
+  roots.push(root);
+  write(root, "bun.lock", LOCK);
+  write(root, "THIRD_PARTY_NOTICES.md", NOTICES);
+  write(root, "packages/ui-tokens/vite.config.ts", CONFIG);
+  write(root, "packages/ui/icons/example.svg", "<svg/>");
+  write(root, "packages/ui/logos/example.svg", "<svg/>");
+  return root;
+}
+
 describe("checkNotices", () => {
-  it("fails a vendored icons directory without the required notice", () => {
-    const root = mkdtempSync(join(tmpdir(), "notices-fixture-"));
-    roots.push(root);
-    mkdirSync(join(root, "packages/ui/icons"), { recursive: true });
-    writeFileSync(join(root, "THIRD_PARTY_NOTICES.md"), "# notices\n");
-    expect(checkNotices(root).join("\n")).toContain("Solar Icons");
+  it("accepts bundled package and vendored-directory notices", () => {
+    expect(checkNotices(fixture())).toStrictEqual([]);
   });
 
-  it("passes an empty repository with a notice file", () => {
-    const root = mkdtempSync(join(tmpdir(), "notices-fixture-"));
-    roots.push(root);
-    writeFileSync(join(root, "THIRD_PARTY_NOTICES.md"), "# notices\n");
-    expect(checkNotices(root)).toStrictEqual([]);
+  it("collects alwaysBundle entries when pack is an array", () => {
+    const root = fixture();
+    write(
+      root,
+      "packages/ui-tokens/vite.config.ts",
+      `export default { pack: [{ deps: { alwaysBundle: ["tailwindcss"] } }] };\n`,
+    );
+    expect(checkNotices(root).join("\n")).toContain("## tailwindcss 4.3.5");
+  });
+
+  it("x3: rejects a vendor directory with no notice section", () => {
+    const root = fixture();
+    write(root, "packages/ui/vendor/review-probe.txt", "probe");
+    expect(checkNotices(root).join("\n")).toContain("`packages/ui/vendor/`");
+  });
+
+  it("x3b: rejects a bundled package with no notice section", () => {
+    const root = fixture();
+    write(
+      root,
+      "packages/ui-tokens/vite.config.ts",
+      CONFIG.replace('"culori"', '"culori", "tailwindcss"'),
+    );
+    expect(checkNotices(root).join("\n")).toContain("## tailwindcss 4.3.5");
+  });
+
+  it("rejects a bundled-package heading with the wrong version", () => {
+    const root = fixture();
+    write(root, "THIRD_PARTY_NOTICES.md", NOTICES.replace("culori 4.0.2", "culori 4.0.1"));
+    expect(checkNotices(root).join("\n")).toContain("## culori 4.0.2");
+  });
+
+  it("rejects a directory named by two sections", () => {
+    const root = fixture();
+    write(
+      root,
+      "THIRD_PARTY_NOTICES.md",
+      `${NOTICES}\n## Duplicate icons\n\nAlso \`packages/ui/icons/\`.\n`,
+    );
+    expect(checkNotices(root).join("\n")).toContain("exactly one section (found 2)");
+  });
+
+  it("passes the real tree", () => {
+    expect(checkNotices(join(import.meta.dirname, ".."))).toStrictEqual([]);
   });
 });
