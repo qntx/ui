@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["es2023", "dom", "dom.iterable"],
+    "types": ["bun"]
+  },
+  "include": [
+    ".",
+    "../../tools/gen-gallery.ts",
+    "../../packages/ui/src/gallery/define-specimens.ts"
+  ]
+}
