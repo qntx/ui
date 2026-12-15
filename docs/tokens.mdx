@@ -1,0 +1,37 @@
+---
+title: Tokens
+description: Using qntx design tokens without the component library.
+---
+
+```sh
+bun add @qntx/ui-tokens tailwindcss
+```
+
+## Astro
+
+For Astro, use the Tailwind Vite plugin:
+
+```js
+// astro.config.mjs
+import tailwindcss from "@tailwindcss/vite";
+import { defineConfig } from "astro/config";
+
+export default defineConfig({
+  vite: {
+    plugins: [tailwindcss()],
+  },
+});
+```
+
+```css
+@import "tailwindcss";
+@import "@qntx/ui-tokens/tailwind.css";
+```
+
+Classes such as `bg-surface`, `text-ink`, `text-body` and `rounded-card` then resolve to the qntx
+tokens in light (`:root`, `[data-theme="light"]`) and dark (`[data-theme="dark"]`). Typed values
+are importable from JavaScript: `import { colors, breakpoints, motion } from "@qntx/ui-tokens"`.
+
+A product adds its own roles with the generator in `@qntx/ui-tokens/build` (`extendTokens`,
+`emitTailwindCss(tokens, "extension")`, `emitUniwindCss`, `emitModule`, `contrastViolations`) and
+imports its generated stylesheet after the core one.

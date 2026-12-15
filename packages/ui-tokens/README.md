@@ -1,6 +1,28 @@
 # @qntx/ui-tokens
 
-The qntx design tokens, their generated Tailwind v4 and Uniwind stylesheets, and the generator a
-product uses for its own token extension.
+The qntx design tokens, their generated Tailwind v4 and Uniwind stylesheets, and the generator a product uses for its own token extension.
 
-Install and consumer examples are in the [repository README](https://github.com/qntx/ui#readme).
+Documentation and consumer guides live in [docs/](https://github.com/qntx/ui/tree/main/docs).
+
+## License
+
+Licensed under either of:
+
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or <https://www.apache.org/licenses/LICENSE-2.0>)
+- MIT License ([LICENSE-MIT](LICENSE-MIT) or <https://opensource.org/licenses/MIT>)
+
+at your option.
+
+Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in this project shall be dual-licensed as above, without any additional terms or conditions.
+
+---
+
+<div align="center">
+
+A **[QuantX](https://qntx.org)** open-source project.
+
+<a href="https://qntx.org"><img alt="QuantX" width="369" src="https://raw.githubusercontent.com/qntx/.github/main/profile/qntx.svg" /></a>
+
+Code is law. We write both.
+
+</div>
