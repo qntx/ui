@@ -56,9 +56,10 @@ the tarball contents without writing one.
 ## CI
 
 `.github/workflows/ci.yml` runs on pull requests and pushes to `main` through qntx/workflows
-`ci-bun.yml` pinned by commit: lint, typecheck, build and test, then `check:commits`,
-`check:secrets`, `check:pkg`, `test:visual` and `test:consumer` — every gate step. The local
-gate and the commit hooks remain the way to run it before pushing.
+`ci-bun.yml` pinned by commit. The reusable workflow runs install, lint, typecheck, build and
+test, then the caller runs `bun run check` through `scripts: "check"` — the full gate: clean,
+cache-clean, commits, secrets, lint, typecheck, test, build, check-pkg, visual and consumer,
+in that order. The local gate and the commit hooks remain the way to run it before pushing.
 
 ## Ports
 

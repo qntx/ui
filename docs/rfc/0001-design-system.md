@@ -473,7 +473,7 @@ On this host the proof has not run: `xcodebuild -checkFirstLaunchStatus` exits 6
 
 Lockstep: one version for both packages, bumped by `bumpp` 12.3.0 (`bump.config.ts` lists both manifests). `@qntx/ui` keeps `workspace:*` in the repository because Bun's pack rewrites it to the exact lockstep version in the tarball (2026-12-14: `@qntx/ui-tokens` is packed as `0.0.0`). Independent versions were rejected: `@qntx/ui` already pins the tokens exactly, so independent versions would only add a compatibility matrix.
 
-Publishing is not set up yet: there is no publish workflow and a `v*` tag publishes nothing. The owner decided on 2026-12-13 that the repository becomes public after Phase A merges (Meowl changes the setting). CI (`.github/workflows/ci.yml`) runs on pull requests and pushes to `main` through qntx/workflows `ci-bun.yml` pinned by commit: lint, typecheck, build and test, then `check:commits`, `check:secrets`, `check:pkg`, `test:visual` and `test:consumer` — every gate step. The local gate and the commit hooks remain the way to run it before pushing.
+Publishing is not set up yet: there is no publish workflow and a `v*` tag publishes nothing. The owner decided on 2026-12-13 that the repository becomes public after Phase A merges (Meowl changes the setting). CI (`.github/workflows/ci.yml`) runs on pull requests and pushes to `main` through qntx/workflows `ci-bun.yml` pinned by commit. The reusable workflow runs install, lint, typecheck, build and test, then the caller runs `bun run check` through `scripts: "check"` — the full gate: clean, cache-clean, commits, secrets, lint, typecheck, test, build, check-pkg, visual and consumer, in that order. The local gate and the commit hooks remain the way to run it before pushing.
 
 Phase A release dry run: bumpp 12.3.0 has no dry-run flag, so `bunx bumpp patch --no-commit --no-tag --no-push --yes` runs in a scratch copy and both manifests are diffed against the worktree; `bun pm pack --dry-run` runs per package, with `tools/check-pack.ts` comparing the file list to an expected list (`dist/**`, `LICENSE-MIT`, `LICENSE-APACHE`, `README.md`, `package.json`; no `src`, specimens, tests or maps outside `dist`). No publish.
 
@@ -492,6 +492,8 @@ Phase A release dry run: bumpp 12.3.0 has no dry-run flag, so `bunx bumpp patch 
 9. `check-pkg`: `bun run check:pkg` — `check-dist-deps`, `check-api`, `publint`, `attw`, `check-compiled-output`, `check-worklets`, `check-pack`
 10. `visual`: `bun run test:visual` — Docker engine check, gallery build, the Playwright suite in Docker
 11. `consumer`: `bun run test:consumer` — fixtures a, b, c, d
+
+CI first runs the reusable workflow's install, lint, typecheck, build and test, then runs `bun run check`, which executes the full gate in the order above.
 
 Outside the chain: `bun run test:native-runtime` (§12.1), run once as the last layer.
 

@@ -16,6 +16,12 @@ export function checkWorkflows(root: string): string[] {
   }
   for (const name of names) {
     const text = readFileSync(join(directory, name), "utf8");
+    if (
+      text.includes("qntx/workflows/.github/workflows/ci-bun.yml@") &&
+      !/^\s*scripts:\s*"check"\s*$/m.test(text)
+    ) {
+      errors.push(`${name}: ci-bun caller must pass exactly scripts: "check"`);
+    }
     for (const match of text.matchAll(/uses:\s*(\S+)/g)) {
       const value = match[1]!;
       if (value.startsWith("./") || value.startsWith("$/")) {
