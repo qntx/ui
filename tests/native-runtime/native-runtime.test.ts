@@ -37,6 +37,20 @@ describe("findLogErrors", () => {
     expect(errors).toHaveLength(4);
     expect(errors[0]).toContain("ERROR");
   });
+
+  it("flags real Metro Uniwind and gesture-root error lines", () => {
+    const log = [
+      "| \u001B[91mUniwind Error [Functions Processor] - Invalid calc, you can't mix % with other units\u001B[0m",
+      " ERROR  [Error: GestureDetector must be used as a descendant of GestureHandlerRootView. Otherwise the gestures will not be recognized. See https://docs.swmansion.com/react-native-gesture-handler/docs/fundamentals/installation for more details.]",
+    ].join("\n");
+    expect(findLogErrors(log)).toHaveLength(2);
+  });
+
+  it("does not match benign error-shaped words", () => {
+    expect(
+      findLogErrors(["0 errors", "Errors", "JSError.cpp", "RCTErrorInfo"].join("\n")),
+    ).toStrictEqual([]);
+  });
 });
 
 describe("isErrorScreen", () => {
