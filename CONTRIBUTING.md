@@ -41,8 +41,9 @@ project-local DerivedData at `<fixture>/ios/build`, then starts one persistent
 `bunx expo run:ios --binary <built .app> --port 8096 --device <udid>` process that owns Metro,
 installation and launch. The harness creates or reuses its own `qntx-ui-runtime` simulator
 (`QNTX_UI_SIMULATOR_UDID` overrides that selection), waits for the app's `QNTX_RUNTIME_READY`
-markers, screenshots each state and writes `expo.log`, `build.log`, PNGs and `summary.json` under
-`.logs/native-runtime/`. The simulator is shut down at the end. `--prepare-only` stops after the
+markers, failing early on Metro error lines, screenshots each state and writes `expo.log`,
+`build.log`, PNGs and `summary.json` under `.logs/native-runtime/`. The simulator is shut down at
+the end. `--prepare-only` stops after the
 packed fixture is installed.
 
 ## Gallery media fixtures

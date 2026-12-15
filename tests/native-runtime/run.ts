@@ -121,8 +121,15 @@ const waitForReady = async (
   const expoLog = join(ARTEFACTS, "expo.log");
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    if (readFileSync(expoLog, "utf8").includes(marker)) {
+    const log = readFileSync(expoLog, "utf8");
+    if (log.includes(marker)) {
       return;
+    }
+    const errors = findLogErrors(log);
+    if (errors.length > 0) {
+      throw new Error(
+        `expo.log contains error markers before ${marker}:\n${errors.slice(0, 10).join("\n")}`,
+      );
     }
     if (expo.exitCode !== null) {
       throw new Error(
