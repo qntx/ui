@@ -57,6 +57,7 @@ describe("findLogErrors", () => {
           "RCTErrorInfo",
           String.raw`export CLANG_WARN_DIRECT_OBJC_ISA_USAGE\=YES_ERROR`,
           String.raw`export GCC_TREAT_WARNINGS_AS_ERRORS\=NO`,
+          "- (void)task didCompleteWithError:(NSError *)error;",
         ].join("\n"),
       ),
     ).toStrictEqual([]);

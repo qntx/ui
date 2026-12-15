@@ -5,7 +5,7 @@
 
 const ERROR_MARKERS = ["Invariant Violation", "Unable to resolve"] as const;
 const METRO_ERROR_LEVEL = /(?:^|\s)ERROR(?=\s|$)/;
-const ERROR_WORD = /\w*Error(?=[:\s]|$)/;
+const ERROR_WORD = /\b(?:Error|[A-Z][a-z0-9]*Error)(?=[:\s]|$)/;
 // oxlint-disable-next-line eslint/no-control-regex -- ANSI escape stripping is the point
 const ANSI_ESCAPE = /\u001B\[[0-?]*[ -/]*[@-~]/g;
 
