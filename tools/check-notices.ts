@@ -48,34 +48,44 @@ const propertyName = (key: AstNode | undefined): string | undefined => {
   return undefined;
 };
 
-function bundledInConfig(path: string): string[] {
-  const { program, errors } = parseSync(path, readFileSync(path, "utf8"));
-  if (errors.length > 0) {
-    throw new Error(`${path}: ${errors[0]?.message ?? "could not parse config"}`);
+function bundledInConfig(path: string): { bundled: string[]; errors: string[] } {
+  const { program, errors: parseErrors } = parseSync(path, readFileSync(path, "utf8"));
+  if (parseErrors.length > 0) {
+    throw new Error(`${path}: ${parseErrors[0]?.message ?? "could not parse config"}`);
   }
   const bundled = new Set<string>();
+  const errors: string[] = [];
   walk(program, (node) => {
-    if (
-      node.type !== "Property" ||
-      propertyName(node["key"] as AstNode | undefined) !== "alwaysBundle"
-    ) {
+    if (node.type !== "Property") {
+      return;
+    }
+    const key = propertyName(node["key"] as AstNode | undefined);
+    if (key !== "alwaysBundle" && key !== "onlyBundle") {
       return;
     }
     const value = node["value"] as AstNode | undefined;
-    if (value?.type !== "ArrayExpression" || !Array.isArray(value["elements"])) {
+    const elements = value?.type === "ArrayExpression" ? value["elements"] : undefined;
+    if (!Array.isArray(elements)) {
+      errors.push(
+        `${path}: deps.${key} must be a direct array of string literals so notices can be checked`,
+      );
       return;
     }
-    for (const element of value["elements"]) {
+    for (const element of elements) {
       if (
         isAstNode(element) &&
         element.type === "Literal" &&
         typeof element["value"] === "string"
       ) {
         bundled.add(element["value"]);
+      } else {
+        errors.push(
+          `${path}: deps.${key} must be a direct array of string literals so notices can be checked`,
+        );
       }
     }
   });
-  return [...bundled].toSorted();
+  return { bundled: [...bundled].toSorted(), errors };
 }
 
 function lockVersions(root: string, parseJsonc: (source: string) => unknown): Map<string, string> {
@@ -273,7 +283,9 @@ export function checkNotices(root: string, parseJsonc: (source: string) => unkno
       if (!entry.isDirectory() || !existsSync(config)) {
         continue;
       }
-      for (const name of bundledInConfig(config)) {
+      const configInventory = bundledInConfig(config);
+      errors.push(...configInventory.errors);
+      for (const name of configInventory.bundled) {
         const version = versions.get(name);
         if (version === undefined) {
           errors.push(

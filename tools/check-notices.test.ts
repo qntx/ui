@@ -83,6 +83,31 @@ describe("checkNotices", () => {
     expect(checkNotices(root, JSON.parse).join("\n")).toContain("## tailwindcss 4.3.5");
   });
 
+  it("rejects an indirect array used for alwaysBundle and onlyBundle", () => {
+    const root = fixture();
+    write(
+      root,
+      "packages/ui-tokens/vite.config.ts",
+      `const bundled = ["culori", "tailwindcss"];
+export default { pack: { deps: { alwaysBundle: bundled, onlyBundle: bundled } } };
+`,
+    );
+    const errors = checkNotices(root, JSON.parse).join("\n");
+    expect(errors).toContain("deps.alwaysBundle must be a direct array of string literals");
+    expect(errors).toContain("deps.onlyBundle must be a direct array of string literals");
+  });
+
+  it("collects direct onlyBundle entries", () => {
+    const root = fixture();
+    write(
+      root,
+      "packages/ui-tokens/vite.config.ts",
+      `export default { pack: { deps: { onlyBundle: ["tailwindcss"] } } };
+`,
+    );
+    expect(checkNotices(root, JSON.parse).join("\n")).toContain("## tailwindcss 4.3.5");
+  });
+
   it("rejects an SVG with no license-table row", () => {
     const root = fixture();
     write(root, "packages/ui/icons/LICENSES.md", "| File | Source |\n| --- | --- |\n");
