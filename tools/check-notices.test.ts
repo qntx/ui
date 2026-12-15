@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { checkNotices } from "./check-notices.ts";
+import type { SolarIconSet } from "./check-notices.ts";
 
 const roots: string[] = [];
 afterEach(() => {
@@ -52,6 +53,15 @@ const CONFIG = `export default {
 };
 `;
 
+const SOLAR: SolarIconSet = {
+  version: "1.2.18",
+  icons: { "test-linear": { body: '<path d="M1 2"/>' } },
+  aliases: {},
+};
+
+const iconTable = (row: string): string =>
+  `| File | Status | Source | Modification |\n| --- | --- | --- | --- |\n${row}\n`;
+
 function fixture(): string {
   const root = mkdtempSync(join(tmpdir(), "notices-fixture-"));
   roots.push(root);
@@ -62,7 +72,7 @@ function fixture(): string {
   write(
     root,
     "packages/ui/icons/LICENSES.md",
-    "| File | Source |\n| --- | --- |\n| `example.svg` | `original` |\n",
+    "| File | Status | Source | Modification |\n| --- | --- | --- | --- |\n| `example.svg` | original | — |  |\n",
   );
   write(root, "packages/ui/logos/example.svg", "<svg/>");
   return root;
@@ -110,7 +120,7 @@ export default { pack: { deps: { alwaysBundle: bundled, onlyBundle: bundled } } 
 
   it("rejects an SVG with no license-table row", () => {
     const root = fixture();
-    write(root, "packages/ui/icons/LICENSES.md", "| File | Source |\n| --- | --- |\n");
+    write(root, "packages/ui/icons/LICENSES.md", "| File | Status | Source | Modification |\n");
     expect(checkNotices(root, JSON.parse).join("\n")).toContain(
       "example.svg must have exactly one table row",
     );
@@ -121,10 +131,72 @@ export default { pack: { deps: { alwaysBundle: bundled, onlyBundle: bundled } } 
     write(
       root,
       "packages/ui/icons/LICENSES.md",
-      "| File | Source |\n| --- | --- |\n| `example.svg` | `original` |\n| `missing.svg` | `original` |\n",
+      "| File | Status | Source | Modification |\n| --- | --- | --- | --- |\n| `example.svg` | original | — |  |\n| `missing.svg` | original | — |  |\n",
     );
     expect(checkNotices(root, JSON.parse).join("\n")).toContain(
       "row names missing file missing.svg",
+    );
+  });
+
+  it("rejects a copied row naming a missing Solar icon", () => {
+    const root = fixture();
+    write(root, "packages/ui/icons/example.svg", '<svg><path d="M1 2"/></svg>');
+    write(
+      root,
+      "packages/ui/icons/LICENSES.md",
+      iconTable("| `example.svg` | copied | `@iconify-json/solar 1.2.18: missing-linear` |  |"),
+    );
+    expect(checkNotices(root, JSON.parse, SOLAR).join("\n")).toContain(
+      "names missing Solar icon missing-linear",
+    );
+  });
+
+  it("rejects copied geometry edited by one coordinate", () => {
+    const root = fixture();
+    write(root, "packages/ui/icons/example.svg", '<svg><path d="M1 3"/></svg>');
+    write(
+      root,
+      "packages/ui/icons/LICENSES.md",
+      iconTable("| `example.svg` | copied | `@iconify-json/solar 1.2.18: test-linear` |  |"),
+    );
+    expect(checkNotices(root, JSON.parse, SOLAR).join("\n")).toContain(
+      "geometry differs from Solar icon test-linear",
+    );
+  });
+
+  it("accepts copied geometry that exactly matches the Solar icon", () => {
+    const root = fixture();
+    write(
+      root,
+      "packages/ui/icons/example.svg",
+      '<svg fill="ignored"><g><path stroke="ignored" d="M1   2"/></g></svg>',
+    );
+    write(
+      root,
+      "packages/ui/icons/LICENSES.md",
+      iconTable("| `example.svg` | copied | `@iconify-json/solar 1.2.18: test-linear` |  |"),
+    );
+    expect(checkNotices(root, JSON.parse, SOLAR)).toStrictEqual([]);
+  });
+
+  it("rejects a modified row with no modification text", () => {
+    const root = fixture();
+    write(
+      root,
+      "packages/ui/icons/LICENSES.md",
+      iconTable("| `example.svg` | modified | `@iconify-json/solar 1.2.18: test-linear` |  |"),
+    );
+    expect(checkNotices(root, JSON.parse, SOLAR).join("\n")).toContain(
+      "modified row must state the modification",
+    );
+  });
+
+  it("rejects an original row whose file exactly matches a Solar icon", () => {
+    const root = fixture();
+    write(root, "packages/ui/icons/example.svg", '<svg><path d="M1 2"/></svg>');
+    write(root, "packages/ui/icons/LICENSES.md", iconTable("| `example.svg` | original | — |  |"));
+    expect(checkNotices(root, JSON.parse, SOLAR).join("\n")).toContain(
+      "marked original but exactly matches a Solar icon",
     );
   });
 

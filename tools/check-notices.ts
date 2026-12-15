@@ -166,7 +166,154 @@ function vendoredDirectories(root: string): string[] {
   return [...directories].toSorted();
 }
 
-function checkIconLicenseRows(root: string): string[] {
+export type SolarIconSet = {
+  readonly version: string;
+  readonly icons: Readonly<Record<string, { readonly body: string }>>;
+  readonly aliases: Readonly<Record<string, { readonly parent: string }>>;
+};
+
+const GEOMETRY_TAGS = new Set(["path", "circle", "ellipse", "rect", "line", "polyline", "polygon"]);
+const GEOMETRY_ATTRIBUTES = new Set([
+  "d",
+  "cx",
+  "cy",
+  "r",
+  "rx",
+  "ry",
+  "x",
+  "y",
+  "width",
+  "height",
+  "x1",
+  "y1",
+  "x2",
+  "y2",
+  "points",
+  "transform",
+]);
+const GEOMETRY_ELEMENT = /<\s*(path|circle|ellipse|rect|line|polyline|polygon)\b([^<>]*)>/giu;
+const ATTRIBUTE = /([:\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/gu;
+
+/** Sorted canonical geometry elements: geometry attributes sorted, whitespace collapsed. */
+export function normalizedSvgGeometry(svg: string): string[] {
+  const elements: string[] = [];
+  for (const match of svg.matchAll(GEOMETRY_ELEMENT)) {
+    const tag = (match[1] ?? "").toLowerCase();
+    if (!GEOMETRY_TAGS.has(tag)) {
+      continue;
+    }
+    const attributes: Array<[string, string]> = [];
+    for (const attribute of (match[2] ?? "").matchAll(ATTRIBUTE)) {
+      const name = attribute[1] ?? "";
+      if (!GEOMETRY_ATTRIBUTES.has(name)) {
+        continue;
+      }
+      const value = (attribute[2] ?? attribute[3] ?? "").replaceAll(/\s+/gu, " ").trim();
+      attributes.push([name, value]);
+    }
+    attributes.sort(([left], [right]) => left.localeCompare(right));
+    elements.push(`${tag}${attributes.map(([name, value]) => ` ${name}=${value}`).join("")}`);
+  }
+  return elements.toSorted();
+}
+
+const sameGeometry = (left: string, right: string): boolean => {
+  const a = normalizedSvgGeometry(left);
+  const b = normalizedSvgGeometry(right);
+  return a.length === b.length && a.every((element, index) => element === b[index]);
+};
+
+export function loadSolarIcons(root: string): SolarIconSet {
+  const directory = join(root, "node_modules", "@iconify-json", "solar");
+  const data = JSON.parse(readFileSync(join(directory, "icons.json"), "utf8")) as {
+    icons: Record<string, { body: string }>;
+    aliases?: Record<string, { parent: string }>;
+  };
+  const manifest = JSON.parse(readFileSync(join(directory, "package.json"), "utf8")) as {
+    version: string;
+  };
+  return { version: manifest.version, icons: data.icons, aliases: data.aliases ?? {} };
+}
+
+function solarParent(solar: SolarIconSet, name: string): string {
+  let current = name;
+  const seen = new Set<string>();
+  while (solar.aliases[current] !== undefined && !seen.has(current)) {
+    seen.add(current);
+    current = solar.aliases[current]?.parent ?? current;
+  }
+  return current;
+}
+
+const solarBody = (solar: SolarIconSet, name: string): string | undefined =>
+  solar.icons[solarParent(solar, name)]?.body;
+
+type IconLicenseRow = {
+  readonly file: string;
+  readonly status: string;
+  readonly source: string;
+  readonly modification: string;
+};
+
+const unquote = (cell: string): string =>
+  cell.startsWith("`") && cell.endsWith("`") ? cell.slice(1, -1) : cell;
+
+function iconRows(text: string): IconLicenseRow[] {
+  const rows: IconLicenseRow[] = [];
+  for (const line of text.split("\n")) {
+    const match = /^\|\s*`([^`]+\.svg)`\s*\|/.exec(line);
+    if (match === null) {
+      continue;
+    }
+    const cells = line
+      .split("|")
+      .slice(1, -1)
+      .map((cell) => cell.trim());
+    rows.push({
+      file: match[1] ?? "",
+      status: cells[1] ?? "",
+      source: unquote(cells[2] ?? ""),
+      modification: cells[3] ?? "",
+    });
+  }
+  return rows;
+}
+
+function parseSolarSource(source: string): { version: string; names: string[] } | undefined {
+  const match = /^@iconify-json\/solar (\d+\.\d+\.\d+): (.+)$/u.exec(source);
+  if (match === null) {
+    return undefined;
+  }
+  return {
+    version: match[1] ?? "",
+    names: (match[2] ?? "").split(" + ").filter((name) => name !== ""),
+  };
+}
+
+function checkSolarRow(
+  row: IconLicenseRow,
+  solar: SolarIconSet,
+  errors: string[],
+): { version: string; names: string[] } | undefined {
+  const source = parseSolarSource(row.source);
+  if (source === undefined) {
+    errors.push(`packages/ui/icons/LICENSES.md: ${row.file} has malformed Solar source`);
+    return undefined;
+  }
+  if (source.version !== solar.version) {
+    errors.push(
+      `packages/ui/icons/LICENSES.md: ${row.file} records Solar ${source.version}, installed is ${solar.version}`,
+    );
+  }
+  for (const name of source.names) {
+    if (solarBody(solar, name) === undefined) {
+      errors.push(`packages/ui/icons/LICENSES.md: ${row.file} names missing Solar icon ${name}`);
+    }
+  }
+  return source;
+}
+
+function checkIconLicenseRows(root: string, solar?: SolarIconSet): string[] {
   const directory = join(root, "packages", "ui", "icons");
   if (!existsSync(directory)) {
     return [];
@@ -178,26 +325,86 @@ function checkIconLicenseRows(root: string): string[] {
   const svgs = readdirSync(directory)
     .filter((file) => file.endsWith(".svg"))
     .toSorted();
-  const rows = new Map<string, number>();
-  for (const line of readFileSync(licenses, "utf8").split("\n")) {
-    const match = /^\|\s*`([^`]+\.svg)`\s*\|/.exec(line);
-    const file = match?.[1];
-    if (file !== undefined) {
-      rows.set(file, (rows.get(file) ?? 0) + 1);
-    }
+  const rows = iconRows(readFileSync(licenses, "utf8"));
+  const rowsByFile = new Map<string, IconLicenseRow[]>();
+  for (const row of rows) {
+    rowsByFile.set(row.file, [...(rowsByFile.get(row.file) ?? []), row]);
   }
   const errors: string[] = [];
   for (const file of svgs) {
-    const count = rows.get(file) ?? 0;
+    const count = rowsByFile.get(file)?.length ?? 0;
     if (count !== 1) {
       errors.push(
         `packages/ui/icons/LICENSES.md: ${file} must have exactly one table row (found ${count})`,
       );
     }
   }
-  for (const file of rows.keys()) {
+  for (const file of rowsByFile.keys()) {
     if (!svgs.includes(file)) {
       errors.push(`packages/ui/icons/LICENSES.md: row names missing file ${file}`);
+    }
+  }
+  for (const row of rows) {
+    if (!svgs.includes(row.file)) {
+      continue;
+    }
+    if (!["copied", "modified", "original"].includes(row.status)) {
+      errors.push(`packages/ui/icons/LICENSES.md: ${row.file} has unknown status ${row.status}`);
+      continue;
+    }
+    const fileGeometry = readFileSync(join(directory, row.file), "utf8");
+    if (row.status === "original") {
+      if (row.source !== "—") {
+        errors.push(`packages/ui/icons/LICENSES.md: ${row.file} original source must be —`);
+      }
+      if (row.modification !== "") {
+        errors.push(
+          `packages/ui/icons/LICENSES.md: ${row.file} original row must have an empty Modification`,
+        );
+      }
+      if (
+        solar !== undefined &&
+        Object.keys({ ...solar.icons, ...solar.aliases }).some((name) => {
+          const body = solarBody(solar, name);
+          return body !== undefined && sameGeometry(fileGeometry, `<svg>${body}</svg>`);
+        })
+      ) {
+        errors.push(
+          `packages/ui/icons/LICENSES.md: ${row.file} is marked original but exactly matches a Solar icon`,
+        );
+      }
+      continue;
+    }
+    if (row.status === "modified" && row.modification.trim() === "") {
+      errors.push(
+        `packages/ui/icons/LICENSES.md: ${row.file} modified row must state the modification`,
+      );
+    }
+    if (row.status === "copied" && row.modification !== "") {
+      errors.push(
+        `packages/ui/icons/LICENSES.md: ${row.file} copied row must have an empty Modification`,
+      );
+    }
+    if (solar === undefined || !row.source.startsWith("@iconify-json/solar ")) {
+      continue;
+    }
+    const source = checkSolarRow(row, solar, errors);
+    if (row.status !== "copied" || source === undefined) {
+      continue;
+    }
+    if (source.names.length !== 1) {
+      errors.push(
+        `packages/ui/icons/LICENSES.md: ${row.file} copied row must name exactly one Solar icon`,
+      );
+      continue;
+    }
+    for (const name of source.names) {
+      const body = solarBody(solar, name);
+      if (body !== undefined && !sameGeometry(fileGeometry, `<svg>${body}</svg>`)) {
+        errors.push(
+          `packages/ui/icons/LICENSES.md: ${row.file} geometry differs from Solar icon ${name}`,
+        );
+      }
     }
   }
   return errors;
@@ -272,7 +479,11 @@ function checkFixtureMediaRows(root: string): string[] {
   return errors;
 }
 
-export function checkNotices(root: string, parseJsonc: (source: string) => unknown): string[] {
+export function checkNotices(
+  root: string,
+  parseJsonc: (source: string) => unknown,
+  solar?: SolarIconSet,
+): string[] {
   const errors: string[] = [];
   const sections = noticeSections(root);
   const versions = lockVersions(root, parseJsonc);
@@ -303,7 +514,7 @@ export function checkNotices(root: string, parseJsonc: (source: string) => unkno
       }
     }
   }
-  errors.push(...checkIconLicenseRows(root), ...checkFixtureMediaRows(root));
+  errors.push(...checkIconLicenseRows(root, solar), ...checkFixtureMediaRows(root));
   for (const directory of vendoredDirectories(root)) {
     const mention = `\`${directory}/\``;
     const count = sections.filter((section) => section.body.includes(mention)).length;
@@ -322,7 +533,8 @@ export function checkNotices(root: string, parseJsonc: (source: string) => unkno
 }
 
 if (import.meta.main) {
-  const errors = checkNotices(join(import.meta.dirname, ".."), Bun.JSONC.parse);
+  const root = join(import.meta.dirname, "..");
+  const errors = checkNotices(root, Bun.JSONC.parse, loadSolarIcons(root));
   for (const error of errors) {
     console.error(error);
   }

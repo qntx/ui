@@ -31,6 +31,7 @@
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.5",
+    "@iconify-json/solar": "1.2.18",
     "@microsoft/api-extractor": "7.60.2",
     "@playwright/test": "1.65.1",
     "@qntx/oxfmt": "2.0.0",
