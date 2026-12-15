@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "moduleSuffixes": [".ios", ".native", ""],
+    "composite": true,
+    "noEmit": false,
+    "emitDeclarationOnly": true
+  },
+  "include": ["src", "testing"],
+  "exclude": ["src/**/*.web.*"]
+}

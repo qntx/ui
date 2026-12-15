@@ -1,0 +1,61 @@
+{
+  "name": "@qntx/ui-tokens",
+  "version": "0.0.0",
+  "description": "Design tokens of the qntx design system: typed values, Tailwind v4 and Uniwind stylesheets, and the generator for product extensions",
+  "keywords": [
+    "design-system",
+    "design-tokens",
+    "tailwindcss",
+    "uniwind"
+  ],
+  "homepage": "https://github.com/qntx/ui#readme",
+  "bugs": {
+    "url": "https://github.com/qntx/ui/issues"
+  },
+  "license": "MIT OR Apache-2.0",
+  "author": "QuantX <x@qntx.org>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/qntx/ui.git",
+    "directory": "packages/ui-tokens"
+  },
+  "files": [
+    "dist",
+    "LICENSE-MIT",
+    "LICENSE-APACHE",
+    "README.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
+    },
+    "./build": {
+      "types": "./dist/build.d.mts",
+      "default": "./dist/build.mjs"
+    },
+    "./tailwind.css": "./dist/tailwind.css",
+    "./uniwind.css": "./dist/uniwind.css",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "gen": "bun scripts/gen.ts",
+    "check:pkg": "vp pack && bun ../../tools/check-dist-deps.ts . && bun ../../tools/check-api.ts . && bun ../../tools/check-pack.ts && publint && attw --pack . --profile esm-only --exclude-entrypoints ./tailwind.css ./uniwind.css"
+  },
+  "devDependencies": {
+    "@tailwindcss/node": "4.3.5",
+    "@types/bun": "1.4.4",
+    "@types/culori": "4.0.1",
+    "@vitest/coverage-v8": "5.1.1",
+    "culori": "4.0.2",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.0.2",
+    "uniwind": "1.13.2",
+    "vite-plus": "1.8.0"
+  }
+}

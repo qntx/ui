@@ -1,0 +1,21 @@
+@import "tailwindcss";
+@import "../../../packages/ui/css/web.css";
+@source "../../../packages/ui/src";
+@source "../../../apps/gallery/src";
+@source not "../../../packages/ui/**/*.{native,ios,android}.{ts,tsx}";
+
+html,
+body,
+#root {
+  /* Window scroll drives the gallery; a fixed height here would box sticky elements in. */
+  min-height: 100%;
+}
+
+html {
+  /* Page width must not change with content length. */
+  scrollbar-gutter: stable;
+}
+
+body {
+  background-color: var(--qntx-base);
+}

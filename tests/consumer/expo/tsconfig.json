@@ -1,0 +1,4 @@
+{
+  "extends": "expo/tsconfig.base",
+  "include": ["index.ts", "src", "uniwind-types.d.ts", "css.d.ts"]
+}

@@ -1,0 +1,64 @@
+---
+title: Next.js
+description: Using @qntx/ui in the Next.js App Router.
+---
+
+Install the PostCSS integration:
+
+```sh
+bun add @qntx/ui @qntx/ui-tokens tailwindcss @tailwindcss/postcss postcss
+```
+
+```js
+// postcss.config.mjs
+export default {
+  plugins: {
+    "@tailwindcss/postcss": {},
+  },
+};
+```
+
+The root layout is a server component and imports the global stylesheet, again with
+`tailwindcss` first:
+
+```css
+/* app/globals.css */
+@import "tailwindcss";
+@import "@qntx/ui/web.css";
+```
+
+```jsx
+// app/layout.jsx
+import "./globals.css";
+
+export default function RootLayout({ children }) {
+  return (
+    <html lang="en">
+      <body>{children}</body>
+    </html>
+  );
+}
+```
+
+Server components can import components directly from `@qntx/ui`; no consumer-written client
+wrapper is needed. The published web modules carry their own `"use client"` boundary, while pure
+exports remain callable on the server:
+
+```jsx
+// app/page.jsx
+import { Button, formatCount, Text } from "@qntx/ui";
+
+export default function Page() {
+  const count = formatCount(123_456, "en");
+  return (
+    <main>
+      <Button label="Next consumer button" variant="secondary" />
+      <Text>Rendered by the qntx Text component</Text>
+      <p>Formatted count: {count}</p>
+    </main>
+  );
+}
+```
+
+Props crossing the server/client boundary still follow React Server Component serialization
+rules; pass event handlers from client components as usual.

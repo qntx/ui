@@ -1,0 +1,41 @@
+---
+title: Vite and Tauri
+description: Using @qntx/ui in a Vite or Tauri web app.
+---
+
+Install the library and Tailwind v4. `react` and `react-dom` 19.3.0 or compatible are peer
+dependencies of the app itself.
+
+```sh
+bun add @qntx/ui @qntx/ui-tokens tailwindcss
+bun add -D @tailwindcss/vite
+```
+
+Use the Tailwind Vite plugin and import the package stylesheet after `tailwindcss` — exactly two
+imports, with no consumer-written `@source`:
+
+```css
+@import "tailwindcss";
+@import "@qntx/ui/web.css";
+```
+
+```tsx
+import { useState } from "react";
+
+import { Button, TextField, UiProvider, View } from "@qntx/ui";
+
+export function App() {
+  const [value, setValue] = useState("");
+  return (
+    <UiProvider>
+      <View className="gap-4 p-6">
+        <Button label="Continue" variant="secondary" />
+        <TextField value={value} onChangeText={setValue} label="Name" />
+      </View>
+    </UiProvider>
+  );
+}
+```
+
+The same component and stylesheet form applies to a Tauri app built on Vite. The browser build
+has no React Native, Expo or Uniwind install requirement.

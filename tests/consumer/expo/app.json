@@ -1,0 +1,9 @@
+{
+  "expo": {
+    "name": "qntx consumer",
+    "slug": "qntx-consumer",
+    "version": "0.0.0",
+    "platforms": ["ios", "android"],
+    "backgroundColor": "#ffffff"
+  }
+}
