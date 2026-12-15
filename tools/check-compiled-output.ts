@@ -92,52 +92,89 @@ export function hasCompilerMemoCache(source: string, filename = "chunk.js"): boo
   return calls;
 }
 
-const NO_CACHE =
-  "the React Compiler lowers this component/hook without a memo cache because the module has no cacheable reactive computation";
-
 /** Chunks manually verified to be compiled while legitimately carrying no memo-cache call. */
 export const compilerCacheAllowlist: Readonly<Record<string, string>> = {
-  "dist/native/components/top-bar-scroll.js": NO_CACHE,
-  "dist/native/hooks/token-color.native.js": NO_CACHE,
-  "dist/native/hooks/use-breakpoint.native.js": NO_CACHE,
-  "dist/native/hooks/use-reduced-motion.native.js": NO_CACHE,
-  "dist/native/hooks/use-system-dark.native.js": NO_CACHE,
-  "dist/native/hooks/use-top-inset.native.js": NO_CACHE,
-  "dist/native/media/item-visibility.js": NO_CACHE,
-  "dist/native/platform/floating-tab-bar-inset.native.js": NO_CACHE,
-  "dist/native/primitives/blur-target-context.js": NO_CACHE,
-  "dist/native/primitives/edge-fade.native.js": NO_CACHE,
-  "dist/native/primitives/hover-card.native.js": NO_CACHE,
-  "dist/native/primitives/link-nav.native.js": NO_CACHE,
-  "dist/native/primitives/screen-focus.js": NO_CACHE,
-  "dist/native/primitives/screen-settled.js": NO_CACHE,
-  "dist/native/primitives/scroll-view.native.js": NO_CACHE,
-  "dist/native/primitives/still-frame.native.js": NO_CACHE,
-  "dist/native/primitives/text-ancestor.js": NO_CACHE,
-  "dist/native/primitives/tooltip.native.js": NO_CACHE,
-  "dist/native/primitives/video.native.js": NO_CACHE,
-  "dist/native/provider/ui-hooks.js": NO_CACHE,
-  "dist/native/scroll/scroll-drag.js": NO_CACHE,
-  "dist/web/components/top-bar-scroll.mjs": NO_CACHE,
-  "dist/web/gestures/shell-gesture-blocker.web.mjs": NO_CACHE,
-  "dist/web/gestures/use-shell-gesture-blocker.web.mjs": NO_CACHE,
-  "dist/web/hooks/token-color.web.mjs": NO_CACHE,
-  "dist/web/hooks/use-breakpoint.web.mjs": NO_CACHE,
-  "dist/web/hooks/use-reduced-motion.web.mjs": NO_CACHE,
-  "dist/web/hooks/use-reduced-transparency.web.mjs": NO_CACHE,
-  "dist/web/hooks/use-screen-reader-enabled.web.mjs": NO_CACHE,
-  "dist/web/hooks/use-system-dark.web.mjs": NO_CACHE,
-  "dist/web/hooks/use-top-inset.web.mjs": NO_CACHE,
-  "dist/web/hooks/use-viewport.web.mjs": NO_CACHE,
-  "dist/web/media/item-visibility.mjs": NO_CACHE,
-  "dist/web/platform/floating-tab-bar-inset.web.mjs": NO_CACHE,
-  "dist/web/primitives/blur-target-context.mjs": NO_CACHE,
-  "dist/web/primitives/blur-target.web.mjs": NO_CACHE,
-  "dist/web/primitives/screen-focus.mjs": NO_CACHE,
-  "dist/web/primitives/screen-settled.mjs": NO_CACHE,
-  "dist/web/primitives/text-ancestor.mjs": NO_CACHE,
-  "dist/web/primitives/video.web.mjs": NO_CACHE,
-  "dist/web/provider/ui-hooks.mjs": NO_CACHE,
+  "dist/native/components/top-bar-scroll.js":
+    "compiler emits no events for this use-only context hook: it returns undefined or the three TopBarScrollContext fields without JSX or a recognised stateful hook",
+  "dist/native/hooks/token-color.native.js":
+    "compiled with zero memo slots: returns the resolved colour scalar directly or throws",
+  "dist/native/hooks/use-breakpoint.native.js":
+    "compiled with zero memo slots: returns the selected breakpoint string directly",
+  "dist/native/hooks/use-reduced-motion.native.js":
+    "compiled with zero memo slots: forwards the nested reduced-motion hook result unchanged",
+  "dist/native/hooks/use-system-dark.native.js":
+    "compiled with zero memo slots: returns the colour-scheme equality boolean directly",
+  "dist/native/hooks/use-top-inset.native.js":
+    "compiled with zero memo slots: returns the safe-area inset top scalar directly",
+  "dist/native/media/item-visibility.js":
+    "compiler emits no events for this use-only context hook: returns the ItemVisibilityContext value unchanged",
+  "dist/native/platform/floating-tab-bar-inset.native.js":
+    "compiler emits no events for this use-only context hook: computes one scalar inset from context values with no JSX or recognised stateful hook",
+  "dist/native/primitives/blur-target-context.js":
+    "compiler emits no events for these use-only context hooks: they return context values, or the registry target property, unchanged",
+  "dist/native/primitives/edge-fade.native.js":
+    "compiler bails out: (BuildHIR::lowerExpression) Expected Identifier, got ConditionalExpression key in ObjectExpression at the computed right/left style key",
+  "dist/native/primitives/hover-card.native.js":
+    "returns its trigger prop unchanged; nothing to memoize",
+  "dist/native/primitives/link-nav.native.js":
+    "inert native stub: reads no reactive input and returns the fixed inert target plus no-op click handler",
+  "dist/native/primitives/screen-focus.js":
+    "compiler emits no events for this use-only context hook: returns ScreenFocusContext unchanged",
+  "dist/native/primitives/screen-settled.js":
+    "compiler emits no events for this use-only context hook: returns ScreenSettledContext unchanged",
+  "dist/native/primitives/scroll-view.native.js":
+    "compiler bails out: Immutability diagnostic `This value cannot be modified` at the useLayoutEffect assignment to sheetScrollable.current",
+  "dist/native/primitives/still-frame.native.js":
+    "inert native stub: reads no reactive input and returns fixed binder callbacks plus the zero frame shape",
+  "dist/native/primitives/text-ancestor.js":
+    "compiler emits no events for this use-only context hook: returns TextAncestorContext unchanged",
+  "dist/native/primitives/tooltip.native.js":
+    "returns its children prop unchanged; nothing to memoize",
+  "dist/native/primitives/video.native.js":
+    "compiler bails out: (BuildHIR::lowerExpression) Handle ??= operators in AssignmentExpression at pendingReleaseRef.current ??= setTimeout(...)",
+  "dist/native/provider/ui-hooks.js":
+    "compiler emits no events for these use-only context hooks: each returns one UiContext property directly",
+  "dist/native/scroll/scroll-drag.js":
+    "compiler emits no events for this use-only context hook: returns ScrollDragContext unchanged",
+  "dist/web/components/top-bar-scroll.mjs":
+    "compiler emits no events for this use-only context hook: it returns undefined or the three TopBarScrollContext fields without JSX or a recognised stateful hook",
+  "dist/web/gestures/shell-gesture-blocker.web.mjs":
+    "web stub returns its children prop unchanged; nothing to memoize",
+  "dist/web/gestures/use-shell-gesture-blocker.web.mjs":
+    "web stub returns constant undefined; nothing to memoize",
+  "dist/web/hooks/token-color.web.mjs":
+    "native-only stub always throws before reading any reactive input; nothing to memoize",
+  "dist/web/hooks/use-breakpoint.web.mjs":
+    "compiled with zero memo slots: hook is a single useSyncExternalStore call returning the breakpoint string",
+  "dist/web/hooks/use-reduced-motion.web.mjs":
+    "compiled with zero memo slots: hook is a single useSyncExternalStore call returning the media-query boolean",
+  "dist/web/hooks/use-reduced-transparency.web.mjs":
+    "compiled with zero memo slots: hook is a single useSyncExternalStore call returning the media-query boolean",
+  "dist/web/hooks/use-screen-reader-enabled.web.mjs":
+    "native-only stub always throws before reading any reactive input; nothing to memoize",
+  "dist/web/hooks/use-system-dark.web.mjs":
+    "compiled with zero memo slots: hook is a single useSyncExternalStore call returning the dark-media-query boolean",
+  "dist/web/hooks/use-top-inset.web.mjs": "web stub returns constant 0; nothing to memoize",
+  "dist/web/hooks/use-viewport.web.mjs":
+    "compiled with zero memo slots: hook is a single useSyncExternalStore call returning the externally cached viewport object",
+  "dist/web/media/item-visibility.mjs":
+    "compiler emits no events for this use-only context hook: returns the ItemVisibilityContext value unchanged",
+  "dist/web/platform/floating-tab-bar-inset.web.mjs":
+    "compiler emits no events for this use-only context hook: computes one scalar inset from context values with no JSX or recognised stateful hook",
+  "dist/web/primitives/blur-target-context.mjs":
+    "compiler emits no events for these use-only context hooks: they return context values, or the registry target property, unchanged",
+  "dist/web/primitives/blur-target.web.mjs":
+    "web stubs return their children props unchanged; nothing to memoize",
+  "dist/web/primitives/screen-focus.mjs":
+    "compiler emits no events for this use-only context hook: returns ScreenFocusContext unchanged",
+  "dist/web/primitives/screen-settled.mjs":
+    "compiler emits no events for this use-only context hook: returns ScreenSettledContext unchanged",
+  "dist/web/primitives/text-ancestor.mjs":
+    "compiler emits no events for this use-only context hook: returns TextAncestorContext unchanged",
+  "dist/web/primitives/video.web.mjs":
+    "compiler bails out: (BuildHIR::lowerExpression) Handle ThisExpression expressions at this inside the playback target play method",
+  "dist/web/provider/ui-hooks.mjs":
+    "compiler emits no events for these use-only context hooks: each returns one UiContext property directly",
 };
 
 const ROOT_BARRELS = new Set(["dist/web/index.mjs", "dist/native/index.js"]);
