@@ -1,13 +1,23 @@
 /**
  * `bun tests/native-runtime/run.ts` — layer 6 runtime proof on the iOS simulator. Preflights the
  * host, builds and packs the tarballs and sets up fixture d exactly like the consumer runner in
- * `.cache/native-runtime/`, starts Metro, builds and installs the fixture development build with
- * `expo run:ios`, then deep-links each runtime state and screenshots it. Artefacts land in
- * `.logs/native-runtime/`. `--prepare-only` runs everything up to the first simulator step. Not
- * part of the gate: it needs a booted iPhone simulator. The script never installs a system tool.
+ * `.cache/native-runtime/`, prebuilds and builds the iOS app with project-local DerivedData, then
+ * lets one persistent `expo run:ios --binary` process own Metro, installation and launch. The app
+ * drives its own runtime states and logs a ready marker for each screenshot. Artefacts land in
+ * `.logs/native-runtime/`. `--prepare-only` stops after fixture installation. Not part of the gate:
+ * it needs Xcode, CocoaPods and enough disk for an iOS build. The script never installs a system
+ * tool.
  */
 
-import { appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 
 import { spawn } from "bun";
@@ -23,17 +33,20 @@ import {
 import { portFree, runMain } from "../visual/dev-env.ts";
 import { findLogErrors } from "./log-scan.ts";
 import { isErrorScreen } from "./redbox.ts";
+import { chooseSimulatorPlan } from "./simulator.ts";
+import type { SimctlList } from "./simulator.ts";
 import { RUNTIME_STATES } from "./states.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 const CACHE = join(ROOT, ".cache", "native-runtime");
 const ARTEFACTS = join(ROOT, ".logs", "native-runtime");
 const METRO_PORT = 8096;
+const FIRST_READY_TIMEOUT_MS = 45 * 60_000;
 const READY_TIMEOUT_MS = 120_000;
 
 type Preflight = { readonly name: string; readonly ok: boolean; readonly detail: string };
 
-const preflight = async (): Promise<{ checks: Preflight[]; udid: string | undefined }> => {
+const preflight = async (): Promise<Preflight[]> => {
   const checks: Preflight[] = [];
   const xcodebuild = execute(["xcodebuild", "-checkFirstLaunchStatus"], ROOT);
   checks.push({
@@ -45,61 +58,141 @@ const preflight = async (): Promise<{ checks: Preflight[]; udid: string | undefi
         : `xcodebuild first launch pending (exit ${xcodebuild.code})`,
   });
   const pod = execute(["pod", "--version"], ROOT);
-  checks.push({
-    name: "pod --version",
-    ok: pod.code === 0,
-    detail: pod.code === 0 ? pod.output.trim().split("\n")[0]! : `exit ${pod.code}`,
-  });
-  const devices = execute(["xcrun", "simctl", "list", "devices", "booted", "--json"], ROOT);
-  let udid: string | undefined;
-  if (devices.code === 0) {
-    try {
-      const parsed = JSON.parse(devices.output) as {
-        devices: Record<string, Array<{ udid: string; name: string }>>;
-      };
-      const booted = Object.values(parsed.devices).flat();
-      udid = booted.find((device) => device.name.includes("iPhone"))?.udid;
-    } catch {
-      udid = undefined;
-    }
-  }
+  const metroFree = await portFree(METRO_PORT);
   checks.push(
     {
-      name: "booted iPhone simulator",
-      ok: udid !== undefined,
-      detail: udid ?? "none booted",
+      name: "pod --version",
+      ok: pod.code === 0,
+      detail: pod.code === 0 ? pod.output.trim().split("\n")[0]! : `exit ${pod.code}`,
     },
     {
       name: `port ${METRO_PORT} free`,
-      ok: await portFree(METRO_PORT),
-      detail: (await portFree(METRO_PORT)) ? "free" : "in use",
+      ok: metroFree,
+      detail: metroFree ? "free" : "in use",
     },
   );
-  return { checks, udid };
+  return checks;
 };
 
-const waitForReady = async (state: string): Promise<void> => {
+const teeStream = async (stream: ReadableStream<Uint8Array>, logPath: string): Promise<void> => {
+  for await (const chunk of stream as unknown as AsyncIterable<Uint8Array>) {
+    appendFileSync(logPath, chunk);
+  }
+};
+
+type PersistentChild = ReturnType<typeof spawn>;
+
+const pipeChildLog = (child: PersistentChild, logPath: string): Array<Promise<void>> => {
+  const pipes: Array<Promise<void>> = [];
+  if (child.stdout instanceof ReadableStream) {
+    pipes.push(teeStream(child.stdout, logPath));
+  }
+  if (child.stderr instanceof ReadableStream) {
+    pipes.push(teeStream(child.stderr, logPath));
+  }
+  return pipes;
+};
+
+const runLogged = async (
+  cmd: ReadonlyArray<string>,
+  cwd: string,
+  logPath: string,
+  env: Record<string, string | undefined> = {},
+): Promise<number> => {
+  appendFileSync(logPath, `\n$ ${cmd.join(" ")}\n`);
+  const child = spawn([...cmd], {
+    cwd,
+    stdout: "pipe",
+    stderr: "pipe",
+    env: { ...process.env, ...env },
+  });
+  const pipes = pipeChildLog(child, logPath);
+  const code = await child.exited;
+  await Promise.all(pipes);
+  return code;
+};
+
+const waitForReady = async (
+  state: string,
+  expo: PersistentChild,
+  timeoutMs: number,
+): Promise<void> => {
   const marker = `QNTX_RUNTIME_READY ${state}`;
-  const deadline = Date.now() + READY_TIMEOUT_MS;
+  const expoLog = join(ARTEFACTS, "expo.log");
+  const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    const log = readFileSync(join(ARTEFACTS, "metro.log"), "utf8");
-    if (log.includes(marker)) {
+    if (readFileSync(expoLog, "utf8").includes(marker)) {
       return;
+    }
+    if (expo.exitCode !== null) {
+      throw new Error(
+        `expo run:ios exited ${expo.exitCode} before ${marker}\n${tail(readFileSync(expoLog, "utf8"))}`,
+      );
     }
     await Bun.sleep(500);
   }
-  throw new Error(`timed out waiting for ${marker} in metro.log`);
+  throw new Error(
+    `timed out waiting for ${marker} in expo.log\n${tail(readFileSync(expoLog, "utf8"))}`,
+  );
+};
+
+const selectAndBootSimulator = (): { udid: string; name: string } => {
+  const listed = execute(["xcrun", "simctl", "list", "--json"], ROOT);
+  requireSuccess(listed, "xcrun simctl list --json");
+  const plan = chooseSimulatorPlan(
+    JSON.parse(listed.output) as SimctlList,
+    process.env["QNTX_UI_SIMULATOR_UDID"],
+  );
+  const { name } = plan;
+  let udid = plan.action === "use" ? plan.udid : "";
+  if (plan.action === "create") {
+    console.log(`creating simulator ${plan.name} (${plan.deviceTypeName}, ${plan.runtimeName})…`);
+    const created = execute(
+      ["xcrun", "simctl", "create", plan.name, plan.deviceType, plan.runtime],
+      ROOT,
+    );
+    requireSuccess(created, "xcrun simctl create");
+    udid = created.output.trim();
+  }
+  const boot = execute(["xcrun", "simctl", "boot", udid], ROOT);
+  if (boot.code !== 0 && !boot.output.includes("current state: Booted")) {
+    throw new Error(`xcrun simctl boot exited ${boot.code}\n${tail(boot.output)}`);
+  }
+  requireSuccess(execute(["xcrun", "simctl", "bootstatus", udid, "-b"], ROOT), "simctl bootstatus");
+  return { udid, name };
+};
+
+const iosProject = (directory: string): { workspace: string; scheme: string } => {
+  const ios = join(directory, "ios");
+  const workspaceName = readdirSync(ios).find((entry) => entry.endsWith(".xcworkspace"));
+  if (workspaceName === undefined) {
+    throw new Error(`no xcworkspace found in ${ios}`);
+  }
+  return {
+    workspace: join("ios", workspaceName),
+    scheme: workspaceName.slice(0, -".xcworkspace".length),
+  };
+};
+
+const builtAppPath = (derivedData: string, scheme: string): string => {
+  const products = join(derivedData, "Build", "Products", "Debug-iphonesimulator");
+  const apps = readdirSync(products).filter((entry) => entry.endsWith(".app"));
+  const app = apps.find((entry) => entry === `${scheme}.app`) ?? apps[0];
+  if (app === undefined) {
+    throw new Error(`no built .app found in ${products}`);
+  }
+  return join(products, app);
 };
 
 export async function main(): Promise<number> {
   const prepareOnly = process.argv.includes("--prepare-only");
-  const { checks, udid } = await preflight();
+  const checks = await preflight();
   for (const check of checks) {
     console.log(`preflight ${check.name}: ${check.ok ? "ok" : "failed"} (${check.detail})`);
   }
-  const failed = checks.filter((check) => !check.ok);
-  if (failed.length > 0 && !prepareOnly) {
-    console.error(`native runtime: not run: ${failed[0]!.detail}`);
+  const failed = checks.find((check) => !check.ok);
+  if (failed !== undefined && !prepareOnly) {
+    console.error(`native runtime: not run: ${failed.detail}`);
     return 1;
   }
 
@@ -109,6 +202,7 @@ export async function main(): Promise<number> {
   mkdirSync(ARTEFACTS, { recursive: true });
   const packs = buildAndPack(join(CACHE, "packs"));
   const directory = installFixture("expo", packs, CACHE);
+  requireSuccess(execute(["git", "init", "-q"], directory), "git init fixture");
   requireSuccess(execute(["bun", "install"], directory), "bun install");
   console.log(`prepare: fixture ready at ${directory}`);
   if (prepareOnly) {
@@ -116,80 +210,153 @@ export async function main(): Promise<number> {
     return 0;
   }
 
-  const metroLog = join(ARTEFACTS, "metro.log");
-  writeFileSync(metroLog, "");
-  console.log(`starting Metro on port ${METRO_PORT}…`);
-  const metro = spawn(["bunx", "expo", "start", "--port", String(METRO_PORT)], {
-    cwd: directory,
-    stdout: "pipe",
-    stderr: "pipe",
-    detached: true,
-    env: { ...process.env, CI: "1" },
-  });
-  const tee = async (stream: ReadableStream<Uint8Array>): Promise<void> => {
-    for await (const chunk of stream as unknown as AsyncIterable<Uint8Array>) {
-      appendFileSync(metroLog, chunk);
-    }
-  };
-  if (metro.stdout instanceof ReadableStream) {
-    void tee(metro.stdout);
-  }
-  if (metro.stderr instanceof ReadableStream) {
-    void tee(metro.stderr);
-  }
-
+  const buildLog = join(ARTEFACTS, "build.log");
+  const expoLog = join(ARTEFACTS, "expo.log");
+  writeFileSync(buildLog, "");
+  writeFileSync(expoLog, "");
+  let udid: string | undefined;
+  let expo: PersistentChild | undefined;
+  let derivedData: string | undefined;
   try {
-    console.log("building and installing the fixture development build…");
-    const build = execute(
-      ["bunx", "expo", "run:ios", "--no-bundler", "--port", String(METRO_PORT), "--device", udid!],
-      directory,
+    appendFileSync(
+      buildLog,
+      `$ df -h ~\n${execute(["df", "-h", process.env["HOME"] ?? "~"], ROOT).output}`,
     );
-    writeFileSync(join(ARTEFACTS, "build.log"), build.output);
-    if (build.code !== 0) {
-      throw new Error(`expo run:ios exited ${build.code}\n${tail(build.output)}`);
+    if (
+      (await runLogged(["bunx", "expo", "prebuild", "--platform", "ios"], directory, buildLog, {
+        CI: "1",
+      })) !== 0
+    ) {
+      throw new Error(`expo prebuild failed\n${tail(readFileSync(buildLog, "utf8"))}`);
+    }
+
+    const simulator = selectAndBootSimulator();
+    ({ udid } = simulator);
+    console.log(`simulator: ${simulator.name} (${udid})`);
+    const project = iosProject(directory);
+    derivedData = join(directory, "ios", "build");
+    const buildCode = await runLogged(
+      [
+        "xcodebuild",
+        "-workspace",
+        project.workspace,
+        "-configuration",
+        "Debug",
+        "-scheme",
+        project.scheme,
+        "-destination",
+        `id=${udid}`,
+        "-derivedDataPath",
+        derivedData,
+        "COCOAPODS_PARALLEL_CODE_SIGN=true",
+        "COMPILER_INDEX_STORE_ENABLE=NO",
+      ],
+      directory,
+      buildLog,
+      {
+        RCT_METRO_PORT: String(METRO_PORT),
+        RCT_NO_LAUNCH_PACKAGER: "true",
+        RCT_TERMINAL:
+          process.env["REACT_TERMINAL"] ?? process.env["TERM_PROGRAM"] ?? process.env["TERM"],
+      },
+    );
+    appendFileSync(
+      buildLog,
+      `\n$ df -h ~\n${execute(["df", "-h", process.env["HOME"] ?? "~"], ROOT).output}`,
+    );
+    if (buildCode !== 0) {
+      throw new Error(`xcodebuild exited ${buildCode}\n${tail(readFileSync(buildLog, "utf8"))}`);
+    }
+    const binary = builtAppPath(derivedData, project.scheme);
+    console.log(`built app: ${binary}`);
+
+    console.log(`starting Expo and Metro on port ${METRO_PORT}…`);
+    expo = spawn(
+      [
+        "bunx",
+        "expo",
+        "run:ios",
+        "--binary",
+        binary,
+        "--port",
+        String(METRO_PORT),
+        "--device",
+        udid,
+      ],
+      {
+        cwd: directory,
+        stdout: "pipe",
+        stderr: "pipe",
+        detached: true,
+        env: { ...process.env, CI: "1" },
+      },
+    );
+    for (const pipe of pipeChildLog(expo, expoLog)) {
+      void pipe;
     }
 
     console.log(
       "not shot: press feedback and the open context menu need touch injection, which simctl does not provide",
     );
-    const summary: Record<string, string> = {};
-    for (const state of RUNTIME_STATES) {
-      console.log(`state ${state}: opening deep link…`);
-      requireSuccess(
-        execute(["xcrun", "simctl", "openurl", udid!, `qntxfixture://runtime/${state}`], ROOT),
-        `openurl ${state}`,
-      );
-      await waitForReady(state);
+    const states: Array<Record<string, unknown>> = [];
+    const started = Date.now();
+    for (const [index, state] of RUNTIME_STATES.entries()) {
+      const stateStarted = Date.now();
+      await waitForReady(state, expo, index === 0 ? FIRST_READY_TIMEOUT_MS : READY_TIMEOUT_MS);
+      const readyMs = Date.now() - stateStarted;
       const screenshot = join(ARTEFACTS, `${state}.png`);
       requireSuccess(
-        execute(["xcrun", "simctl", "io", udid!, "screenshot", screenshot], ROOT),
+        execute(["xcrun", "simctl", "io", udid, "screenshot", screenshot], ROOT),
         `screenshot ${state}`,
       );
       const png = PNG.sync.read(readFileSync(screenshot));
       if (isErrorScreen(png)) {
         throw new Error(`${state}.png shows an error screen (LogBox fatal red)`);
       }
-      summary[state] = screenshot;
+      states.push({
+        state,
+        screenshot,
+        readyMs,
+        screenshotMs: Date.now() - stateStarted,
+      });
       console.log(`state ${state}: screenshot ok`);
     }
 
-    for (const name of ["metro.log", "build.log"]) {
+    for (const name of ["expo.log", "build.log"]) {
       const errors = findLogErrors(readFileSync(join(ARTEFACTS, name), "utf8"));
       if (errors.length > 0) {
         throw new Error(`${name} contains error markers:\n${errors.slice(0, 10).join("\n")}`);
       }
     }
-    writeFileSync(join(ARTEFACTS, "summary.json"), `${JSON.stringify(summary, null, 2)}\n`);
+    writeFileSync(
+      join(ARTEFACTS, "summary.json"),
+      `${JSON.stringify(
+        {
+          udid,
+          simulatorName: simulator.name,
+          states,
+          timings: { totalMs: Date.now() - started },
+        },
+        null,
+        2,
+      )}\n`,
+    );
     console.log("native runtime: ok");
     return 0;
   } finally {
-    if (metro.exitCode === null) {
+    if (expo !== undefined && expo.exitCode === null) {
       try {
-        process.kill(-metro.pid, "SIGTERM");
+        process.kill(-expo.pid, "SIGTERM");
       } catch {
-        metro.kill("SIGTERM");
+        expo.kill("SIGTERM");
       }
-      await metro.exited.catch(() => 0);
+      await expo.exited.catch(() => 0);
+    }
+    if (udid !== undefined) {
+      execute(["xcrun", "simctl", "shutdown", udid], ROOT);
+    }
+    if (derivedData !== undefined && existsSync(derivedData)) {
+      rmSync(derivedData, { recursive: true, force: true });
     }
   }
 }

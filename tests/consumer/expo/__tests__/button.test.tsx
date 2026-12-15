@@ -1,5 +1,4 @@
 import { render, screen } from "@testing-library/react-native";
-import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 jest.mock("react-native-reanimated", () => {
   const ReactNative = jest.requireActual("react-native");
@@ -46,25 +45,24 @@ jest.mock("react-native-reanimated", () => {
   };
 });
 
-import { Button, Switch } from "@qntx/ui";
+import { Switch } from "@qntx/ui";
 import { colors } from "@qntx/ui-tokens";
 
-test("renders a packed qntx Button", async () => {
-  await render(
-    <GestureHandlerRootView>
-      <Button label="Packed native button" testID="packed-button" />
-    </GestureHandlerRootView>,
-  );
-  expect(screen.getByTestId("packed-button")).toBeTruthy();
-  expect(screen.getByText("Packed native button")).toBeTruthy();
+import { App } from "../src/App";
+
+test("renders the consumer screen through the fixture app root", async () => {
+  jest.useFakeTimers();
+  const rendered = await render(<App />);
+  expect(screen.getByText("Expo consumer screen")).toBeTruthy();
+  expect(screen.getByText("Native consumer button")).toBeTruthy();
+  expect(screen.getByText("Pressable native control")).toBeTruthy();
+  expect(screen.getByText("Context menu target")).toBeTruthy();
+  rendered.unmount();
+  jest.useRealTimers();
 });
 
 test("resolves Switch colours through the published uniwind mock", async () => {
-  await render(
-    <GestureHandlerRootView>
-      <Switch value onValueChange={() => undefined} testID="packed-switch" />
-    </GestureHandlerRootView>,
-  );
+  await render(<Switch value onValueChange={() => undefined} testID="packed-switch" />);
   // React Native's Switch destructures trackColor/thumbColor into the host element's
   // onTintColor/tintColor/thumbTintColor props.
   const host = screen.getByTestId("packed-switch");

@@ -3,7 +3,8 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { findLogErrors } from "./log-scan.ts";
 import { fatalRedShare, isErrorScreen } from "./redbox.ts";
-import { parseRuntimeState } from "./states.ts";
+import { chooseSimulatorPlan } from "./simulator.ts";
+import type { SimctlList } from "./simulator.ts";
 
 const solidPng = (r: number, g: number, b: number, width = 8, height = 8): PNG => {
   const png = new PNG({ width, height });
@@ -73,16 +74,87 @@ describe("isErrorScreen", () => {
   });
 });
 
-describe("parseRuntimeState", () => {
-  it("parses every runtime deep link", () => {
-    expect(parseRuntimeState("qntxfixture://runtime/screen")).toBe("screen");
-    expect(parseRuntimeState("qntxfixture://runtime/sheet-open")).toBe("sheet-open");
+const simctlFixture = (): SimctlList => ({
+  devices: {
+    "com.apple.CoreSimulator.SimRuntime.iOS-26-0": [
+      { udid: "other", name: "iPhone 17", state: "Booted", isAvailable: true },
+    ],
+  },
+  runtimes: [
+    {
+      identifier: "com.apple.CoreSimulator.SimRuntime.iOS-25-0",
+      name: "iOS 25.0",
+      version: "25.0",
+      isAvailable: true,
+      supportedDeviceTypes: [
+        {
+          identifier: "com.apple.CoreSimulator.SimDeviceType.iPhone-16",
+          name: "iPhone 16",
+          productFamily: "iPhone",
+        },
+      ],
+    },
+    {
+      identifier: "com.apple.CoreSimulator.SimRuntime.iOS-26-0",
+      name: "iOS 26.0",
+      version: "26.0",
+      isAvailable: true,
+      supportedDeviceTypes: [
+        {
+          identifier: "com.apple.CoreSimulator.SimDeviceType.iPhone-17",
+          name: "iPhone 17",
+          productFamily: "iPhone",
+        },
+      ],
+    },
+    {
+      identifier: "com.apple.CoreSimulator.SimRuntime.watchOS-26-0",
+      name: "watchOS 26.0",
+      version: "26.0",
+      isAvailable: true,
+      supportedDeviceTypes: [],
+    },
+  ],
+});
+
+describe("chooseSimulatorPlan", () => {
+  it("creates the harness simulator on the newest iOS runtime", () => {
+    expect(chooseSimulatorPlan(simctlFixture())).toStrictEqual({
+      action: "create",
+      name: "qntx-ui-runtime",
+      deviceType: "com.apple.CoreSimulator.SimDeviceType.iPhone-17",
+      deviceTypeName: "iPhone 17",
+      runtime: "com.apple.CoreSimulator.SimRuntime.iOS-26-0",
+      runtimeName: "iOS 26.0",
+    });
   });
 
-  it("ignores other urls and null", () => {
-    expect(parseRuntimeState(null)).toBeUndefined();
-    expect(parseRuntimeState("qntxfixture://runtime/unknown")).toBeUndefined();
-    expect(parseRuntimeState("exp://192.168.1.1:8096")).toBeUndefined();
-    expect(parseRuntimeState("qntxfixture://other/pressable")).toBeUndefined();
+  it("reuses an existing harness simulator without touching other booted devices", () => {
+    const list = simctlFixture();
+    list.devices["com.apple.CoreSimulator.SimRuntime.iOS-26-0"]!.push({
+      udid: "owned",
+      name: "qntx-ui-runtime",
+      state: "Shutdown",
+      isAvailable: true,
+    });
+    expect(chooseSimulatorPlan(list)).toStrictEqual({
+      action: "use",
+      udid: "owned",
+      name: "qntx-ui-runtime",
+    });
+  });
+
+  it("uses a valid UDID override", () => {
+    expect(chooseSimulatorPlan(simctlFixture(), "other")).toStrictEqual({
+      action: "use",
+      udid: "other",
+      name: "iPhone 17",
+    });
+  });
+
+  it("rejects an unknown UDID override", () => {
+    expect(() => chooseSimulatorPlan(simctlFixture(), "missing")).toThrow(
+      "QNTX_UI_SIMULATOR_UDID missing is not a known simulator",
+    );
   });
 });

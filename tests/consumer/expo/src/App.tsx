@@ -1,13 +1,42 @@
 import { useEffect, useState } from "react";
-import { Linking } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { Button, ContextMenu, Pressable, Sheet, Text, UiProvider, View } from "@qntx/ui";
 
-import { parseRuntimeState } from "./runtime-state";
-import type { RuntimeState } from "./runtime-state";
+// tests/native-runtime/states.ts keeps the harness copy. The fixture ships as a standalone package
+// and cannot import repo code; a drifted state name fails the real run with the ready timeout.
+const RUNTIME_STATES = ["screen", "sheet-open"] as const;
+const SETTLE_MS = 3_000;
+const DWELL_MS = 10_000;
 
 function ConsumerScreen() {
-  const [sheetOpen, setSheetOpen] = useState(true);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [stateIndex, setStateIndex] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    let advance: ReturnType<typeof setTimeout> | undefined;
+    const ready = setTimeout(() => {
+      if (cancelled) {
+        return;
+      }
+      console.log(`QNTX_RUNTIME_READY ${RUNTIME_STATES[stateIndex]}`);
+      if (stateIndex < RUNTIME_STATES.length - 1) {
+        advance = setTimeout(() => {
+          if (!cancelled) {
+            setSheetOpen(true);
+            setStateIndex(stateIndex + 1);
+          }
+        }, DWELL_MS);
+      }
+    }, SETTLE_MS);
+    return () => {
+      cancelled = true;
+      clearTimeout(ready);
+      if (advance !== undefined) {
+        clearTimeout(advance);
+      }
+    };
+  }, [stateIndex]);
   return (
     <View className="flex-1 items-center justify-center gap-4 p-6">
       <Text>Expo consumer screen</Text>
@@ -36,62 +65,12 @@ function ConsumerScreen() {
   );
 }
 
-function RuntimeScreen({ state }: { state: RuntimeState }) {
-  useEffect(() => {
-    console.log(`QNTX_RUNTIME_READY ${state}`);
-  }, [state]);
-  // Press feedback and the open context menu are not shot: both need touch injection, which
-  // simctl does not provide. The states shoot the same screen with the sheet closed and open.
-  return (
-    <View className="flex-1 items-center justify-center gap-4 p-6">
-      <Pressable feedback="control" accessibilityLabel="Runtime pressable">
-        <Text>Runtime pressable control</Text>
-      </Pressable>
-      <ContextMenu
-        feedback="control"
-        accessibilityLabel="Runtime menu"
-        items={[{ key: "share", label: "Share", onSelect: () => undefined }]}
-      >
-        <View className="bg-surface rounded-card p-3">
-          <Text>Runtime menu target</Text>
-        </View>
-      </ContextMenu>
-      <Sheet
-        open={state === "sheet-open"}
-        onOpenChange={() => undefined}
-        title="Runtime sheet"
-        snapPoints={["auto"]}
-      >
-        <Text>Runtime sheet body</Text>
-      </Sheet>
-    </View>
-  );
-}
-
 export function App() {
-  const [state, setState] = useState<RuntimeState | undefined>(undefined);
-  useEffect(() => {
-    let mounted = true;
-    void Linking.getInitialURL().then((url) => {
-      const parsed = parseRuntimeState(url);
-      if (mounted && parsed !== undefined) {
-        setState(parsed);
-      }
-    });
-    const subscription = Linking.addEventListener("url", ({ url }) => {
-      const parsed = parseRuntimeState(url);
-      if (parsed !== undefined) {
-        setState(parsed);
-      }
-    });
-    return () => {
-      mounted = false;
-      subscription.remove();
-    };
-  }, []);
   return (
-    <UiProvider>
-      {state === undefined ? <ConsumerScreen /> : <RuntimeScreen state={state} />}
-    </UiProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <UiProvider>
+        <ConsumerScreen />
+      </UiProvider>
+    </GestureHandlerRootView>
   );
 }

@@ -35,8 +35,15 @@ Resume from a step with `bun tools/gate.ts --from <step>` or run one with `--onl
 
 ## Native runtime proof
 
-`bun run test:native-runtime` runs the iOS simulator runtime proof (outside the gate; needs a
-booted iPhone simulator); `--prepare-only` stops before the first simulator step.
+`bun run test:native-runtime` runs the iOS simulator runtime proof outside the gate. It prepares
+fixture d in `.cache/native-runtime/`, prebuilds it, builds the app with `xcodebuild` using
+project-local DerivedData at `<fixture>/ios/build`, then starts one persistent
+`bunx expo run:ios --binary <built .app> --port 8096 --device <udid>` process that owns Metro,
+installation and launch. The harness creates or reuses its own `qntx-ui-runtime` simulator
+(`QNTX_UI_SIMULATOR_UDID` overrides that selection), waits for the app's `QNTX_RUNTIME_READY`
+markers, screenshots each state and writes `expo.log`, `build.log`, PNGs and `summary.json` under
+`.logs/native-runtime/`. The simulator is shut down at the end. `--prepare-only` stops after the
+packed fixture is installed.
 
 ## Gallery media fixtures
 
