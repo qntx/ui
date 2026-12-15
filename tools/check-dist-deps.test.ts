@@ -1,0 +1,223 @@
+/// <reference types="node" />
+/**
+ * Check-dist-deps guards the published dependency contract both ways: an import a packed file makes
+ * must be declared, and a `dependencies` entry must be imported by a packed file — the dcbor shape
+ * (commit 5028f873) where a declared prerelease shipped to consumers unused. Comments and method
+ * calls must not count as imports.
+ */
+import { describe, expect, it } from "vite-plus/test";
+
+import {
+  checkDistDeps,
+  checkFrameworkJsImports,
+  checkNitroPeerFloor,
+  checkWebNativeImports,
+} from "./check-dist-deps.ts";
+import type { PackedFile } from "./check-dist-deps.ts";
+
+const file = (source: string, path = "dist/index.mjs"): PackedFile => ({ path, source });
+
+describe("checkDistDeps", () => {
+  it("fails a packed import that is not declared", () => {
+    const errors = checkDistDeps("pkg", { dependencies: { declared: "1.0.0" } }, [
+      file('import a from "declared";\nimport b from "sneaky";\nexport { c } from "declared/sub";'),
+    ]);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain("sneaky");
+  });
+
+  it("fails a dependencies entry no packed file imports", () => {
+    // The dcbor miss: a prerelease declared but only used in tests.
+    const errors = checkDistDeps(
+      "pkg",
+      { dependencies: { "@blockchaincommons/dcbor": "1.0.0-beta.5" } },
+      [file('import { x } from "something-else";')],
+    );
+    expect(errors).toHaveLength(2);
+    expect(errors.some((e) => e.includes("@blockchaincommons/dcbor"))).toBe(true);
+    expect(errors.some((e) => e.includes("something-else"))).toBe(true);
+  });
+
+  it("passes when every import is declared and every dependency is used", () => {
+    const errors = checkDistDeps(
+      "pkg",
+      {
+        dependencies: { "real-dep": "1.0.0", "@scope/dep": "2.0.0" },
+        peerDependencies: { "peer-dep": "3.0.0" },
+      },
+      [
+        file('import a from "real-dep";\nimport type { T } from "@scope/dep/sub";'),
+        file('export { p } from "peer-dep";', "dist/index.d.mts"),
+      ],
+    );
+    expect(errors).toStrictEqual([]);
+  });
+
+  it("counts dynamic import and require as uses", () => {
+    const errors = checkDistDeps(
+      "pkg",
+      { dependencies: { "lazy-dep": "1.0.0", "cjs-dep": "1.0.0" } },
+      [file('const a = await import("lazy-dep");\nconst b = require("cjs-dep");', "dist/x.cjs")],
+    );
+    expect(errors).toStrictEqual([]);
+  });
+
+  it("does not check peer or optional entries for use", () => {
+    const errors = checkDistDeps(
+      "pkg",
+      {
+        dependencies: { "real-dep": "1.0.0" },
+        peerDependencies: { "unused-peer": "1.0.0" },
+        optionalDependencies: { "unused-optional": "1.0.0" },
+      },
+      [file('import a from "real-dep";')],
+    );
+    expect(errors).toStrictEqual([]);
+  });
+
+  it("ignores imports inside comments and doc annotations", () => {
+    const errors = checkDistDeps("pkg", { dependencies: { "real-dep": "1.0.0" } }, [
+      file(
+        'import a from "real-dep";\n' +
+          '// import fake from "ghost-dep";\n' +
+          '/* import { X } from "block-dep" */\n' +
+          '/** @type {import("@types/ghost").T} */\n' +
+          "const t = 1;\n",
+      ),
+    ]);
+    expect(errors).toStrictEqual([]);
+  });
+
+  it("does not read member calls like session.require(x) as CommonJS requires", () => {
+    const errors = checkDistDeps("pkg", { dependencies: { "real-dep": "1.0.0" } }, [
+      file(
+        'import a from "real-dep";\n' +
+          'ctx.session.require("not-a-module");\n' +
+          'obj.requireFromRn.resolve("also-not");\n',
+      ),
+    ]);
+    expect(errors).toStrictEqual([]);
+  });
+
+  it("does not count relative, node: or bun: specifiers as uses", () => {
+    const errors = checkDistDeps("pkg", { dependencies: { "real-dep": "1.0.0" } }, [
+      file('import "./local.mjs";\nimport { x } from "node:fs";\nimport a from "real-dep";'),
+    ]);
+    expect(errors).toStrictEqual([]);
+  });
+
+  it("flags imports from a packed .js helper outside dist", () => {
+    const errors = checkDistDeps("pkg", { dependencies: { "real-dep": "1.0.0" } }, [
+      file('import a from "real-dep";'),
+      file('require("helper-dep")', "scripts/tool.js"),
+    ]);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain("helper-dep");
+  });
+});
+
+describe("checkWebNativeImports", () => {
+  it("fails native-only imports in web runtime and declaration files", () => {
+    const errors = checkWebNativeImports([
+      file('import { View } from "react-native";', "dist/web/primitives/view.web.mjs"),
+      file('import type { SharedValue } from "react-native-reanimated";', "dist/web/x.d.mts"),
+    ]);
+    expect(errors).toHaveLength(2);
+    expect(errors[0]).toContain("react-native");
+    expect(errors[1]).toContain("react-native-reanimated");
+  });
+
+  it("ignores native-only imports outside dist/web and comment text", () => {
+    const errors = checkWebNativeImports([
+      file('import { View } from "react-native";', "dist/native/primitives/view.native.js"),
+      file('// import { View } from "react-native";', "dist/web/primitives/view.web.mjs"),
+    ]);
+    expect(errors).toStrictEqual([]);
+  });
+});
+
+describe("checkFrameworkJsImports", () => {
+  it("9b: rejects tailwindcss JavaScript in dist/web", () => {
+    const errors = checkFrameworkJsImports([file('import "tailwindcss";', "dist/web/index.mjs")]);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain("tailwindcss");
+  });
+
+  it("rejects uniwind JavaScript in dist/web, including subpaths", () => {
+    const errors = checkFrameworkJsImports([
+      file('import { x } from "uniwind";', "dist/web/index.mjs"),
+      file('const x = await import("uniwind/sub");', "dist/web/lazy.js"),
+    ]);
+    expect(errors).toHaveLength(2);
+  });
+
+  it("rejects tailwindcss JavaScript in dist/native", () => {
+    const errors = checkFrameworkJsImports([
+      file('require("tailwindcss/sub")', "dist/native/index.js"),
+    ]);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain("tailwindcss/sub");
+  });
+
+  it("allows uniwind in dist/native and ignores declarations", () => {
+    const errors = checkFrameworkJsImports([
+      file('import { useUniwind } from "uniwind";', "dist/native/index.js"),
+      file('import type { T } from "tailwindcss";', "dist/web/index.d.mts"),
+    ]);
+    expect(errors).toStrictEqual([]);
+  });
+});
+
+describe("checkNitroPeerFloor", () => {
+  it("fails a peer floor below the nitrogen version and names both versions", () => {
+    const errors = checkNitroPeerFloor({
+      devDependencies: { nitrogen: "0.37.2" },
+      peerDependencies: { "react-native-nitro-modules": "~0.37.1" },
+    });
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain("0.37.1");
+    expect(errors[0]).toContain("nitrogen 0.37.2");
+  });
+
+  it("passes a peer floor equal to the nitrogen version", () => {
+    expect(
+      checkNitroPeerFloor({
+        devDependencies: { nitrogen: "0.37.2" },
+        peerDependencies: { "react-native-nitro-modules": "~0.37.2" },
+      }),
+    ).toStrictEqual([]);
+  });
+
+  it.each(["^0.37.2", ">=0.37.2"])("rejects non-tilde peer range %s", (range) => {
+    const errors = checkNitroPeerFloor({
+      devDependencies: { nitrogen: "0.37.2" },
+      peerDependencies: { "react-native-nitro-modules": range },
+    });
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain("must be a ~x.y.z range");
+  });
+
+  it("rejects a non-exact nitrogen version", () => {
+    const errors = checkNitroPeerFloor({
+      devDependencies: { nitrogen: "^0.37.2" },
+      peerDependencies: { "react-native-nitro-modules": "~0.37.2" },
+    });
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain("must be an exact x.y.z version");
+  });
+
+  it("does not check a manifest without a nitrogen devDependency", () => {
+    expect(
+      checkNitroPeerFloor({
+        devDependencies: { typescript: "5.0.0" },
+        peerDependencies: { "react-native-nitro-modules": "~0.37.1" },
+      }),
+    ).toStrictEqual([]);
+  });
+
+  it("fails when nitrogen output has no react-native-nitro-modules peer", () => {
+    const errors = checkNitroPeerFloor({ devDependencies: { nitrogen: "0.37.2" } });
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain("must peer react-native-nitro-modules ~0.37.2");
+  });
+});
