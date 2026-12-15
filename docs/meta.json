@@ -1,0 +1,5 @@
+{
+  "title": "qntx/ui",
+  "description": "The qntx design system documentation.",
+  "pages": ["index", "getting-started", "configuration", "tokens", "testing"]
+}

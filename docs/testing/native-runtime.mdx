@@ -1,0 +1,17 @@
+---
+title: Native runtime proof
+description: Running the iOS simulator runtime proof for the packed Expo consumer fixture.
+---
+
+`bun run test:native-runtime` proves that the packed `@qntx/ui` tarball starts and renders in a real Expo development build on an iOS simulator. It prepares fixture d in `.cache/native-runtime/`, prebuilds the iOS project, builds it with project-local Xcode DerivedData, then starts one persistent `bunx expo run:ios --binary <built .app> --port 8096 --device <udid>` process that owns Metro, installation and launch.
+
+The harness creates or reuses its own simulator named `qntx-ui-runtime`; it never selects an arbitrary booted iPhone. Set `QNTX_UI_SIMULATOR_UDID` to a valid simulator UDID to override the selection. The simulator is shut down when the run ends, but never deleted.
+
+The fixture application drives two states itself: `screen` with the sheet closed, then `sheet-open`. It logs `QNTX_RUNTIME_READY <state>` when each state has settled. The harness waits for those markers in `expo.log` and writes artefacts in `.logs/native-runtime/`:
+
+- `expo.log` — the persistent Expo/Metro process output;
+- `build.log` — prebuild and xcodebuild output;
+- `screen.png` and `sheet-open.png` — simulator screenshots;
+- `summary.json` — simulator identity, screenshot paths and timings.
+
+The run fails on Metro or build-log error markers, a LogBox-red screenshot, a missing ready marker, or an Expo process exit. Press feedback, an open context menu and Android are not covered. `--prepare-only` stops after the packed fixture is installed and does not select a simulator or build iOS.

@@ -1,0 +1,61 @@
+---
+title: Expo
+description: Using @qntx/ui in an Expo React Native app.
+---
+
+In an Expo SDK 58 app, install the library and every native peer in one command:
+
+```sh
+npx expo install @qntx/ui @qntx/ui-tokens @expo/ui @lodev09/react-native-true-sheet @react-native-masked-view/masked-view expo-audio expo-blur expo-glass-effect expo-haptics expo-image expo-linear-gradient expo-video expo-web-browser react-native-gesture-handler react-native-keyboard-controller react-native-reanimated react-native-safe-area-context react-native-screens react-native-svg react-native-worklets react-native-zoom-toolkit tailwindcss uniwind
+```
+
+Configure Metro for Uniwind:
+
+```js
+// metro.config.cjs
+const { getDefaultConfig } = require("expo/metro-config");
+const { withUniwindConfig } = require("uniwind/metro");
+
+const config = getDefaultConfig(__dirname);
+
+module.exports = withUniwindConfig(config, {
+  cssEntryFile: "./global.css",
+  dtsFile: "./uniwind-types.d.ts",
+});
+```
+
+The Uniwind entry has exactly three imports:
+
+```css
+/* global.css */
+@import "tailwindcss";
+@import "uniwind";
+@import "@qntx/ui/native.css";
+```
+
+Import `global.css` once as the first import of the app entry (usually `index.ts`). `tsconfig.json`
+extends `expo/tsconfig.base`; with TypeScript 7, add a `css.d.ts` containing `declare module "*.css";`
+to type that side-effect import. Components use the same root barrel as web; Metro's
+`react-native` condition resolves the native tree and platform files such as
+`context-menu.ios.js` and `context-menu.android.js`:
+
+```tsx
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+
+import { Button, Sheet, Text, UiProvider, View } from "@qntx/ui";
+
+export function App() {
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <UiProvider>
+        <View className="flex-1 items-center justify-center gap-4 p-6">
+          <Text>Expo app</Text>
+          <Button label="Continue" onPress={() => undefined} />
+        </View>
+      </UiProvider>
+    </GestureHandlerRootView>
+  );
+}
+```
+
+The application root is `GestureHandlerRootView` outside `UiProvider` because `@qntx/ui` native primitives use `GestureDetector` from react-native-gesture-handler. The wrapper must be owned by the consumer application rather than by individual tests or components.
