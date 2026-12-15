@@ -5,13 +5,8 @@
  */
 import { parseSync } from "oxc-parser";
 
-export type AstNode = {
-  type?: string;
-  name?: unknown;
-  value?: unknown;
-  start?: number;
-  [key: string]: unknown;
-};
+import { walkAst } from "./ast.ts";
+import type { AstNode } from "./ast.ts";
 
 export type ModuleSpecifierRow = {
   readonly spec: string;
@@ -21,25 +16,6 @@ export type ModuleSpecifierRow = {
   readonly kind: "import" | "export" | "dynamic-import" | "require";
   readonly node: AstNode;
 };
-
-const isAstNode = (value: unknown): value is AstNode =>
-  typeof value === "object" && value !== null && typeof (value as AstNode).type === "string";
-
-function walk(node: unknown, visit: (node: AstNode) => void): void {
-  if (Array.isArray(node)) {
-    for (const child of node) {
-      walk(child, visit);
-    }
-    return;
-  }
-  if (!isAstNode(node)) {
-    return;
-  }
-  visit(node);
-  for (const value of Object.values(node)) {
-    walk(value, visit);
-  }
-}
 
 function literalSpecifier(node: AstNode | undefined): string | undefined {
   if (node?.type === "Literal" && typeof node.value === "string") {
@@ -84,7 +60,7 @@ function row(
 /** Every literal module specifier in an already parsed program. */
 export function moduleSpecifiersInProgram(program: unknown): ModuleSpecifierRow[] {
   const rows: ModuleSpecifierRow[] = [];
-  walk(program, (node) => {
+  walkAst(program, (node) => {
     if (node.type === "ImportDeclaration") {
       const spec = literalSpecifier(node["source"] as AstNode | undefined);
       if (spec !== undefined) {

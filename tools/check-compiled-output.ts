@@ -10,33 +10,8 @@ import { join, relative, sep } from "node:path";
 import { parseSync } from "oxc-parser";
 
 import { definesComponentOrHook, needsUseClient } from "../packages/ui/scripts/client-directive.ts";
-
-type AstNode = {
-  type?: string;
-  name?: unknown;
-  value?: unknown;
-  start?: number;
-  [key: string]: unknown;
-};
-
-const isAstNode = (value: unknown): value is AstNode =>
-  typeof value === "object" && value !== null && typeof (value as AstNode).type === "string";
-
-function walk(node: unknown, visit: (node: AstNode) => void): void {
-  if (Array.isArray(node)) {
-    for (const child of node) {
-      walk(child, visit);
-    }
-    return;
-  }
-  if (!isAstNode(node)) {
-    return;
-  }
-  visit(node);
-  for (const value of Object.values(node)) {
-    walk(value, visit);
-  }
-}
+import { walkAst } from "./ast.ts";
+import type { AstNode } from "./ast.ts";
 
 function importedName(specifier: AstNode): string | undefined {
   const imported = specifier["imported"] as AstNode | undefined;
@@ -76,7 +51,7 @@ export function hasCompilerMemoCache(source: string, filename = "chunk.js"): boo
     return false;
   }
   let calls = false;
-  walk(program, (node) => {
+  walkAst(program, (node) => {
     if (node.type !== "CallExpression") {
       return;
     }

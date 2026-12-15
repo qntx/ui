@@ -7,10 +7,8 @@ import { join } from "node:path";
 
 import { parseSync } from "oxc-parser";
 
-type AstNode = {
-  type?: string;
-  [key: string]: unknown;
-};
+import { isAstNode, walkAst } from "./ast.ts";
+import type { AstNode } from "./ast.ts";
 
 type NoticeSection = {
   readonly heading: string;
@@ -19,31 +17,12 @@ type NoticeSection = {
 
 const SKIP_DIRS = new Set(["node_modules", "dist", ".git", ".cache"]);
 
-const isAstNode = (value: unknown): value is AstNode =>
-  typeof value === "object" && value !== null && "type" in value && typeof value.type === "string";
-
-function walk(node: unknown, visit: (node: AstNode) => void): void {
-  if (Array.isArray(node)) {
-    for (const child of node) {
-      walk(child, visit);
-    }
-    return;
-  }
-  if (!isAstNode(node)) {
-    return;
-  }
-  visit(node);
-  for (const value of Object.values(node)) {
-    walk(value, visit);
-  }
-}
-
 const propertyName = (key: AstNode | undefined): string | undefined => {
-  if (key?.type === "Identifier" && typeof key["name"] === "string") {
-    return key["name"];
+  if (key?.type === "Identifier" && typeof key.name === "string") {
+    return key.name;
   }
-  if (key?.type === "Literal" && typeof key["value"] === "string") {
-    return key["value"];
+  if (key?.type === "Literal" && typeof key.value === "string") {
+    return key.value;
   }
   return undefined;
 };
@@ -55,7 +34,7 @@ function bundledInConfig(path: string): { bundled: string[]; errors: string[] } 
   }
   const bundled = new Set<string>();
   const errors: string[] = [];
-  walk(program, (node) => {
+  walkAst(program, (node) => {
     if (node.type !== "Property") {
       return;
     }
@@ -63,7 +42,7 @@ function bundledInConfig(path: string): { bundled: string[]; errors: string[] } 
     if (key !== "alwaysBundle" && key !== "onlyBundle") {
       return;
     }
-    const value = node["value"] as AstNode | undefined;
+    const value = node.value as AstNode | undefined;
     const elements = value?.type === "ArrayExpression" ? value["elements"] : undefined;
     if (!Array.isArray(elements)) {
       errors.push(
@@ -72,12 +51,8 @@ function bundledInConfig(path: string): { bundled: string[]; errors: string[] } 
       return;
     }
     for (const element of elements) {
-      if (
-        isAstNode(element) &&
-        element.type === "Literal" &&
-        typeof element["value"] === "string"
-      ) {
-        bundled.add(element["value"]);
+      if (isAstNode(element) && element.type === "Literal" && typeof element.value === "string") {
+        bundled.add(element.value);
       } else {
         errors.push(
           `${path}: deps.${key} must be a direct array of string literals so notices can be checked`,

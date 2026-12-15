@@ -10,6 +10,8 @@ import { basename, dirname, join, relative, resolve, sep } from "node:path";
 
 import { parseSync } from "oxc-parser";
 
+import { walkAst } from "./ast.ts";
+import type { AstNode } from "./ast.ts";
 import { moduleSpecifiersInProgram } from "./module-specifiers.ts";
 
 export type Violation = {
@@ -17,14 +19,6 @@ export type Violation = {
   line: number;
   rule: string;
   message: string;
-};
-
-type AstNode = {
-  type: string;
-  start?: number;
-  name?: unknown;
-  value?: unknown;
-  [key: string]: unknown;
 };
 
 const NODE_BUILTINS = new Set(builtinModules.map((name) => name.replace(/^node:/, "")));
@@ -125,31 +119,6 @@ function lineOf(source: string, offset: number): number {
   return source.slice(0, offset).split("\n").length;
 }
 
-function isNode(value: unknown): value is AstNode {
-  return typeof value === "object" && value !== null && typeof (value as AstNode).type === "string";
-}
-
-function* children(node: AstNode): Generator<AstNode> {
-  for (const value of Object.values(node)) {
-    if (Array.isArray(value)) {
-      for (const item of value) {
-        if (isNode(item)) {
-          yield item;
-        }
-      }
-    } else if (isNode(value)) {
-      yield value;
-    }
-  }
-}
-
-function walk(node: AstNode, visit: (node: AstNode) => void): void {
-  visit(node);
-  for (const child of children(node)) {
-    walk(child, visit);
-  }
-}
-
 function* walkFiles(dir: string): Generator<string> {
   for (const entry of readdirSync(dir)) {
     if (entry === "node_modules" || entry === "dist" || entry === "generated") {
@@ -235,7 +204,7 @@ function checkTypesContract(program: AstNode, source: string, rel: string, out: 
 }
 
 function checkNoDomJsx(program: AstNode, source: string, rel: string, out: Violation[]): void {
-  walk(program, (node) => {
+  walkAst(program, (node) => {
     if (node.type !== "JSXOpeningElement") {
       return;
     }
@@ -262,7 +231,7 @@ function checkReanimatedDeps(
   rel: string,
   out: Violation[],
 ): void {
-  walk(program, (node) => {
+  walkAst(program, (node) => {
     if (node.type !== "CallExpression") {
       return;
     }
@@ -283,7 +252,7 @@ function checkReanimatedDeps(
 }
 
 function checkSurfaceBranch(program: AstNode, source: string, rel: string, out: Violation[]): void {
-  walk(program, (node) => {
+  walkAst(program, (node) => {
     if (
       (node.type === "Identifier" || node.type === "JSXIdentifier") &&
       typeof node.name === "string" &&
@@ -335,7 +304,7 @@ function checkConsumerClassMerge(
     if (name === undefined || !(/^[A-Z]/.test(name) || /^use[A-Z]/.test(name))) {
       return;
     }
-    walk(node, (inner) => {
+    walkAst(node, (inner) => {
       if (inner.type !== "CallExpression") {
         return;
       }
@@ -354,7 +323,7 @@ function checkConsumerClassMerge(
       }
     });
   };
-  walk(program, (node) => {
+  walkAst(program, (node) => {
     if (node.type === "FunctionDeclaration") {
       inspectFunction(node, functionName(node));
     } else if (node.type === "VariableDeclarator") {
