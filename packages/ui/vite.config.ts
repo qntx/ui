@@ -10,7 +10,7 @@ import type { UserConfig } from "vite-plus";
 import type { PackUserConfig } from "vite-plus/pack";
 
 import { TEST_TIMEOUT_MS, testWorkers } from "./jest/test-budget.cjs";
-import { needsUseClient, definesComponentOrHook } from "./scripts/client-directive";
+import { needsUseClient } from "./scripts/client-directive";
 import { reExportBarrels } from "./test-support/barrels";
 import { testBabel } from "./test-support/vitest-babel";
 
@@ -19,7 +19,6 @@ const workers = testWorkers();
 
 function compiledOutputContract(includeUseClient: boolean): Plugin {
   const clientModules = new Set<string>();
-  const componentModules = new Set<string>();
   return {
     name: "qntx-use-client",
     transform(code, id) {
@@ -28,9 +27,6 @@ function compiledOutputContract(includeUseClient: boolean): Plugin {
       }
       if (includeUseClient && needsUseClient(code, id)) {
         clientModules.add(id);
-      }
-      if (definesComponentOrHook(code, id)) {
-        componentModules.add(id);
       }
       return null;
     },
@@ -45,11 +41,6 @@ function compiledOutputContract(includeUseClient: boolean): Plugin {
       let prefix = "";
       if (clientModules.has(chunk.facadeModuleId)) {
         prefix += `"use client";\n`;
-      }
-      // The output contract uses the runtime import as the uniform compilation marker even
-      // when the compiler legitimately emits no memo cache for a trivial component or hook.
-      if (componentModules.has(chunk.facadeModuleId) && !code.includes("react/compiler-runtime")) {
-        prefix += `import "react/compiler-runtime";\n`;
       }
       return prefix === "" ? null : { code: `${prefix}${code}`, map: null };
     },
