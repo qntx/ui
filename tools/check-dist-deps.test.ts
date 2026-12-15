@@ -12,7 +12,6 @@ import {
   checkFrameworkJsImports,
   checkNitroPeerFloor,
   checkWebNativeImports,
-  stripComments,
 } from "./check-dist-deps.ts";
 import type { PackedFile } from "./check-dist-deps.ts";
 
@@ -220,28 +219,5 @@ describe("checkNitroPeerFloor", () => {
     const errors = checkNitroPeerFloor({ devDependencies: { nitrogen: "0.37.2" } });
     expect(errors).toHaveLength(1);
     expect(errors[0]).toContain("must peer react-native-nitro-modules ~0.37.2");
-  });
-});
-
-describe("stripComments", () => {
-  it("blanks comments but keeps strings, templates and line structure", () => {
-    const source =
-      'const url = "https://x"; // note from "y"\n' +
-      "/* from 'z' */ const tpl = `a" +
-      "$" +
-      "{b}c`;\n" +
-      "const ok = 'from \\'q\\'';\n";
-    const stripped = stripComments(source);
-    expect(stripped).not.toContain("note");
-    expect(stripped).not.toContain("'z'");
-    expect(stripped).toContain('"https://x"');
-    expect(stripped).toContain(`\`a\${b}c\``);
-    expect(stripped.split("\n")).toHaveLength(4);
-  });
-
-  it("keeps a string containing a comment opener intact", () => {
-    const stripped = stripComments('const s = "a /* b";\nconst t = require("dep");\n');
-    expect(stripped).toContain('"a /* b"');
-    expect(stripped).toContain('require("dep")');
   });
 });

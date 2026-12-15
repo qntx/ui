@@ -43,4 +43,25 @@ describe("checkBoundaries", () => {
     });
     expect(checkBoundaries(root).map((violation) => violation.rule)).toContain("forbidden-import");
   });
+
+  it("flags a native-only re-export in shared source", () => {
+    const root = fixture({
+      "packages/ui/package.json": JSON.stringify({ dependencies: {}, peerDependencies: {} }),
+      "packages/ui/src/probe.ts": 'export { View } from "react-native";\n',
+    });
+    expect(checkBoundaries(root).map((violation) => violation.rule)).toContain(
+      "platform-isolation",
+    );
+  });
+
+  it("flags a native-only dynamic import in shared source", () => {
+    const root = fixture({
+      "packages/ui/package.json": JSON.stringify({ dependencies: {}, peerDependencies: {} }),
+      "packages/ui/src/probe.ts":
+        'export function load(): unknown { return import("react-native"); }\n',
+    });
+    expect(checkBoundaries(root).map((violation) => violation.rule)).toContain(
+      "platform-isolation",
+    );
+  });
 });

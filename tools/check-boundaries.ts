@@ -10,6 +10,8 @@ import { basename, dirname, join, relative, resolve, sep } from "node:path";
 
 import { parseSync } from "oxc-parser";
 
+import { moduleSpecifiersInProgram } from "./module-specifiers.ts";
+
 export type Violation = {
   file: string;
   line: number;
@@ -185,41 +187,6 @@ function importedName(specifier: AstNode): string | undefined {
       : undefined;
 }
 
-function importRows(program: AstNode): Array<{
-  spec: string;
-  start: number;
-  typeOnly: boolean;
-  names: string[];
-  node: AstNode;
-}> {
-  const rows: Array<{
-    spec: string;
-    start: number;
-    typeOnly: boolean;
-    names: string[];
-    node: AstNode;
-  }> = [];
-  for (const node of (program["body"] as AstNode[] | undefined) ?? []) {
-    if (node.type !== "ImportDeclaration") {
-      continue;
-    }
-    const source = node["source"] as AstNode | undefined;
-    if (typeof source?.value !== "string") {
-      continue;
-    }
-    rows.push({
-      spec: source.value,
-      start: node.start ?? 0,
-      typeOnly: node["importKind"] === "type",
-      names: ((node["specifiers"] as AstNode[] | undefined) ?? [])
-        .map(importedName)
-        .filter((n) => n !== undefined),
-      node,
-    });
-  }
-  return rows;
-}
-
 function platformBase(file: string): { base: string; platform: string; ext: string } | undefined {
   const match = PLATFORM_RE.exec(basename(file));
   if (match === null) {
@@ -347,7 +314,7 @@ function checkConsumerClassMerge(
   out: Violation[],
 ): void {
   const coreNames = new Set<string>();
-  for (const row of importRows(program)) {
+  for (const row of moduleSpecifiersInProgram(program)) {
     if (!/(^|\/)cn(?:\.ts)?$/.test(row.spec)) {
       continue;
     }
@@ -436,8 +403,10 @@ function checkPlatformPairs(root: string, out: Violation[]): void {
     }
     const source = readFileSync(file, "utf8");
     const { program } = parseSync(file, source);
-    const typesImport = importRows(program as unknown as AstNode).some(
-      (row) => row.spec === `./${info.base}.types` || row.spec === `./${info.base}.types.ts`,
+    const typesImport = moduleSpecifiersInProgram(program).some(
+      (row) =>
+        row.kind === "import" &&
+        (row.spec === `./${info.base}.types` || row.spec === `./${info.base}.types.ts`),
     );
     if (!typesImport) {
       out.push({
@@ -459,7 +428,7 @@ function checkTokens(root: string, out: Violation[]): void {
       const rel = relative(root, file).split(sep).join("/");
       const source = readFileSync(file, "utf8");
       const { program } = parseSync(file, source);
-      for (const row of importRows(program as unknown as AstNode)) {
+      for (const row of moduleSpecifiersInProgram(program)) {
         const external = packageName(row.spec);
         const own = row.spec.startsWith(".");
         if (runtimeOnly) {
@@ -485,8 +454,8 @@ function checkTokens(root: string, out: Violation[]): void {
   if (existsSync(runtimeIndex)) {
     const source = readFileSync(runtimeIndex, "utf8");
     const { program } = parseSync(runtimeIndex, source);
-    for (const row of importRows(program as unknown as AstNode)) {
-      if (!row.typeOnly) {
+    for (const row of moduleSpecifiersInProgram(program)) {
+      if (row.kind === "import" && !row.typeOnly) {
         out.push({
           file: "packages/ui-tokens/src/index.ts",
           line: lineOf(source, row.start),
@@ -515,7 +484,7 @@ export function checkBoundaries(root: string): Violation[] {
     const source = readFileSync(file, "utf8");
     const { program } = parseSync(file, source);
     const ast = program as unknown as AstNode;
-    const rows = importRows(ast);
+    const rows = moduleSpecifiersInProgram(ast);
     const platform = platformBase(file)?.platform;
     const devFile = TEST_RE.test(rel);
     for (const row of rows) {
@@ -595,6 +564,7 @@ export function checkBoundaries(root: string): Violation[] {
         }
       }
       if (
+        row.kind === "import" &&
         !devFile &&
         !MATERIAL_OWNERS.some((owner) => rel.startsWith(owner)) &&
         (MATERIAL_MODULES.has(row.spec) || row.names.some((name) => MATERIAL_PRIMITIVES.has(name)))
