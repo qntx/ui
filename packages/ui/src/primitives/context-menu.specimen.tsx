@@ -1,0 +1,126 @@
+import { useState } from "react";
+
+import { defineSpecimens } from "../gallery/define-specimens";
+import { ContextMenu } from "./context-menu";
+import { Text } from "./text";
+import { View } from "./view";
+
+export const specimens = defineSpecimens({
+  group: "overlays",
+  component: "ContextMenu",
+  // System context menu on iOS, bottom sheet on Android and small web, pointer popup on desktop.
+  platforms: ["web", "ios", "android"],
+  responsive: true,
+  states: {
+    Default: () => {
+      const [item, setItem] = useState("");
+      return (
+        <View className="gap-1">
+          <ContextMenu
+            feedback="control"
+            accessibilityLabel="Account identity"
+            testID="context-menu-trigger"
+            items={[
+              {
+                key: "copy-nip05",
+                label: `Copy NIP-05`,
+                icon: "copy",
+                testID: "context-menu-item-copy",
+                onSelect: () => {
+                  setItem("copy-nip05");
+                },
+              },
+              {
+                key: "share",
+                label: `Share profile`,
+                icon: "share",
+                testID: "context-menu-item-share",
+                onSelect: () => {
+                  setItem("share");
+                },
+              },
+            ]}
+          >
+            <View className="bg-surface h-11 items-center justify-center rounded-full px-4">
+              <Text className="text-ink text-body">alice@meowl.test</Text>
+            </View>
+          </ContextMenu>
+          {item === "" ? undefined : (
+            <Text testID="context-menu-result" className="text-muted text-xs">
+              {item}
+            </Text>
+          )}
+        </View>
+      );
+    },
+    Kinds: () => {
+      return (
+        <ContextMenu
+          feedback="control"
+          accessibilityLabel="Note options"
+          testID="context-menu-kinds-trigger"
+          items={[
+            {
+              key: "copy",
+              label: `Copy text`,
+              icon: "copy",
+              selected: true,
+              testID: "context-menu-kinds-copy",
+              onSelect: noop,
+            },
+            {
+              key: "share",
+              label: `Share note`,
+              icon: "share",
+              subtitle: `Posts a link to this note`,
+              testID: "context-menu-kinds-share",
+              onSelect: noop,
+            },
+            {
+              key: "delete",
+              label: `Delete`,
+              icon: "delete",
+              destructive: true,
+              testID: "context-menu-kinds-delete",
+              onSelect: noop,
+            },
+          ]}
+        >
+          <View className="bg-surface h-11 items-center justify-center rounded-full px-4">
+            <Text className="text-ink text-body">bob@meowl.test</Text>
+          </View>
+        </ContextMenu>
+      );
+    },
+    LongLabel: () => {
+      return (
+        <ContextMenu
+          feedback="control"
+          accessibilityLabel="Note options"
+          testID="context-menu-long-trigger"
+          items={[
+            {
+              key: "long",
+              label: `A menu item label long enough to wrap well past the row's edge`,
+              icon: "info",
+              testID: "context-menu-long-item",
+              onSelect: noop,
+            },
+            {
+              key: "share",
+              label: `Share note`,
+              icon: "share",
+              onSelect: noop,
+            },
+          ]}
+        >
+          <View className="bg-surface h-11 items-center justify-center rounded-full px-4">
+            <Text className="text-ink text-body">carol@meowl.test</Text>
+          </View>
+        </ContextMenu>
+      );
+    },
+  },
+});
+
+const noop = (): void => undefined;
