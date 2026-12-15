@@ -47,9 +47,18 @@ describe("findLogErrors", () => {
     expect(findLogErrors(log)).toHaveLength(2);
   });
 
-  it("does not match benign error-shaped words", () => {
+  it("does not match benign error-shaped words or xcodebuild variable names", () => {
     expect(
-      findLogErrors(["0 errors", "Errors", "JSError.cpp", "RCTErrorInfo"].join("\n")),
+      findLogErrors(
+        [
+          "0 errors",
+          "Errors",
+          "JSError.cpp",
+          "RCTErrorInfo",
+          String.raw`export CLANG_WARN_DIRECT_OBJC_ISA_USAGE\=YES_ERROR`,
+          String.raw`export GCC_TREAT_WARNINGS_AS_ERRORS\=NO`,
+        ].join("\n"),
+      ),
     ).toStrictEqual([]);
   });
 });
