@@ -218,10 +218,6 @@ export async function main(): Promise<number> {
   let expo: PersistentChild | undefined;
   let derivedData: string | undefined;
   try {
-    appendFileSync(
-      buildLog,
-      `$ df -h ~\n${execute(["df", "-h", process.env["HOME"] ?? "~"], ROOT).output}`,
-    );
     if (
       (await runLogged(["bunx", "expo", "prebuild", "--platform", "ios"], directory, buildLog, {
         CI: "1",
@@ -256,13 +252,7 @@ export async function main(): Promise<number> {
       {
         RCT_METRO_PORT: String(METRO_PORT),
         RCT_NO_LAUNCH_PACKAGER: "true",
-        RCT_TERMINAL:
-          process.env["REACT_TERMINAL"] ?? process.env["TERM_PROGRAM"] ?? process.env["TERM"],
       },
-    );
-    appendFileSync(
-      buildLog,
-      `\n$ df -h ~\n${execute(["df", "-h", process.env["HOME"] ?? "~"], ROOT).output}`,
     );
     if (buildCode !== 0) {
       throw new Error(`xcodebuild exited ${buildCode}\n${tail(readFileSync(buildLog, "utf8"))}`);
@@ -291,9 +281,7 @@ export async function main(): Promise<number> {
         env: { ...process.env, CI: "1" },
       },
     );
-    for (const pipe of pipeChildLog(expo, expoLog)) {
-      void pipe;
-    }
+    void Promise.all(pipeChildLog(expo, expoLog));
 
     console.log(
       "not shot: press feedback and the open context menu need touch injection, which simctl does not provide",
