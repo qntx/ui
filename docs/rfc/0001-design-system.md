@@ -1,7 +1,7 @@
 # RFC 0001: The qntx design system (`@qntx/ui-tokens`, `@qntx/ui`)
 
-- Status: approved by Meowl with required changes on 2026-12-13 (D1 to D4 decided, R1 to R5 folded in); owner decisions recorded in §9.3 and §14
-- Author: worker W1
+- Status: approved with required changes on 2026-12-13 (D1 to D4 decided, R1 to R5 folded in); owner decisions recorded in §9.3 and §14
+- Author: QuantX
 - Date: 2026-12-13
 - Seed: qntx/social `main` at `be3d35e36033ccd988f6476a1e35be021033e591`, `packages/ui` (807 files: 683 under `src/`, 124 elsewhere)
 - Scope: Phase A only. qntx/social is not changed; Phase B moves Meowl onto the published packages (§17).
@@ -460,8 +460,6 @@ Preflight, printed with its result before any heavy work: `xcodebuild -checkFirs
 Prepare shares the consumer runner's steps through `tests/consumer/prepare.ts` — build and pack both tarballs, copy fixture d, install exact pins — in the repo-local `.cache/native-runtime/` scratch directory (gitignored). The runtime screen lives in fixture d, so the consumer fixture also type-checks and bundles it: one screen with a qntx `Pressable` with press feedback, an open `Sheet` and a context menu trigger, with states selected by a deep link through React Native's `Linking` (`qntxfixture://runtime/<state>`, scheme `qntxfixture` in app.json): `screen` (sheet closed) and `sheet-open` (the same screen with the sheet open). After each state mounts the app logs `QNTX_RUNTIME_READY <state>`. Press feedback and the open context menu are not shot: both need touch injection, which `simctl` does not provide, and the script prints that once as "not shot: …".
 
 Run: Metro on port 8096 (`expo start`, log `metro.log`), build and install with `expo run:ios --no-bundler --device <booted udid>` (log `build.log`), then per state `xcrun simctl openurl`, wait for the ready marker with a clear timeout failure, and `xcrun simctl io screenshot`. The run fails if Metro or the build log contains an error marker (`ERROR`, `Error:`, `Invariant Violation`, `Unable to resolve`) or a screenshot shows an error screen: a decoded-PNG share of pixels near rgb(243, 83, 105), the fatal red of `getFatalColor`/`getErrorColor` in `react-native/Libraries/LogBox/UI/LogBoxStyle.js` (0.88). Artefacts (screenshots, `metro.log`, `build.log`, `summary.json`) land in `.logs/native-runtime/`; Metro is stopped in every case. Android is not required.
-
-On this host the proof has not run: `xcodebuild -checkFirstLaunchStatus` exits 69 (first-launch tasks pending, an owner step needing admin rights), so preflight prints `native runtime: not run: xcodebuild first launch pending (exit 69)` and exits 1. `--prepare-only` and the unit tests (log scanner, error-screen detector, deep-link state parser) do run here.
 
 ## 13. API stability
 
