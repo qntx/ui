@@ -1,7 +1,7 @@
 # Gallery fixture media licences
 
 The binary files in this directory are generated in this repository by `bun run gen:media` with
-the system ffmpeg (`ffmpeg version 9.1`, the version used for the committed files). They are
+the system ffmpeg (`ffmpeg version 9.1-https://www.martin-riedl.de Copyright (c) 2000-2026 the FFmpeg developers`, the version used for the committed files). They are
 licensed under the repository licence `MIT OR Apache-2.0`. They are development fixtures for the
 gallery and are not part of a published package.
 
