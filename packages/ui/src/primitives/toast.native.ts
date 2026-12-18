@@ -1,14 +1,7 @@
 import { AccessibilityInfo } from "react-native";
 
 import { haptics } from "../platform/haptics";
-import type { ToastAction, ToastModule, ToastTone } from "./toast.types";
-
-export type ToastEntry = {
-  id: string;
-  message: string;
-  action?: ToastAction | undefined;
-  tone?: ToastTone | undefined;
-};
+import type { ToastEntry, ToastModule } from "./toast.types";
 
 const DURATION_MS = 4000;
 

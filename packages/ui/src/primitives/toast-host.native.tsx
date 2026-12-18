@@ -9,8 +9,8 @@ import { useCn } from "../provider/ui-hooks";
 import { Pressable } from "./pressable";
 import { Text } from "./text";
 import { getToasts, subscribeToasts, toast } from "./toast";
-import type { ToastEntry } from "./toast";
 import type { ToastHostProps } from "./toast-host.types";
+import type { ToastEntry } from "./toast.types";
 
 const UniAnimatedView = withUniwind(Animated.View);
 const UniView = withUniwind(RNView);

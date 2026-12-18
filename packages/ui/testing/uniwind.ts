@@ -12,45 +12,90 @@ const COLOR_PROPS: Record<string, string> = {
   text: "color",
 };
 
-const token = (name: string): string | undefined => {
-  const camel = name.replaceAll(/-([a-z])/g, (_match, char: string) => char.toUpperCase());
-  return (colors.light as Record<string, string>)[camel];
+/** Light-theme extension colours, keyed like the module `emitModule` writes (`brandFill`). */
+export type UniwindMockThemeColors = Readonly<Record<string, string>>;
+
+export type UniwindMock = {
+  readonly useResolveClassNames: (className: string) => Record<string, unknown>;
+  readonly useUniwind: () => { theme: "light" };
+  readonly withUniwind: <T>(component: T) => T;
+  readonly Uniwind: {
+    readonly setTheme: (theme: string) => void;
+    readonly updateCSSVariables: (theme: string, variables: Record<string, string>) => void;
+  };
+  readonly ScopedTheme: (props: { theme: string; children?: unknown }) => unknown;
 };
 
+/**
+ * The jest `uniwind` module with a product's extension colours layered over the core light theme.
+ * Map `uniwind` to a small consumer shim when a product has its own tokens:
+ *
+ * ```ts
+ * import { createUniwindMock } from "@qntx/ui/testing/uniwind";
+ * import { colors } from "../generated/meowl.gen";
+ *
+ * export const { useResolveClassNames, useUniwind, withUniwind, Uniwind, ScopedTheme } =
+ *   createUniwindMock(colors.light);
+ * ```
+ */
+export function createUniwindMock(extensionLightColors: UniwindMockThemeColors = {}): UniwindMock {
+  const lightColors: UniwindMockThemeColors = { ...colors.light, ...extensionLightColors };
+  const token = (name: string): string | undefined => {
+    const camel = name.replaceAll(/-([a-z])/g, (_match, char: string) => char.toUpperCase());
+    return lightColors[camel];
+  };
+
+  return {
+    useResolveClassNames: (className: string): Record<string, unknown> => {
+      const style: Record<string, unknown> = {};
+      for (const cls of className.split(/\s+/u)) {
+        const match = /^(bg|border|text)-([\w-]+?)(?:\/(\d+))?$/u.exec(cls);
+        if (match === null) {
+          continue;
+        }
+        const color = token(match[2] ?? "");
+        if (color === undefined) {
+          continue;
+        }
+        const prop = COLOR_PROPS[match[1] ?? ""];
+        if (prop === undefined) {
+          continue;
+        }
+        style[prop] = match[3] === undefined ? color : withAlpha(color, Number(match[3]) / 100);
+      }
+      return style;
+    },
+
+    useUniwind: (): { theme: "light" } => ({ theme: "light" }),
+
+    withUniwind: <T>(component: T): T => component,
+
+    Uniwind: {
+      setTheme: (_theme: string): void => undefined,
+      updateCSSVariables: (_theme: string, _variables: Record<string, string>): void => undefined,
+    },
+
+    /** Scoped themes only swap tokens at runtime; the jest stand-in renders the subtree as is. */
+    ScopedTheme: ({ children }: { theme: string; children?: unknown }): unknown => children,
+  };
+}
+
+const coreMock = createUniwindMock();
+
 export function useResolveClassNames(className: string): Record<string, unknown> {
-  const style: Record<string, unknown> = {};
-  for (const cls of className.split(/\s+/u)) {
-    const match = /^(bg|border|text)-([\w-]+?)(?:\/(\d+))?$/u.exec(cls);
-    if (match === null) {
-      continue;
-    }
-    const color = token(match[2] ?? "");
-    if (color === undefined) {
-      continue;
-    }
-    const prop = COLOR_PROPS[match[1] ?? ""];
-    if (prop === undefined) {
-      continue;
-    }
-    style[prop] = match[3] === undefined ? color : withAlpha(color, Number(match[3]) / 100);
-  }
-  return style;
+  return coreMock.useResolveClassNames(className);
 }
 
 export function useUniwind(): { theme: "light" } {
-  return { theme: "light" };
+  return coreMock.useUniwind();
 }
 
 export function withUniwind<T>(component: T): T {
-  return component;
+  return coreMock.withUniwind(component);
 }
 
-export const Uniwind = {
-  setTheme: (_theme: string): void => undefined,
-  updateCSSVariables: (_theme: string, _variables: Record<string, string>): void => undefined,
-};
+export const { Uniwind } = coreMock;
 
-/** Scoped themes only swap tokens at runtime; the jest stand-in renders the subtree as is. */
-export function ScopedTheme({ children }: { theme: string; children?: unknown }): unknown {
-  return children;
+export function ScopedTheme(input: { theme: string; children?: unknown }): unknown {
+  return coreMock.ScopedTheme(input);
 }

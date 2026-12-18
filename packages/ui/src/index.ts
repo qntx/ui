@@ -12,7 +12,13 @@ export { useCn, useUiLocale, useUiStrings } from "./provider/ui-hooks";
 export type { UiConfig, UiProviderProps } from "./provider/ui-provider";
 export { defaultStrings } from "./provider/strings";
 export type { UiStrings } from "./provider/strings";
-export { formatCount, formatFullTime, formatList, formatRelativeTime } from "./format/format";
+export {
+  formatCount,
+  formatDecimalSeparator,
+  formatFullTime,
+  formatList,
+  formatRelativeTime,
+} from "./format/format";
 export { LeaveGuardContext, useLeaveGuard } from "./platform/leave-guard";
 export type { LeaveAttempt, LeaveGuardRegistrar } from "./platform/leave-guard";
 export { View } from "./primitives/view";
@@ -180,7 +186,12 @@ export { Tooltip } from "./primitives/tooltip";
 export type { TooltipProps } from "./primitives/tooltip.types";
 export { ScreenFocusContext, useScreenFocused } from "./primitives/screen-focus";
 export { toast } from "./primitives/toast";
-export type { ToastAction, ToastShowOptions, ToastTone } from "./primitives/toast.types";
+export type {
+  ToastAction,
+  ToastEntry,
+  ToastShowOptions,
+  ToastTone,
+} from "./primitives/toast.types";
 export { ToastHost } from "./primitives/toast-host";
 export type { ToastHostProps } from "./primitives/toast-host.types";
 export { TextField } from "./primitives/text-field";

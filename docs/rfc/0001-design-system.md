@@ -196,7 +196,7 @@ Root barrel plus three subpaths. Rejected: per-feature subpaths (`@qntx/ui/media
 - Vite, Next.js (client and server builds) and webpack assert neither `react-native` nor necessarily `browser`, and land on `default` (the web tree).
 - Metro with React Native defaults asserts `react-native` (Metro docs: "When using React Native, `unstable_conditionNames` defaults to `['react-native']`"); for an Expo web bundle it also asserts `browser`, which is listed first so Metro-web gets the DOM tree.
 - TypeScript picks `types` inside the matched branch. Web projects get the web declarations; Expo's base tsconfig sets `customConditions: ["react-native"]`, which the Expo fixture verifies by type-checking against the native declarations.
-- `./gallery` is the specimen contract (`defineSpecimens`, `SPECIMEN_GROUPS`, `statesForPlatform`, types) so product galleries use the same specimen format. `./testing/*` publishes the seven Jest mocks (`expo-ui-swift`, `expo-ui-swift-modifiers`, `expo-ui-jetpack`, `masked-view`, `react-native-screens`, `uniwind`, `expo-media`) that any Jest consumer of the native tree needs; the `uniwind` mock resolves colour classes against the core light tokens.
+- `./gallery` is the specimen contract (`defineSpecimens`, `SPECIMEN_GROUPS`, `statesForPlatform`, types) so product galleries use the same specimen format. `./testing/*` publishes the Jest helpers (`expo-ui-swift`, `expo-ui-swift-modifiers`, `expo-ui-jetpack`, `masked-view`, `react-native-screens`, `uniwind`, `expo-media`, `toast`) that a Jest consumer of the native tree needs; the `uniwind` mock resolves colour classes against the core light tokens and its factory accepts a product extension's light colours.
 
 ### 7.2 Platform resolution at build time
 
@@ -305,6 +305,7 @@ export type UiStrings = {
   readonly delete: string;
   readonly retry: string;
   readonly copyDetails: string;
+  readonly decimalPoint: string;
   readonly somethingWentWrong: string;
   readonly amountHidden: string;
   readonly unmute: string;
@@ -320,7 +321,7 @@ export type UiStrings = {
 };
 ```
 
-`locale` feeds the four formatters ported from `@meowl/i18n` (`formatRelativeTime`, `formatFullTime`, `formatList`, `formatCount`), already pure `Intl` with a formatter cache. They are exported as pure functions taking the locale, so server code can call them (§7.10). Meowl passes Lingui-translated strings and its locale in Phase B. The image viewer's `Show thread`/`Hide thread` become `asideLabel` props because they name a Meowl concept.
+`locale` feeds the formatters ported from `@meowl/i18n` (`formatRelativeTime`, `formatFullTime`, `formatList`, `formatCount`, `formatDecimalSeparator`), already pure `Intl` with a formatter cache. They are exported as pure functions taking the locale, so server code can call them (§7.10). Meowl passes Lingui-translated strings and its locale in Phase B. The image viewer's `Show thread`/`Hide thread` become `asideLabel` props because they name a Meowl concept.
 
 Class merging: `cn` uses `tailwind-merge` configured with the token names (typography, radii, sizes, z-order, shadows) so that `text-2xs` is a font size, not a colour. Product names (`text-chat`, `text-like`) are unknown to the core configuration, so `cn("text-body", "text-chat text-muted")` would keep the wrong font size. `classes` is the product's registry (`emitModule` on an extension writes it next to the generated CSS); `useCn()` returns a merger built from core plus that registry, memoised per registry. Rules:
 
@@ -575,7 +576,7 @@ Totals for `src/` (248 modules, 683 files): ui 156, ui (changed) 35, social 37, 
 | `components/info-section`              | 2     | ui           | Generic label/value section.                                                                                                                 |
 | `components/network-mark`              | 1     | ui           | Specimen of NetworkMark (crypto-generic).                                                                                                    |
 | `components/notice-row`                | 2     | ui           | Generic notice row.                                                                                                                          |
-| `components/numeric-keypad`            | 4     | ui (changed) | Crypto-generic PIN/amount keypad; `Delete` from strings provider.                                                                            |
+| `components/numeric-keypad`            | 4     | ui (changed) | Crypto-generic PIN/amount keypad; `Delete` and `Decimal point` from the strings provider, separator from the provider locale.                |
 | `components/progress-ring`             | 2     | ui           | Generic progress ring.                                                                                                                       |
 | `components/qr-code`                   | 2     | ui           | Crypto-generic QR code.                                                                                                                      |
 | `components/relative-time`             | 2     | ui (changed) | Relative time; `@meowl/i18n` formatters become Intl with provider locale and `now` string.                                                   |

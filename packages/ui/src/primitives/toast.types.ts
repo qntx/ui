@@ -5,6 +5,13 @@ export type ToastAction = {
   onPress: () => void;
 };
 
+export type ToastEntry = {
+  id: string;
+  message: string;
+  action?: ToastAction | undefined;
+  tone?: ToastTone | undefined;
+};
+
 export type ToastShowOptions = {
   message: string;
   action?: ToastAction | undefined;

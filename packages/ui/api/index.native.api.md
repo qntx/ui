@@ -140,6 +140,7 @@ export type AssetMarkProps = {
     trust: AssetMarkTrust;
     network?: AssetMarkNetwork | undefined;
     on?: "card" | "surface" | undefined;
+    size?: "md" | "sm" | undefined;
     loading?: boolean | undefined;
     testID?: string | undefined;
 };
@@ -493,6 +494,9 @@ type FloatingTabBarInset = number;
 export function formatCount(n: number, locale: string): string;
 
 // @public
+export function formatDecimalSeparator(locale: string): string;
+
+// @public
 export function formatFullTime(sec: number, locale: string): string;
 
 // @public
@@ -692,7 +696,7 @@ export type IconGlyph = {
 export type IconName = (typeof iconNames)[number];
 
 // @public (undocumented)
-export const iconNames: readonly ["home", "explore", "notifications", "chat", "bookmarks", "articles", "wallet", "profile", "more", "menu", "drawer", "reply", "repost", "like", "share", "back", "close", "compose", "note", "quote", "plus", "media", "poll", "emoji", "keyboard", "settings", "verified", "link", "copy", "qr", "lock", "mute", "report", "delete", "backspace", "pin", "check", "clock", "display", "language", "globe", "info", "caret-down", "caret-right", "arrow-up", "arrow-down", "play", "pause", "speaker-high", "fullscreen", "offline", "eye-slash", "send", "swap", "scan", "theme", "key", "eye", "mention", "highlight", "warning", "options", "camera", "grip", "retry", "skip-previous", "skip-next", "music", "queue", "download"];
+export const iconNames: readonly ["home", "explore", "notifications", "chat", "bookmarks", "articles", "wallet", "profile", "more", "menu", "drawer", "reply", "repost", "like", "share", "back", "close", "compose", "note", "quote", "plus", "media", "poll", "emoji", "keyboard", "settings", "verified", "link", "copy", "clipboard", "qr", "lock", "mute", "report", "delete", "backspace", "pin", "check", "clock", "display", "language", "globe", "info", "caret-down", "caret-right", "arrow-up", "arrow-down", "play", "pause", "speaker-high", "fullscreen", "offline", "eye-slash", "send", "swap", "scan", "theme", "key", "eye", "mention", "highlight", "warning", "options", "camera", "grip", "retry", "skip-previous", "skip-next", "music", "queue", "download"];
 
 // @public (undocumented)
 export type IconNode = readonly [tag: IconNodeTag, attrs: Record<string, string>];
@@ -1210,12 +1214,13 @@ export const NowContext: Context<number | undefined>;
 export function NumericKeypad(input: NumericKeypadProps): ReactElement;
 
 // @public (undocumented)
-export type NumericKeypadKey = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "backspace";
+export type NumericKeypadKey = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "decimal" | "backspace";
 
 // @public (undocumented)
 export type NumericKeypadProps = {
     readonly onKey: (key: NumericKeypadKey) => void;
     readonly disabled?: boolean | undefined;
+    readonly decimal?: boolean | undefined;
     readonly testID?: string | undefined;
 };
 
@@ -1945,6 +1950,7 @@ export type TextFieldProps = {
     multiline?: boolean | undefined;
     secure?: boolean | undefined;
     sensitive?: boolean | undefined;
+    trailing?: ReactNode;
     onSubmit?: (() => void) | undefined;
     autoComplete?: TextFieldAutoComplete | undefined;
     inputMode?: TextFieldInputMode | undefined;
@@ -2008,6 +2014,14 @@ export const toast: ToastModule;
 export type ToastAction = {
     label: string;
     onPress: () => void;
+};
+
+// @public (undocumented)
+export type ToastEntry = {
+    id: string;
+    message: string;
+    action?: ToastAction | undefined;
+    tone?: ToastTone | undefined;
 };
 
 // @public (undocumented)
@@ -2112,6 +2126,7 @@ export type UiStrings = {
     readonly cancel: string;
     readonly close: string;
     readonly copyDetails: string;
+    readonly decimalPoint: string;
     readonly delete: string;
     readonly hidePanel: string;
     readonly imageOptions: string;

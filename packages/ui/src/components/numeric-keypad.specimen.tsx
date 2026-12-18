@@ -11,7 +11,7 @@ export const specimens = defineSpecimens({
   component: "NumericKeypad",
   platforms: ["web", "ios", "android"],
   states: {
-    Idle: () => {
+    Digits: () => {
       const [digits, setDigits] = useState("12");
       return (
         <View className="w-72 gap-3">
@@ -30,6 +30,11 @@ export const specimens = defineSpecimens({
         </View>
       );
     },
+    WithDecimal: () => (
+      <View className="w-72">
+        <NumericKeypad decimal onKey={noop} />
+      </View>
+    ),
     Disabled: () => (
       <View className="w-72">
         <NumericKeypad disabled onKey={noop} />

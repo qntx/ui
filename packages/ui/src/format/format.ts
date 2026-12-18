@@ -80,6 +80,15 @@ export function formatList(items: ReadonlyArray<string>, locale: string): string
   return listFormat(locale, { type: "conjunction" }).format([...items]);
 }
 
+/** The locale's decimal separator, for exact decimal strings that never go through a float. */
+export function formatDecimalSeparator(locale: string): string {
+  return (
+    numberFormat(locale, {})
+      .formatToParts(1.1)
+      .find((part) => part.type === "decimal")?.value ?? "."
+  );
+}
+
 /**
  * Compact counts in the given locale: "999" below a thousand, then "4.5K", "3.4M", "1.2B" in
  * English and "1.2万", "1.2亿" in Chinese.

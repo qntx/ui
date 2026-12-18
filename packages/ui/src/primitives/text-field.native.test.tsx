@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { render, screen } from "@testing-library/react-native";
-import { StyleSheet, useWindowDimensions } from "react-native";
+import { StyleSheet, Text, useWindowDimensions } from "react-native";
 
 import { fontScale } from "@qntx/ui-tokens";
 
@@ -53,5 +53,23 @@ describe("TextField (native)", () => {
       <TextField label="Note" multiline testID="input" value="gm" onChangeText={() => undefined} />,
     );
     expect(screen.getByTestId("input")).toHaveProp("maxFontSizeMultiplier", fontScale.content);
+  });
+
+  it("renders trailing content inside a single-line field and reserves its width", async () => {
+    await render(
+      <TextField
+        label="Recipient"
+        testID="input"
+        value=""
+        trailing={<Text>Paste</Text>}
+        onChangeText={() => undefined}
+      />,
+    );
+    expect(screen.getByText("Paste")).toBeOnTheScreen();
+    expect(screen.getByText("Recipient")).toHaveProp("numberOfLines", 1);
+    expect(screen.getByTestId("input")).toHaveProp(
+      "className",
+      "text-ink text-body bg-surface rounded-xl ps-4 pe-12",
+    );
   });
 });

@@ -36,6 +36,21 @@ describe("AssetMark (web)", () => {
     expect(screen.getByTestId("mark").querySelector(".rounded-full")).not.toBeNull();
   });
 
+  it("draws the small chip mark without a network badge", () => {
+    render(
+      <AssetMark
+        symbol="USDC"
+        logo={COIN_LOGO}
+        trust="trusted"
+        network={{ logo: SQUARE_NETWORK_LOGO, name: "Base", testnet: false }}
+        size="sm"
+        testID="mark"
+      />,
+    );
+    expect(screen.getByTestId("mark").getAttribute("class")).toContain("size-6");
+    expect(screen.queryByTestId("mark-network")).toBeNull();
+  });
+
   it("rings a testnet badge in warning and draws the network initial without a mark", () => {
     render(
       <AssetMark

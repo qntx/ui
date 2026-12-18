@@ -5,6 +5,9 @@
 ```ts
 
 // @public
+export function createUniwindMock(extensionLightColors?: UniwindMockThemeColors): UniwindMock;
+
+// @public (undocumented)
 export function ScopedTheme(input: {
     theme: string;
     children?: unknown;
@@ -12,9 +15,29 @@ export function ScopedTheme(input: {
 
 // @public (undocumented)
 export const Uniwind: {
-    setTheme: (_theme: string) => void;
-    updateCSSVariables: (_theme: string, _variables: Record<string, string>) => void;
+    readonly setTheme: (theme: string) => void;
+    readonly updateCSSVariables: (theme: string, variables: Record<string, string>) => void;
 };
+
+// @public (undocumented)
+export type UniwindMock = {
+    readonly useResolveClassNames: (className: string) => Record<string, unknown>;
+    readonly useUniwind: () => {
+        theme: "light";
+    };
+    readonly withUniwind: <T>(component: T) => T;
+    readonly Uniwind: {
+        readonly setTheme: (theme: string) => void;
+        readonly updateCSSVariables: (theme: string, variables: Record<string, string>) => void;
+    };
+    readonly ScopedTheme: (props: {
+        theme: string;
+        children?: unknown;
+    }) => unknown;
+};
+
+// @public
+export type UniwindMockThemeColors = Readonly<Record<string, string>>;
 
 // @public (undocumented)
 export function useResolveClassNames(className: string): Record<string, unknown>;

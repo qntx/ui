@@ -110,10 +110,11 @@ export function Text({
     style.lineClamp = numberOfLines;
     style.overflow = "hidden";
   }
-  if (selectable === true) {
-    style.userSelect = "text";
+  if (selectable !== undefined) {
+    style.userSelect = selectable ? "text" : "none";
+    style.WebkitUserSelect = selectable ? "text" : "none";
   }
-  const hasStyle = numberOfLines !== undefined || selectable === true;
+  const hasStyle = numberOfLines !== undefined || selectable !== undefined;
   const nested = useNestedText();
   const marksDescendants = !nested && canNestText(children);
 

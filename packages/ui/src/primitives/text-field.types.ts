@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 export type TextFieldInputMode =
   | "none"
   | "text"
@@ -40,6 +42,8 @@ export type TextFieldProps = {
    * phrases). `secure` fields get this from the platform already.
    */
   sensitive?: boolean | undefined;
+  /** Content pinned inside the trailing edge of a single-line field. */
+  trailing?: ReactNode;
   /** Enter (web) / the keyboard's submit key (native) fires it — for add-style single fields. */
   onSubmit?: (() => void) | undefined;
   autoComplete?: TextFieldAutoComplete | undefined;

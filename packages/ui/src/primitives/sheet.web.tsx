@@ -85,7 +85,7 @@ export function Sheet({
               ref={popupRef}
               initialFocus={popupRef}
               className={cn(
-                "z-modal fixed inset-x-0 bottom-0 flex",
+                "z-modal fixed inset-x-0 bottom-0 flex outline-none",
                 detent === undefined && "max-h-[85vh]",
                 "sm:w-modal sm:inset-x-auto sm:top-[5vh] sm:bottom-auto sm:left-1/2 sm:-translate-x-1/2",
                 "sheet-motion",
