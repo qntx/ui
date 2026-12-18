@@ -93,6 +93,7 @@ export const ICON_ACTIVE: Record<IconName, "fill" | "same"> = {
   verified: "same",
   link: "same",
   copy: "same",
+  clipboard: "same",
   qr: "same",
   lock: "same",
   mute: "same",

@@ -28,6 +28,7 @@ export const iconNames = [
   "verified",
   "link",
   "copy",
+  "clipboard",
   "qr",
   "lock",
   "mute",

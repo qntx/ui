@@ -17,6 +17,7 @@ function SingleLineTextField({
   counterFrom,
   secure,
   sensitive,
+  trailing,
   onSubmit,
   autoComplete,
   inputMode,
@@ -59,7 +60,8 @@ function SingleLineTextField({
             onChangeText(next);
           }}
           className={cn(
-            "peer text-ink text-body bg-surface h-14 w-full rounded-xl px-4 pt-4 outline-none",
+            "peer text-ink text-body bg-surface h-14 w-full rounded-xl pt-4 outline-none",
+            trailing === undefined ? "px-4" : "ps-4 pe-12",
             "data-disabled:opacity-50",
             // The resting label covers the placeholder; it shows once focus docks the label.
             "focus:placeholder:text-muted placeholder:text-transparent",
@@ -72,9 +74,13 @@ function SingleLineTextField({
             error !== undefined && "border-danger peer-focus:border-danger",
           )}
         />
+        {trailing === undefined ? undefined : (
+          <div className="absolute inset-e-2 top-1/2 -translate-y-1/2">{trailing}</div>
+        )}
         <Field.Label
           className={cn(
-            "text-muted pointer-events-none absolute inset-s-4 top-1/2 -translate-y-1/2 text-lg transition-all",
+            "text-muted pointer-events-none absolute inset-s-4 top-1/2 -translate-y-1/2 truncate text-lg transition-all",
+            trailing === undefined ? "inset-e-4" : "inset-e-12",
             "peer-focus:inset-s-4 peer-focus:top-2 peer-focus:translate-y-0 peer-focus:text-xs",
             "peer-not-placeholder-shown:inset-s-4 peer-not-placeholder-shown:top-2 peer-not-placeholder-shown:translate-y-0 peer-not-placeholder-shown:text-xs",
           )}

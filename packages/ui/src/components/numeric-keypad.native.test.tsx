@@ -38,6 +38,14 @@ describe("NumericKeypad (native)", () => {
     expect(screen.getByLabelText("Delete")).toBeOnTheScreen();
   });
 
+  it("renders and fires the decimal key when enabled", async () => {
+    const onKey = jest.fn();
+    await renderKeypad({ onKey, decimal: true });
+    expect(screen.getByLabelText("Decimal point")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId("keypad-decimal"));
+    expect(onKey).toHaveBeenCalledWith("decimal");
+  });
+
   it("ticks the selection haptic on each press", async () => {
     const selection = jest.spyOn(haptics, "selection");
     await renderKeypad({ onKey: jest.fn() });

@@ -27,13 +27,15 @@ export function ErrorState({
 }: ErrorStateProps): ReactElement {
   const strings = useUiStrings();
   return (
-    <View className="items-center gap-4 px-8 py-12" role="alert" testID={testID}>
-      <Text className="text-ink text-2xl font-extrabold">
-        {title ?? strings.somethingWentWrong}
-      </Text>
-      {message === undefined ? undefined : (
-        <Text className="text-muted text-body text-center">{message}</Text>
-      )}
+    <View className="items-center gap-4 px-8 py-12" testID={testID}>
+      <View className="items-center gap-4" role="alert">
+        <Text className="text-ink text-2xl font-extrabold">
+          {title ?? strings.somethingWentWrong}
+        </Text>
+        {message === undefined ? undefined : (
+          <Text className="text-muted text-body text-center">{message}</Text>
+        )}
+      </View>
       <View className="flex-row gap-3">
         {onRetry === undefined ? undefined : (
           <Button

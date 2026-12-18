@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { formatCount, formatFullTime, formatList, formatRelativeTime } from "./format";
+import {
+  formatCount,
+  formatDecimalSeparator,
+  formatFullTime,
+  formatList,
+  formatRelativeTime,
+} from "./format";
 
 const NOW = Math.floor(new Date("2026-09-27T12:00:00Z").getTime() / 1000);
 
@@ -81,6 +87,13 @@ describe("formatList", () => {
     const names = ["Alice", "Bob", "Carol"];
     expect(formatList(names, "en")).toBe("Alice, Bob, and Carol");
     expect(formatList(names, "zh-Hans")).toBe("Alice、Bob和Carol");
+  });
+});
+
+describe("formatDecimalSeparator", () => {
+  it("reads the locale's decimal separator", () => {
+    expect(formatDecimalSeparator("en")).toBe(".");
+    expect(formatDecimalSeparator("fr")).toBe(",");
   });
 });
 

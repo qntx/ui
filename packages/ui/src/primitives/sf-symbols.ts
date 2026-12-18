@@ -38,6 +38,7 @@ export const SF_SYMBOLS: Record<IconName, SFSymbol> = {
   verified: "checkmark.seal",
   link: "link",
   copy: "doc.on.doc",
+  clipboard: "doc.on.clipboard",
   qr: "qrcode",
   lock: "lock",
   mute: "speaker.slash",

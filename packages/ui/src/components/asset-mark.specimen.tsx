@@ -45,6 +45,16 @@ export const specimens = defineSpecimens({
         </Cell>
       </View>
     ),
+    Small: () => (
+      <View className="flex-row flex-wrap gap-4">
+        <Cell label="USDC">
+          <AssetMark symbol="USDC" logo={COIN_LOGO} trust="trusted" network={BASE} size="sm" />
+        </Cell>
+        <Cell label="Unverified">
+          <AssetMark symbol="DROP" trust="unverified" network={ETHEREUM} size="sm" />
+        </Cell>
+      </View>
+    ),
     Networks: () => (
       <View className="flex-row flex-wrap gap-4">
         <Cell label="USDC · Base">

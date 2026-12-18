@@ -203,6 +203,20 @@ const pack: PackUserConfig[] = [
     deps: { neverBundle: true },
     outExtensions: () => ({ js: ".js", dts: ".d.ts" }),
     dts: { generator: "tsgo", tsconfig: "tsconfig.ios.json" },
+    hooks: {
+      "build:done": async () => {
+        await Promise.all([
+          writeFile(
+            join(ROOT, "dist/testing/toast.js"),
+            'export { getToasts } from "../native/primitives/toast.native.js";\n',
+          ),
+          writeFile(
+            join(ROOT, "dist/testing/toast.d.ts"),
+            'import type { ToastEntry } from "../native/index.js";\n\nexport declare function getToasts(): ToastEntry[];\nexport type { ToastEntry };\n',
+          ),
+        ]);
+      },
+    },
     plugins: [compiler()],
   },
 ];

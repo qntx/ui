@@ -17,6 +17,8 @@ type FieldDecorationsProps = {
    * area.
    */
   restingClassName: string;
+  /** Reserves the trailing accessory's width inside the resting label. */
+  trailing?: boolean | undefined;
 };
 
 export type FieldHelperProps = {
@@ -84,6 +86,7 @@ export function FieldDecorations({
   focused,
   invalid,
   restingClassName,
+  trailing,
 }: FieldDecorationsProps): ReactElement {
   const cn = useCn();
   return (
@@ -98,9 +101,15 @@ export function FieldDecorations({
       />
       <View
         pointerEvents="none"
-        className={cn("absolute inset-0 px-4", raised ? "justify-start pt-2" : restingClassName)}
+        className={cn(
+          "absolute inset-0 ps-4",
+          trailing === true ? "pe-12" : "pe-4",
+          raised ? "justify-start pt-2" : restingClassName,
+        )}
       >
-        <Text className={cn(raised ? "text-xs" : "text-lg", "text-muted")}>{label}</Text>
+        <Text className={cn(raised ? "text-xs" : "text-lg", "text-muted")} numberOfLines={1}>
+          {label}
+        </Text>
       </View>
     </>
   );

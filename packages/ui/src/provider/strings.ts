@@ -9,6 +9,7 @@ export type UiStrings = {
   readonly cancel: string;
   readonly close: string;
   readonly copyDetails: string;
+  readonly decimalPoint: string;
   readonly delete: string;
   readonly hidePanel: string;
   readonly imageOptions: string;
@@ -43,6 +44,7 @@ export const defaultStrings: UiStrings = {
   cancel: "Cancel",
   close: "Close",
   copyDetails: "Copy details",
+  decimalPoint: "Decimal point",
   delete: "Delete",
   hidePanel: "Hide panel",
   imageOptions: "Image options",

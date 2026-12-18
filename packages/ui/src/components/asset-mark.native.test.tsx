@@ -1,7 +1,7 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import { render, screen } from "@testing-library/react-native";
 
-import { COIN_LOGO } from "../gallery/fixtures/logos";
+import { COIN_LOGO, SQUARE_NETWORK_LOGO } from "../gallery/fixtures/logos";
 import { assetLogos } from "../generated/asset-logos.gen";
 import { AssetMark } from "./asset-mark";
 
@@ -17,6 +17,20 @@ describe("AssetMark (native)", () => {
       "className",
       expect.stringContaining("bg-danger"),
     );
+  });
+
+  it("omits the network badge from the small chip mark", async () => {
+    await render(
+      <AssetMark
+        symbol="USDC"
+        logo={COIN_LOGO}
+        trust="trusted"
+        network={{ logo: SQUARE_NETWORK_LOGO, name: "Base", testnet: false }}
+        size="sm"
+        testID="mark"
+      />,
+    );
+    expect(screen.queryByTestId("mark-network", hidden)).toBeNull();
   });
 
   it("rings a testnet network badge in warning", async () => {

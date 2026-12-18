@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { Text } from "./text";
@@ -116,6 +117,27 @@ describe("Text (web)", () => {
       </Text>,
     );
     expect(screen.getByTestId("t").getAttribute("dir")).toBe("auto");
+  });
+
+  it("maps explicit selection choices to user-select", () => {
+    render(
+      <>
+        <Text selectable testID="yes">
+          copyable
+        </Text>
+        <Text selectable={false} testID="no">
+          protected
+        </Text>
+      </>,
+    );
+    expect(screen.getByTestId("yes").style.userSelect).toBe("text");
+    expect(screen.getByTestId("no").style.userSelect).toBe("none");
+    expect(renderToStaticMarkup(<Text selectable>copyable</Text>)).toContain(
+      "-webkit-user-select:text",
+    );
+    expect(renderToStaticMarkup(<Text selectable={false}>protected</Text>)).toContain(
+      "-webkit-user-select:none",
+    );
   });
 
   describe("shrink-to-fit", () => {

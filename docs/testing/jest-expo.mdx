@@ -39,3 +39,39 @@ module.exports = {
   },
 };
 ```
+
+## Product token extensions
+
+The direct `uniwind` mapping resolves core tokens. When the product emits its own token extension, map `uniwind` to a small shim instead and pass the extension's light colours to the factory; the factory layers them over the core tokens:
+
+```ts
+// jest/uniwind.mock.ts
+import { createUniwindMock } from "@qntx/ui/testing/uniwind";
+import { colors } from "../src/generated/product-tokens.gen";
+
+export const { useResolveClassNames, useUniwind, withUniwind, Uniwind, ScopedTheme } =
+  createUniwindMock(colors.light);
+```
+
+```js
+moduleNameMapper: {
+  "^uniwind$": "<rootDir>/jest/uniwind.mock.ts",
+}
+```
+
+## Toast cleanup
+
+Native toasts hold their auto-dismiss timers in module state. A consumer teardown can enumerate what is still visible through `@qntx/ui/testing/toast` and dismiss each one through the public `toast` API:
+
+```ts
+// jest/teardown.setup.ts
+import { afterEach } from "@jest/globals";
+import { toast } from "@qntx/ui";
+import { getToasts } from "@qntx/ui/testing/toast";
+
+afterEach(() => {
+  for (const entry of getToasts()) {
+    toast.dismiss(entry.id);
+  }
+});
+```

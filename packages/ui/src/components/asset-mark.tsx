@@ -27,6 +27,8 @@ export type AssetMarkProps = {
   network?: AssetMarkNetwork | undefined;
   /** The face the mark sits on, so the badge ring cuts it out of the logo beneath. */
   on?: "card" | "surface" | undefined;
+  /** `md` is the 40pt list mark; `sm` is the 24pt chip mark without a network badge. */
+  size?: "md" | "sm" | undefined;
   loading?: boolean | undefined;
   testID?: string | undefined;
 };
@@ -68,30 +70,37 @@ export function AssetMark({
   trust,
   network,
   on = "card",
+  size = "md",
   loading = false,
   testID,
 }: AssetMarkProps): ReactElement {
   const cn = useCn();
   const ring = on === "card" ? "border-card" : "border-surface";
+  const small = size === "sm";
+  const markClass = small ? "size-6" : "size-10";
   if (loading) {
-    return <View className="bg-shade size-10 rounded-full" testID={testID} />;
+    return <View className={cn("bg-shade rounded-full", markClass)} testID={testID} />;
   }
   const shownLogo = trust === "trusted" ? logo : undefined;
   return (
-    <View className="size-10" testID={testID}>
+    <View className={markClass} testID={testID}>
       {shownLogo === undefined ? (
         <View
           className={cn(
-            "bg-shade size-10 items-center justify-center",
+            "bg-shade items-center justify-center",
+            markClass,
             trust === "trusted" ? "rounded-full" : "border-line rounded-md border",
           )}
         >
-          <Text className="text-ink-secondary text-xs font-semibold" maxFontSizeMultiplier={1}>
+          <Text
+            className={cn("text-ink-secondary font-semibold", small ? "text-2xs" : "text-xs")}
+            maxFontSizeMultiplier={1}
+          >
             {initials(symbol)}
           </Text>
         </View>
       ) : (
-        <LogoShape logo={shownLogo} px={40} />
+        <LogoShape logo={shownLogo} px={small ? 24 : 40} />
       )}
       {trust === "spam" ? (
         <View
@@ -104,7 +113,7 @@ export function AssetMark({
           <Icon name="warning" size="badge" className="text-on-danger" />
         </View>
       ) : undefined}
-      {network === undefined ? undefined : (
+      {network === undefined || small ? undefined : (
         <View
           className={cn(
             "bg-surface absolute -inset-e-0.5 -bottom-0.5 size-4 items-center justify-center overflow-hidden rounded-full border-2",

@@ -53,6 +53,28 @@ describe("NumericKeypad (web)", () => {
     expect(onKey).not.toHaveBeenCalled();
   });
 
+  it("renders and fires the decimal key when enabled", () => {
+    const onKey = vi.fn();
+    render(
+      <UiProvider>
+        <NumericKeypad decimal onKey={onKey} />
+      </UiProvider>,
+    );
+    const decimal = screen.getByRole("button", { name: "Decimal point" });
+    expect(decimal.textContent).toBe(".");
+    fireEvent.click(decimal);
+    expect(onKey).toHaveBeenCalledWith("decimal");
+  });
+
+  it("reads the decimal label and separator from the provider", () => {
+    render(
+      <UiProvider locale="fr" strings={{ decimalPoint: "Virgule" }}>
+        <NumericKeypad decimal onKey={vi.fn()} />
+      </UiProvider>,
+    );
+    expect(screen.getByRole("button", { name: "Virgule" }).textContent).toBe(",");
+  });
+
   it("leaves the bottom-left cell empty and unfocusable", () => {
     render(
       <UiProvider>

@@ -45,8 +45,10 @@ jest.mock("react-native-reanimated", () => {
   };
 });
 
-import { Switch } from "@qntx/ui";
+import { Switch, toast } from "@qntx/ui";
 import { colors } from "@qntx/ui-tokens";
+import { getToasts } from "@qntx/ui/testing/toast";
+import { createUniwindMock } from "@qntx/ui/testing/uniwind";
 
 import { App } from "../src/App";
 
@@ -69,4 +71,19 @@ test("resolves Switch colours through the published uniwind mock", async () => {
   expect(host.props.onTintColor).toBe(colors.light.accent);
   expect(host.props.tintColor).toBe(colors.light.lineStrong);
   expect(host.props.thumbTintColor).toBe(colors.light.onScrim);
+});
+
+test("resolves consumer extension colours through the published uniwind mock factory", () => {
+  const mock = createUniwindMock({ brand: "#123456" });
+  expect(mock.useResolveClassNames("bg-brand text-line")).toStrictEqual({
+    backgroundColor: "#123456",
+    color: colors.light.line,
+  });
+});
+
+test("enumerates native toasts through the testing export", () => {
+  const id = toast.show({ message: "Consumer toast" });
+  expect(getToasts().map((entry) => entry.message)).toContain("Consumer toast");
+  toast.dismiss(id);
+  expect(getToasts()).toHaveLength(0);
 });

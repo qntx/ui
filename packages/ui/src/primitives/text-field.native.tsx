@@ -42,6 +42,7 @@ function SingleLineTextField({
   counterFrom,
   secure,
   sensitive,
+  trailing,
   onSubmit,
   autoComplete,
   inputMode,
@@ -57,7 +58,11 @@ function SingleLineTextField({
     <View>
       <View className="relative">
         <TextInput
-          className="text-ink text-body bg-surface rounded-xl px-4"
+          className={
+            trailing === undefined
+              ? "text-ink text-body bg-surface rounded-xl px-4"
+              : "text-ink text-body bg-surface rounded-xl ps-4 pe-12"
+          }
           value={value}
           onChangeText={onChangeText}
           // The resting label sits where the placeholder would: show it only once the label docks.
@@ -98,12 +103,16 @@ function SingleLineTextField({
           returnKeyType={onSubmit === undefined ? undefined : "done"}
           onSubmitEditing={onSubmit}
         />
+        {trailing === undefined ? undefined : (
+          <View className="absolute inset-e-2 top-0 bottom-0 justify-center">{trailing}</View>
+        )}
         <FieldDecorations
           label={label}
           raised={raised}
           focused={focused}
           invalid={error !== undefined}
           restingClassName="justify-center"
+          trailing={trailing !== undefined}
         />
       </View>
       <FieldHelper
