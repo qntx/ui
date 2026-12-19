@@ -1,20 +1,18 @@
 # Caller owns on:. Pin at a release commit.
-# Tag pushes publish with npm provenance; manual dispatches validate the same path with dry-run.
+# Tag pushes publish with npm provenance; manual dispatches always validate the same path with dry-run.
 name: Publish
 
 on:
   push:
     tags: ["v*.*.*"]
   workflow_dispatch:
-    inputs:
-      dry-run:
-        description: Publish with npm publish --dry-run.
-        required: false
-        type: boolean
-        default: true
 
 permissions:
   contents: read
+
+concurrency:
+  group: npm-publish
+  cancel-in-progress: false
 
 jobs:
   verify:
@@ -27,12 +25,24 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+          no-cache: true
+      - name: Check version and dependency invariants
+        run: bun tools/check-versions.ts
       - name: Check the tag matches both package versions
         if: github.event_name == 'push'
         env:
           REF_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
+          case "${REF_NAME}" in
+            *-*)
+              echo "::error::prerelease tags are not supported; use a stable v<major>.<minor>.<patch> tag"
+              exit 1
+              ;;
+          esac
           fail=0
           for package in ui-tokens ui; do
             version="$(jq -r .version "packages/${package}/package.json")"
@@ -64,7 +74,7 @@ jobs:
       install-directory: .
       working-directory: packages/ui-tokens
       timeout-minutes: 30
-      dry-run: ${{ github.event_name == 'workflow_dispatch' && inputs['dry-run'] }}
+      dry-run: ${{ github.event_name == 'workflow_dispatch' }}
 
   ui:
     needs: ui-tokens
@@ -77,4 +87,4 @@ jobs:
       install-directory: .
       working-directory: packages/ui
       timeout-minutes: 60
-      dry-run: ${{ github.event_name == 'workflow_dispatch' && inputs['dry-run'] }}
+      dry-run: ${{ github.event_name == 'workflow_dispatch' }}
