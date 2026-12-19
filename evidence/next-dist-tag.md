@@ -78,4 +78,4 @@ The workflow closes both sides of that rule:
 | `bun tools/check-workflows.ts`                                           | pass              |
 | `actionlint .github/workflows/*.yml`                                     | pass, no findings |
 | `zizmor --offline .github/workflows/*.yml`                               | pass, no findings |
-| `bun run check`                                                          | pending           |
+| `QNTX_UI_PORT_BASE=6200 bun run check`                                   | pass              |
