@@ -96,6 +96,33 @@ describe("checkVersions", () => {
     expect(checkVersions(root).join("\n")).toContain("must be the lockstep version 0.1.0");
   });
 
+  it("accepts a next prerelease in lockstep with its internal dependency", () => {
+    const root = fixture(
+      workspace(
+        {},
+        { version: "0.2.0-next.1" },
+        { version: "0.2.0-next.1", dependencies: { "@qntx/ui-tokens": "0.2.0-next.1" } },
+      ),
+    );
+    expect(checkVersions(root)).toStrictEqual([]);
+  });
+
+  it("rejects a non-next prerelease as a publishable lockstep version", () => {
+    const root = fixture(
+      workspace(
+        {},
+        { version: "0.2.0-rc.1" },
+        { version: "0.2.0-rc.1", dependencies: { "@qntx/ui-tokens": "0.2.0-rc.1" } },
+      ),
+    );
+    expect(checkVersions(root).join("\n")).toContain("must be exactly X.Y.Z or X.Y.Z-next.N");
+  });
+
+  it("rejects a next prerelease with a leading-zero numeric identifier", () => {
+    const root = fixture(workspace({}, { version: "0.2.0-next.01" }, { version: "0.2.0-next.01" }));
+    expect(checkVersions(root).join("\n")).toContain("must be exactly X.Y.Z or X.Y.Z-next.N");
+  });
+
   it("5b: rejects a peer floor below the dev pin", () => {
     const root = fixture(
       workspace(
@@ -195,6 +222,21 @@ describe("checkVersions", () => {
         dependencies: {
           "@qntx/ui": "file:../packs/qntx-ui-0.0.0.tgz",
           "@qntx/ui-tokens": "file:../packs/qntx-ui-tokens-0.0.0.tgz",
+        },
+      },
+    });
+    expect(checkVersions(root)).toStrictEqual([]);
+  });
+
+  it("accepts a next prerelease in the fixture packed-tarball file form", () => {
+    const root = fixture({
+      ...workspace({}, {}, {}),
+      "tests/consumer/vite/package.json": {
+        name: "fixture",
+        private: true,
+        dependencies: {
+          "@qntx/ui": "file:../packs/qntx-ui-0.2.0-next.1.tgz",
+          "@qntx/ui-tokens": "file:../packs/qntx-ui-tokens-0.2.0-next.1.tgz",
         },
       },
     });

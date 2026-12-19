@@ -9,6 +9,9 @@ import { join } from "node:path";
 const EXACT = /^\d+\.\d+\.\d+(?:-[\w.]+)?$/;
 const NPM_ALIAS = /^npm:(.+)@(\d+\.\d+\.\d+(?:-[\w.]+)?)$/;
 const PACKED_TARBALL = /^file:\.\.\/packs\/.+-(\d+\.\d+\.\d+(?:-[\w.]+)?)\.tgz$/;
+const NUMERIC = String.raw`(?:0|[1-9]\d*)`;
+const STABLE_VERSION = new RegExp(`^${NUMERIC}\\.${NUMERIC}\\.${NUMERIC}$`);
+const NEXT_VERSION = new RegExp(`^${NUMERIC}\\.${NUMERIC}\\.${NUMERIC}-next\\.${NUMERIC}$`);
 
 type Manifest = {
   name?: string;
@@ -215,6 +218,14 @@ export function checkVersions(
       )
       .join("; ");
     errors.push(`${identity} has more than one version: ${details}`);
+  }
+  for (const { path, manifest } of publishable) {
+    const { version } = manifest;
+    if (version === undefined || (!STABLE_VERSION.test(version) && !NEXT_VERSION.test(version))) {
+      errors.push(
+        `${path}: publishable version ${version ?? "missing"} must be exactly X.Y.Z or X.Y.Z-next.N`,
+      );
+    }
   }
   const versions = new Set(publishable.map(({ manifest }) => manifest.version));
   if (versions.size > 1) {
