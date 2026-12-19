@@ -20,6 +20,9 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      channel: ${{ steps.release.outputs.channel }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -31,27 +34,38 @@ jobs:
           no-cache: true
       - name: Check version and dependency invariants
         run: bun tools/check-versions.ts
-      - name: Check the tag matches both package versions
-        if: github.event_name == 'push'
+      - name: Classify the release channel
+        id: release
         env:
+          EVENT_NAME: ${{ github.event_name }}
           REF_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          case "${REF_NAME}" in
-            *-*)
-              echo "::error::prerelease tags are not supported; use a stable v<major>.<minor>.<patch> tag"
-              exit 1
-              ;;
-          esac
-          fail=0
-          for package in ui-tokens ui; do
-            version="$(jq -r .version "packages/${package}/package.json")"
-            if [ "v${version}" != "${REF_NAME}" ]; then
-              echo "::error::packages/${package} declares version ${version}, expected tag v${version}, got ${REF_NAME}"
-              fail=1
-            fi
-          done
-          [ "${fail}" -eq 0 ]
+          version="$(jq -r .version packages/ui-tokens/package.json)"
+          ui_version="$(jq -r .version packages/ui/package.json)"
+          if [ "${ui_version}" != "${version}" ]; then
+            echo "::error::packages/ui declares version ${ui_version}, expected lockstep version ${version}"
+            exit 1
+          fi
+          num='0|[1-9][0-9]*'
+          stable_re="^(${num})\.(${num})\.(${num})$"
+          next_re="^(${num})\.(${num})\.(${num})-next\.(${num})$"
+          if [[ "${version}" =~ ${stable_re} ]]; then
+            channel=stable
+          elif [[ "${version}" =~ ${next_re} ]]; then
+            channel=next
+          else
+            echo "::error::unsupported release version ${version}; use exactly X.Y.Z or X.Y.Z-next.N"
+            exit 1
+          fi
+          if [ "${EVENT_NAME}" = push ] && [ "v${version}" != "${REF_NAME}" ]; then
+            echo "::error::release tag ${REF_NAME} does not equal v${version}"
+            exit 1
+          fi
+          {
+            echo "version=${version}"
+            echo "channel=${channel}"
+          } >> "${GITHUB_OUTPUT}"
       - name: Check the tagged commit is on main
         if: github.event_name == 'push'
         env:
@@ -63,8 +77,42 @@ jobs:
             exit 1
           fi
 
-  ui-tokens:
+  stable-channel:
     needs: verify
+    if: needs.verify.outputs.channel == 'stable'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Guard the latest channel
+        run: |
+          set -euo pipefail
+          version="$(jq -r .version packages/ui-tokens/package.json)"
+          num='0|[1-9][0-9]*'
+          stable_re="^(${num})\.(${num})\.(${num})$"
+          if ! [[ "${version}" =~ ${stable_re} ]]; then
+            echo "::error::stable publish guard received non-stable version ${version}"
+            exit 1
+          fi
+
+  pack-ui-tokens-next:
+    needs: verify
+    if: needs.verify.outputs.channel == 'next'
+    uses: $/.github/workflows/pack-next-npm.yml
+    permissions:
+      contents: read
+    with:
+      working-directory: packages/ui-tokens
+      artifact: npm-next-ui-tokens
+      timeout-minutes: 30
+
+  ui-tokens:
+    needs: [verify, stable-channel]
+    if: needs.verify.outputs.channel == 'stable'
     uses: qntx/workflows/.github/workflows/publish-npm.yml@97f588fd85fe4c68c91ae4072ea6a80a30469400 # v4.0.0
     permissions:
       contents: read
@@ -75,9 +123,11 @@ jobs:
       working-directory: packages/ui-tokens
       timeout-minutes: 30
       dry-run: ${{ github.event_name == 'workflow_dispatch' }}
+      environment: ${{ github.event_name == 'push' && 'npm' || '' }}
 
   ui:
-    needs: ui-tokens
+    needs: [verify, ui-tokens]
+    if: needs.verify.outputs.channel == 'stable'
     uses: qntx/workflows/.github/workflows/publish-npm.yml@97f588fd85fe4c68c91ae4072ea6a80a30469400 # v4.0.0
     permissions:
       contents: read
@@ -88,3 +138,43 @@ jobs:
       working-directory: packages/ui
       timeout-minutes: 60
       dry-run: ${{ github.event_name == 'workflow_dispatch' }}
+      environment: ${{ github.event_name == 'push' && 'npm' || '' }}
+
+  ui-tokens-next:
+    needs: [verify, pack-ui-tokens-next]
+    if: needs.verify.outputs.channel == 'next'
+    uses: $/.github/workflows/publish-next-npm.yml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      artifact: npm-next-ui-tokens
+      package: "@qntx/ui-tokens"
+      version: ${{ needs.verify.outputs.version }}
+      dry-run: ${{ github.event_name == 'workflow_dispatch' }}
+      environment: ${{ github.event_name == 'push' && 'npm' || '' }}
+
+  pack-ui-next:
+    needs: [verify, ui-tokens-next]
+    if: needs.verify.outputs.channel == 'next'
+    uses: $/.github/workflows/pack-next-npm.yml
+    permissions:
+      contents: read
+    with:
+      working-directory: packages/ui
+      artifact: npm-next-ui
+      timeout-minutes: 60
+
+  ui-next:
+    needs: [verify, pack-ui-next]
+    if: needs.verify.outputs.channel == 'next'
+    uses: $/.github/workflows/publish-next-npm.yml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      artifact: npm-next-ui
+      package: "@qntx/ui"
+      version: ${{ needs.verify.outputs.version }}
+      dry-run: ${{ github.event_name == 'workflow_dispatch' }}
+      environment: ${{ github.event_name == 'push' && 'npm' || '' }}

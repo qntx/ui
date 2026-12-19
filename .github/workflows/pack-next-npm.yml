@@ -1,0 +1,96 @@
+# Install, build, test, pack, checksum, and upload one npm prerelease tarball.
+# This job is intentionally unprivileged; publish-next-npm.yml performs the OIDC publish.
+name: Pack / npm next
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: "Package directory to build, test, and npm pack."
+        required: true
+        type: string
+      artifact:
+        description: "upload-artifact name for the tarball and its .sha256."
+        required: true
+        type: string
+      timeout-minutes:
+        description: "Job timeout in minutes."
+        required: true
+        type: number
+
+permissions:
+  contents: read
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+          no-cache: true
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26.15.0
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build
+        working-directory: ${{ inputs.working-directory }}
+        run: bun run build
+
+      - name: Test
+        working-directory: ${{ inputs.working-directory }}
+        run: bun run test
+
+      - name: Check files entries exist
+        shell: bash
+        working-directory: ${{ inputs.working-directory }}
+        run: |
+          set -euo pipefail
+          # Every files entry must exist after build; npm silently drops missing entries.
+          missing=()
+          while IFS= read -r entry; do
+            case "$entry" in
+              *[\*\?\[]*)
+                compgen -G "$entry" >/dev/null || missing+=("$entry (glob matched nothing)")
+                ;;
+              *)
+                [ -e "$entry" ] || missing+=("$entry")
+                ;;
+            esac
+          done < <(jq -r '.files[]?' package.json)
+          if [ "${#missing[@]}" -gt 0 ]; then
+            printf '::error::package.json files entries missing after build: %s\n' "${missing[*]}"
+            exit 1
+          fi
+
+      - name: Pack the tarball
+        id: pack
+        shell: bash
+        working-directory: ${{ inputs.working-directory }}
+        run: |
+          set -euo pipefail
+          # What publish signs and uploads is exactly this tarball; the sha256
+          # lets the publish job prove it received the same bytes.
+          tarball="$(npm pack --silent)"
+          sha256sum "$tarball" > "$tarball.sha256"
+          echo "tarball=${tarball}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the tarball
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.artifact }}
+          path: |
+            ${{ inputs.working-directory }}/${{ steps.pack.outputs.tarball }}
+            ${{ inputs.working-directory }}/${{ steps.pack.outputs.tarball }}.sha256
+          retention-days: 1
+          if-no-files-found: error

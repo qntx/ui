@@ -1,0 +1,123 @@
+# Publish one already-packed prerelease tarball to the npm next dist-tag.
+# The publish job intentionally has no checkout, install, or build step.
+name: Publish / npm next
+
+on:
+  workflow_call:
+    inputs:
+      artifact:
+        description: "upload-artifact name containing the tarball and its .sha256."
+        required: true
+        type: string
+      package:
+        description: "package.json name."
+        required: true
+        type: string
+      version:
+        description: "package.json version. Must be exactly X.Y.Z-next.N."
+        required: true
+        type: string
+      dry-run:
+        description: "Publish with npm publish --dry-run instead of --provenance."
+        required: true
+        type: boolean
+      environment:
+        description: "GitHub environment name for the privileged publish job. Empty skips environment protection."
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Download the packed tarball
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.artifact }}
+          path: pack
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26.15.0
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Verify the tarball checksum
+        shell: bash
+        working-directory: pack
+        run: |
+          set -euo pipefail
+          sha256sum -c -- *.sha256
+
+      - name: Guard the next channel
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          num='0|[1-9][0-9]*'
+          next_re="^(${num})\.(${num})\.(${num})-next\.(${num})$"
+          if ! printf '%s' "${VERSION}" | grep -Eq "${next_re}"; then
+            echo "::error::next publish guard received unsupported version ${VERSION}; expected exactly X.Y.Z-next.N"
+            exit 1
+          fi
+
+      - name: Check whether the version already exists
+        id: pkg
+        shell: bash
+        env:
+          PKG: ${{ inputs.package }}
+          VER: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if out="$(npm view "${PKG}@${VER}" version 2>&1)"; then
+            exists=false
+            [ "$out" = "$VER" ] && exists=true
+          else
+            case "$out" in
+              *E404*) exists=false ;;
+              *)
+                echo "::error::npm view ${PKG}@${VER} failed: ${out}"
+                exit 1
+                ;;
+            esac
+          fi
+          echo "exists=${exists}" >> "$GITHUB_OUTPUT"
+          if [ "$exists" = true ]; then
+            echo "::notice::${PKG}@${VER} is already on the registry; skipping publish"
+          fi
+
+      - name: Publish to next
+        if: steps.pkg.outputs.exists != 'true'
+        shell: bash
+        working-directory: pack
+        env:
+          DRY_RUN: ${{ inputs.dry-run }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          tarballs=( *.tgz )
+          if [ "${#tarballs[@]}" -ne 1 ]; then
+            echo "::error::expected exactly one packed tarball, found ${#tarballs[@]}"
+            exit 1
+          fi
+          tgz="${tarballs[0]}"
+          if [ "$DRY_RUN" = true ]; then
+            npm publish "$tgz" --access public --ignore-scripts --dry-run --tag next
+            exit 0
+          fi
+          npm_v="$(npm --version)"
+          if [ "$(printf '11.5.1\n%s\n' "$npm_v" | sort -V | head -n1)" != '11.5.1' ]; then
+            echo "::error::npm ${npm_v} does not support OIDC trusted publishing (needs npm >= 11.5.1; raise node-version)"
+            exit 1
+          fi
+          npm publish "$tgz" --access public --ignore-scripts --provenance --tag next

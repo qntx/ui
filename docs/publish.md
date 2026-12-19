@@ -1,9 +1,10 @@
 # Publishing @qntx/ui-tokens and @qntx/ui
 
-Both packages share one lockstep version. The first release is `0.1.0`, tagged `v0.1.0`.
+Both packages share one lockstep version. The first stable release is `0.1.0`, tagged `v0.1.0`.
 Later releases use the next approved semantic version and a tag of exactly `v<version>`.
-Only stable releases are supported: the publish workflow rejects prerelease-shaped tags such as
-`v0.1.0-rc.1` because the publish path does not pass an npm dist-tag.
+Stable versions publish to npm's default `latest` dist-tag. Versions of exactly `X.Y.Z-next.N`
+publish to the `next` dist-tag instead; every other prerelease shape, such as `rc` or `alpha`,
+is rejected.
 
 The npm registry already contains bootstrap entries for both package names. Those `0.0.0` entries
 are not supported releases and must never be republished or reused. Because the package names
@@ -40,7 +41,37 @@ gh workflow run publish.yml --ref release/v0.1.0
 
 Manual dispatch is hard-wired to dry-run and can never publish. A dry run installs, builds, tests,
 packs, checksums and downloads each tarball. When the version does not already exist, it also runs
-`npm publish --dry-run`; it does not use the npm OIDC token or create a provenance statement.
+`npm publish --dry-run`. npm may still use OIDC trusted-publishing authentication for that command,
+but dry-run does not publish a version or create a provenance statement.
+
+## Cut a `next` prerelease for wave adoption
+
+The `next` channel is only for pre-stable wave adoption. It is not a channel for release candidates,
+alphas, or stable patches. Choose a version of exactly `X.Y.Z-next.N`, where `N` is a numeric semver
+identifier, and bump both publishable packages to that same version together:
+
+```sh
+bun run release
+```
+
+Enter the exact prerelease version when the bumper asks for it. The bump updates both manifests,
+the internal dependency, consumer fixtures and `bun.lock`; `tools/check-versions.ts` rejects lockstep
+drift and non-`next` prerelease shapes. Open and merge the release pull request as usual, then create
+an annotated tag on its merge commit and push that tag:
+
+```sh
+git switch main && git pull --ff-only
+merge_sha="$(gh pr view <release-pr-number> --json mergeCommit --jq .mergeCommit.oid)"
+git merge-base --is-ancestor "$merge_sha" origin/main
+git tag -a vX.Y.Z-next.N -m vX.Y.Z-next.N "$merge_sha"
+git cat-file -t vX.Y.Z-next.N
+git push origin vX.Y.Z-next.N
+```
+
+The publish workflow verifies the exact shape, lockstep equality, tag equality and `main` ancestry,
+then publishes `@qntx/ui-tokens` before `@qntx/ui` with `npm publish --tag next`. Because the tag is
+explicit, npm updates the `next` dist-tag and does not move `latest`. Consumers install the wave with
+`npm install @qntx/ui@next`.
 
 ## First-time manual npm publish (fallback)
 
@@ -100,18 +131,51 @@ Never use this procedure to republish the existing `0.0.0` bootstrap entries.
 Trusted publishing needs npm CLI `>=11.5.1` in the publishing workflow. The `npm trust` command
 itself needs npm `>=11.15.0`; use a current npm locally. The npm account needs 2FA, write access to
 each package, and the package must already exist. Both bootstrap package entries already exist, so
-no further manual publish is needed before this setup. Configure one trusted publisher per package:
+no further manual publish is needed before this setup.
+
+Before configuring either package, list its existing trusted publishers:
 
 ```sh
-npm trust github @qntx/ui-tokens --repo qntx/ui --file publish.yml --allow-publish --yes
-npm trust github @qntx/ui --repo qntx/ui --file publish.yml --allow-publish --yes
+npm trust list @qntx/ui-tokens
+npm trust list @qntx/ui
 ```
+
+An existing trusted publisher cannot be edited. If either package already has a GitHub trusted
+publisher for this repository and workflow with an empty or missing environment, revoke that
+configuration before creating the correct one. A blank-environment publisher can match a job that
+never enters the protected `npm` environment, bypassing the environment boundary:
+
+```sh
+npm trust revoke @qntx/ui-tokens --id <trust-id>
+npm trust revoke @qntx/ui --id <trust-id>
+```
+
+If a correct `npm`-environment publisher is already present, keep it and do not create a duplicate.
+Otherwise configure one trusted publisher per package:
+
+```sh
+npm trust github @qntx/ui-tokens --repo qntx/ui --file publish.yml --environment npm --allow-publish --yes
+npm trust github @qntx/ui --repo qntx/ui --file publish.yml --environment npm --allow-publish --yes
+```
+
+A newly created trusted publisher configuration must complete its first successful real publish
+within 2 days. That publish validates the configuration and binds it to the repository's immutable
+identity; a dry-run is not a successful publish. Configure trusted publishing only when a release is
+ready to run inside that window. If the configuration expires, delete or revoke it, create it again,
+and complete the first publish within 2 days.
 
 The equivalent npmjs.com path for each package is **Packages → `<package>` → Settings → Trusted
 Publisher → Select your publisher → GitHub Actions**. Use organization `qntx`, repository `ui`,
-workflow filename `publish.yml`, a blank environment name, and allow direct `npm publish`. Repeat it
-for `@qntx/ui-tokens` and `@qntx/ui`. If a GitHub environment is added to the publish workflow
-later, update both trusted publishers with that environment name.
+workflow filename `publish.yml`, environment name `npm`, and allow direct `npm publish`. Repeat it
+for `@qntx/ui-tokens` and `@qntx/ui`. The environment must match exactly: real tag publish jobs run
+as `environment: npm`, while the unprivileged pack jobs do not.
+
+The protected `npm` environment is part of the publishing boundary. It is restricted to `v*.*.*`
+tag deployments and requires reviewer approval. Publishing therefore needs both the immutable
+release tag and the environment approval click in the workflow run; pushing the tag alone is not
+enough. Approve the pending `npm` deployment only after checking the run's tag, commit and package
+versions. Manual dispatches remain dry-run-only and do not enter the environment, so release-branch
+validation does not wait for a production approval.
 
 ## Regular release flow
 
@@ -166,11 +230,11 @@ later, update both trusted publishers with that environment name.
    later releases, replacing `0.1.0` with the release version.
 
 5. The tag starts `.github/workflows/publish.yml`. Its verify job runs `tools/check-versions.ts`,
-   rejects prerelease-shaped tags, checks that the tag equals both package versions, and checks
-   that the tagged commit is on `main`; `ui-tokens` then packs and publishes first, and `ui` packs
-   and publishes second. Version `0.1.0` and later versions publish with provenance. If the manual
-   fallback already published a version, the publish step notices that it exists and skips it
-   safely.
+   rejects unsupported prerelease shapes, checks that the tag equals both package versions, and
+   checks that the tagged commit is on `main`; `ui-tokens` then packs and publishes first, and `ui`
+   packs and publishes second. Stable versions publish to `latest` with provenance, while exact
+   `X.Y.Z-next.N` versions publish to `next` with provenance. If the manual fallback already
+   published a version, the publish step notices that it exists and skips it safely.
 
 6. Watch and verify the release:
 
