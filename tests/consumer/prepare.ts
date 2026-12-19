@@ -48,6 +48,13 @@ export const walkFiles = (directory: string): string[] => {
 
 export type PackPaths = { readonly ui: string; readonly tokens: string };
 
+const packageVersion = (packageDirectory: string): string => {
+  const manifest = JSON.parse(readFileSync(join(packageDirectory, "package.json"), "utf8")) as {
+    version: string;
+  };
+  return manifest.version;
+};
+
 export const buildAndPack = (packDirectory: string): PackPaths => {
   for (const packageDirectory of [
     join(ROOT, "packages", "ui-tokens"),
@@ -62,9 +69,11 @@ export const buildAndPack = (packDirectory: string): PackPaths => {
       `pack ${packageDirectory}`,
     );
   }
+  const uiVersion = packageVersion(join(ROOT, "packages", "ui"));
+  const tokensVersion = packageVersion(join(ROOT, "packages", "ui-tokens"));
   return {
-    ui: join(packDirectory, "qntx-ui-0.0.0.tgz"),
-    tokens: join(packDirectory, "qntx-ui-tokens-0.0.0.tgz"),
+    ui: join(packDirectory, `qntx-ui-${uiVersion}.tgz`),
+    tokens: join(packDirectory, `qntx-ui-tokens-${tokensVersion}.tgz`),
   };
 };
 

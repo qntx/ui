@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -64,6 +65,35 @@ describe("checkVersions", () => {
   it("4a: rejects a caret range in a package dependency", () => {
     const root = fixture(workspace({}, {}, { dependencies: { exact: "^1.2.3" } }));
     expect(checkVersions(root).join("\n")).toContain("not an exact version");
+  });
+
+  it("rejects the workspace protocol in a publishable package dependency", () => {
+    const root = fixture(workspace({}, {}, { dependencies: { "@qntx/ui-tokens": "workspace:*" } }));
+    expect(checkVersions(root).join("\n")).toContain("must not use the workspace protocol");
+  });
+
+  it("accepts the workspace protocol in a private workspace package", () => {
+    const root = fixture({
+      ...workspace({ workspaces: ["packages/*", "apps/*"] }, {}, {}),
+      "apps/gallery/package.json": {
+        name: "@qntx/gallery",
+        version: "0.0.0",
+        private: true,
+        dependencies: { "@qntx/ui": "workspace:*" },
+      },
+    });
+    expect(checkVersions(root)).toStrictEqual([]);
+  });
+
+  it("rejects an internal publishable dependency that drifts from lockstep", () => {
+    const root = fixture(
+      workspace(
+        {},
+        { version: "0.1.0" },
+        { version: "0.1.0", dependencies: { "@qntx/ui-tokens": "0.0.0" } },
+      ),
+    );
+    expect(checkVersions(root).join("\n")).toContain("must be the lockstep version 0.1.0");
   });
 
   it("5b: rejects a peer floor below the dev pin", () => {
@@ -171,7 +201,26 @@ describe("checkVersions", () => {
     expect(checkVersions(root)).toStrictEqual([]);
   });
 
-  it("passes the real tree", () => {
-    expect(checkVersions(join(import.meta.dirname, ".."))).toStrictEqual([]);
+  it("rejects a publishable workspace version that drifts in bun.lock", () => {
+    const root = fixture({
+      ...workspace({}, { version: "0.1.0" }, { version: "0.1.0" }),
+      "bun.lock": {
+        workspaces: {
+          "packages/ui-tokens": { version: "0.0.0" },
+          "packages/ui": { version: "0.1.0" },
+        },
+      },
+    });
+    expect(checkVersions(root).join("\n")).toContain(
+      "bun.lock: workspaces.packages/ui-tokens has version 0.0.0, expected 0.1.0",
+    );
+  });
+
+  it("passes the real tree through the Bun entrypoint", () => {
+    const result = spawnSync("bun", ["tools/check-versions.ts"], {
+      cwd: join(import.meta.dirname, ".."),
+      encoding: "utf8",
+    });
+    expect(result.status, `${result.stdout}${result.stderr}`).toBe(0);
   });
 });

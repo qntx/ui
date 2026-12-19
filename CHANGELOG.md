@@ -2,6 +2,8 @@
 
 Both packages, `@qntx/ui-tokens` and `@qntx/ui`, share one version.
 
-## Unreleased
+## [Unreleased]
 
 - Initial design system, ported from `@meowl/ui` (qntx/social `be3d35e3`); see `docs/rfc/0001-design-system.md`.
+- Add tag-triggered npm publishing for `@qntx/ui-tokens` and `@qntx/ui` with lockstep internal
+  dependency synchronization.

@@ -4,9 +4,7 @@ import type { UserConfig } from "vite-plus";
 const config: UserConfig = defineConfig({
   run: {
     tasks: {
-      build: { command: "vp pack" },
       typecheck: { command: "tsc --noEmit" },
-      test: { command: "vp test --coverage" },
     },
   },
   pack: {
