@@ -46,8 +46,8 @@ The workflow closes both sides of that rule:
 
 1. Stable versions still use the pinned `qntx/workflows` publish workflow at
    `97f588fd85fe4c68c91ae4072ea6a80a30469400`. That workflow's publish command has no dist-tag
-   input and no `--tag` flag, so stable publication is byte-for-byte the existing latest-channel
-   design. The new `stable-channel` job independently rereads the manifest and fails if a non-stable
+   input and no `--tag` flag, so the real stable npm invocation remains the existing latest-channel
+   invocation. The new `stable-channel` job independently rereads the manifest and fails if a non-stable
    version ever reaches that lane.
 2. Next versions use only `publish-next-npm.yml`. Its privileged job independently rejects any
    version that does not match exact `X.Y.Z-next.N` before contacting npm. Both npm commands in that
