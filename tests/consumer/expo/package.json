@@ -12,8 +12,8 @@
   "dependencies": {
     "@expo/ui": "58.1.0",
     "@lodev09/react-native-true-sheet": "4.1.0",
-    "@qntx/ui": "file:../packs/qntx-ui-0.0.0.tgz",
-    "@qntx/ui-tokens": "file:../packs/qntx-ui-tokens-0.0.0.tgz",
+    "@qntx/ui": "file:../packs/qntx-ui-0.0.1.tgz",
+    "@qntx/ui-tokens": "file:../packs/qntx-ui-tokens-0.0.1.tgz",
     "@react-native-masked-view/masked-view": "0.3.2",
     "expo": "58.1.1",
     "expo-audio": "58.0.12",
