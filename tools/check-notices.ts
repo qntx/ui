@@ -141,6 +141,70 @@ function vendoredDirectories(root: string): string[] {
   return [...directories].toSorted();
 }
 
+type PackageManifest = {
+  readonly license?: unknown;
+  readonly private?: unknown;
+  readonly files?: unknown;
+};
+
+/**
+ * Publishable packages carry byte-identical legal files: npm pack cannot reach the root copies, and
+ * a drifted package copy would ship different notice text from the repository's source of truth.
+ */
+function checkPackageLegalFiles(root: string): string[] {
+  const errors: string[] = [];
+  const packagesDirectory = join(root, "packages");
+  if (!existsSync(packagesDirectory)) {
+    return errors;
+  }
+  for (const entry of readdirSync(packagesDirectory, { withFileTypes: true })) {
+    if (!entry.isDirectory()) {
+      continue;
+    }
+    const directory = join(packagesDirectory, entry.name);
+    const manifestPath = join(directory, "package.json");
+    if (!existsSync(manifestPath)) {
+      continue;
+    }
+    const relative = relativeDirectory(root, directory);
+    let manifest: PackageManifest;
+    try {
+      manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as PackageManifest;
+    } catch (error) {
+      errors.push(
+        `${relative}/package.json: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      continue;
+    }
+    if (manifest.private === true) {
+      continue;
+    }
+    if (manifest.license !== "MIT") {
+      errors.push(`${relative}/package.json: license must be exactly "MIT"`);
+    }
+    const files = Array.isArray(manifest.files) ? manifest.files : [];
+    for (const name of ["LICENSE", "THIRD_PARTY_NOTICES.md"]) {
+      if (!files.includes(name)) {
+        errors.push(`${relative}/package.json: files must include ${name}`);
+      }
+      const sourcePath = join(root, name);
+      if (!existsSync(sourcePath)) {
+        errors.push(`${name}: missing root legal file`);
+        continue;
+      }
+      const path = join(directory, name);
+      if (!existsSync(path)) {
+        errors.push(`${relative}/${name}: missing package copy`);
+        continue;
+      }
+      if (readFileSync(path, "utf8") !== readFileSync(sourcePath, "utf8")) {
+        errors.push(`${relative}/${name}: must be byte-identical to the root copy`);
+      }
+    }
+  }
+  return errors;
+}
+
 export type SolarIconSet = {
   readonly version: string;
   readonly icons: Readonly<Record<string, { readonly body: string }>>;
@@ -489,7 +553,11 @@ export function checkNotices(
       }
     }
   }
-  errors.push(...checkIconLicenseRows(root, solar), ...checkFixtureMediaRows(root));
+  errors.push(
+    ...checkPackageLegalFiles(root),
+    ...checkIconLicenseRows(root, solar),
+    ...checkFixtureMediaRows(root),
+  );
   for (const directory of vendoredDirectories(root)) {
     const mention = `\`${directory}/\``;
     const count = sections.filter((section) => section.body.includes(mention)).length;

@@ -17,7 +17,7 @@ The build is `vp pack` (tsdown on Rolldown, the org convention). A throwaway spi
 
 Every gate runs locally behind `bun run check` (§15). Four packed-tarball consumer fixtures (Vite, Next.js, Astro, Expo SDK 58) prove the packages from the outside (§12).
 
-Decisions taken on 2026-12-13 (§20): a neutral arc spinner with an optional product glyph (D1); one `UiProvider({ strings, locale, classes, spinner })` with `useCn()` and no module state (D2); exact pins for dependencies and ranges for peers (D3); vite-plus commit hooks (D4). The web tree carries `"use client"` per module that needs it, so Next.js server components import `@qntx/ui` directly (§7.10). Both CSS entries leave `@import "tailwindcss"` to the consumer (§7.4). The owner confirmed the relicensing to `MIT OR Apache-2.0`; the repository becomes public after Phase A merges.
+Decisions taken on 2026-12-13 (§20): a neutral arc spinner with an optional product glyph (D1); one `UiProvider({ strings, locale, classes, spinner })` with `useCn()` and no module state (D2); exact pins for dependencies and ranges for peers (D3); vite-plus commit hooks (D4). The web tree carries `"use client"` per module that needs it, so Next.js server components import `@qntx/ui` directly (§7.10). Both CSS entries leave `@import "tailwindcss"` to the consumer (§7.4). The owner initially confirmed relicensing to `MIT OR Apache-2.0`; the current organization standard for this TypeScript-only repository is MIT, and the repository becomes public after Phase A merges.
 
 ## 2. Context and verified facts
 
@@ -56,7 +56,7 @@ qntx/ui
 ├── bump.config.ts               lockstep release of both packages
 ├── .vite-hooks/commit-msg       Conventional Commits check
 ├── AGENTS.md  README.md  CONTRIBUTING.md  CHANGELOG.md  SECURITY.md
-├── LICENSE-MIT  LICENSE-APACHE  THIRD_PARTY_NOTICES.md
+├── LICENSE  THIRD_PARTY_NOTICES.md
 ├── docs/rfc/0001-design-system.md
 ├── packages/
 │   ├── ui-tokens/
@@ -403,7 +403,7 @@ Solar Icons 1.2.13 (CC BY 4.0, attribution "Solar Icons — 480 Design"), Lucide
 
 ### 9.3 Relicensing the seed
 
-qntx/social is `AGPL-3.0-only`; qntx/ui is `MIT OR Apache-2.0`. Every commit touching `packages/ui` is by the owner's identities or by Devin acting for the owner. The owner confirmed on 2026-12-13 that the `packages/ui` seed code and the tools ported from qntx/social (`check-boundaries`, `check-classnames`, `gen-gallery`, `check-gallery`, `gen-icons`, `check-compiled-output`, `check-secrets`, `check-versions`) are relicensed to `MIT OR Apache-2.0` for qntx/ui.
+qntx/social is `AGPL-3.0-only`; qntx/ui is MIT. Every commit touching `packages/ui` is by the owner's identities or by Devin acting for the owner. The owner confirmed on 2026-12-13 that the `packages/ui` seed code and the tools ported from qntx/social (`check-boundaries`, `check-classnames`, `gen-gallery`, `check-gallery`, `gen-icons`, `check-compiled-output`, `check-secrets`, `check-versions`) could be relicensed for qntx/ui; the current organization standard for this TypeScript-only repository is the MIT License.
 
 ## 10. Checks: social to qntx/ui
 
@@ -478,7 +478,7 @@ Lockstep: one version for both packages, bumped by `bumpp` 12.3.0 (`bump.config.
 
 Publishing is not set up yet: there is no publish workflow and a `v*` tag publishes nothing. The owner decided on 2026-12-13 that the repository becomes public after Phase A merges. CI (`.github/workflows/ci.yml`) runs on pull requests and pushes to `main` through qntx/workflows `ci-bun.yml` pinned by commit. The reusable workflow runs install, lint, typecheck, build and test, then the caller runs `bun run check` through `scripts: "check"` — the full gate: clean, cache-clean, commits, secrets, lint, typecheck, test, build, check-pkg, visual and consumer, in that order. The local gate and the commit hooks remain the way to run it before pushing.
 
-Phase A release dry run: bumpp 12.3.0 has no dry-run flag, so `bunx bumpp patch --no-commit --no-tag --no-push --yes` runs in a scratch copy and both manifests are diffed against the worktree; `bun pm pack --dry-run` runs per package, with `tools/check-pack.ts` comparing the file list to an expected list (`dist/**`, `LICENSE-MIT`, `LICENSE-APACHE`, `README.md`, `package.json`; no `src`, specimens, tests or maps outside `dist`). No publish.
+Phase A release dry run: bumpp 12.3.0 has no dry-run flag, so `bunx bumpp patch --no-commit --no-tag --no-push --yes` runs in a scratch copy and both manifests are diffed against the worktree; `bun pm pack --dry-run` runs per package, with `tools/check-pack.ts` comparing the file list to an expected list (`dist/**`, `LICENSE`, `THIRD_PARTY_NOTICES.md`, `README.md`, `package.json`; no `src`, specimens, tests or maps outside `dist`). No publish.
 
 ## 15. Gates
 

@@ -2,7 +2,7 @@
 
 Each logo here is the owner's mark, bundled for indicative use only (it names the asset or network
 the row is about); every mark belongs to its owner. Only marks whose terms permit redistribution in
-this `MIT OR Apache-2.0` library are bundled; a product passes any other logo as `LogoData` from its
+this `MIT` library are bundled; a product passes any other logo as `LogoData` from its
 own repository. The terms were read on 2026-12-08 (and re-read on 2026-12-13); the clause that
 permits each use is quoted below.
 
