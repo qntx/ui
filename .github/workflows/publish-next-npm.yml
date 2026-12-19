@@ -22,9 +22,10 @@ on:
         required: true
         type: boolean
       environment:
-        description: "GitHub environment name for the privileged publish job."
-        required: true
+        description: "GitHub environment name for the privileged publish job. Empty skips environment protection."
+        required: false
         type: string
+        default: ""
 
 permissions:
   contents: read
