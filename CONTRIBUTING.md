@@ -54,12 +54,15 @@ regenerate and commit the files only when the fixture definition changes.
 
 ## Releases
 
-Both packages carry one version. `bun run release` (bumpp) bumps both manifests, commits
-`chore(release): v<version>`, tags `v<version>`, and pushes the release commit and tag after
-confirmation. Publishing is not set up yet: there is no publish workflow and a `v*` tag
-publishes nothing. For a dry run, use a scratch copy and pass
-`--no-commit --no-tag --no-push --yes` to bumpp; `bun pm pack --dry-run` in each package lists
-the tarball contents without writing one.
+Both packages carry one lockstep version. `bun run release` (bumpp) bumps both manifests,
+synchronizes the internal dependency through `tools/sync-versions.ts`, refreshes `bun.lock`,
+commits `chore(release): v<version>`, and opens a `release/v<version>` pull request. Move the
+`CHANGELOG.md` unreleased notes into the release section on that branch before merge. Bumpp
+deliberately does not tag in pull-request mode. After the release pull request merges, create
+and push the annotated `v<version>` tag by hand; the first release is `0.1.0`, tagged `v0.1.0`.
+The tag starts `.github/workflows/publish.yml`, which publishes `@qntx/ui-tokens` before
+`@qntx/ui`. See [docs/publish.md](docs/publish.md) for the required npm bootstrap,
+trusted-publisher setup, dry-run validation command, and exact tagging procedure.
 
 ## CI
 

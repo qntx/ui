@@ -224,17 +224,9 @@ const pack: PackUserConfig[] = [
 const config: UserConfig = defineConfig({
   run: {
     tasks: {
-      build: {
-        command: "vp pack",
-        dependsOn: [{ task: "build", from: "dependencies" }],
-      },
       typecheck: {
         command:
           "tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.ios.json && tsc --noEmit -p tsconfig.android.json && tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
-        dependsOn: [{ task: "build", from: "dependencies" }],
-      },
-      test: {
-        command: "vp test --coverage && jest --coverage",
         dependsOn: [{ task: "build", from: "dependencies" }],
       },
     },

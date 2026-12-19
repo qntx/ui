@@ -52,7 +52,7 @@
       "dependencies": {
         "@base-ui/react": "1.9.0",
         "@legendapp/list": "3.7.2",
-        "@qntx/ui-tokens": "workspace:*",
+        "@qntx/ui-tokens": "0.0.0",
         "blurhash": "2.0.5",
         "class-variance-authority": "0.7.1",
         "clsx": "2.1.1",
