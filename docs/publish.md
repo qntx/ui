@@ -41,7 +41,8 @@ gh workflow run publish.yml --ref release/v0.1.0
 
 Manual dispatch is hard-wired to dry-run and can never publish. A dry run installs, builds, tests,
 packs, checksums and downloads each tarball. When the version does not already exist, it also runs
-`npm publish --dry-run`; it does not use the npm OIDC token or create a provenance statement.
+`npm publish --dry-run`. npm may still use OIDC trusted-publishing authentication for that command,
+but dry-run does not publish a version or create a provenance statement.
 
 ## Cut a `next` prerelease for wave adoption
 
@@ -130,12 +131,38 @@ Never use this procedure to republish the existing `0.0.0` bootstrap entries.
 Trusted publishing needs npm CLI `>=11.5.1` in the publishing workflow. The `npm trust` command
 itself needs npm `>=11.15.0`; use a current npm locally. The npm account needs 2FA, write access to
 each package, and the package must already exist. Both bootstrap package entries already exist, so
-no further manual publish is needed before this setup. Configure one trusted publisher per package:
+no further manual publish is needed before this setup.
+
+Before configuring either package, list its existing trusted publishers:
+
+```sh
+npm trust list @qntx/ui-tokens
+npm trust list @qntx/ui
+```
+
+An existing trusted publisher cannot be edited. If either package already has a GitHub trusted
+publisher for this repository and workflow with an empty or missing environment, revoke that
+configuration before creating the correct one. A blank-environment publisher can match a job that
+never enters the protected `npm` environment, bypassing the environment boundary:
+
+```sh
+npm trust revoke @qntx/ui-tokens --id <trust-id>
+npm trust revoke @qntx/ui --id <trust-id>
+```
+
+If a correct `npm`-environment publisher is already present, keep it and do not create a duplicate.
+Otherwise configure one trusted publisher per package:
 
 ```sh
 npm trust github @qntx/ui-tokens --repo qntx/ui --file publish.yml --environment npm --allow-publish --yes
 npm trust github @qntx/ui --repo qntx/ui --file publish.yml --environment npm --allow-publish --yes
 ```
+
+A newly created trusted publisher configuration must complete its first successful real publish
+within 2 days. That publish validates the configuration and binds it to the repository's immutable
+identity; a dry-run is not a successful publish. Configure trusted publishing only when a release is
+ready to run inside that window. If the configuration expires, delete or revoke it, create it again,
+and complete the first publish within 2 days.
 
 The equivalent npmjs.com path for each package is **Packages → `<package>` → Settings → Trusted
 Publisher → Select your publisher → GitHub Actions**. Use organization `qntx`, repository `ui`,
