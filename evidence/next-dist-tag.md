@@ -63,10 +63,11 @@ The workflow closes both sides of that rule:
    and upload the tarball plus SHA-256. The privileged publish job has no checkout, install or
    build; it downloads that artifact and verifies the SHA-256 before publishing. The next lane is
    ordered pack tokens → publish tokens → pack ui → publish ui, matching the stable release order.
-6. The protected `npm` environment is passed only to privileged publish jobs. Pack jobs do not use
-   the environment. npm trusted publishers must therefore match both `publish.yml` and environment
-   `npm`, and GitHub requires the protected-environment approval before the privileged publish job
-   can start.
+6. The protected `npm` environment is passed only to privileged publish jobs on pushed tags. Pack
+   jobs never use the environment, and dry-run-only manual dispatches pass an empty environment so
+   they can validate the path without production approval. npm trusted publishers must therefore
+   match both `publish.yml` and environment `npm`, and GitHub requires the protected-environment
+   approval before a real privileged publish job can start.
 
 ## Local verification
 

@@ -140,14 +140,15 @@ npm trust github @qntx/ui --repo qntx/ui --file publish.yml --environment npm --
 The equivalent npmjs.com path for each package is **Packages → `<package>` → Settings → Trusted
 Publisher → Select your publisher → GitHub Actions**. Use organization `qntx`, repository `ui`,
 workflow filename `publish.yml`, environment name `npm`, and allow direct `npm publish`. Repeat it
-for `@qntx/ui-tokens` and `@qntx/ui`. The environment must match exactly: the privileged publish
-jobs run as `environment: npm`, while the unprivileged pack jobs do not.
+for `@qntx/ui-tokens` and `@qntx/ui`. The environment must match exactly: real tag publish jobs run
+as `environment: npm`, while the unprivileged pack jobs do not.
 
 The protected `npm` environment is part of the publishing boundary. It is restricted to `v*.*.*`
 tag deployments and requires reviewer approval. Publishing therefore needs both the immutable
 release tag and the environment approval click in the workflow run; pushing the tag alone is not
 enough. Approve the pending `npm` deployment only after checking the run's tag, commit and package
-versions.
+versions. Manual dispatches remain dry-run-only and do not enter the environment, so release-branch
+validation does not wait for a production approval.
 
 ## Regular release flow
 
