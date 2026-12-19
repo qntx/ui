@@ -2,6 +2,8 @@
 
 Both packages share one lockstep version. The first release is `0.1.0`, tagged `v0.1.0`.
 Later releases use the next approved semantic version and a tag of exactly `v<version>`.
+Only stable releases are supported: the publish workflow rejects prerelease-shaped tags such as
+`v0.1.0-rc.1` because the publish path does not pass an npm dist-tag.
 
 The npm registry already contains bootstrap entries for both package names. Those `0.0.0` entries
 are not supported releases and must never be republished or reused. Because the package names
@@ -17,6 +19,10 @@ runs `tools/sync-versions.ts` to keep that range and `bun.lock` synchronized, an
 `tools/check-versions.ts` rejects workspace-protocol references or lockstep drift in publishable
 manifests.
 
+The local pack-inventory gate uses `bun pm pack --dry-run`, while the release workflow uses
+`npm pack`. No byte identity is asserted between their tarballs; release validation must inspect
+the `npm pack` artifact because that exact artifact is what the privileged publish job uploads.
+
 ## Validate without publishing
 
 Run the local gate before a release pull request:
@@ -29,12 +35,12 @@ After this workflow is on `main`, validate the complete GitHub Actions path with
 a release, run it from the release branch so the packed version is the version about to publish:
 
 ```sh
-gh workflow run publish.yml --ref release/v0.1.0 -f dry-run=true
+gh workflow run publish.yml --ref release/v0.1.0
 ```
 
-A dry run installs, builds, tests, packs, checksums and downloads each tarball. When the version
-does not already exist, it also runs `npm publish --dry-run`; it does not use the npm OIDC token or
-create a provenance statement.
+Manual dispatch is hard-wired to dry-run and can never publish. A dry run installs, builds, tests,
+packs, checksums and downloads each tarball. When the version does not already exist, it also runs
+`npm publish --dry-run`; it does not use the npm OIDC token or create a provenance statement.
 
 ## First-time manual npm publish (fallback)
 
@@ -44,10 +50,12 @@ them after the `release/v0.1.0` pull request has merged and before pushing the t
 needs write access to the `@qntx` npm organization, npm account 2FA, Git, Bun and the GitHub CLI.
 Never use this procedure to republish the existing `0.0.0` bootstrap entries.
 
-1. Check out the release merge commit exactly, with a clean tree:
+1. Check out the release merge commit SHA exactly, with a clean tree. Replace
+   `<release-merge-sha>` with the merge commit of the release pull request, not with `main`:
 
    ```sh
    git switch main && git pull --ff-only
+   git switch --detach <release-merge-sha>
    git status --short --branch
    ```
 
@@ -140,13 +148,16 @@ later, update both trusted publishers with that environment name.
    For a later release use its version and branch name. Wait for the required checks, obtain review
    and owner approval, then merge the release pull request.
 
-4. Return to the merge commit on `main` and create an annotated tag. For `v0.1.0`, first confirm
-   that both npm trusted publishers exist; the tag must not be pushed before that setup. The exact
-   first-release commands are:
+4. Return to `main` and create an annotated tag on the release pull request's merge commit SHA.
+   Never tag bare `main` HEAD: a later merge could move it. For `v0.1.0`, first confirm that both
+   npm trusted publishers exist; the tag must not be pushed before that setup. Replace
+   `<release-pr-number>` before running the exact first-release commands:
 
    ```sh
    git switch main && git pull --ff-only
-   git tag -a v0.1.0 -m v0.1.0
+   merge_sha="$(gh pr view <release-pr-number> --json mergeCommit --jq .mergeCommit.oid)"
+   git merge-base --is-ancestor "$merge_sha" origin/main
+   git tag -a v0.1.0 -m v0.1.0 "$merge_sha"
    git cat-file -t v0.1.0
    git push origin v0.1.0
    ```
@@ -154,11 +165,12 @@ later, update both trusted publishers with that environment name.
    `git cat-file -t` must print `tag`; a lightweight tag is not a release. Use the same shape for
    later releases, replacing `0.1.0` with the release version.
 
-5. The tag starts `.github/workflows/publish.yml`. Its verify job checks that the tag equals both
-   package versions and points at a commit on `main`; `ui-tokens` packs and publishes first, then
-   `ui` packs and publishes second. Version `0.1.0` and later versions publish with provenance. If
-   the manual fallback already published a version, the publish step notices that it exists and
-   skips it safely.
+5. The tag starts `.github/workflows/publish.yml`. Its verify job runs `tools/check-versions.ts`,
+   rejects prerelease-shaped tags, checks that the tag equals both package versions, and checks
+   that the tagged commit is on `main`; `ui-tokens` then packs and publishes first, and `ui` packs
+   and publishes second. Version `0.1.0` and later versions publish with provenance. If the manual
+   fallback already published a version, the publish step notices that it exists and skips it
+   safely.
 
 6. Watch and verify the release:
 
@@ -167,6 +179,17 @@ later, update both trusted publishers with that environment name.
    gh run watch <publish-run-id> --exit-status
    npm view @qntx/ui-tokens@0.1.0 version
    npm view @qntx/ui@0.1.0 version
+   ```
+
+7. After the first release is visible on npm, deprecate every unsupported bootstrap version. This
+   step needs the same interactive npm login and 2FA:
+
+   ```sh
+   deprecation_message="Unsupported bootstrap placeholder; use version 0.1.0 or later."
+   npm deprecate @qntx/ui-tokens@0.0.0 "$deprecation_message"
+   npm deprecate @qntx/ui-tokens@0.0.0-stage "$deprecation_message"
+   npm deprecate @qntx/ui@0.0.0 "$deprecation_message"
+   npm deprecate @qntx/ui@0.0.0-stage "$deprecation_message"
    ```
 
 If a workflow fails before registry publication, fix the cause and rerun the failed run. If npm has
