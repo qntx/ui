@@ -6,10 +6,20 @@ on:
 permissions:
   contents: read
 jobs:
+  conformance:
+    uses: qntx/workflows/.github/workflows/ci-conformance.yml@a4d30143c131c2220153323fd3090cac9c65e5e2 # v4.1.0
+    permissions:
+      contents: read
+    with:
+      languages: typescript
+      license-policy: ts-mit
+      release-kinds: npm
+      strictness: report
+
   ci:
     uses: qntx/workflows/.github/workflows/ci-bun.yml@b80a6b985e77af629acf98f880d601bf79ed10fe # v2.16.0
     with:
-      bun-version: "1.4.4"
+      bun-version: "1.4.5"
       fetch-depth: 0
       timeout-minutes: 120
       scripts: "check"

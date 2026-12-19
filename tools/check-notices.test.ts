@@ -281,6 +281,52 @@ export default { pack: { deps: { alwaysBundle: bundled, onlyBundle: bundled } } 
     );
   });
 
+  it("accepts byte-identical package legal files listed for packing", () => {
+    const root = fixture();
+    write(root, "LICENSE", "MIT License\n");
+    write(root, "packages/ui-tokens/LICENSE", "MIT License\n");
+    write(root, "packages/ui-tokens/THIRD_PARTY_NOTICES.md", NOTICES);
+    write(
+      root,
+      "packages/ui-tokens/package.json",
+      JSON.stringify({
+        license: "MIT",
+        files: ["dist", "LICENSE", "THIRD_PARTY_NOTICES.md", "README.md"],
+      }),
+    );
+    expect(checkNotices(root, JSON.parse)).toStrictEqual([]);
+  });
+
+  it("rejects drift in a package legal-file copy", () => {
+    const root = fixture();
+    write(root, "LICENSE", "MIT License\n");
+    write(root, "packages/ui-tokens/LICENSE", "MIT License\n");
+    write(root, "packages/ui-tokens/THIRD_PARTY_NOTICES.md", `${NOTICES}stale\n`);
+    write(
+      root,
+      "packages/ui-tokens/package.json",
+      JSON.stringify({ license: "MIT", files: ["dist", "LICENSE", "THIRD_PARTY_NOTICES.md"] }),
+    );
+    expect(checkNotices(root, JSON.parse).join("\n")).toContain(
+      "packages/ui-tokens/THIRD_PARTY_NOTICES.md: must be byte-identical to the root copy",
+    );
+  });
+
+  it("rejects notices missing from a publishable files list", () => {
+    const root = fixture();
+    write(root, "LICENSE", "MIT License\n");
+    write(root, "packages/ui-tokens/LICENSE", "MIT License\n");
+    write(root, "packages/ui-tokens/THIRD_PARTY_NOTICES.md", NOTICES);
+    write(
+      root,
+      "packages/ui-tokens/package.json",
+      JSON.stringify({ license: "MIT", files: ["dist", "LICENSE"] }),
+    );
+    expect(checkNotices(root, JSON.parse).join("\n")).toContain(
+      "packages/ui-tokens/package.json: files must include THIRD_PARTY_NOTICES.md",
+    );
+  });
+
   it("passes the real tree through the Bun entrypoint", () => {
     const result = spawnSync("bun", ["tools/check-notices.ts"], {
       cwd: join(import.meta.dirname, ".."),

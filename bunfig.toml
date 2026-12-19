@@ -1,3 +1,4 @@
 [install]
+exact = true
 # Adopt npm releases only once they are 7 days old.
 minimumReleaseAge = 604800

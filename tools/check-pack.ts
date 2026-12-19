@@ -1,7 +1,7 @@
 /**
  * Published-file inventory: `bun pm pack --dry-run` for each package may contain only package.json,
- * the licences, README.md when present, and dist/**. No source, tests, specimens, or maps outside
- * dist may leak into the tarball.
+ * the license, third-party notices, README.md when present, and dist/**. No source, tests,
+ * specimens, or maps outside dist may leak into the tarball.
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -12,8 +12,8 @@ const PACKAGES = ["packages/ui-tokens", "packages/ui"] as const;
 function allowed(path: string): boolean {
   return (
     path === "package.json" ||
-    path === "LICENSE-MIT" ||
-    path === "LICENSE-APACHE" ||
+    path === "LICENSE" ||
+    path === "THIRD_PARTY_NOTICES.md" ||
     path === "README.md" ||
     path.startsWith("dist/")
   );
@@ -102,7 +102,7 @@ export function checkPack(root: string, packages: ReadonlyArray<string> = PACKAG
         errors.push(`${packageDir}: source map outside dist: ${file}`);
       }
     }
-    for (const required of ["package.json", "LICENSE-MIT", "LICENSE-APACHE"]) {
+    for (const required of ["package.json", "LICENSE", "THIRD_PARTY_NOTICES.md"]) {
       if (!files.includes(required)) {
         errors.push(`${packageDir}: missing packed file ${required}`);
       }

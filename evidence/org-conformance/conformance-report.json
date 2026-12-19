@@ -1,0 +1,129 @@
+{
+  "inputs": {
+    "root": "/Users/xu/orca/workspaces/ui/ui-conformance",
+    "languages": "typescript",
+    "release-kinds": ["npm"],
+    "license-policy": "ts-mit",
+    "strictness": "report",
+    "exceptions": "",
+    "repository-name": "ui",
+    "repository-visibility": "public",
+    "out": "/tmp/ui-conformance-final",
+    "today": "2026-12-19"
+  },
+  "versions": {
+    "toolchains": {
+      "bun": "1.4.5",
+      "node": "26.15.0",
+      "python": "3.15.2",
+      "uv": "0.13.13",
+      "rust": "1.100.0",
+      "rust-nightly": "nightly-2026-11-14"
+    },
+    "packages": {
+      "typescript": "7.0.2",
+      "@qntx/tsconfig": "1.0.1",
+      "@qntx/oxlint": "2.0.0",
+      "@qntx/oxfmt": "2.0.0"
+    }
+  },
+  "exceptions": [],
+  "results": [
+    {
+      "check": "pinned-uses",
+      "status": "pass",
+      "findings": [],
+      "excepted": []
+    },
+    {
+      "check": "dependabot",
+      "status": "pass",
+      "findings": [],
+      "excepted": []
+    },
+    {
+      "check": "lockfiles",
+      "status": "pass",
+      "findings": [],
+      "excepted": []
+    },
+    {
+      "check": "version-files",
+      "status": "pass",
+      "findings": [],
+      "excepted": []
+    },
+    {
+      "check": "license",
+      "status": "pass",
+      "findings": [],
+      "excepted": []
+    },
+    {
+      "check": "required-files",
+      "status": "pass",
+      "findings": [],
+      "excepted": []
+    },
+    {
+      "check": "readme-style",
+      "status": "pass",
+      "findings": [],
+      "excepted": []
+    },
+    {
+      "check": "symlinks",
+      "status": "pass",
+      "findings": [],
+      "excepted": []
+    },
+    {
+      "check": "tsconfig",
+      "status": "pass",
+      "findings": [],
+      "excepted": []
+    },
+    {
+      "check": "oxc-presets",
+      "status": "pass",
+      "findings": [],
+      "excepted": []
+    },
+    {
+      "check": "typescript-packages",
+      "status": "pass",
+      "findings": [],
+      "excepted": []
+    },
+    {
+      "check": "rustfmt",
+      "status": "skipped",
+      "findings": [],
+      "excepted": []
+    },
+    {
+      "check": "clippy",
+      "status": "skipped",
+      "findings": [],
+      "excepted": []
+    },
+    {
+      "check": "workspace-lints",
+      "status": "skipped",
+      "findings": [],
+      "excepted": []
+    },
+    {
+      "check": "cargo-deny",
+      "status": "skipped",
+      "findings": [],
+      "excepted": []
+    },
+    {
+      "check": "exceptions",
+      "status": "pass",
+      "findings": [],
+      "excepted": []
+    }
+  ]
+}

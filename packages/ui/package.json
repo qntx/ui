@@ -13,7 +13,7 @@
   "bugs": {
     "url": "https://github.com/qntx/ui/issues"
   },
-  "license": "MIT OR Apache-2.0",
+  "license": "MIT",
   "author": "QuantX <x@qntx.org>",
   "repository": {
     "type": "git",
@@ -22,8 +22,8 @@
   },
   "files": [
     "dist",
-    "LICENSE-MIT",
-    "LICENSE-APACHE",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md",
     "README.md"
   ],
   "type": "module",

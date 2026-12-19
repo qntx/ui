@@ -12,24 +12,34 @@ follow Conventional Commits in English, with a subject of at most 50 characters
 `@parcel/watcher`'s build script; Jest uses that package only
 for watch mode, which this repository does not use, so it stays untrusted.
 
+## Layout
+
+- `packages/ui-tokens/`: design-token source, generated stylesheets and the token-generator package.
+- `packages/ui/`: cross-platform React components, icons, logos, tests and the published package.
+- `apps/gallery/`: the local component gallery.
+- `tests/`: consumer, visual and native-runtime integration harnesses.
+- `tools/`: repository gates, generators and their tests.
+- `docs/`: consumer documentation and design RFCs.
+
 ## Gates
 
 `bun run check` is the gate before every pull request. It runs, from an empty cache, each step
 below and writes its output to `.logs/<step>.log`:
 
-| Step        | Command                 |
-| ----------- | ----------------------- |
-| clean       | `bun tools/clean.ts`    |
-| cache-clean | `bunx vp cache clean`   |
-| commits     | `bun run check:commits` |
-| secrets     | `bun run check:secrets` |
-| lint        | `bun run lint`          |
-| typecheck   | `bun run typecheck`     |
-| test        | `bun run test`          |
-| build       | `bun run build`         |
-| check-pkg   | `bun run check:pkg`     |
-| visual      | `bun run test:visual`   |
-| consumer    | `bun run test:consumer` |
+| Step        | Command                      |
+| ----------- | ---------------------------- |
+| clean       | `bun tools/clean.ts`         |
+| cache-clean | `bunx vp cache clean`        |
+| commits     | `bun run check:commits`      |
+| secrets     | `bun run check:secrets`      |
+| notices     | `bun tools/check-notices.ts` |
+| lint        | `bun run lint`               |
+| typecheck   | `bun run typecheck`          |
+| test        | `bun run test`               |
+| build       | `bun run build`              |
+| check-pkg   | `bun run check:pkg`          |
+| visual      | `bun run test:visual`        |
+| consumer    | `bun run test:consumer`      |
 
 Resume from a step with `bun tools/gate.ts --from <step>` or run one with `--only <step>`.
 
@@ -67,13 +77,19 @@ trusted-publisher setup, dry-run validation command, and exact tagging procedure
 ## CI
 
 `.github/workflows/ci.yml` runs on pull requests and pushes to `main` through qntx/workflows
-`ci-bun.yml` pinned by commit. The reusable workflow runs install, lint, typecheck, build and
+`ci-bun.yml` pinned by commit. The same entry also calls `ci-conformance.yml` in report mode.
+The reusable workflow runs install, lint, typecheck, build and
 test, then the caller runs `bun run check` through `scripts: "check"` — the full gate: clean,
-cache-clean, commits, secrets, lint, typecheck, test, build, check-pkg, visual and consumer,
-in that order. The local gate and the commit hooks remain the way to run it before pushing.
+cache-clean, commits, secrets, notices, lint, typecheck, test, build, check-pkg, visual and
+consumer, in that order. The local gate and the commit hooks remain the way to run it before pushing.
 
 ## Ports
 
 `QNTX_UI_PORT_BASE` (default 4950, in `tools/ports.ts`) allocates every dev and test port: the
 gallery is the base (4950), the consumer vite preview base + 1 (4951), the visual Playwright
 run-server base + 2 (4952) and the consumer Playwright run-server base + 3 (4953).
+
+## License
+
+Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in
+this project is licensed under the MIT License, without any additional terms or conditions.
