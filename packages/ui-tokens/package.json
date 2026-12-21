@@ -1,6 +1,6 @@
 {
   "name": "@qntx/ui-tokens",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Design tokens of the qntx design system: typed values, Tailwind v4 and Uniwind stylesheets, and the generator for product extensions",
   "keywords": [
     "design-system",
