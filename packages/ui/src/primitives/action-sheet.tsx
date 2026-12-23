@@ -9,6 +9,7 @@ import { RootThemeContext } from "./root-theme-context";
 import { runAfterDismiss } from "./run-after-dismiss";
 import { SafeArea } from "./safe-area";
 import { ScopedTheme } from "./scoped-theme";
+import { ScopedThemeContext } from "./scoped-theme-context";
 import { Sheet } from "./sheet";
 import { Text } from "./text";
 import { View } from "./view";
@@ -175,11 +176,15 @@ export function ActionSheet({
       <SafeArea edges={BOTTOM_EDGE} />
     </Sheet>
   );
+  // Native sheet windows stay in the React tree and reapply the captured root pair below. Web
+  // portals leave it under <body>, where the root pair already applies: clear the local scope so
+  // ScopedThemePortal does not copy it into a root-owned action sheet.
+  const rootOwnedSheet = <ScopedThemeContext value={undefined}>{sheet}</ScopedThemeContext>;
   return rootTheme === undefined ? (
-    sheet
+    rootOwnedSheet
   ) : (
     <ScopedTheme theme={rootTheme.theme} brand={rootTheme.brand}>
-      {sheet}
+      {rootOwnedSheet}
     </ScopedTheme>
   );
 }
