@@ -136,6 +136,32 @@ test.describe("gallery brand runtime", () => {
     await expect(page.getByText("Unknown brand")).toBeVisible();
   });
 
+  test("keeps a root-owned action sheet at the root pair", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 844 });
+    await page.goto("/overlays/ActionSheet?brand=qntx&theme=light");
+    await expect(page.getByTestId("gallery")).toBeVisible();
+    await page.getByTestId("gallery-theme-Default").getByText("Dark", { exact: true }).click();
+    await page.getByTestId("open-actions").click();
+    await expect(page.getByTestId("action-read")).toBeVisible();
+
+    const sheet = await page.getByTestId("action-read").evaluate((element) => {
+      const boundary = element.closest<HTMLElement>("[data-theme]");
+      const card = element.closest<HTMLElement>(".bg-card");
+      return {
+        atRoot: boundary === document.documentElement,
+        brand: boundary?.dataset["brand"],
+        theme: boundary?.dataset["theme"],
+        card: card === null ? undefined : getComputedStyle(card).backgroundColor,
+      };
+    });
+    expect(sheet).toStrictEqual({
+      atRoot: true,
+      brand: "qntx",
+      theme: "light",
+      card: "rgb(255, 255, 255)",
+    });
+  });
+
   test("preserves the query across links and history", async ({ page }) => {
     await page.goto("/?brand=qntx&theme=dark");
     await expect(page.getByTestId("gallery")).toBeVisible();
