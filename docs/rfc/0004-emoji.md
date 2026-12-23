@@ -9,7 +9,7 @@ The render primitives and the picker panel move into qntx/ui, the picker as an i
 
 ## 1. The three layers as they are today
 
-Social has the emoji system in four places, not three. The owner's ground truth names three; the fourth is the render layer inside the thin product package, and it is the layer that moves to qntx/ui.
+Social has the emoji system in four places. The render layer inside the thin product package is the one that moves to `@qntx/ui`; the Unicode data becomes a package of its own.
 
 | Layer                        | Path                                            | Source files (no tests, specimens or generated files)                                                                                                                     | Depends on                                                                                          | Destination                                                           |
 | ---------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
@@ -131,7 +131,7 @@ Images render inline at `size="inline"` with their `alt` as text alternative; `n
 
 ### 4.4 The picker: injection-style composition primitive
 
-Requirements from the ruling, as type-level facts: the entry point imports nothing from `@lingui/*`, `@qntx/nostr*` or `@meowl/*` (checked by the dependency check, §8); all copy arrives through `UiStrings`; all data arrives through sources.
+Requirements, as type-level facts: the entry point imports nothing from `@lingui/*`, `@qntx/nostr*` or `@meowl/*` (checked by the dependency check, §8); all copy arrives through `UiStrings`; all data arrives through sources.
 
 Strings join `UiStrings` (the D1 keypad mechanism already in `packages/ui/src/provider/strings.ts`), English defaults, overridden by the product with its translations:
 
