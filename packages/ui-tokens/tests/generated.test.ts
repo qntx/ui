@@ -86,6 +86,9 @@ describe("generated outputs", () => {
       expect(web).toContain(`descent-override: ${fallback.descentOverride};`);
       expect(web).toContain(`line-gap-override: ${fallback.lineGapOverride};`);
     }
+    expect(web).toContain(
+      ":root:not([data-brand]), [data-brand] {\n  font-family: var(--font-sans);",
+    );
 
     expect(values.brandNames).toStrictEqual(["meowl", "qntx"]);
     expect(values.themeNames).toStrictEqual(["light", "dark"]);

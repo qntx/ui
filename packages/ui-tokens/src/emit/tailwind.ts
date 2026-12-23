@@ -188,6 +188,11 @@ export function emitTailwindCss(tokens: Tokens, scope: Scope = "all"): string {
       ),
     );
   });
+  // `font-family` inherits as a computed value: without reapplying it where `--font-sans`
+  // changes, a subtree keeps the root face even when its brand boundary swaps the variable.
+  const fontBoundaries = block(":root:not([data-brand]), [data-brand]", [
+    "  font-family: var(--font-sans);",
+  ]);
   const accents = all
     ? Object.entries(tokens.brands.meowl.accents).flatMap(([name, choice]) =>
         block(
@@ -207,6 +212,7 @@ export function emitTailwindCss(tokens: Tokens, scope: Scope = "all"): string {
     ...(radii.length > 0 ? [...radii, ""] : []),
     ...(all ? [...cardEdgeUtilities(wideQuery), ""] : []),
     ...themeBlocks,
+    ...fontBoundaries,
     ...(wide.length > 0 ? [`@media ${wideQuery} {`, ...wide.filter((l) => l !== ""), "}", ""] : []),
     ...accents,
     ...bindings,

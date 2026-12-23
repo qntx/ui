@@ -172,6 +172,36 @@ test.describe("gallery web fonts", () => {
     ]);
   });
 
+  test("brand boundaries recompute inherited fonts in both directions", async ({ page }) => {
+    await page.goto("/?brand=meowl&theme=light");
+    await expect(page.getByTestId("gallery")).toBeVisible();
+    const fonts = await page.evaluate(() => {
+      const fonts: Record<string, string> = {};
+      for (const [key, rootBrand, scopedBrand] of [
+        ["meowlToQntx", "meowl", "qntx"],
+        ["qntxToMeowl", "qntx", "meowl"],
+      ] as const) {
+        document.documentElement.dataset["brand"] = rootBrand;
+        const boundary = document.createElement("div");
+        boundary.dataset["brand"] = scopedBrand;
+        boundary.dataset["theme"] = "light";
+        boundary.style.display = "contents";
+        const text = document.createElement("span");
+        text.textContent = "Brand font probe";
+        boundary.append(text);
+        document.body.append(boundary);
+        fonts[key] = getComputedStyle(text).fontFamily;
+        boundary.remove();
+      }
+      document.documentElement.dataset["brand"] = "meowl";
+      return fonts;
+    });
+    expect(fonts["meowlToQntx"]).toContain("Inter");
+    expect(fonts["meowlToQntx"]).not.toContain("-apple-system");
+    expect(fonts["qntxToMeowl"]).toContain("-apple-system");
+    expect(fonts["qntxToMeowl"]).not.toContain("Inter");
+  });
+
   test("metric-adjusted fallbacks match the measured fixture widths", async ({ page }) => {
     await page.goto("/?brand=qntx");
     await expect(page.getByTestId("gallery")).toBeVisible();
