@@ -1,8 +1,13 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { act, render, waitFor } from "@testing-library/react-native";
+import { useEffect } from "react";
 import type * as ReactModule from "react";
 import { Appearance, StatusBar } from "react-native";
+import { useUniwind } from "uniwind";
 
+import type * as UniwindMock from "../../testing/uniwind";
+import { UiProvider } from "../provider/ui-provider";
+import { ActionSheet } from "./action-sheet";
 import { ScopedTheme } from "./scoped-theme.native";
 import { ThemeSync } from "./theme-sync.native";
 
@@ -10,6 +15,16 @@ const mockSetTheme = jest.fn<(theme: string) => void>();
 const mockRenderScopedTheme = jest.fn<(theme: string) => void>();
 const mockUpdateCSSVariables =
   jest.fn<(theme: string, variables: Record<string, string>) => void>();
+
+let seenThemes: Record<string, string> = {};
+
+function ThemeProbe({ id }: { id: string }): ReactModule.ReactNode {
+  const { theme } = useUniwind();
+  useEffect(() => {
+    seenThemes[id] = theme;
+  }, [id, theme]);
+  return null;
+}
 
 jest.mock("uniwind", () => {
   const React = jest.requireActual<typeof ReactModule>("react");
@@ -23,6 +38,7 @@ jest.mock("uniwind", () => {
     };
   };
   return {
+    ...jest.requireActual<typeof UniwindMock>("../../testing/uniwind"),
     Uniwind: {
       setTheme: (theme: string) => {
         rootTheme = theme;
@@ -266,89 +282,145 @@ describe("ThemeSync (native)", () => {
     const tree = ({
       brand,
       theme,
-      scopedTheme,
+      outerBrand,
+      innerTheme,
       accent = "green",
     }: {
       brand?: "meowl" | "qntx" | undefined;
       theme: "light" | "dark";
-      scopedTheme: "light" | "dark";
+      outerBrand: "meowl" | "qntx";
+      innerTheme: "light" | "dark";
       accent?: "green" | "graphite";
-    }) => (
-      <>
-        <ThemeSync accent={accent} textSize="default" theme={theme} brand={brand} />
-        <ScopedTheme theme={scopedTheme}>
-          <ScopedTheme theme={theme}>
-            <></>
+    }) => {
+      return (
+        <UiProvider>
+          <ThemeSync accent={accent} textSize="default" theme={theme} brand={brand} />
+          <ScopedTheme theme={theme} brand={outerBrand}>
+            <ThemeProbe id="outer" />
+            <ScopedTheme theme={innerTheme}>
+              <ThemeProbe id="inner" />
+            </ScopedTheme>
+            <ActionSheet
+              open
+              onOpenChange={() => undefined}
+              title="Actions"
+              header={<ThemeProbe id="sheet" />}
+              items={[{ key: "reply", label: "Reply", onSelect: () => undefined }]}
+            />
           </ScopedTheme>
-        </ScopedTheme>
-      </>
-    );
+          <ThemeProbe id="after" />
+        </UiProvider>
+      );
+    };
     const waitForRootTheme = async (rootTheme: string): Promise<void> => {
       await waitFor(() => {
         expect(events).toContain(`uniwind:${rootTheme}`);
+        expect(seenThemes["after"]).toBe(rootTheme);
       });
     };
 
-    const { rerender } = await render(tree({ theme: "dark", scopedTheme: "light" }));
+    const { rerender } = await render(
+      tree({ theme: "dark", outerBrand: "qntx", innerTheme: "light" }),
+    );
     await waitForRootTheme("dark");
 
-    for (const { brand, theme, rootTheme, outerTheme, outerScopedTheme, statusBar } of [
+    for (const {
+      brand,
+      theme,
+      rootTheme,
+      outerBrand,
+      innerTheme,
+      outerScopedTheme,
+      innerScopedTheme,
+      statusBar,
+    } of [
       {
         brand: "meowl",
         theme: "light",
         rootTheme: "light",
-        outerTheme: "dark",
-        outerScopedTheme: "dark",
+        outerBrand: "qntx",
+        innerTheme: "dark",
+        outerScopedTheme: "qntx-light",
+        innerScopedTheme: "qntx-dark",
         statusBar: "statusbar:dark-content",
       },
       {
         brand: "meowl",
         theme: "dark",
         rootTheme: "dark",
-        outerTheme: "light",
-        outerScopedTheme: "light",
+        outerBrand: "qntx",
+        innerTheme: "light",
+        outerScopedTheme: "qntx-dark",
+        innerScopedTheme: "qntx-light",
         statusBar: "statusbar:light-content",
       },
       {
         brand: "qntx",
         theme: "light",
         rootTheme: "qntx-light",
-        outerTheme: "dark",
-        outerScopedTheme: "qntx-dark",
+        outerBrand: "meowl",
+        innerTheme: "dark",
+        outerScopedTheme: "light",
+        innerScopedTheme: "dark",
         statusBar: "statusbar:dark-content",
       },
       {
         brand: "qntx",
         theme: "dark",
         rootTheme: "qntx-dark",
-        outerTheme: "light",
-        outerScopedTheme: "qntx-light",
+        outerBrand: "meowl",
+        innerTheme: "light",
+        outerScopedTheme: "dark",
+        innerScopedTheme: "light",
         statusBar: "statusbar:light-content",
       },
     ] as const) {
       events = [];
+      seenThemes = {};
       mockRenderScopedTheme.mockClear();
-      await rerender(tree({ brand, theme, scopedTheme: outerTheme }));
+      await rerender(tree({ brand, theme, outerBrand, innerTheme }));
       await waitForRootTheme(rootTheme);
       expect(events.findLast((event) => event.startsWith("appearance:set:"))).toBe(
         `appearance:set:${theme}`,
       );
       expect(events.findLast((event) => event.startsWith("statusbar:"))).toBe(statusBar);
-      expect(mockRenderScopedTheme.mock.calls.map(([name]) => name).slice(-2)).toStrictEqual([
-        outerScopedTheme,
-        rootTheme,
-      ]);
+      expect(seenThemes).toStrictEqual({
+        outer: outerScopedTheme,
+        inner: innerScopedTheme,
+        sheet: rootTheme,
+        after: rootTheme,
+      });
+      expect(
+        mockRenderScopedTheme.mock.calls
+          .map(([name]) => name)
+          .slice(-4)
+          .toSorted(),
+      ).toStrictEqual([outerScopedTheme, innerScopedTheme, rootTheme, rootTheme].toSorted());
     }
 
     mockUpdateCSSVariables.mockClear();
     await rerender(
-      tree({ brand: "qntx", theme: "dark", scopedTheme: "light", accent: "graphite" }),
+      tree({
+        brand: "qntx",
+        theme: "dark",
+        outerBrand: "meowl",
+        innerTheme: "light",
+        accent: "graphite",
+      }),
     );
     expect(mockUpdateCSSVariables.mock.calls).toStrictEqual([
       ["light", { "--color-accent": "#6E6E73" }],
       ["dark", { "--color-accent": "#98989D" }],
     ]);
-    await rerender(tree({ brand: "qntx", theme: "dark", scopedTheme: "light", accent: "green" }));
+    await rerender(
+      tree({
+        brand: "qntx",
+        theme: "dark",
+        outerBrand: "meowl",
+        innerTheme: "light",
+        accent: "green",
+      }),
+    );
     expect(mockUpdateCSSVariables.mock.calls.slice(2)).toStrictEqual([
       ["light", { "--color-accent": "#008932" }],
       ["dark", { "--color-accent": "#30D158" }],
