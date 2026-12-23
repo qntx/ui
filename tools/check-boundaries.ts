@@ -444,10 +444,12 @@ function checkEmoji(root: string, out: Violation[]): void {
   if (existsSync(packagePath)) {
     const manifest = JSON.parse(readFileSync(packagePath, "utf8")) as {
       dependencies?: Record<string, string>;
+      optionalDependencies?: Record<string, string>;
       peerDependencies?: Record<string, string>;
     };
     const runtime = [
       ...Object.keys(manifest.dependencies ?? {}),
+      ...Object.keys(manifest.optionalDependencies ?? {}),
       ...Object.keys(manifest.peerDependencies ?? {}),
     ];
     if (runtime.length > 0) {

@@ -77,6 +77,20 @@ describe("checkBoundaries", () => {
     );
   });
 
+  it("flags an optional runtime dependency in ui-emoji", () => {
+    const root = fixture({
+      "packages/ui/package.json": JSON.stringify({ dependencies: {}, peerDependencies: {} }),
+      "packages/ui/src/index.ts": "export {};\n",
+      "packages/ui-emoji/package.json": JSON.stringify({
+        optionalDependencies: { "left-pad": "1.0.0" },
+      }),
+      "packages/ui-emoji/src/index.ts": "export {};\n",
+    });
+    expect(checkBoundaries(root).map((violation) => violation.rule)).toContain(
+      "emoji-runtime-deps",
+    );
+  });
+
   it("flags a React import in ui-emoji", () => {
     const root = fixture({
       "packages/ui/package.json": JSON.stringify({ dependencies: {}, peerDependencies: {} }),

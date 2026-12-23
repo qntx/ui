@@ -367,10 +367,12 @@ const testAstro = (directory: string): void => {
   }
   const emojiManifest = JSON.parse(readFileSync(join(emojiPackage, "package.json"), "utf8")) as {
     dependencies?: Record<string, string>;
+    optionalDependencies?: Record<string, string>;
     peerDependencies?: Record<string, string>;
   };
   report.assert(
     Object.keys(emojiManifest.dependencies ?? {}).length === 0 &&
+      Object.keys(emojiManifest.optionalDependencies ?? {}).length === 0 &&
       Object.keys(emojiManifest.peerDependencies ?? {}).length === 0,
     "packed emoji tarball has zero runtime and peer dependencies",
   );
