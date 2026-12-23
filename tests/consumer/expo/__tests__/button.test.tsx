@@ -68,16 +68,16 @@ test("resolves Switch colours through the published uniwind mock", async () => {
   // React Native's Switch destructures trackColor/thumbColor into the host element's
   // onTintColor/tintColor/thumbTintColor props.
   const host = screen.getByTestId("packed-switch");
-  expect(host.props.onTintColor).toBe(colors.light.accent);
-  expect(host.props.tintColor).toBe(colors.light.lineStrong);
-  expect(host.props.thumbTintColor).toBe(colors.light.onScrim);
+  expect(host.props.onTintColor).toBe(colors.meowl.light["accent.solid"]);
+  expect(host.props.tintColor).toBe(colors.meowl.light["border.strong"]);
+  expect(host.props.thumbTintColor).toBe(colors.meowl.light["onScrim"]);
 });
 
 test("resolves consumer extension colours through the published uniwind mock factory", () => {
   const mock = createUniwindMock({ brand: "#123456" });
   expect(mock.useResolveClassNames("bg-brand text-line")).toStrictEqual({
     backgroundColor: "#123456",
-    color: colors.light.line,
+    color: colors.meowl.light["border.subtle"],
   });
 });
 

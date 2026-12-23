@@ -17,7 +17,7 @@ function applyTheme(resolved: ReturnType<typeof resolveTheme>): void {
     meta.setAttribute("name", "theme-color");
     document.head.append(meta);
   }
-  meta.setAttribute("content", colors[resolved].base);
+  meta.setAttribute("content", colors.meowl[resolved]["bg.canvas"]);
 }
 
 /**

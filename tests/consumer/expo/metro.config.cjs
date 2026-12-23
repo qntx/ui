@@ -5,5 +5,6 @@ const config = getDefaultConfig(__dirname);
 
 module.exports = withUniwindConfig(config, {
   cssEntryFile: "./global.css",
+  extraThemes: ["qntx-light", "qntx-dark"],
   dtsFile: "./uniwind-types.d.ts",
 });

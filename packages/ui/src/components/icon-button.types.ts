@@ -1,7 +1,6 @@
 import type { Ref } from "react";
 
-import type { iconButton } from "@qntx/ui-tokens";
-
+import type { iconButton } from "../generated/tokens.gen";
 import type { ViewInstance } from "../host.types";
 import type { IconSource } from "../primitives/icon.types";
 

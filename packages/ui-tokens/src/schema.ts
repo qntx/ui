@@ -18,23 +18,33 @@ export type SizeValue = number | Readonly<Record<Platform, number>>;
 /** A foreground/background pair that must reach `min`:1 (WCAG 2.2) in both themes. */
 export type ContrastPair = readonly [foreground: string, background: string, min: number];
 
-/** The token tables a product extension may add to. */
-export type TokenScales = {
+export type Brand = {
+  readonly name: string;
+  readonly neutralHue: "mono" | number;
+  readonly accentHue: "ink" | number;
+  readonly radii: Readonly<Record<"card" | "block" | "nested", number>>;
+  readonly materials: {
+    readonly glass: ThemedString;
+    readonly glassHighlight: ThemedString;
+    readonly shadows: Readonly<Record<"float" | "popover", ThemedString>>;
+  };
+};
+
+export type BrandTokens = {
   readonly colors: Readonly<Record<string, ThemeColor>>;
-  /**
-   * The wide overlay: from `breakpoints.sm` on the web the floor takes the card colour, so web and
-   * desktop are one surface; only the colours listed here change with it.
-   */
   readonly wide: Readonly<Record<ThemeName, Readonly<Record<string, string>>>>;
-  /** SET-ACCENT: the selectable values of the `accent` role. */
   readonly accents: Readonly<Record<string, ThemedString>>;
+  readonly radii: Readonly<Record<string, number>>;
+  readonly shadows: Brand["materials"]["shadows"];
+  readonly fontFamily: Readonly<Record<"sans" | "mono", string>>;
+};
+
+export type TokenScales = {
   readonly typography: Readonly<Record<string, TextStep>>;
   /** Native-only text sizes. */
   readonly nativeTypography: Readonly<Record<string, TextStep>>;
-  readonly radii: Readonly<Record<string, number>>;
   readonly sizes: Readonly<Record<string, SizeValue>>;
   readonly zIndex: Readonly<Record<string, number>>;
-  readonly shadows: Readonly<Record<string, ThemedString>>;
   readonly contrast: ReadonlyArray<ContrastPair>;
 };
 
@@ -46,9 +56,7 @@ export type IconButtonSize = {
 
 /** The tokens only the org core defines. */
 export type Foundation = {
-  readonly palette: { readonly red: string; readonly white: string; readonly black: string };
   readonly fontWeights: Readonly<Record<string, number>>;
-  readonly fontFamily: { readonly sans: string; readonly mono: string };
   readonly nativeFontFamily: {
     readonly sans: { readonly ios: string; readonly android: string };
     readonly mono: { readonly ios: string; readonly android: string };
@@ -82,10 +90,16 @@ export type Foundation = {
   };
 };
 
-export type CoreTokens = Foundation & TokenScales;
+export type CoreTokens = Foundation &
+  TokenScales & {
+    readonly brands: Readonly<Record<string, BrandTokens>> & { readonly meowl: BrandTokens };
+  };
 
-/** What a product adds: new keys only, never a core key. */
-export type TokenExtension = { readonly [K in keyof TokenScales]?: TokenScales[K] };
+export type TokenExtension = Partial<
+  TokenScales & Pick<BrandTokens, "colors" | "wide" | "radii">
+> & {
+  readonly brand?: Brand;
+};
 
 /** Core tokens merged with a product extension, which emitters can emit on its own. */
 export type Tokens = CoreTokens & { readonly extension?: TokenExtension };

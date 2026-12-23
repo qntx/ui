@@ -53,7 +53,7 @@ describe("ThemeSync (web)", () => {
     expect(document.documentElement.dataset["theme"]).toBe("dark");
     expect(document.documentElement.style.colorScheme).toBe("dark");
     const meta = document.querySelector('meta[name="theme-color"]');
-    expect(meta?.getAttribute("content")).toBe(colors.dark.base);
+    expect(meta?.getAttribute("content")).toBe(colors.meowl.dark["bg.canvas"]);
   });
 
   it("follows prefers-color-scheme when the theme is system", () => {

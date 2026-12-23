@@ -1,5 +1,4 @@
-import { iconButton } from "@qntx/ui-tokens";
-
+import { iconButton } from "../generated/tokens.gen";
 import type { IconButtonSize, IconButtonTone, IconButtonVariant } from "./icon-button.types";
 
 /**

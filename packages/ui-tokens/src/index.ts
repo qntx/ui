@@ -1,21 +1,16 @@
+import type { brandNames, colors, themeNames } from "../generated/values";
+
 export {
-  accents,
-  breakpoints,
-  classes,
+  brandNames,
   colors,
   cornerRadiusFactor,
-  cornerShapeK,
   fontScale,
-  fontWeights,
-  iconButton,
   motion,
-  nativeTypography,
   radii,
-  shadows,
   sizes,
-  textScales,
   themeNames,
   typography,
-  zIndex,
 } from "../generated/values";
-export type { ClassRegistry, ThemeName } from "./schema";
+export type ThemeName = (typeof themeNames)[number];
+export type BrandName = (typeof brandNames)[number];
+export type ColorRole = keyof (typeof colors)[BrandName][ThemeName];

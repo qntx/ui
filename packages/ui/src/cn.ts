@@ -2,8 +2,9 @@ import { clsx } from "clsx";
 import type { ClassValue } from "clsx";
 import { extendTailwindMerge } from "tailwind-merge";
 
-import { classes } from "@qntx/ui-tokens";
-import type { ClassRegistry } from "@qntx/ui-tokens";
+import type { ClassRegistry } from "@qntx/ui-tokens/build";
+
+import { classes } from "./generated/tokens.gen";
 
 const SPACING_GROUPS = [
   "p",

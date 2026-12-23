@@ -2,6 +2,7 @@ import type { ReactElement } from "react";
 import { use } from "react";
 import { ScopedTheme as UniwindScopedTheme, useUniwind } from "uniwind";
 
+import { nativeScheme } from "../theme";
 import { RootThemeContext } from "./root-theme-context";
 import type { ScopedThemeProps } from "./scoped-theme.types";
 
@@ -12,9 +13,9 @@ import type { ScopedThemeProps } from "./scoped-theme.types";
 export function ScopedTheme({ theme, children }: ScopedThemeProps): ReactElement {
   const captured = use(RootThemeContext);
   const { theme: appTheme } = useUniwind();
-  const root = captured ?? appTheme;
+  const root = captured ?? nativeScheme(appTheme);
   return (
-    <UniwindScopedTheme theme={theme}>
+    <UniwindScopedTheme theme={appTheme.startsWith("qntx-") ? `qntx-${theme}` : theme}>
       <RootThemeContext value={root}>{children}</RootThemeContext>
     </UniwindScopedTheme>
   );

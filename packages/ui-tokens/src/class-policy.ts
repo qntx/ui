@@ -1,5 +1,5 @@
-import { resolveThemeColors } from "./derive";
-import { kebab, textColorCollisions } from "./emit/shared";
+import { classRegistry } from "./emit/module";
+import { colorStem, kebab, textColorCollisions } from "./emit/shared";
 import type { Tokens } from "./schema";
 
 /** Filename suffixes that fork a module per platform; each lists the platforms it feeds. */
@@ -45,32 +45,7 @@ const EXACT_CLASSES = [
   "border-b-hairline",
   "h-hairline",
   "w-hairline",
-  "rounded-s-full",
-  "rounded-md",
-  "rounded-lg",
-  "rounded-xl",
-  "rounded-block",
-  "rounded-nested",
-  "rounded-card",
-  "rounded-ss-sm",
-  "rounded-ss-lg",
-  "rounded-ss-xl",
-  "rounded-se-sm",
-  "rounded-se-lg",
-  "rounded-se-xl",
-  "rounded-es-sm",
-  "rounded-es-lg",
-  "rounded-es-xl",
-  "rounded-ee-sm",
-  "rounded-ee-lg",
-  "rounded-ee-xl",
-  "rounded-t-card",
-  "rounded-b-card",
-  "rounded-t-xl",
-  "rounded-b-xl",
-  "rounded-full",
-  "rounded-sm",
-  "rounded-sheet",
+
   "overflow-hidden",
   "pointer-events-none",
   "text-start",
@@ -157,10 +132,11 @@ export type ClassPolicy = {
 
 /** The class policy for `tokens` — core alone, or core plus a product extension. */
 export function classPolicy(tokens: Tokens): ClassPolicy {
-  const spacingNames = Object.keys(tokens.sizes).map(kebab);
+  const registry = classRegistry(tokens);
+  const spacingNames = registry.sizes;
   const spacingArg = String.raw`(?:\d+(?:\.\d+)?|px|full|auto|${spacingNames.join("|")})`;
   const fractionArg = String.raw`\d+\/\d+`;
-  const extensionRadii = Object.keys(tokens.extension?.radii ?? {}).flatMap((name) =>
+  const radii = registry.radii.flatMap((name) =>
     RADIUS_PREFIXES.map((side) => `rounded-${side}${name}`),
   );
   return {
@@ -168,7 +144,7 @@ export function classPolicy(tokens: Tokens): ClassPolicy {
     platformSuffixRe: new RegExp(
       `\\.(${[...platformSuffixes.web, ...platformSuffixes.native].join("|")})\\.tsx?$`,
     ),
-    semanticColorNames: new Set(Object.keys(resolveThemeColors(tokens, "light", "web")).map(kebab)),
+    semanticColorNames: new Set(Object.keys(tokens.brands.meowl.colors).map(colorStem)),
     builtinColorNames: new Set(["transparent", "current"]),
     colorUtilityPrefixes: ["bg", "text", "border"],
     allowedVariants: new Set([
@@ -185,8 +161,8 @@ export function classPolicy(tokens: Tokens): ClassPolicy {
     dataVariantPattern: /^data-(?:[a-z][a-z0-9-]*|\[[a-z][a-z0-9-]*=[^\]]+\])$/,
     exactClasses: new Set([
       ...EXACT_CLASSES,
-      ...Object.keys(tokens.shadows).map((name) => `shadow-${name}`),
-      ...extensionRadii,
+      ...registry.shadows.map((name) => `shadow-${name}`),
+      ...radii,
     ]),
     utilityPatterns: [
       /^items-(?:start|end|center|baseline|stretch)$/,

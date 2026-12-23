@@ -1,17 +1,19 @@
+import { resolveTable } from "../derive";
+import { white, black } from "../primitives";
 import type { Tokens } from "../schema";
 import {
-  assertNoTextColorCollisions,
+  validate,
   baseThemeVars,
   block,
   breakpointVars,
   HEADER,
   indent,
-  kebab,
+  colorStem,
   motionVars,
   px,
   radiusUtilities,
   scales,
-  scopedColors,
+  radiusVars,
   spacingVars,
   textSizeVars,
   THEME_RESETS,
@@ -37,19 +39,30 @@ const HAIRLINE_UTILITIES = [
  * consumer imports `tailwindcss` and `uniwind` itself, before this stylesheet.
  */
 export function emitUniwindCss(tokens: Tokens, scope: Scope = "all"): string {
-  assertNoTextColorCollisions(tokens);
+  validate(tokens);
   const t = scales(tokens, scope);
   const all = scope === "all";
-  const colorKeys = Object.keys(scopedColors(tokens, scope, "light", "native"));
+  const colorKeys = Object.keys(t.colors);
   const variants: string[] = [];
-  for (const theme of THEMES) {
-    const colors = scopedColors(tokens, scope, theme, "native");
-    const lines = [
-      ...Object.entries(colors).map(([key, value]) => `      --color-${kebab(key)}: ${value};`),
-      ...Object.entries(t.shadows).map(([name, v]) => `      --shadow-${name}: ${v[theme]};`),
-    ];
-    if (lines.length > 0) {
-      variants.push(`    @variant ${theme} {`, ...lines, "    }");
+  const custom: string[] = [];
+  for (const brand of t.brands) {
+    for (const theme of THEMES) {
+      const name = brand.name === "meowl" ? theme : `${brand.name}-${theme}`;
+      if (brand.full && name !== theme) {
+        custom.push(`@custom-variant ${name} (&:where(.${name}, .${name} *));`);
+      }
+      const lines = [
+        ...Object.entries(resolveTable(brand.colors, theme, "native")).map(
+          ([key, value]) => `--color-${colorStem(key)}: ${value};`,
+        ),
+        ...Object.entries(brand.shadows).map(
+          ([key, values]) => `--shadow-${key}: ${values[theme]};`,
+        ),
+        ...radiusVars(tokens, brand.radii, "native"),
+      ];
+      if (lines.length > 0) {
+        variants.push(`    @variant ${name} {`, ...indent(lines, "      "), "    }");
+      }
     }
   }
   if (all) {
@@ -83,16 +96,15 @@ export function emitUniwindCss(tokens: Tokens, scope: Scope = "all"): string {
       ];
   // Register the themeable colours after the namespace reset so Tailwind emits colour utilities.
   const placeholders = [
-    ...colorKeys.map((key) => `--color-${kebab(key)}: unset;`),
+    ...colorKeys.map((key) => `--color-${colorStem(key)}: unset;`),
     ...Object.keys(t.shadows).map((name) => `--shadow-${name}: unset;`),
-    ...(all
-      ? [`--color-white: ${tokens.palette.white};`, `--color-black: ${tokens.palette.black};`]
-      : []),
+    ...(all ? [`--color-white: ${white};`, `--color-black: ${black};`] : []),
   ];
   const zs = zUtilities(t.zIndex);
   const radii = radiusUtilities(tokens, t.radii, "native");
   return [
     `/* ${HEADER} */`,
+    ...custom,
     ...block("@theme", indent(themeVars)),
     ...block("@theme", indent(placeholders)),
     ...(zs.length > 0 ? [...zs, ""] : []),

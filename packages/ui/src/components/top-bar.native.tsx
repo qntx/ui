@@ -24,6 +24,7 @@ import { BlurTarget, BlurTargetProvider } from "../primitives/blur-target";
 import type { ListScrollEndDragEvent } from "../primitives/list.types";
 import { ProgressiveBlur } from "../primitives/progressive-blur";
 import { View } from "../primitives/view";
+import { nativeScheme } from "../theme";
 import { topBarBandLift } from "./top-bar-band";
 import { nextTopBarHidden, topBarSnapTarget } from "./top-bar-collapse";
 import { TOP_BAR_GAP, useTopBarGeometry } from "./top-bar-geometry";
@@ -189,7 +190,7 @@ export function TopBarScreen({
   overlay,
   children,
 }: TopBarScreenProps): ReactElement {
-  const { theme } = useUniwind();
+  const theme = nativeScheme(useUniwind().theme);
   const reducedTransparency = useReducedTransparency();
   const glass = useTokenColor("bg-glass");
   const base = useTokenColor("bg-base");

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { iconButton } from "@qntx/ui-tokens";
-
+import { iconButton } from "../generated/tokens.gen";
 import { iconButtonGlyphClass, resolveIconButton } from "./icon-button-spec";
 import type { IconButtonSize } from "./icon-button.types";
 

@@ -1,7 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-import { breakpoints } from "@qntx/ui-tokens";
-
+import { breakpoints } from "../generated/tokens.gen";
 import type { Breakpoint } from "./use-breakpoint.types";
 
 const ORDERED = [

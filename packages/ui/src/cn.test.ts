@@ -49,6 +49,12 @@ describe("cn", () => {
     expect(cn("w-fab", "w-12")).toBe("w-12");
   });
 
+  it("merges control utilities by property", () => {
+    expect(cn("rounded-card min-h-9 px-4", "min-h-control-md px-control-lg rounded-control")).toBe(
+      "min-h-control-md px-control-lg rounded-control",
+    );
+  });
+
   it("merges shadow tokens", () => {
     expect(cn("shadow-popover", "shadow-none")).toBe("shadow-none");
   });

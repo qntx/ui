@@ -1,24 +1,25 @@
+import { resolveTable } from "../derive";
+import { white, black } from "../primitives";
 import type { Tokens } from "../schema";
 import {
-  assertNoTextColorCollisions,
+  validate,
   baseThemeVars,
   block,
   breakpointVars,
   HEADER,
   indent,
-  kebab,
+  colorStem,
   motionVars,
   PREFIX,
   px,
   radiusUtilities,
   rem,
   scales,
-  scopedColors,
+  radiusVars,
   spacingVars,
   textSizeVars,
   THEME_RESETS,
   THEMES,
-  themeSelector,
   zUtilities,
 } from "./shared";
 import type { Scope } from "./shared";
@@ -35,30 +36,6 @@ function textScaleBlocks(tokens: Tokens): string[] {
         block(`[data-text-size="${name}"]`, [`  --${PREFIX}-text-scale: ${scale};`]),
       ),
   ];
-}
-
-/**
- * SET-ACCENT: `<html data-accent>` overrides the accent token for both themes. The descendant forms
- * cover nested `ScopedTheme` subtrees; every selector out-ranks or follows the theme blocks. The
- * first core accent is the default the theme blocks already carry.
- */
-function accentBlocks(accents: Tokens["accents"], skipDefault: boolean): string[] {
-  const lines: string[] = [];
-  for (const [index, [name, values]] of Object.entries(accents).entries()) {
-    if (skipDefault && index === 0) {
-      continue;
-    }
-    lines.push(
-      ...block(`[data-accent="${name}"], [data-accent="${name}"] [data-theme="light"]`, [
-        `  --${PREFIX}-accent: ${values.light};`,
-      ]),
-      ...block(
-        `[data-accent="${name}"][data-theme="dark"], [data-accent="${name}"] [data-theme="dark"]`,
-        [`  --${PREFIX}-accent: ${values.dark};`],
-      ),
-    );
-  }
-  return lines;
 }
 
 /**
@@ -101,17 +78,17 @@ function cardEdgeUtilities(wideQuery: string): string[] {
  * itself, before this stylesheet.
  */
 export function emitTailwindCss(tokens: Tokens, scope: Scope = "all"): string {
-  assertNoTextColorCollisions(tokens);
+  validate(tokens);
   const t = scales(tokens, scope);
   const all = scope === "all";
   const wideQuery = `(min-width: ${px(tokens.breakpoints.sm)})`;
-  const colorKeys = Object.keys(scopedColors(tokens, scope, "light", "web"));
+  const colorKeys = Object.keys(t.colors);
   const themeVars = all
     ? [
         ...THEME_RESETS,
         "",
-        `--font-sans: ${tokens.fontFamily.sans};`,
-        `--font-mono: ${tokens.fontFamily.mono};`,
+        `--font-sans: ${tokens.brands.meowl.fontFamily.sans};`,
+        `--font-mono: ${tokens.brands.meowl.fontFamily.mono};`,
         ...baseThemeVars(tokens, "web"),
         `--default-transition-duration: ${tokens.motion.duration.fast}ms;`,
         `--default-transition-timing-function: ${tokens.motion.easing.inOut};`,
@@ -123,29 +100,77 @@ export function emitTailwindCss(tokens: Tokens, scope: Scope = "all"): string {
       ]
     : [...textSizeVars(t.typography, scaledRem), ...spacingVars(t.sizes, "web")];
   const inline = [
-    ...colorKeys.map((key) => `--color-${kebab(key)}: var(--${PREFIX}-${kebab(key)});`),
+    ...colorKeys.map((key) => `--color-${colorStem(key)}: var(--${PREFIX}-${colorStem(key)});`),
     ...Object.keys(t.shadows).map((name) => `--shadow-${name}: var(--${PREFIX}-shadow-${name});`),
-    ...(all
-      ? [`--color-white: ${tokens.palette.white};`, `--color-black: ${tokens.palette.black};`]
-      : []),
+    ...(all ? [`--color-white: ${white};`, `--color-black: ${black};`] : []),
   ];
-  const themeBlocks = THEMES.flatMap((theme) => {
-    const colors = scopedColors(tokens, scope, theme, "web");
-    return block(themeSelector(theme), [
-      ...(all ? [`  color-scheme: ${theme};`] : []),
-      ...Object.entries(colors).map(([key, value]) => `  --${PREFIX}-${kebab(key)}: ${value};`),
-      ...Object.entries(t.shadows).map(([name, v]) => `  --${PREFIX}-shadow-${name}: ${v[theme]};`),
-    ]);
-  });
-  const wide = THEMES.flatMap((theme) =>
-    block(
-      themeSelector(theme),
-      Object.entries(t.wide[theme]).map(
-        ([key, value]) => `    --${PREFIX}-${kebab(key)}: ${value};`,
+  // Brand palettes inherit independently of the theme. Rebind on either boundary so a
+  // nested light/dark subtree retains the closest brand, including in the wide layout.
+  const themeBlocks: string[] = [];
+  const wide: string[] = [];
+  for (const brand of t.brands) {
+    const selector = `[data-brand="${brand.name}"]`;
+    const root = brand.name === "meowl" ? `:root:not([data-brand]), ${selector}` : selector;
+    const lines = brand.full
+      ? [
+          `--font-sans: ${brand.fontFamily.sans};`,
+          `--font-mono: ${brand.fontFamily.mono};`,
+          ...radiusVars(tokens, brand.radii, "web"),
+        ]
+      : [];
+    for (const theme of THEMES) {
+      for (const [key, value] of Object.entries(resolveTable(brand.colors, theme, "web"))) {
+        const color =
+          key === "accent.solid" && brand.name === "meowl"
+            ? `var(--qntx-choice-${theme}, ${value})`
+            : value;
+        lines.push(`--qntx-${theme}-${colorStem(key)}: ${color};`);
+      }
+      for (const [key, values] of Object.entries(brand.shadows)) {
+        lines.push(`--qntx-${theme}-shadow-${key}: ${values[theme]};`);
+      }
+      wide.push(
+        ...block(
+          root,
+          indent(
+            Object.entries(brand.wide[theme]).map(
+              ([key, value]) => `--qntx-${theme}-${colorStem(key)}: ${value};`,
+            ),
+            "    ",
+          ),
+          "  ",
+        ),
+      );
+    }
+    themeBlocks.push(...block(root, indent(lines)));
+  }
+  const bindings = THEMES.flatMap((theme) => {
+    const keys = [...colorKeys.map(colorStem), ...Object.keys(t.shadows).map((k) => `shadow-${k}`)];
+    if (keys.length === 0) {
+      return [];
+    }
+    const roots =
+      theme === "light" ? ':root:not([data-theme]), [data-theme="light"]' : '[data-theme="dark"]';
+    return block(
+      `@scope (${roots}) to ([data-theme])`,
+      block(
+        ":scope, [data-brand]",
+        [
+          ...(all ? [`    color-scheme: ${theme};`] : []),
+          ...keys.map((key) => `    --qntx-${key}: var(--qntx-${theme}-${key});`),
+        ],
+        "  ",
       ),
-      "  ",
-    ),
-  );
+    );
+  });
+  const accents = all
+    ? Object.entries(tokens.brands.meowl.accents).flatMap(([name, choice]) =>
+        block(
+          `[data-accent="${name}"]`,
+          THEMES.map((theme) => `  --qntx-choice-${theme}: ${choice[theme]};`),
+        ),
+      )
+    : [];
   const zs = zUtilities(t.zIndex);
   const radii = radiusUtilities(tokens, t.radii, "web");
   return [
@@ -157,7 +182,8 @@ export function emitTailwindCss(tokens: Tokens, scope: Scope = "all"): string {
     ...(all ? [...cardEdgeUtilities(wideQuery), ""] : []),
     ...themeBlocks,
     ...(wide.length > 0 ? [`@media ${wideQuery} {`, ...wide.filter((l) => l !== ""), "}", ""] : []),
-    ...accentBlocks(t.accents, all),
+    ...accents,
+    ...bindings,
     ...(all ? textScaleBlocks(tokens) : []),
     ...(all ? ["@custom-variant web (&);", ""] : []),
   ].join("\n");

@@ -1,5 +1,7 @@
+import { controls } from "../components";
+import { resolveTable } from "../derive";
 import type { ClassRegistry, Tokens } from "../schema";
-import { HEADER, kebab, scales, scopedColors, THEMES } from "./shared";
+import { HEADER, kebab, scales, colorStem, validate, THEMES } from "./shared";
 import type { Scope } from "./shared";
 
 function tsValue(value: unknown, indent: string): string {
@@ -25,49 +27,71 @@ export function classRegistry(tokens: Tokens, scope: Scope = "all"): ClassRegist
   return {
     typography: [...Object.keys(t.typography), ...Object.keys(t.nativeTypography)],
     radii: Object.keys(t.radii),
-    sizes: Object.keys(t.sizes).map(kebab),
+    sizes: [
+      ...Object.keys(t.sizes).map(kebab),
+      ...(scope === "all"
+        ? [
+            ...Object.keys(controls).map((name) => `control-${name}`),
+            ...Object.keys(tokens.iconButton.sizes).map((name) => `icon-button-${name}`),
+          ]
+        : []),
+    ],
     zIndex: Object.keys(t.zIndex).map(kebab),
     shadows: Object.keys(t.shadows),
   };
 }
 
-/**
- * The TypeScript module of token values. JS consumers read colours on the web (theme-color meta) or
- * through classes on native, so platform-split colours resolve to their web value.
- */
-export function emitModule(tokens: Tokens, scope: Scope = "all"): string {
-  const t = scales(tokens, scope);
-  const colors = Object.fromEntries(
-    THEMES.map((theme) => [theme, scopedColors(tokens, scope, theme, "web")]),
-  );
-  const shared: Array<[string, unknown]> = [
-    ["colors", colors],
-    ["typography", t.typography],
-    ["nativeTypography", t.nativeTypography],
-    ["radii", t.radii],
-    ["shadows", t.shadows],
-    ["zIndex", t.zIndex],
-    ["sizes", t.sizes],
-    ["accents", t.accents],
-    ["classes", classRegistry(tokens, scope)],
-  ];
-  const consts: Array<[string, unknown]> =
-    scope === "all"
-      ? [
-          ["themeNames", THEMES],
-          ...shared,
-          ["fontWeights", tokens.fontWeights],
-          ["cornerRadiusFactor", tokens.cornerRadiusFactor],
-          ["cornerShapeK", tokens.cornerShapeK],
-          ["breakpoints", tokens.breakpoints],
-          ["iconButton", tokens.iconButton],
-          ["fontScale", tokens.fontScale],
-          ["motion", tokens.motion],
-          ["textScales", tokens.textScales],
-        ]
-      : shared;
-  const body = consts
+function moduleSource(entries: Array<[string, unknown]>): string {
+  const body = entries
     .map(([name, value]) => `export const ${name} = ${tsValue(value, "")} as const;`)
     .join("\n\n");
   return `// ${HEADER}\n\n${body}\n`;
+}
+
+export function emitModule(tokens: Tokens, scope: Scope = "all"): string {
+  validate(tokens);
+  const t = scales(tokens, scope);
+  const colors = Object.fromEntries(
+    t.brands.map((brand) => [
+      brand.name,
+      Object.fromEntries(THEMES.map((theme) => [theme, resolveTable(brand.colors, theme, "web")])),
+    ]),
+  );
+  const radii = Object.fromEntries(t.brands.map((brand) => [brand.name, brand.radii]));
+  const entries: Array<[string, unknown]> = [
+    ["colors", colors],
+    ["radii", radii],
+    ["sizes", t.sizes],
+    ["typography", t.typography],
+  ];
+  if (scope === "all") {
+    entries.push(
+      ["themeNames", THEMES],
+      ["brandNames", Object.keys(tokens.brands)],
+      ["fontScale", tokens.fontScale],
+      ["motion", tokens.motion],
+      ["cornerRadiusFactor", tokens.cornerRadiusFactor],
+    );
+  } else {
+    entries.push(
+      ["classes", classRegistry(tokens, scope)],
+      ["nativeTypography", t.nativeTypography],
+      ["zIndex", t.zIndex],
+    );
+  }
+  return moduleSource(entries);
+}
+
+export function emitMetadata(tokens: Tokens): string {
+  const brand = tokens.brands.meowl;
+  const colorRoles = Object.fromEntries(
+    Object.keys(brand.colors).map((key) => [colorStem(key), key]),
+  );
+  return `${moduleSource([
+    ["classes", classRegistry(tokens)],
+    ["breakpoints", tokens.breakpoints],
+    ["iconButton", tokens.iconButton],
+    ["accents", brand.accents],
+    ["colorRoles", colorRoles],
+  ])}\nexport type ColorClass = \`\${"bg" | "text" | "border"}-\${keyof typeof colorRoles}\`;\n`;
 }

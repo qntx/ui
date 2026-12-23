@@ -8,3 +8,7 @@ export function resolveTheme(theme: ThemePreference, systemDark: boolean): Resol
   }
   return theme;
 }
+
+export function nativeScheme(theme: ResolvedTheme | `qntx-${ResolvedTheme}`): ResolvedTheme {
+  return theme === "light" || theme === "qntx-light" ? "light" : "dark";
+}
