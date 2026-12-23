@@ -1,5 +1,5 @@
 /**
- * `bun tests/consumer/run.ts` — packed-tarball consumer fixtures. Builds and packs both packages
+ * `bun tests/consumer/run.ts` — packed-tarball consumer fixtures. Builds and packs the packages
  * into a fresh temporary directory, copies the selected fixture into its own temporary directory,
  * installs exact dependency pins with the tarballs as file dependencies, then runs real install,
  * build, bundle, browser, type, or Jest assertions. Temporary directories are deleted on success
@@ -8,6 +8,7 @@
 
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 
@@ -332,6 +333,48 @@ const testAstro = (directory: string): void => {
     /\.bg-surface\{[^}]*var\(--qntx-surface\)/.test(css),
     "built CSS resolves the color-surface theme token in .bg-surface to var(--qntx-surface)",
     `css files: ${cssFiles.map((file) => relative(directory, file)).join(", ")}`,
+  );
+
+  const html = walkFiles(join(directory, "dist"))
+    .filter((file) => file.endsWith(".html"))
+    .map((file) => readFileSync(file, "utf8"))
+    .join("\n");
+  const probe = /thumbs up:1f44d:2:([0-9a-f]{64}):(\d+)/u.exec(html);
+  report.assert(
+    probe !== null,
+    "prerendered HTML resolves the emoji catalog, search, emoji-only text and art metadata",
+  );
+  const emojiPackage = join(nodeModules, "@qntx", "ui-emoji");
+  const assetDirectory = join(emojiPackage, "dist", "assets", "160");
+  const assets = existsSync(assetDirectory)
+    ? readdirSync(assetDirectory).filter((file) => file.endsWith(".webp"))
+    : [];
+  report.assert(assets.length === 1574, "packed emoji tarball ships every bundled 160px still");
+  const resolvedAssetHash = probe?.[1];
+  if (resolvedAssetHash !== undefined) {
+    report.assert(
+      assets.includes(`${resolvedAssetHash}.webp`),
+      "the resolved bundled still is present in the packed emoji tarball",
+    );
+    const assetExport = `@qntx/ui-emoji/assets/160/${resolvedAssetHash}.webp`;
+    let resolvesAssetExport = true;
+    try {
+      createRequire(join(directory, "package.json")).resolve(assetExport);
+    } catch {
+      resolvesAssetExport = false;
+    }
+    report.assert(resolvesAssetExport, "the bundled still asset subpath resolves through exports");
+  }
+  const emojiManifest = JSON.parse(readFileSync(join(emojiPackage, "package.json"), "utf8")) as {
+    dependencies?: Record<string, string>;
+    optionalDependencies?: Record<string, string>;
+    peerDependencies?: Record<string, string>;
+  };
+  report.assert(
+    Object.keys(emojiManifest.dependencies ?? {}).length === 0 &&
+      Object.keys(emojiManifest.optionalDependencies ?? {}).length === 0 &&
+      Object.keys(emojiManifest.peerDependencies ?? {}).length === 0,
+    "packed emoji tarball has zero runtime and peer dependencies",
   );
 };
 

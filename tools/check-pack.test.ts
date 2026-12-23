@@ -15,6 +15,23 @@ describe("pack inventory", () => {
     expect(files.some((file) => file.startsWith("src/") || file.includes(".test."))).toBe(false);
   });
 
+  it("packs ui-emoji without source, data, vendor, or test files", () => {
+    const root = resolve(import.meta.dirname, "..");
+    const { files, error } = packList(root, "packages/ui-emoji");
+    expect(error).toBeUndefined();
+    expect(files).toContain("package.json");
+    expect(files.some((file) => /^dist\/assets\/160\/[0-9a-f]{64}\.webp$/u.test(file))).toBe(true);
+    expect(
+      files.some(
+        (file) =>
+          file.startsWith("src/") ||
+          file.startsWith("data/") ||
+          file.startsWith("vendor/") ||
+          file.includes(".test."),
+      ),
+    ).toBe(false);
+  });
+
   it("rejects framework imports in shipped stylesheets", () => {
     const root = mkdtempSync(join(tmpdir(), "qntx-check-pack-"));
     try {

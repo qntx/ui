@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
-const PACKAGES = ["packages/ui-tokens", "packages/ui"] as const;
+const PACKAGES = ["packages/ui-tokens", "packages/ui-emoji", "packages/ui"] as const;
 
 function allowed(path: string): boolean {
   return (

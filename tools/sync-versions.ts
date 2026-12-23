@@ -4,7 +4,11 @@ import { join } from "node:path";
 
 type JsonObject = Record<string, unknown>;
 
-const MANIFESTS = ["packages/ui-tokens/package.json", "packages/ui/package.json"] as const;
+const MANIFESTS = [
+  "packages/ui-tokens/package.json",
+  "packages/ui-emoji/package.json",
+  "packages/ui/package.json",
+] as const;
 const SECTIONS = ["dependencies", "devDependencies", "peerDependencies"] as const;
 
 function asRecord(value: unknown): JsonObject {

@@ -1,5 +1,5 @@
 /**
- * Shared packed-tarball fixture preparation: build and pack both packages, copy a fixture into a
+ * Shared packed-tarball fixture preparation: build and pack the packages, copy a fixture into a
  * scratch directory with the tarballs as file dependencies, and install exact pins. Used by the
  * consumer runner and the native runtime runner.
  */
@@ -46,7 +46,7 @@ export const walkFiles = (directory: string): string[] => {
   return files;
 };
 
-export type PackPaths = { readonly ui: string; readonly tokens: string };
+export type PackPaths = { readonly ui: string; readonly tokens: string; readonly emoji: string };
 
 const packageVersion = (packageDirectory: string): string => {
   const manifest = JSON.parse(readFileSync(join(packageDirectory, "package.json"), "utf8")) as {
@@ -58,6 +58,7 @@ const packageVersion = (packageDirectory: string): string => {
 export const buildAndPack = (packDirectory: string): PackPaths => {
   for (const packageDirectory of [
     join(ROOT, "packages", "ui-tokens"),
+    join(ROOT, "packages", "ui-emoji"),
     join(ROOT, "packages", "ui"),
   ]) {
     requireSuccess(
@@ -71,9 +72,11 @@ export const buildAndPack = (packDirectory: string): PackPaths => {
   }
   const uiVersion = packageVersion(join(ROOT, "packages", "ui"));
   const tokensVersion = packageVersion(join(ROOT, "packages", "ui-tokens"));
+  const emojiVersion = packageVersion(join(ROOT, "packages", "ui-emoji"));
   return {
     ui: join(packDirectory, `qntx-ui-${uiVersion}.tgz`),
     tokens: join(packDirectory, `qntx-ui-tokens-${tokensVersion}.tgz`),
+    emoji: join(packDirectory, `qntx-ui-emoji-${emojiVersion}.tgz`),
   };
 };
 
@@ -98,10 +101,14 @@ export const installFixture = (
     ...manifest.dependencies,
     "@qntx/ui-tokens": `file:${packPaths.tokens}`,
   };
+  if (manifest.dependencies["@qntx/ui-emoji"] !== undefined) {
+    manifest.dependencies["@qntx/ui-emoji"] = `file:${packPaths.emoji}`;
+  }
   manifest.overrides = {
     ...manifest.overrides,
     "@qntx/ui": `file:${packPaths.ui}`,
     "@qntx/ui-tokens": `file:${packPaths.tokens}`,
+    "@qntx/ui-emoji": `file:${packPaths.emoji}`,
   };
   writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
   return directory;

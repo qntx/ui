@@ -16,6 +16,7 @@
         "@types/node": "26.6.11",
         "@types/pngjs": "6.0.5",
         "bumpp": "12.3.0",
+        "emojibase-data": "18.0.0",
         "oxc-parser": "0.160.0",
         "pixelmatch": "8.0.0",
         "pngjs": "7.0.0",
@@ -160,6 +161,16 @@
         "react-native-zoom-toolkit",
         "uniwind",
       ],
+    },
+    "packages/ui-emoji": {
+      "name": "@qntx/ui-emoji",
+      "version": "0.1.0",
+      "devDependencies": {
+        "@types/bun": "1.4.4",
+        "@vitest/coverage-v8": "5.1.1",
+        "typescript": "7.0.2",
+        "vite-plus": "1.8.0",
+      },
     },
     "packages/ui-tokens": {
       "name": "@qntx/ui-tokens",
@@ -731,6 +742,8 @@
     "@qntx/tsconfig": ["@qntx/tsconfig@1.0.1", "", {}, "sha512-ONEFojcKeCateUga4lJO7tf0KUTLuz5DrPGuzf1zgoo9mQVJx7gHjWElj32tGNiCWE5lblO+9EJ28cvb/81PDQ=="],
 
     "@qntx/ui": ["@qntx/ui@workspace:packages/ui"],
+
+    "@qntx/ui-emoji": ["@qntx/ui-emoji@workspace:packages/ui-emoji"],
 
     "@qntx/ui-tokens": ["@qntx/ui-tokens@workspace:packages/ui-tokens"],
 
@@ -1311,6 +1324,10 @@
     "emittery": ["emittery@0.13.1", "", {}, "sha512-DeWwawk6r5yR9jFgnDKYt4sLS0LmHJJi3ZOnb5/JdbYwj3nW+FxQnHIjhBKz8YLC7oRNPVM9NQ47I3CVx34eqQ=="],
 
     "emoji-regex": ["emoji-regex@8.0.0", "", {}, "sha512-MSjYzcWNOA0ewAHpz0MxpYFvwg6yjy1NG3xteoqz644VCo/RPgnr1/GGt+ic3iJTzQ8Eu3TdM14SawnVUmGE6A=="],
+
+    "emojibase": ["emojibase@18.0.0", "", {}, "sha512-5PG+EEt5zQ9qvqdHZw61+T9iz96g+r621QS/w8jEzPg+3mjzAdjl8LPLc+e9ABv/yboNfMwEair7aK9qKnwAbQ=="],
+
+    "emojibase-data": ["emojibase-data@18.0.0", "", { "peerDependencies": { "emojibase": "*" } }, "sha512-TPPRRYv2zPd0jKI+pTpMquwWNZXYAsC3IVsCMeg2X8y8fEzKwOks4/5bz0YavF5r6d71aGPpb6oDnUEwSLLMoA=="],
 
     "emojilib": ["emojilib@2.4.0", "", {}, "sha512-5U0rVMU5Y2n2+ykNLQqMoqklN9ICBT/KsvC1Gz6vqHbz2AXXGkG+Pm5rMWk/8Vjrr/mY9985Hi8DYzn1F09Nyw=="],
 

@@ -459,6 +459,7 @@ const REQUIRED_NOTICE_TEXT: Readonly<Record<string, ReadonlyArray<string>>> = {
     "Lucide Contributors 2022",
   ],
   "packages/ui/logos/": ["CC0 1.0"],
+  "packages/ui-emoji/vendor/": ["Microsoft Corporation", "Miles Johnson", "MIT License"],
 };
 
 const LICENCE_NAME = /\b(?:MIT|ISC|Apache-2\.0|BSD|CC BY 4\.0|CC0 1\.0)\b/u;

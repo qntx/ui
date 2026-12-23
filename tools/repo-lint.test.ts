@@ -10,4 +10,10 @@ describe("repo:lint", () => {
     expect(task).toContain("bun tools/check-compiled-output.ts");
     expect(task).toContain('dependsOn: ["@qntx/ui#build"]');
   });
+
+  it("runs the packed-inventory tests after building the emoji package", () => {
+    const config = readFileSync(join(import.meta.dirname, "..", "vite.config.ts"), "utf8");
+    const task = /"repo:test": \{([\s\S]*?)\n {6}\}/u.exec(config)?.[1];
+    expect(task).toContain('dependsOn: ["@qntx/ui#build", "@qntx/ui-emoji#build"]');
+  });
 });
