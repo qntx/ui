@@ -175,5 +175,11 @@ export function ActionSheet({
       <SafeArea edges={BOTTOM_EDGE} />
     </Sheet>
   );
-  return rootTheme === undefined ? sheet : <ScopedTheme theme={rootTheme}>{sheet}</ScopedTheme>;
+  return rootTheme === undefined ? (
+    sheet
+  ) : (
+    <ScopedTheme theme={rootTheme.theme} brand={rootTheme.brand}>
+      {sheet}
+    </ScopedTheme>
+  );
 }

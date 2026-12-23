@@ -10,6 +10,7 @@ import { useUiStrings } from "../provider/ui-hooks";
 import type { ImageViewerImplProps } from "./image-viewer-impl.types";
 import { MenuButton } from "./menu-button";
 import { OverlayPortalContext } from "./overlay-portal";
+import { useScopedThemePortalAttributes } from "./scoped-theme-context";
 import { TextAncestorContext } from "./text-ancestor";
 
 /** The side panel column — the stage shrinks to the remaining width while it is open. */
@@ -168,6 +169,7 @@ export function ImageViewerImpl({
   const [current, setCurrent] = useState(index);
   const currentImage = images[current];
   const [overlayPortal, setOverlayPortal] = useState<HTMLElement | undefined>(undefined);
+  const scopedTheme = useScopedThemePortalAttributes();
   // The lightbox's NoScroll locks only `body`, and `scrollbar-gutter: stable` still paints the
   // track while `documentElement` overflows — lock the root too so the bar never flickers in.
   useEffect(() => {
@@ -181,6 +183,7 @@ export function ImageViewerImpl({
   return (
     <Lightbox
       open
+      portal={{ container: scopedTheme }}
       close={onClose}
       index={index}
       slides={images.map((image) => ({ src: image.src, alt: image.alt }))}

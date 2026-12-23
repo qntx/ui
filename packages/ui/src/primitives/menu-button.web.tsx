@@ -11,6 +11,7 @@ import { MenuItems } from "./menu-items.web";
 import { MENU_POPUP_CLASS } from "./menu-styles";
 import { OverlayPortalContext } from "./overlay-portal";
 import { Pressable } from "./pressable";
+import { ScopedThemePortal } from "./scoped-theme-portal.web";
 import { TextAncestorContext } from "./text-ancestor";
 
 const TRIGGER_CLASS =
@@ -85,22 +86,24 @@ export function MenuButton({
         {trigger}
       </BaseMenu.Trigger>
       <BaseMenu.Portal container={portal}>
-        {/* Context crosses portals: reset Text nesting so overlay content keeps the default size. */}
-        <TextAncestorContext value={false}>
-          <BaseMenu.Positioner
-            className="z-popover outline-none"
-            side={side}
-            align={align}
-            positionMethod={positionMethod}
-            sideOffset={coverTrigger ? ({ anchor }) => -anchor.height : sideOffset}
-            collisionBoundary={boundary}
-            collisionPadding={8}
-          >
-            <BaseMenu.Popup className={cn(MENU_POPUP_CLASS, "popup-motion outline-none")}>
-              <MenuItems items={items} size={size} />
-            </BaseMenu.Popup>
-          </BaseMenu.Positioner>
-        </TextAncestorContext>
+        <ScopedThemePortal>
+          {/* Context crosses portals: reset Text nesting so overlay content keeps the default size. */}
+          <TextAncestorContext value={false}>
+            <BaseMenu.Positioner
+              className="z-popover outline-none"
+              side={side}
+              align={align}
+              positionMethod={positionMethod}
+              sideOffset={coverTrigger ? ({ anchor }) => -anchor.height : sideOffset}
+              collisionBoundary={boundary}
+              collisionPadding={8}
+            >
+              <BaseMenu.Popup className={cn(MENU_POPUP_CLASS, "popup-motion outline-none")}>
+                <MenuItems items={items} size={size} />
+              </BaseMenu.Popup>
+            </BaseMenu.Positioner>
+          </TextAncestorContext>
+        </ScopedThemePortal>
       </BaseMenu.Portal>
     </BaseMenu.Root>
   );

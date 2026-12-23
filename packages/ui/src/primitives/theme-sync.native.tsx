@@ -6,7 +6,7 @@ import { Uniwind } from "uniwind";
 import { themeNames } from "@qntx/ui-tokens";
 
 import { accents } from "../generated/tokens.gen";
-import { resolveTheme } from "../theme";
+import { encodeNativeTheme, resolveTheme } from "../theme";
 import type { ThemeSyncProps } from "./theme-sync.types";
 
 /**
@@ -23,14 +23,19 @@ import type { ThemeSyncProps } from "./theme-sync.types";
  * without the new colors. `onApplied` runs on the next task, once that re-render has committed and
  * its mount is queued on the main thread — the theme cross-fade reveals from there.
  */
-export function ThemeSync({ theme, accent, onApplied }: ThemeSyncProps): ReactNode {
+export function ThemeSync({
+  theme,
+  brand = "meowl",
+  accent,
+  onApplied,
+}: ThemeSyncProps): ReactNode {
   const applied = useEffectEvent((): void => {
     onApplied?.();
   });
   useLayoutEffect(() => {
     if (theme !== "system") {
       const resolved = resolveTheme(theme, false);
-      Uniwind.setTheme(resolved);
+      Uniwind.setTheme(encodeNativeTheme(brand, resolved));
       Appearance.setColorScheme(resolved);
       StatusBar.setBarStyle(resolved === "light" ? "dark-content" : "light-content");
       const timer = setTimeout(applied);
@@ -41,7 +46,7 @@ export function ThemeSync({ theme, accent, onApplied }: ThemeSyncProps): ReactNo
     const apply = (): void => {
       Appearance.setColorScheme("unspecified");
       const resolved = resolveTheme("system", Appearance.getColorScheme() === "dark");
-      Uniwind.setTheme(resolved);
+      Uniwind.setTheme(encodeNativeTheme(brand, resolved));
       Appearance.setColorScheme("unspecified");
       StatusBar.setBarStyle(resolved === "light" ? "dark-content" : "light-content");
     };
@@ -52,7 +57,7 @@ export function ThemeSync({ theme, accent, onApplied }: ThemeSyncProps): ReactNo
       clearTimeout(timer);
       subscription.remove();
     };
-  }, [theme]);
+  }, [theme, brand]);
   // SET-ACCENT: both themes' accent variable, so a later theme switch keeps the choice.
   useLayoutEffect(() => {
     for (const name of themeNames) {
