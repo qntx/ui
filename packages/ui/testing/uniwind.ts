@@ -4,6 +4,7 @@
 // anything else yields no style keys, matching uniwind's answer for a class it cannot resolve.
 import { colors } from "@qntx/ui-tokens";
 
+import { colorRoles } from "../src/generated/tokens.gen";
 import { withAlpha } from "../src/primitives/alpha";
 
 const COLOR_PROPS: Record<string, string> = {
@@ -35,15 +36,20 @@ export type UniwindMock = {
  * import { colors } from "../generated/meowl.gen";
  *
  * export const { useResolveClassNames, useUniwind, withUniwind, Uniwind, ScopedTheme } =
- *   createUniwindMock(colors.light);
+ *   createUniwindMock(colors.meowl.light);
  * ```
  */
 export function createUniwindMock(extensionLightColors: UniwindMockThemeColors = {}): UniwindMock {
-  const lightColors: UniwindMockThemeColors = { ...colors.light, ...extensionLightColors };
-  const token = (name: string): string | undefined => {
-    const camel = name.replaceAll(/-([a-z])/g, (_match, char: string) => char.toUpperCase());
-    return lightColors[camel];
-  };
+  const lightColors: UniwindMockThemeColors = Object.fromEntries([
+    ...Object.entries(colorRoles).map(([stem, role]) => [stem, colors.meowl.light[role]] as const),
+    ...Object.entries(extensionLightColors).map(
+      ([role, value]) =>
+        [
+          role.replaceAll(".", "-").replaceAll(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`),
+          value,
+        ] as const,
+    ),
+  ]);
 
   return {
     useResolveClassNames: (className: string): Record<string, unknown> => {
@@ -53,7 +59,7 @@ export function createUniwindMock(extensionLightColors: UniwindMockThemeColors =
         if (match === null) {
           continue;
         }
-        const color = token(match[2] ?? "");
+        const color = lightColors[match[2] ?? ""];
         if (color === undefined) {
           continue;
         }

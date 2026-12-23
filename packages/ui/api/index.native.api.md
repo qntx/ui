@@ -4,11 +4,10 @@
 
 ```ts
 
-import { ClassRegistry } from '@qntx/ui-tokens';
+import { ClassRegistry } from '@qntx/ui-tokens/build';
 import { ClassValue } from 'clsx';
 import { ComponentType } from 'react';
 import { Context } from 'react';
-import { iconButton } from '@qntx/ui-tokens';
 import { ReactElement } from 'react';
 import { ReactNode } from 'react';
 import { Ref } from 'react';
@@ -321,6 +320,63 @@ export type Cn = (...inputs: ClassValue[]) => string;
 
 // @public
 export const cn: Cn;
+
+// @public (undocumented)
+type ColorClass = `${"bg" | "text" | "border"}-${keyof typeof colorRoles}`;
+
+// @public (undocumented)
+const colorRoles: {
+    readonly base: "bg.canvas";
+    readonly card: "bg.surface";
+    readonly surface: "bg.subtle";
+    readonly "surface-raised": "bg.raised";
+    readonly "bg-muted": "bg.muted";
+    readonly hover: "bg.hover";
+    readonly pressed: "bg.active";
+    readonly shade: "shade";
+    readonly line: "border.subtle";
+    readonly "border-default": "border.default";
+    readonly "line-strong": "border.strong";
+    readonly ink: "fg.default";
+    readonly "ink-secondary": "fg.secondary";
+    readonly muted: "fg.muted";
+    readonly "icon-muted": "fg.iconMuted";
+    readonly primary: "primary";
+    readonly "primary-hover": "primaryHover";
+    readonly "on-primary": "onPrimary";
+    readonly danger: "danger";
+    readonly "danger-fill": "danger.solid";
+    readonly "danger-tint": "danger.soft";
+    readonly "on-danger": "danger.contrast";
+    readonly "danger-border": "danger.border";
+    readonly gain: "gain";
+    readonly "gain-tint": "gainTint";
+    readonly loss: "loss";
+    readonly warning: "warning";
+    readonly "warning-tint": "warningTint";
+    readonly "info-soft": "info.soft";
+    readonly "success-soft": "success.soft";
+    readonly toast: "toast";
+    readonly "on-toast": "onToast";
+    readonly scrim: "scrim";
+    readonly "on-scrim": "onScrim";
+    readonly "scrim-pill": "scrimPill";
+    readonly "scrim-badge": "scrimBadge";
+    readonly "scrim-veil": "scrimVeil";
+    readonly focus: "focus.ring";
+    readonly glass: "glass";
+    readonly "glass-highlight": "glassHighlight";
+    readonly overlay: "overlay.scrim";
+    readonly accent: "accent.solid";
+    readonly "accent-fg": "accent.fg";
+    readonly "accent-soft": "accent.soft";
+    readonly "accent-soft-hover": "accent.softHover";
+    readonly "accent-active": "accent.active";
+    readonly "accent-border": "accent.border";
+    readonly "accent-contrast": "accent.contrast";
+    readonly "accent-solid-hover": "accent.solidHover";
+    readonly panel: "panel";
+};
 
 // @public (undocumented)
 type ColorValue = string | number | NativeColorValue | null;
@@ -642,6 +698,48 @@ export function Icon(input: IconProps): ReactElement;
 
 // @public (undocumented)
 export function IconButton(input: IconButtonProps): ReactElement;
+
+// @public (undocumented)
+const iconButton: {
+    readonly hitArea: 44;
+    readonly sizes: {
+        readonly xl: {
+            readonly diameter: 52;
+            readonly glyph: 24;
+            readonly stroke: 2;
+        };
+        readonly lg: {
+            readonly diameter: 44;
+            readonly glyph: 22;
+            readonly stroke: 2;
+        };
+        readonly chat: {
+            readonly diameter: 40;
+            readonly glyph: 20;
+            readonly stroke: 1.8;
+        };
+        readonly send: {
+            readonly diameter: 34;
+            readonly glyph: 17;
+            readonly stroke: 1.8;
+        };
+        readonly md: {
+            readonly diameter: 36;
+            readonly glyph: 18;
+            readonly stroke: 1.8;
+        };
+        readonly sm: {
+            readonly diameter: 28;
+            readonly glyph: 14;
+            readonly stroke: 1.6;
+        };
+        readonly xs: {
+            readonly diameter: 20;
+            readonly glyph: 10;
+            readonly stroke: 1.5;
+        };
+    };
+};
 
 // @public
 export function IconButtonFace(input: IconButtonFaceProps): ReactElement;
@@ -2049,7 +2147,7 @@ export type ToastShowOptions = {
 export type ToastTone = "default" | "danger";
 
 // @public
-type TokenColor = (className: string) => ColorValue;
+type TokenColor = (className: ColorClass) => ColorValue;
 
 // @public (undocumented)
 export function Tooltip(input: TooltipProps): ReactNode;

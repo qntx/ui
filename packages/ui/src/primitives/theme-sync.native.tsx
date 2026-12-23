@@ -3,8 +3,9 @@ import type { ReactNode } from "react";
 import { Appearance, StatusBar } from "react-native";
 import { Uniwind } from "uniwind";
 
-import { accents, themeNames } from "@qntx/ui-tokens";
+import { themeNames } from "@qntx/ui-tokens";
 
+import { accents } from "../generated/tokens.gen";
 import { resolveTheme } from "../theme";
 import type { ThemeSyncProps } from "./theme-sync.types";
 

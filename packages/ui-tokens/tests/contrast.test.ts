@@ -3,12 +3,12 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { contrastViolations } from "../src/contrast";
 import { core } from "../src/core";
-import { deriveContrast, resolveThemeColors } from "../src/derive";
+import { deriveContrast, resolveTable } from "../src/derive";
 import type { ThemeName } from "../src/schema";
 
 /** One resolved colour; a missing role is a test failure, not an empty string. */
 function color(theme: ThemeName, key: string): string {
-  const value = resolveThemeColors(core, theme, "web")[key];
+  const value = resolveTable(core.brands.meowl.colors, theme, "web")[key];
   if (value === undefined) {
     throw new Error(`no colour ${key}`);
   }
@@ -23,21 +23,25 @@ describe("core contrast guarantees (WCAG 2.2)", () => {
   });
 
   it("reports a pair that breaks", () => {
-    const broken = { ...core, contrast: [["muted", "surface", 21]] as const };
+    const broken = {
+      ...core,
+      brands: { meowl: core.brands.meowl },
+      contrast: [["fg.muted", "bg.subtle", 21]] as const,
+    };
     expect(contrastViolations(broken)).toStrictEqual([
-      expect.stringMatching(/^light muted\/surface \d+\.\d+ < 21$/),
-      expect.stringMatching(/^dark muted\/surface \d+\.\d+ < 21$/),
+      expect.stringMatching(/^meowl light fg\.muted\/bg\.subtle \d+\.\d+ < 21$/),
+      expect.stringMatching(/^meowl dark fg\.muted\/bg\.subtle \d+\.\d+ < 21$/),
     ]);
   });
 
   it("reports a pair naming an unknown colour", () => {
-    const unknown = { ...core, contrast: [["ink", "nowhere", 4.5]] as const };
-    expect(contrastViolations(unknown)).toContain("light ink/nowhere: unknown colour");
+    const unknown = { ...core, contrast: [["fg.default", "nowhere", 4.5]] as const };
+    expect(contrastViolations(unknown)).toContain("meowl light fg.default/nowhere: unknown colour");
   });
 
   it("keeps white on danger-fill AA", () => {
-    expect(wcagContrast("#FFFFFF", color("light", "dangerFill"))).toBeGreaterThanOrEqual(4.5);
-    expect(wcagContrast("#FFFFFF", color("dark", "dangerFill"))).toBeGreaterThanOrEqual(4.5);
+    expect(wcagContrast("#FFFFFF", color("light", "danger.solid"))).toBeGreaterThanOrEqual(4.5);
+    expect(wcagContrast("#FFFFFF", color("dark", "danger.solid"))).toBeGreaterThanOrEqual(4.5);
   });
 });
 
@@ -45,14 +49,16 @@ describe("money colors", () => {
   it.each(THEMES)("derives gain and loss against surface in %s", (theme) => {
     const sources = { light: ["#008932", "#E12E2A"], dark: ["#30D158", "#FF453A"] }[theme];
     expect([color(theme, "gain"), color(theme, "loss")]).toStrictEqual(
-      sources.map((source) => deriveContrast(source, color(theme, "surface"), 4.5)),
+      sources.map((source) => deriveContrast(source, color(theme, "bg.subtle"), 4.5)),
     );
   });
 
   it.each(THEMES)("keeps gain and loss AA on card, surface and the wide floor in %s", (theme) => {
-    const { base } = core.wide[theme];
+    const { "bg.canvas": base } = core.brands.meowl.wide[theme];
     const ratios = [color(theme, "gain"), color(theme, "loss")].flatMap((fg) =>
-      [color(theme, "card"), color(theme, "surface"), base].map((bg) => wcagContrast(fg, bg)),
+      [color(theme, "bg.surface"), color(theme, "bg.subtle"), base].map((bg) =>
+        wcagContrast(fg, bg),
+      ),
     );
     expect(Math.min(...ratios)).toBeGreaterThanOrEqual(4.5);
   });
@@ -83,25 +89,25 @@ describe("deriveContrast", () => {
 // SET-ACCENT: accent paints switches, checkmarks and selections (non-text UI, WCAG 1.4.11) and
 // `text-accent` status text (WCAG 1.4.3), so every choice is a text colour on card and a non-text
 // mark on base/surface.
-const ACCENT_CASES = Object.keys(core.accents).flatMap((name) =>
-  THEMES.map((theme) => ({ name: name as keyof typeof core.accents, theme })),
+const ACCENT_CASES = Object.keys(core.brands.meowl.accents).flatMap((name) =>
+  THEMES.map((theme) => ({ name: name as keyof typeof core.brands.meowl.accents, theme })),
 );
 
 describe("accent choices", () => {
   it.each(ACCENT_CASES)("$name satisfies the accent ratios in $theme", ({ name, theme }) => {
-    const accent = core.accents[name][theme];
-    expect(wcagContrast(accent, color(theme, "card"))).toBeGreaterThanOrEqual(4.5);
-    expect(wcagContrast(accent, color(theme, "base"))).toBeGreaterThanOrEqual(3);
-    expect(wcagContrast(accent, color(theme, "surface"))).toBeGreaterThanOrEqual(3);
+    const accent = core.brands.meowl.accents[name][theme];
+    expect(wcagContrast(accent, color(theme, "bg.surface"))).toBeGreaterThanOrEqual(4.5);
+    expect(wcagContrast(accent, color(theme, "bg.canvas"))).toBeGreaterThanOrEqual(3);
+    expect(wcagContrast(accent, color(theme, "bg.subtle"))).toBeGreaterThanOrEqual(3);
   });
 
   it("derives the light green and blue literals from the iOS system accents", () => {
-    const card = color("light", "card");
-    expect(core.accents.green.light).toBe(deriveContrast("#34C759", card, 4.5));
-    expect(core.accents.blue.light).toBe(deriveContrast("#007AFF", card, 4.5));
+    const card = color("light", "bg.surface");
+    expect(core.brands.meowl.accents.green.light).toBe(deriveContrast("#34C759", card, 4.5));
+    expect(core.brands.meowl.accents.blue.light).toBe(deriveContrast("#007AFF", card, 4.5));
   });
 
   it("uses the first accent as the accent role in both themes", () => {
-    expect(core.colors.accent).toStrictEqual(core.accents.green);
+    expect(core.brands.meowl.colors["accent.solid"]).toStrictEqual(core.brands.meowl.accents.green);
   });
 });

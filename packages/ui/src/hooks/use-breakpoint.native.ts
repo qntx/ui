@@ -1,7 +1,6 @@
 import { useWindowDimensions } from "react-native";
 
-import { breakpoints } from "@qntx/ui-tokens";
-
+import { breakpoints } from "../generated/tokens.gen";
 import type { Breakpoint } from "./use-breakpoint.types";
 
 export function useBreakpoint(): Breakpoint {

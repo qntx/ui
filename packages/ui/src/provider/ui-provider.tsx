@@ -1,9 +1,9 @@
 import type { ReactElement, ReactNode } from "react";
 
-import { classes as coreClasses } from "@qntx/ui-tokens";
-import type { ClassRegistry } from "@qntx/ui-tokens";
+import type { ClassRegistry } from "@qntx/ui-tokens/build";
 
 import { cn, createCn } from "../cn";
+import { classes as coreClasses } from "../generated/tokens.gen";
 import type { SpinnerGlyph } from "../primitives/spinner.types";
 import { defaultStrings } from "./strings";
 import type { UiStrings } from "./strings";

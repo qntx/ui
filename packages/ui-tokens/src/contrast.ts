@@ -1,39 +1,47 @@
-import { contrastRatio, resolveThemeColors } from "./derive";
-import type { ThemeName, Tokens } from "./schema";
+import { contrastRatio, resolveTable } from "./derive";
+import type { Tokens } from "./schema";
 
-const THEMES: ReadonlyArray<ThemeName> = ["light", "dark"];
-
-/**
- * Every broken contrast guarantee of `tokens`, as readable lines: each `contrast` pair in both
- * themes (web values), and each accent as text on `card` (4.5:1) and as a mark on `base` and
- * `surface` (3:1). Empty when the tokens keep every guarantee.
- */
+/** All WCAG failures for the supplied brands, including product pairs and each accent choice. */
 export function contrastViolations(tokens: Tokens): string[] {
   const failures: string[] = [];
-  for (const theme of THEMES) {
-    const colors = resolveThemeColors(tokens, theme, "web");
-    const check = (label: string, foreground: string, background: string, min: number): void => {
-      const ratio = contrastRatio(foreground, background);
-      if (ratio < min) {
-        failures.push(`${theme} ${label} ${ratio.toFixed(2)} < ${min}`);
+  for (const [name, brand] of Object.entries(tokens.brands)) {
+    for (const theme of ["light", "dark"] as const) {
+      const colors = resolveTable(brand.colors, theme, "web");
+      const check = (
+        label: string,
+        fg: string | undefined,
+        bg: string | undefined,
+        min: number,
+      ): void => {
+        const pair = `${name} ${theme} ${label}`;
+        if (fg === undefined || bg === undefined) {
+          failures.push(`${pair}: unknown colour`);
+          return;
+        }
+        const ratio = contrastRatio(fg, bg);
+        if (!Number.isFinite(ratio) || ratio < min) {
+          failures.push(`${pair} ${ratio.toFixed(2)} < ${min}`);
+        }
+      };
+      for (const [fg, bg, min] of tokens.contrast) {
+        check(`${fg}/${bg}`, colors[fg], colors[bg], min);
+        const wide = brand.wide[theme];
+        if (fg in wide || bg in wide) {
+          check(`wide ${fg}/${bg}`, wide[fg] ?? colors[fg], wide[bg] ?? colors[bg], min);
+        }
       }
-    };
-    for (const [fg, bg, min] of tokens.contrast) {
-      const foreground = colors[fg];
-      const background = colors[bg];
-      if (foreground === undefined || background === undefined) {
-        failures.push(`${theme} ${fg}/${bg}: unknown colour`);
-        continue;
+      const accents: Record<string, string | undefined> = { default: colors["accent.solid"] };
+      for (const [key, value] of Object.entries(brand.accents)) {
+        accents[key] = value[theme];
       }
-      check(`${fg}/${bg}`, foreground, background, min);
-    }
-    for (const [name, values] of Object.entries(tokens.accents)) {
-      for (const [bg, min] of [
-        ["card", 4.5],
-        ["base", 3],
-        ["surface", 3],
-      ] as const) {
-        check(`accent ${name}/${bg}`, values[theme], colors[bg] ?? "", min);
+      for (const [key, value] of Object.entries(accents)) {
+        for (const [bg, min] of [
+          ["bg.surface", 4.5],
+          ["bg.canvas", 3],
+          ["bg.subtle", 3],
+        ] as const) {
+          check(`accent ${key}/${bg}`, value, colors[bg], min);
+        }
       }
     }
   }

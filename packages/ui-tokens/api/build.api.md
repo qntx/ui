@@ -4,6 +4,35 @@
 
 ```ts
 
+// @public (undocumented)
+type Added<B, E> = { readonly [K in keyof B]: B[K] & (K extends keyof E ? E[K] : unknown); };
+
+// @public (undocumented)
+type BaseTables<B extends CoreTokens> = B & B["brands"]["meowl"];
+
+// @public (undocumented)
+export type Brand = {
+    readonly name: string;
+    readonly neutralHue: "mono" | number;
+    readonly accentHue: "ink" | number;
+    readonly radii: Readonly<Record<"card" | "block" | "nested", number>>;
+    readonly materials: {
+        readonly glass: ThemedString;
+        readonly glassHighlight: ThemedString;
+        readonly shadows: Readonly<Record<"float" | "popover", ThemedString>>;
+    };
+};
+
+// @public (undocumented)
+export type BrandTokens = {
+    readonly colors: Readonly<Record<string, ThemeColor>>;
+    readonly wide: Readonly<Record<ThemeName, Readonly<Record<string, string>>>>;
+    readonly accents: Readonly<Record<string, ThemedString>>;
+    readonly radii: Readonly<Record<string, number>>;
+    readonly shadows: Brand["materials"]["shadows"];
+    readonly fontFamily: Readonly<Record<"sans" | "mono", string>>;
+};
+
 // @public
 export type ClassPolicy = {
     readonly platformSuffixes: typeof platformSuffixes;
@@ -35,8 +64,8 @@ export type ClassRegistry = {
     readonly shadows: ReadonlyArray<string>;
 };
 
-// @public
-export function classRegistry(tokens: Tokens, scope?: Scope): ClassRegistry;
+// @public (undocumented)
+type ColorKey<B extends CoreTokens, E extends TokenExtension> = keyof B["brands"]["meowl"]["colors"] | keyof NonNullable<E["colors"]>;
 
 // @public
 export type ColorValue = string | Readonly<Record<Platform, string>>;
@@ -45,187 +74,89 @@ export type ColorValue = string | Readonly<Record<Platform, string>>;
 export type ContrastPair = readonly [foreground: string, background: string, min: number];
 
 // @public
-export function contrastRatio(foreground: string, background: string): number;
-
-// @public
 export function contrastViolations(tokens: Tokens): string[];
 
 // @public (undocumented)
 export type Core = typeof core;
 
-// @public
+// @public (undocumented)
 export const core: {
-    readonly palette: {
-        readonly red: "#F4212E";
-        readonly white: "#FFFFFF";
-        readonly black: "#0A0A0A";
-    };
-    readonly colors: {
-        readonly surface: {
-            readonly light: "#F5F5F5";
-            readonly dark: "#1A1A1A";
-        };
-        readonly surfaceRaised: {
-            readonly light: "#FFFFFF";
-            readonly dark: "#1E1E1E";
-        };
-        readonly hover: {
-            readonly light: "rgba(0,0,0,0.04)";
-            readonly dark: "rgba(255,255,255,0.05)";
-        };
-        readonly pressed: {
-            readonly light: "rgba(0,0,0,0.08)";
-            readonly dark: "rgba(255,255,255,0.10)";
-        };
-        readonly shade: {
-            readonly light: "rgba(0,0,0,0.10)";
-            readonly dark: "rgba(255,255,255,0.10)";
-        };
-        readonly line: {
-            readonly light: {
-                readonly web: "#EBEBEB";
-                readonly native: "#D9D9D9";
+    readonly brands: {
+        readonly meowl: {
+            readonly radii: Brand["radii"] & Record<"sm" | "md" | "lg" | "xl" | "sheet" | "full" | "control" | "field", number>;
+            readonly shadows: Brand["materials"]["shadows"];
+            readonly accents: {
+                green: {
+                    light: string;
+                    dark: string;
+                };
+                blue: {
+                    light: string;
+                    dark: string;
+                };
+                graphite: {
+                    light: string;
+                    dark: string;
+                };
             };
-            readonly dark: {
-                readonly web: "#2A2A2A";
-                readonly native: "#323233";
+            readonly fontFamily: {
+                readonly sans: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
+                readonly mono: 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace';
+            };
+            readonly colors: Readonly<Record<"accent.active" | "accent.border" | "accent.contrast" | "accent.fg" | "accent.soft" | "accent.softHover" | "accent.solid" | "accent.solidHover" | "bg.active" | "bg.canvas" | "bg.hover" | "bg.muted" | "bg.raised" | "bg.subtle" | "bg.surface" | "border.default" | "border.strong" | "border.subtle" | "danger" | "danger.border" | "danger.contrast" | "danger.soft" | "danger.solid" | "fg.default" | "fg.iconMuted" | "fg.muted" | "fg.secondary" | "focus.ring" | "gain" | "gainTint" | "glass" | "glassHighlight" | "info.soft" | "loss" | "onPrimary" | "onScrim" | "onToast" | "overlay.scrim" | "panel" | "primary" | "primaryHover" | "scrim" | "scrimBadge" | "scrimPill" | "scrimVeil" | "shade" | "success.soft" | "toast" | "warning" | "warningTint", Readonly<Record<ThemeName, ColorValue>>>>;
+            readonly wide: {
+                readonly light: {
+                    readonly "bg.canvas": string;
+                    readonly "border.subtle": string;
+                };
+                readonly dark: {
+                    readonly "bg.canvas": string;
+                    readonly "border.subtle": string;
+                };
             };
         };
-        readonly lineStrong: {
-            readonly light: "#D4D4D4";
-            readonly dark: "#3A3A3A";
-        };
-        readonly ink: {
-            readonly light: "#0A0A0A";
-            readonly dark: "#F3F5F7";
-        };
-        readonly inkSecondary: {
-            readonly light: "#424242";
-            readonly dark: "#CCCCCC";
-        };
-        readonly muted: {
-            readonly light: "#707070";
-            readonly dark: "#8C8C8C";
-        };
-        readonly iconMuted: {
-            readonly light: "#5F6368";
-            readonly dark: "#8E9399";
-        };
-        readonly primary: {
-            readonly light: "#0A0A0A";
-            readonly dark: "#F3F5F7";
-        };
-        readonly primaryHover: {
-            readonly light: "#272727";
-            readonly dark: "#D4D6D7";
-        };
-        readonly onPrimary: {
-            readonly light: "#FFFFFF";
-            readonly dark: "#101010";
-        };
-        readonly danger: {
-            readonly light: "#E12E2A";
-            readonly dark: "#FF453A";
-        };
-        readonly gain: {
-            readonly light: "#00822F";
-            readonly dark: "#30D158";
-        };
-        readonly loss: {
-            readonly light: "#DA2423";
-            readonly dark: "#FF453A";
-        };
-        readonly warning: {
-            readonly light: "#905400";
-            readonly dark: "#FFB020";
-        };
-        readonly onDanger: {
-            readonly light: "#FFFFFF";
-            readonly dark: "#FFFFFF";
-        };
-        readonly toast: {
-            readonly light: "#0A0A0A";
-            readonly dark: "#F3F5F7";
-        };
-        readonly onToast: {
-            readonly light: "#FFFFFF";
-            readonly dark: "#101010";
-        };
-        readonly scrim: {
-            readonly light: "#000000";
-            readonly dark: "#000000";
-        };
-        readonly onScrim: {
-            readonly light: "#FFFFFF";
-            readonly dark: "#FFFFFF";
-        };
-        readonly scrimPill: {
-            readonly light: "rgba(255,255,255,0.15)";
-            readonly dark: "rgba(255,255,255,0.15)";
-        };
-        readonly scrimBadge: {
-            readonly light: "rgba(0,0,0,0.6)";
-            readonly dark: "rgba(0,0,0,0.6)";
-        };
-        readonly scrimVeil: {
-            readonly light: "rgba(0,0,0,0.35)";
-            readonly dark: "rgba(0,0,0,0.35)";
-        };
-        readonly focus: {
-            readonly light: "rgba(10,10,10,0.4)";
-            readonly dark: "rgba(243,245,247,0.5)";
-        };
-        readonly glass: {
-            readonly light: "rgba(255,255,255,0.85)";
-            readonly dark: "rgba(16,16,16,0.75)";
-        };
-        readonly glassHighlight: {
-            readonly light: "rgba(0,0,0,0.06)";
-            readonly dark: "rgba(255,255,255,0.15)";
-        };
-        readonly overlay: {
-            readonly light: "rgba(0,0,0,0.4)";
-            readonly dark: "rgba(0,0,0,0.5)";
-        };
-        readonly accent: {
-            readonly light: "#008932";
-            readonly dark: "#30D158";
-        };
-        readonly base: {
-            readonly light: "#E7E7E7";
-            readonly dark: "#000000";
-        };
-        readonly panel: {
-            readonly light: "#FFFFFF";
-            readonly dark: "#161616";
-        };
-        readonly card: {
-            readonly light: "#FFFFFF";
-            readonly dark: "#161616";
+        readonly qntx: BrandTokens & {
+            colors: RoleColors;
         };
     };
-    readonly wide: {
-        readonly light: {
-            readonly base: "#FFFFFF";
-            readonly line: "#D9D9D9";
-        };
-        readonly dark: {
-            readonly base: "#161616";
-            readonly line: "#323233";
-        };
-    };
-    readonly accents: {
-        readonly green: {
-            readonly light: "#008932";
-            readonly dark: "#30D158";
-        };
-        readonly blue: {
-            readonly light: "#0072EE";
-            readonly dark: "#0A84FF";
-        };
-        readonly graphite: {
-            readonly light: "#6E6E73";
-            readonly dark: "#98989D";
+    readonly iconButton: {
+        readonly hitArea: 44;
+        readonly sizes: {
+            readonly xl: {
+                readonly diameter: 52;
+                readonly glyph: 24;
+                readonly stroke: 2;
+            };
+            readonly lg: {
+                readonly diameter: 44;
+                readonly glyph: 22;
+                readonly stroke: 2;
+            };
+            readonly chat: {
+                readonly diameter: 40;
+                readonly glyph: 20;
+                readonly stroke: 1.8;
+            };
+            readonly send: {
+                readonly diameter: 34;
+                readonly glyph: 17;
+                readonly stroke: 1.8;
+            };
+            readonly md: {
+                readonly diameter: 36;
+                readonly glyph: 18;
+                readonly stroke: 1.8;
+            };
+            readonly sm: {
+                readonly diameter: 28;
+                readonly glyph: 14;
+                readonly stroke: 1.6;
+            };
+            readonly xs: {
+                readonly diameter: 20;
+                readonly glyph: 10;
+                readonly stroke: 1.5;
+            };
         };
     };
     readonly typography: {
@@ -279,17 +210,6 @@ export const core: {
         };
     };
     readonly nativeTypography: {};
-    readonly radii: {
-        readonly sm: 4;
-        readonly md: 8;
-        readonly lg: 12;
-        readonly xl: 16;
-        readonly block: 24;
-        readonly nested: 12;
-        readonly card: 36;
-        readonly sheet: 44;
-        readonly full: 9999;
-    };
     readonly sizes: {
         readonly main: 600;
         readonly rail: 350;
@@ -314,27 +234,13 @@ export const core: {
         readonly modal: 50;
         readonly toast: 60;
     };
-    readonly shadows: {
-        readonly float: {
-            readonly light: "rgba(0,0,0,0.08) 0 2px 12px";
-            readonly dark: "transparent 0 0 0";
-        };
-        readonly popover: {
-            readonly light: "rgba(101,119,134,0.2) 0 0 15px, rgba(101,119,134,0.15) 0 0 3px 1px";
-            readonly dark: "rgba(255,255,255,0.2) 0 0 15px, rgba(255,255,255,0.15) 0 0 3px 1px";
-        };
-    };
-    readonly contrast: readonly [readonly ["ink", "card", 4.5], readonly ["ink", "base", 4.5], readonly ["ink", "surface", 4.5], readonly ["inkSecondary", "card", 4.5], readonly ["inkSecondary", "base", 4.5], readonly ["inkSecondary", "surface", 4.5], readonly ["muted", "panel", 4.5], readonly ["muted", "card", 4.5], readonly ["muted", "surface", 4.5], readonly ["gain", "card", 4.5], readonly ["gain", "surface", 4.5], readonly ["loss", "card", 4.5], readonly ["loss", "surface", 4.5], readonly ["iconMuted", "card", 4.5], readonly ["iconMuted", "base", 4.5], readonly ["iconMuted", "surface", 4.5], readonly ["danger", "card", 4.5], readonly ["warning", "card", 4.5], readonly ["warning", "base", 4.5], readonly ["warning", "surface", 4.5], readonly ["onPrimary", "primary", 4.5], readonly ["onToast", "toast", 4.5], readonly ["onDanger", "dangerFill", 4.5]];
+    readonly contrast: readonly [readonly ["fg.default", "bg.surface", 4.5], readonly ["fg.default", "bg.canvas", 4.5], readonly ["fg.default", "bg.subtle", 4.5], readonly ["fg.secondary", "bg.surface", 4.5], readonly ["fg.secondary", "bg.canvas", 4.5], readonly ["fg.secondary", "bg.subtle", 4.5], readonly ["fg.muted", "panel", 4.5], readonly ["fg.muted", "bg.surface", 4.5], readonly ["fg.muted", "bg.subtle", 4.5], readonly ["gain", "bg.surface", 4.5], readonly ["gain", "bg.subtle", 4.5], readonly ["loss", "bg.surface", 4.5], readonly ["loss", "bg.subtle", 4.5], readonly ["fg.iconMuted", "bg.surface", 4.5], readonly ["fg.iconMuted", "bg.canvas", 4.5], readonly ["fg.iconMuted", "bg.subtle", 4.5], readonly ["danger", "bg.surface", 4.5], readonly ["warning", "bg.surface", 4.5], readonly ["warning", "bg.canvas", 4.5], readonly ["warning", "bg.subtle", 4.5], readonly ["onPrimary", "primary", 4.5], readonly ["onToast", "toast", 4.5], readonly ["danger.contrast", "danger.solid", 4.5]];
     readonly fontWeights: {
         readonly normal: 400;
         readonly medium: 500;
         readonly semibold: 600;
         readonly bold: 700;
         readonly extrabold: 800;
-    };
-    readonly fontFamily: {
-        readonly sans: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
-        readonly mono: 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace';
     };
     readonly nativeFontFamily: {
         readonly sans: {
@@ -364,46 +270,6 @@ export const core: {
         readonly md: 1005;
         readonly lg: 1095;
         readonly xl: 1282;
-    };
-    readonly iconButton: {
-        readonly hitArea: 44;
-        readonly sizes: {
-            readonly xl: {
-                readonly diameter: 52;
-                readonly glyph: 24;
-                readonly stroke: 2;
-            };
-            readonly lg: {
-                readonly diameter: 44;
-                readonly glyph: 22;
-                readonly stroke: 2;
-            };
-            readonly chat: {
-                readonly diameter: 40;
-                readonly glyph: 20;
-                readonly stroke: 1.8;
-            };
-            readonly send: {
-                readonly diameter: 34;
-                readonly glyph: 17;
-                readonly stroke: 1.8;
-            };
-            readonly md: {
-                readonly diameter: 36;
-                readonly glyph: 18;
-                readonly stroke: 1.8;
-            };
-            readonly sm: {
-                readonly diameter: 28;
-                readonly glyph: 14;
-                readonly stroke: 1.6;
-            };
-            readonly xs: {
-                readonly diameter: 20;
-                readonly glyph: 10;
-                readonly stroke: 1.5;
-            };
-        };
     };
     readonly fontScale: {
         readonly content: 1.35;
@@ -452,12 +318,13 @@ export const core: {
 };
 
 // @public (undocumented)
-export type CoreTokens = Foundation & TokenScales;
+export type CoreTokens = Foundation & TokenScales & {
+    readonly brands: Readonly<Record<string, BrandTokens>> & {
+        readonly meowl: BrandTokens;
+    };
+};
 
-// @public
-export function deriveContrast(source: string, against: string, min: number): string;
-
-// @public
+// @public (undocumented)
 export function emitModule(tokens: Tokens, scope?: Scope): string;
 
 // @public
@@ -466,26 +333,20 @@ export function emitTailwindCss(tokens: Tokens, scope?: Scope): string;
 // @public
 export function emitUniwindCss(tokens: Tokens, scope?: Scope): string;
 
-// @public
-export type Extended<B extends CoreTokens, E extends TokenExtension> = Tokens & { readonly [K in RecordTable]: B[K] & (K extends keyof E ? E[K] : unknown); } & {
+// @public (undocumented)
+export type Extended<B extends CoreTokens, E extends TokenExtension> = Added<Pick<B, Exclude<keyof TokenScales, "contrast">>, E> & Tokens & {
+    readonly brands: { readonly [K in keyof B["brands"]]: Added<B["brands"][K], E>; };
     readonly extension: E;
 };
 
 // @public
-export function extendTokens<const B extends CoreTokens, const E extends TokenExtension>(base: B, extension: E & NewKeysOnly<B, E> & WideColorsOnly<E>): Extended<B, E>;
+export function extendTokens<const B extends CoreTokens, const E extends TokenExtension>(base: B, extension: E & NewKeysOnly<B, E> & WideColorsOnly<E> & {
+    readonly contrast?: ReadonlyArray<readonly [ColorKey<B, E>, ColorKey<B, E>, number]>;
+}): Extended<B, E>;
 
 // @public
 export type Foundation = {
-    readonly palette: {
-        readonly red: string;
-        readonly white: string;
-        readonly black: string;
-    };
     readonly fontWeights: Readonly<Record<string, number>>;
-    readonly fontFamily: {
-        readonly sans: string;
-        readonly mono: string;
-    };
     readonly nativeFontFamily: {
         readonly sans: {
             readonly ios: string;
@@ -535,7 +396,7 @@ export type IconButtonSize = {
 };
 
 // @public
-export type NewKeysOnly<B extends CoreTokens, E extends TokenExtension> = { readonly [K in keyof E]: K extends RecordTable ? { readonly [N in keyof E[K]]: N extends keyof B[K] ? never : E[K][N]; } : E[K]; };
+export type NewKeysOnly<B extends CoreTokens, E extends TokenExtension> = { readonly [K in keyof E]: K extends RecordTable ? { readonly [N in keyof E[K]]: N extends keyof BaseTables<B>[K] ? never : E[K][N]; } : K extends keyof TokenExtension ? E[K] : never; };
 
 // @public (undocumented)
 export type Platform = "web" | "native";
@@ -547,13 +408,10 @@ const platformSuffixes: {
 };
 
 // @public (undocumented)
-type RecordTable = Exclude<keyof TokenScales, "wide" | "contrast">;
+type RecordTable = Exclude<keyof TokenExtension, "wide" | "contrast" | "brand">;
 
-// @public
-export type ResolvedColors = Readonly<Record<string, string>>;
-
-// @public
-export function resolveThemeColors(tokens: Tokens, theme: ThemeName, platform: Platform): ResolvedColors;
+// @public (undocumented)
+type RoleColors = Readonly<Record<keyof typeof stems, ThemeColor>>;
 
 // @public
 export type Scope = "all" | "extension";
@@ -561,8 +419,59 @@ export type Scope = "all" | "extension";
 // @public
 export type SizeValue = number | Readonly<Record<Platform, number>>;
 
-// @public
-export function textColorCollisions(tokens: Tokens): string[];
+// @public (undocumented)
+const stems: {
+    readonly "bg.canvas": "base";
+    readonly "bg.surface": "card";
+    readonly "bg.subtle": "surface";
+    readonly "bg.raised": "surfaceRaised";
+    readonly "bg.hover": "hover";
+    readonly "bg.active": "pressed";
+    readonly "border.subtle": "line";
+    readonly "border.strong": "lineStrong";
+    readonly "fg.default": "ink";
+    readonly "fg.secondary": "inkSecondary";
+    readonly "fg.muted": "muted";
+    readonly "fg.iconMuted": "iconMuted";
+    readonly "accent.solid": "accent";
+    readonly "danger.solid": "dangerFill";
+    readonly "danger.soft": "dangerTint";
+    readonly "danger.contrast": "onDanger";
+    readonly "focus.ring": "focus";
+    readonly "overlay.scrim": "overlay";
+    readonly "bg.muted": undefined;
+    readonly shade: undefined;
+    readonly "border.default": undefined;
+    readonly primary: undefined;
+    readonly primaryHover: undefined;
+    readonly onPrimary: undefined;
+    readonly danger: undefined;
+    readonly "danger.border": undefined;
+    readonly gain: undefined;
+    readonly gainTint: undefined;
+    readonly loss: undefined;
+    readonly warning: undefined;
+    readonly warningTint: undefined;
+    readonly "info.soft": undefined;
+    readonly "success.soft": undefined;
+    readonly toast: undefined;
+    readonly onToast: undefined;
+    readonly scrim: undefined;
+    readonly onScrim: undefined;
+    readonly scrimPill: undefined;
+    readonly scrimBadge: undefined;
+    readonly scrimVeil: undefined;
+    readonly glass: undefined;
+    readonly glassHighlight: undefined;
+    readonly "accent.fg": undefined;
+    readonly "accent.soft": undefined;
+    readonly "accent.softHover": undefined;
+    readonly "accent.active": undefined;
+    readonly "accent.border": undefined;
+    readonly "accent.contrast": undefined;
+    readonly "accent.solidHover": undefined;
+    readonly panel: undefined;
+};
 
 // @public (undocumented)
 export type TextStep = {
@@ -579,25 +488,22 @@ export type ThemedString = Readonly<Record<ThemeName, string>>;
 // @public (undocumented)
 export type ThemeName = "light" | "dark";
 
-// @public
-export type TokenExtension = { readonly [K in keyof TokenScales]?: TokenScales[K]; };
+// @public (undocumented)
+export type TokenExtension = Partial<TokenScales & Pick<BrandTokens, "colors" | "wide" | "radii">> & {
+    readonly brand?: Brand;
+};
 
 // @public
 export type Tokens = CoreTokens & {
     readonly extension?: TokenExtension;
 };
 
-// @public
+// @public (undocumented)
 export type TokenScales = {
-    readonly colors: Readonly<Record<string, ThemeColor>>;
-    readonly wide: Readonly<Record<ThemeName, Readonly<Record<string, string>>>>;
-    readonly accents: Readonly<Record<string, ThemedString>>;
     readonly typography: Readonly<Record<string, TextStep>>;
     readonly nativeTypography: Readonly<Record<string, TextStep>>;
-    readonly radii: Readonly<Record<string, number>>;
     readonly sizes: Readonly<Record<string, SizeValue>>;
     readonly zIndex: Readonly<Record<string, number>>;
-    readonly shadows: Readonly<Record<string, ThemedString>>;
     readonly contrast: ReadonlyArray<ContrastPair>;
 };
 
