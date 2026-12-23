@@ -1,6 +1,7 @@
 /**
- * Generated-output drift gate: runs each generator's `--check` mode for ui-tokens values, ui icons
- * and gallery specimen indexes. A failure means regenerate the named output and commit the drift.
+ * Generated-output drift gate: runs each generator's `--check` mode for ui-tokens values, ui icons,
+ * gallery specimen indexes and the emoji data package. A failure means regenerate the named output
+ * and commit the drift.
  */
 
 export type GeneratorCheck = {
@@ -24,6 +25,11 @@ export const GENERATOR_CHECKS: ReadonlyArray<GeneratorCheck> = [
     name: "gallery",
     cwd: ".",
     command: ["bun", "tools/gen-gallery.ts", "--check"],
+  },
+  {
+    name: "ui-emoji",
+    cwd: ".",
+    command: ["bun", "tools/gen-emoji.ts", "--check"],
   },
 ];
 

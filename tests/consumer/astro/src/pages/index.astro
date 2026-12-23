@@ -1,5 +1,21 @@
 ---
+import { bundledEmoji, emojiResolution, loadEmojiResolution } from "@qntx/ui-emoji";
+import {
+  emojiEntry,
+  emojiLabel,
+  emojiOnlyText,
+  searchUnicodeEmoji,
+} from "@qntx/ui-emoji/catalog";
 import "../styles/global.css";
+
+await loadEmojiResolution("😀");
+const thumbs = emojiEntry("1f44d");
+const label = thumbs === undefined ? "missing" : emojiLabel(thumbs, "fr");
+const searchKey = searchUnicodeEmoji("thumbs up")[0]?.key ?? "missing";
+const onlyCount = emojiOnlyText("🦉 🔥")?.length ?? 0;
+const art = emojiResolution("😀");
+const artKey = art !== undefined && art.type !== "system" ? bundledEmoji(art) : undefined;
+const artBytes = art !== undefined && art.type !== "system" ? art.still.bytes : 0;
 ---
 
 <html lang="en">
@@ -9,5 +25,6 @@ import "../styles/global.css";
   </head>
   <body>
     <main class="bg-surface text-ink text-body rounded-card">Astro token consumer</main>
+    <p id="emoji-probe">{label}:{searchKey}:{onlyCount}:{artKey}:{artBytes}</p>
   </body>
 </html>

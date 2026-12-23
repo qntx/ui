@@ -242,6 +242,19 @@ export default { pack: { deps: { alwaysBundle: bundled, onlyBundle: bundled } } 
     expect(checkNotices(root, JSON.parse).join("\n")).toContain("Solar Icons — 480 Design");
   });
 
+  it("rejects an emoji vendor section without the upstream copyright holders", () => {
+    const root = fixture();
+    write(root, "packages/ui-emoji/vendor/fluentui-emoji/vendored.json", "{}\n");
+    write(
+      root,
+      "THIRD_PARTY_NOTICES.md",
+      `${NOTICES}\n## Emoji\n\nVendor \`packages/ui-emoji/vendor/\` from <https://example.com/emoji>. MIT License.\n`,
+    );
+    const errors = checkNotices(root, JSON.parse).join("\n");
+    expect(errors).toContain('section must contain "Microsoft Corporation"');
+    expect(errors).toContain('section must contain "Miles Johnson"');
+  });
+
   it("rejects a vendor section without a licence name", () => {
     const root = fixture();
     write(root, "packages/ui/vendor/review-probe.txt", "probe");

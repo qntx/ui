@@ -1,9 +1,10 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 /**
- * Repository boundary rules for packages/ui and packages/ui-tokens: platform isolation, DOM-free
- * shared/native JSX, platform-pair contracts, primitive ownership, dependency declaration,
- * forbidden package/import escapes, token-purity, and the consumer class-merge rule (components and
- * hooks must merge through useCn(), never the imported core cn).
+ * Repository boundary rules for packages/ui, packages/ui-tokens and packages/ui-emoji: platform
+ * isolation, DOM-free shared/native JSX, platform-pair contracts, primitive ownership, dependency
+ * declaration, forbidden package/import escapes, token-purity, emoji-package purity, and the
+ * consumer class-merge rule (components and hooks must merge through useCn(), never the imported
+ * core cn).
  */
 import { builtinModules } from "node:module";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
@@ -27,6 +28,7 @@ const SOURCE_RE = /\.(ts|tsx)$/;
 const TEST_RE = /(?:\.test\.|\.specimen\.|\/testing\/|\/gallery\/fixtures\/)/;
 const UI_ROOT = join("packages", "ui");
 const TOKENS_ROOT = join("packages", "ui-tokens");
+const EMOJI_ROOT = join("packages", "ui-emoji");
 
 const NATIVE_ONLY = [
   /^react-native($|\/|-)/,
@@ -437,6 +439,96 @@ function checkTokens(root: string, out: Violation[]): void {
   scan(join(root, TOKENS_ROOT, "src"), false);
 }
 
+function checkEmoji(root: string, out: Violation[]): void {
+  const packagePath = join(root, EMOJI_ROOT, "package.json");
+  if (existsSync(packagePath)) {
+    const manifest = JSON.parse(readFileSync(packagePath, "utf8")) as {
+      dependencies?: Record<string, string>;
+      peerDependencies?: Record<string, string>;
+    };
+    const runtime = [
+      ...Object.keys(manifest.dependencies ?? {}),
+      ...Object.keys(manifest.peerDependencies ?? {}),
+    ];
+    if (runtime.length > 0) {
+      out.push({
+        file: "packages/ui-emoji/package.json",
+        line: 1,
+        rule: "emoji-runtime-deps",
+        message: `ui-emoji must not declare runtime dependencies: ${runtime.join(", ")}`,
+      });
+    }
+  }
+
+  const src = join(root, EMOJI_ROOT, "src");
+  if (existsSync(src)) {
+    for (const file of walkFiles(src)) {
+      const rel = relative(root, file).split(sep).join("/");
+      const source = readFileSync(file, "utf8");
+      const { program } = parseSync(file, source);
+      for (const row of moduleSpecifiersInProgram(program)) {
+        const line = lineOf(source, row.start);
+        if (/^react(?:$|[/-])/.test(row.spec)) {
+          out.push({
+            file: rel,
+            line,
+            rule: "emoji-react",
+            message: `${row.spec} is forbidden — ui-emoji is React-free and React-Native-free`,
+          });
+        }
+        if (
+          row.spec === "@qntx/ui" ||
+          row.spec.startsWith("@qntx/ui/") ||
+          row.spec.startsWith("@meowl/") ||
+          row.spec.startsWith("@qntx/social")
+        ) {
+          out.push({
+            file: rel,
+            line,
+            rule: "emoji-product-code",
+            message: `${row.spec} is product code and must not be imported by ui-emoji`,
+          });
+        }
+        if (row.spec.startsWith(".") || row.spec.startsWith("/")) {
+          const target = resolve(dirname(file), row.spec);
+          const emojiAbs = resolve(root, EMOJI_ROOT);
+          if (target !== emojiAbs && !target.startsWith(emojiAbs + sep)) {
+            out.push({
+              file: rel,
+              line,
+              rule: "emoji-product-code",
+              message: `relative import ${row.spec} escapes packages/ui-emoji`,
+            });
+          }
+        } else if (!TEST_RE.test(rel) && !row.typeOnly && packageName(row.spec) !== undefined) {
+          out.push({
+            file: rel,
+            line,
+            rule: "emoji-runtime-deps",
+            message: `ui-emoji runtime source must import no external package, not ${row.spec}`,
+          });
+        }
+      }
+    }
+  }
+
+  const barrel = join(root, UI_ROOT, "src", "index.ts");
+  if (existsSync(barrel)) {
+    const source = readFileSync(barrel, "utf8");
+    const { program } = parseSync(barrel, source);
+    for (const row of moduleSpecifiersInProgram(program)) {
+      if (row.spec === "@qntx/ui-emoji" || row.spec.startsWith("@qntx/ui-emoji/")) {
+        out.push({
+          file: "packages/ui/src/index.ts",
+          line: lineOf(source, row.start),
+          rule: "emoji-ui-barrel",
+          message: "the root barrel of @qntx/ui must not pull in ui-emoji",
+        });
+      }
+    }
+  }
+}
+
 export function checkBoundaries(root: string): Violation[] {
   const out: Violation[] = [];
   const packageJson = JSON.parse(readFileSync(join(root, UI_ROOT, "package.json"), "utf8")) as {
@@ -584,6 +676,7 @@ export function checkBoundaries(root: string): Violation[] {
   }
   checkPlatformPairs(root, out);
   checkTokens(root, out);
+  checkEmoji(root, out);
   return out;
 }
 

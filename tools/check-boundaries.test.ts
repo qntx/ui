@@ -64,4 +64,50 @@ describe("checkBoundaries", () => {
       "platform-isolation",
     );
   });
+
+  it("flags a runtime dependency in ui-emoji", () => {
+    const root = fixture({
+      "packages/ui/package.json": JSON.stringify({ dependencies: {}, peerDependencies: {} }),
+      "packages/ui/src/index.ts": "export {};\n",
+      "packages/ui-emoji/package.json": JSON.stringify({ dependencies: { "left-pad": "1.0.0" } }),
+      "packages/ui-emoji/src/index.ts": "export {};\n",
+    });
+    expect(checkBoundaries(root).map((violation) => violation.rule)).toContain(
+      "emoji-runtime-deps",
+    );
+  });
+
+  it("flags a React import in ui-emoji", () => {
+    const root = fixture({
+      "packages/ui/package.json": JSON.stringify({ dependencies: {}, peerDependencies: {} }),
+      "packages/ui/src/index.ts": "export {};\n",
+      "packages/ui-emoji/package.json": JSON.stringify({ dependencies: {} }),
+      "packages/ui-emoji/src/thing.ts":
+        'import { useMemo } from "react";\nexport const x = useMemo;\n',
+    });
+    expect(checkBoundaries(root).map((violation) => violation.rule)).toContain("emoji-react");
+  });
+
+  it("flags product-code imports in ui-emoji", () => {
+    const root = fixture({
+      "packages/ui/package.json": JSON.stringify({ dependencies: {}, peerDependencies: {} }),
+      "packages/ui/src/index.ts": "export {};\n",
+      "packages/ui-emoji/package.json": JSON.stringify({ dependencies: {} }),
+      "packages/ui-emoji/src/thing.ts":
+        'import { Button } from "@qntx/ui";\nexport const x = Button;\n',
+    });
+    expect(checkBoundaries(root).map((violation) => violation.rule)).toContain(
+      "emoji-product-code",
+    );
+  });
+
+  it("flags the ui barrel pulling in ui-emoji", () => {
+    const root = fixture({
+      "packages/ui/package.json": JSON.stringify({ dependencies: {}, peerDependencies: {} }),
+      "packages/ui/src/index.ts": 'export * from "@qntx/ui-emoji";\n',
+      "packages/ui-emoji/package.json": JSON.stringify({ dependencies: {} }),
+      "packages/ui-emoji/src/index.ts": "export {};\n",
+    });
+    expect(checkBoundaries(root).map((violation) => violation.rule)).toContain("emoji-ui-barrel");
+  });
 });

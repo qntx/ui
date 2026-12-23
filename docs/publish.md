@@ -1,7 +1,9 @@
 # Publishing @qntx/ui-tokens and @qntx/ui
 
-Both packages share one lockstep version. The first stable release is `0.1.0`, tagged `v0.1.0`.
-Later releases use the next approved semantic version and a tag of exactly `v<version>`.
+`@qntx/ui-tokens` and `@qntx/ui` share one lockstep version with `@qntx/ui-emoji`; this document's
+workflow publishes only the first two, because the emoji package is not published yet. The first
+stable release is `0.1.0`, tagged `v0.1.0`. Later releases use the next approved semantic version
+and a tag of exactly `v<version>`.
 Stable versions publish to npm's default `latest` dist-tag. Versions of exactly `X.Y.Z-next.N`
 publish to the `next` dist-tag instead; every other prerelease shape, such as `rc` or `alpha`,
 is rejected.
@@ -48,13 +50,13 @@ but dry-run does not publish a version or create a provenance statement.
 
 The `next` channel is only for pre-stable wave adoption. It is not a channel for release candidates,
 alphas, or stable patches. Choose a version of exactly `X.Y.Z-next.N`, where `N` is a numeric semver
-identifier, and bump both publishable packages to that same version together:
+identifier, and bump the lockstep packages to that same version together:
 
 ```sh
 bun run release
 ```
 
-Enter the exact prerelease version when the bumper asks for it. The bump updates both manifests,
+Enter the exact prerelease version when the bumper asks for it. The bump updates the lockstep manifests,
 the internal dependency, consumer fixtures and `bun.lock`; `tools/check-versions.ts` rejects lockstep
 drift and non-`next` prerelease shapes. Open and merge the release pull request as usual, then create
 an annotated tag on its merge commit and push that tag:
@@ -192,7 +194,7 @@ validation does not wait for a production approval.
    bun run release
    ```
 
-   `bumpp` updates both package manifests, `tools/sync-versions.ts` updates the internal dependency
+   `bumpp` updates the lockstep package manifests, `tools/sync-versions.ts` updates the internal dependency
    and `bun.lock`, and bumpp pushes a `release/v<version>` branch and opens its pull request. It
    does not create a tag locally.
 
@@ -230,7 +232,7 @@ validation does not wait for a production approval.
    later releases, replacing `0.1.0` with the release version.
 
 5. The tag starts `.github/workflows/publish.yml`. Its verify job runs `tools/check-versions.ts`,
-   rejects unsupported prerelease shapes, checks that the tag equals both package versions, and
+   rejects unsupported prerelease shapes, checks that the tag equals the lockstep package versions, and
    checks that the tagged commit is on `main`; `ui-tokens` then packs and publishes first, and `ui`
    packs and publishes second. Stable versions publish to `latest` with provenance, while exact
    `X.Y.Z-next.N` versions publish to `next` with provenance. If the manual fallback already

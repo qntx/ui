@@ -41,7 +41,7 @@ const config: UserConfig = defineConfig({
       "repo:test": {
         command: 'vp test && vp run --concurrency-limit 1 --filter "./packages/*" test',
         cache: false,
-        dependsOn: ["@qntx/ui#build"],
+        dependsOn: ["@qntx/ui#build", "@qntx/ui-emoji#build"],
       },
     },
   },

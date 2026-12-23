@@ -2,3 +2,10 @@ title = "qntx ui secret scan"
 
 [extend]
 useDefault = true
+
+[[allowlists]]
+description = "Emoji catalog: code point sequences under a `key` field are not credentials"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^packages/ui-emoji/data/emoji\.json$''']
+regexes = ['''^[0-9a-f]{2,6}(-[0-9a-f]{2,6})+$''']

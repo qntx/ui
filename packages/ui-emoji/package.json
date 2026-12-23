@@ -1,0 +1,75 @@
+{
+  "name": "@qntx/ui-emoji",
+  "version": "0.1.0",
+  "description": "Unicode emoji catalog, ranked search, skin tones, art resolution metadata and 160 px still images",
+  "keywords": [
+    "design-system",
+    "emoji",
+    "unicode"
+  ],
+  "homepage": "https://github.com/qntx/ui#readme",
+  "bugs": {
+    "url": "https://github.com/qntx/ui/issues"
+  },
+  "license": "MIT",
+  "author": "QuantX <x@qntx.org>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/qntx/ui.git",
+    "directory": "packages/ui-emoji"
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md",
+    "README.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "browser": {
+        "types": "./dist/web/index.d.mts",
+        "default": "./dist/web/index.mjs"
+      },
+      "react-native": {
+        "types": "./dist/native/index.d.ts",
+        "default": "./dist/native/index.js"
+      },
+      "default": {
+        "types": "./dist/web/index.d.mts",
+        "default": "./dist/web/index.mjs"
+      }
+    },
+    "./catalog": {
+      "browser": {
+        "types": "./dist/web/catalog.d.mts",
+        "default": "./dist/web/catalog.mjs"
+      },
+      "react-native": {
+        "types": "./dist/native/catalog.d.ts",
+        "default": "./dist/native/catalog.js"
+      },
+      "default": {
+        "types": "./dist/web/catalog.d.mts",
+        "default": "./dist/web/catalog.mjs"
+      }
+    },
+    "./assets/160/*": "./dist/assets/160/*",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "vp pack",
+    "test": "vp test --coverage",
+    "check:pkg": "vp pack && bun ../../tools/check-dist-deps.ts . && bun ../../tools/check-api.ts . && bun ../../tools/check-pack.ts && publint && attw --pack . --profile esm-only --exclude-entrypoints './assets/160/*'"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.4",
+    "@vitest/coverage-v8": "5.1.1",
+    "typescript": "7.0.2",
+    "vite-plus": "1.8.0"
+  }
+}

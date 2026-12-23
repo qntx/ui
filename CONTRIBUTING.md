@@ -15,6 +15,7 @@ for watch mode, which this repository does not use, so it stays untrusted.
 ## Layout
 
 - `packages/ui-tokens/`: design-token source, generated stylesheets and the token-generator package.
+- `packages/ui-emoji/`: Unicode emoji catalog, search, art-resolution data and still assets.
 - `packages/ui/`: cross-platform React components, icons, logos, tests and the published package.
 - `apps/gallery/`: the local component gallery.
 - `tests/`: consumer, visual and native-runtime integration harnesses.
@@ -64,14 +65,15 @@ regenerate and commit the files only when the fixture definition changes.
 
 ## Releases
 
-Both packages carry one lockstep version. `bun run release` (bumpp) bumps both manifests,
+The packages carry one lockstep version. `bun run release` (bumpp) bumps the lockstep manifests,
 synchronizes the internal dependency through `tools/sync-versions.ts`, refreshes `bun.lock`,
 commits `chore(release): v<version>`, and opens a `release/v<version>` pull request. Move the
 `CHANGELOG.md` unreleased notes into the release section on that branch before merge. Bumpp
 deliberately does not tag in pull-request mode. After the release pull request merges, create
 and push the annotated `v<version>` tag by hand; the first release is `0.1.0`, tagged `v0.1.0`.
 The tag starts `.github/workflows/publish.yml`, which publishes `@qntx/ui-tokens` before
-`@qntx/ui`. See [docs/publish.md](docs/publish.md) for the required npm bootstrap,
+`@qntx/ui`; `@qntx/ui-emoji` joins the version lockstep but is not published yet. See
+[docs/publish.md](docs/publish.md) for the required npm bootstrap,
 trusted-publisher setup, dry-run validation command, and exact tagging procedure.
 
 ## CI

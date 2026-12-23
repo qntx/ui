@@ -7,6 +7,7 @@
     "build": "astro build"
   },
   "dependencies": {
+    "@qntx/ui-emoji": "file:../packs/qntx-ui-emoji-0.1.0.tgz",
     "@qntx/ui-tokens": "file:../packs/qntx-ui-tokens-0.1.0.tgz",
     "@tailwindcss/vite": "4.3.5",
     "astro": "7.3.8",
