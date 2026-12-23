@@ -5,8 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>qntx UI gallery</title>
     <script>
-      document.documentElement.dataset.theme =
-        new URLSearchParams(globalThis.location.search).get("theme") === "dark" ? "dark" : "light";
+      const params = new URLSearchParams(globalThis.location.search);
+      document.documentElement.dataset.theme = params.get("theme") === "dark" ? "dark" : "light";
+      document.documentElement.dataset.brand = params.get("brand") === "qntx" ? "qntx" : "meowl";
     </script>
   </head>
   <body>

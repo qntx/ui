@@ -97,6 +97,40 @@ test.describe("gallery brand runtime", () => {
     }
   });
 
+  test("applies the validated brand before the app module executes", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 844 });
+    let releaseModule: (() => void) | undefined;
+    const moduleGate = new Promise<void>((resolve) => {
+      releaseModule = resolve;
+    });
+    await page.route(/\/assets\/index-[^/]+\.js$/, async (route) => {
+      await moduleGate;
+      await route.continue();
+    });
+
+    await page.goto("/?brand=qntx&theme=light", { waitUntil: "commit" });
+    await page.waitForFunction(() => document.documentElement.dataset["theme"] === "light");
+    try {
+      const painted = await page.evaluate(
+        async () =>
+          new Promise<{ brand: string | undefined; background: string }>((resolve) => {
+            requestAnimationFrame(() => {
+              requestAnimationFrame(() => {
+                resolve({
+                  brand: document.documentElement.dataset["brand"],
+                  background: getComputedStyle(document.body).backgroundColor,
+                });
+              });
+            });
+          }),
+      );
+      expect(painted).toStrictEqual({ brand: "qntx", background: "rgb(243, 243, 243)" });
+    } finally {
+      releaseModule?.();
+    }
+    await expect(page.getByTestId("gallery")).toBeVisible();
+  });
+
   test("rejects an unknown explicit brand", async ({ page }) => {
     await page.goto("/?brand=acme");
     await expect(page.getByText("Unknown brand")).toBeVisible();
