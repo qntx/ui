@@ -64,7 +64,12 @@ Rules the look follows:
 
 ### R4. Code with one user lives with that user
 
-Moved to qntx/social: `AddressText`, `Amount`, `AssetMark`, `NetworkMark`, `QrCode`, `NumericKeypad`, `openLightning`, `StreamTap`, `TopBarScreen`, `TabPager`, the tab bar accessory and suppression, the shell gestures, the scroll chrome, the leave guard and `GlassPillButton`, with their tests, specimens and tokens. A module joins a shared package when a second product needs it, and not before.
+The code moves to qntx/social in two steps, with its tests and specimens.
+
+1. **Wallet views, now:** `AddressText`, `Amount`, `AssetMark`, `NetworkMark`, `QrCode`, `NumericKeypad`, `openLightning` and the coin logos. Nothing in the library depends on them.
+2. **Application shell, after the scroll containers and overlays are rebuilt:** `TopBarScreen`, `TabPager`, the tab bar accessory and suppression, the shell gestures, the scroll chrome, the leave guard, `StreamTap` and `GlassPillButton`. Today `List`, `ScrollView`, `Sheet`, `Dialog` and `ImageViewer` read private contexts of the shell. Moving it earlier needs temporary bindings that the rebuild deletes. The rebuilt components take these relations from outside: `ScrollInset` for the clearance of a vertical scroller and `GestureBoundary` for the priority of gestures.
+
+A module joins a shared package when a second product needs it, and not before.
 
 The generic part stays in the library as a general component: `SettingsRow`, `InfoRow` and `NoticeRow` become `List` and `ListItem`; `Counter` and `UnreadDot` become `Badge`; `Chip` becomes `Badge` or `ToggleGroup`; `ConfirmDialog` becomes `AlertDialog`; `GrowingTextInput` becomes `TextArea`.
 
@@ -98,16 +103,16 @@ A family is finished when the product runs it and the old code is gone. There is
 
 ### R8. Order
 
-| Stage                      | Result                                                                                                                                      | Product effect                                                                    |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| U1 Look and tokens         | three-tier tokens with the output unchanged as the proof of the refactor, then the scenes and the new values                                | Meowl takes the new look through tokens: colour, type, spacing, radii, separators |
-| U2 Boundary and mechanism  | product code moved, one entry point for each component, recipes, conformance suite, states and overlays in the visual tests, native gallery | Meowl owns its wallet and shell views                                             |
-| U3 Surfaces and actions    | the family, and the icons                                                                                                                   | feed, thread, profile, settings                                                   |
-| U4 Forms                   | the family                                                                                                                                  | settings, sign-in, wallet send                                                    |
-| U5 Overlays and navigation | the family                                                                                                                                  | menus, sheets, dialogs, chat                                                      |
-| U6 Content and `1.0.0`     | emoji, media, documentation pages from types                                                                                                | reactions, picker, viewer                                                         |
+| Stage                      | Result                                                                                                                                                          | Product effect                                                                    |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| U1 Look and tokens         | three-tier tokens with the output unchanged as the proof of the refactor, then the scenes and the new values                                                    | Meowl takes the new look through tokens: colour, type, spacing, radii, separators |
+| U2 Boundary and mechanism  | wallet views moved, the boundary check, one entry point for each component, recipes, conformance suite, states and overlays in the visual tests, native gallery | Meowl owns its wallet views                                                       |
+| U3 Surfaces and actions    | the family, and the icons                                                                                                                                       | feed, thread, profile, settings                                                   |
+| U4 Forms                   | the family                                                                                                                                                      | settings, sign-in, wallet send                                                    |
+| U5 Overlays and navigation | the family                                                                                                                                                      | menus, sheets, dialogs, chat; Meowl owns its shell                                |
+| U6 Content and `1.0.0`     | emoji, media, documentation pages from types                                                                                                                    | reactions, picker, viewer                                                         |
 
-The emoji data package and the move of product code do not depend on U1 and run beside it. ovo adopts the QNTX brand when its desktop interface is built; it needs U3 to U5.
+The emoji data package and the move of the wallet views do not depend on U1 and run beside it. ovo adopts the QNTX brand when its desktop interface is built; it needs U3 to U5.
 
 `1.0.0` is cut when Meowl has shipped every family for one release and ovo runs on the QNTX brand. The documentation site (RFC 0002 D5) follows `1.0.0`; until then the gallery and the pages in `docs/` are the documentation.
 
