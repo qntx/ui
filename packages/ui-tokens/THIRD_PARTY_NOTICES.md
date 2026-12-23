@@ -3,6 +3,13 @@
 The packages in this repository are licensed under the MIT License (`LICENSE`). They contain or
 bundle the third-party material listed below, each under its own licence.
 
+## @axe-core/playwright 4.14.1 and axe-core 4.14.1
+
+Test-only accessibility scanner used by `tests/visual/gallery.spec.ts`; neither package is bundled
+into a published `@qntx` package. Source: <https://github.com/dequelabs/axe-core-npm> and
+<https://github.com/dequelabs/axe-core>. Licence: MPL-2.0 —
+<https://www.mozilla.org/en-US/MPL/2.0/>.
+
 ## culori 4.0.2
 
 Bundled into `@qntx/ui-tokens` (`dist/build.mjs`, the token generator) for OKLCH conversion and

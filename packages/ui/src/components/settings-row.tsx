@@ -122,20 +122,14 @@ export function SettingsRow({
 
   if (control !== undefined) {
     return (
-      <View className={rowClass} testID={testID}>
+      <View className={rowClass} aria-disabled={disabled === true || undefined} testID={testID}>
         {body}
       </View>
     );
   }
   if (href !== undefined) {
     return (
-      <Link
-        feedback="row"
-        href={href}
-        className={rowClass}
-        accessibilityLabel={description === undefined ? title : `${title}, ${description}`}
-        testID={testID}
-      >
+      <Link feedback="row" href={href} className={rowClass} testID={testID}>
         {body}
       </Link>
     );
@@ -145,7 +139,6 @@ export function SettingsRow({
       <Pressable
         feedback="row"
         className={rowClass}
-        accessibilityLabel={description === undefined ? title : `${title}, ${description}`}
         checked={checked}
         selected={radio ? checked : selected}
         disabled={disabled}

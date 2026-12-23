@@ -8,11 +8,14 @@ export const specimens = defineSpecimens({
   component: "Tooltip",
   // The native implementation passes the children through — hover has no touch equivalent.
   platforms: ["web"],
+  drivers: {
+    Default: [{ action: "hover", target: "tooltip-trigger", popup: "[data-testid=tooltip-popup]" }],
+  },
   states: {
     Default: () => {
       return (
-        <Tooltip label="Tooltip text">
-          <Pressable feedback="none" accessibilityLabel="Tooltip target" testID="tooltip-trigger">
+        <Tooltip label="Tooltip text" testID="tooltip-popup">
+          <Pressable feedback="none" testID="tooltip-trigger">
             <Text className="text-ink text-body">Hover me</Text>
           </Pressable>
         </Tooltip>

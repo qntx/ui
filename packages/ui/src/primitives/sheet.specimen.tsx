@@ -12,6 +12,10 @@ export const specimens = defineSpecimens({
   group: "overlays",
   component: "Sheet",
   platforms: ["web", "ios", "android"],
+  drivers: {
+    Default: [{ action: "click", target: "open-sheet", popup: "[role=dialog]" }],
+    ScrollableList: [{ action: "open", target: "sheet-row", popup: "[role=dialog]" }],
+  },
   states: {
     Default: () => {
       const [open, setOpen] = useState(false);

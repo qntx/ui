@@ -7,11 +7,18 @@ export const specimens = defineSpecimens({
   group: "actions",
   component: "Button",
   platforms: ["web", "ios", "android"],
+  drivers: {
+    Variants: [
+      { action: "hover", target: "button-primary" },
+      { action: "press", target: "button-primary" },
+      { action: "focus", target: "button-primary" },
+    ],
+  },
   states: {
     Variants: () => {
       return (
         <View className="flex-row flex-wrap items-center gap-3">
-          <Button label="Primary" onPress={noop} />
+          <Button label="Primary" testID="button-primary" onPress={noop} />
           <Button label="Outline" variant="outline" onPress={noop} />
           <Button label="Ghost" variant="ghost" onPress={noop} />
           <Button label="Danger" variant="danger" onPress={noop} />
@@ -29,10 +36,12 @@ export const specimens = defineSpecimens({
       );
     },
     Disabled: () => {
-      return <Button label="Disabled" disabled onPress={noop} />;
+      return <Button label="Disabled" disabled testID="button-disabled" onPress={noop} />;
     },
     Loading: () => {
-      return <Button label="Loading" loading variant="primary" onPress={noop} />;
+      return (
+        <Button label="Loading" loading variant="primary" testID="button-loading" onPress={noop} />
+      );
     },
     WithIcon: () => {
       return <Button label="With icon" icon="compose" variant="primary" onPress={noop} />;

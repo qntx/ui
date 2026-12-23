@@ -13,6 +13,9 @@ export const specimens = defineSpecimens({
   // The web aside opens at lg — the two widths shoot different chrome.
   platforms: ["web", "ios", "android"],
   responsive: true,
+  drivers: {
+    Grid: [{ action: "click", target: "media-image-0", popup: ".yarl__portal" }],
+  },
   states: {
     Grid: () => {
       const [open, setOpen] = useState(false);

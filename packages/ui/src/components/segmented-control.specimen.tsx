@@ -21,6 +21,7 @@ export const specimens = defineSpecimens({
           value={value}
           onChange={setValue}
           accessibilityLabel="Feed"
+          testID="segmented-feed"
         />
       );
     },

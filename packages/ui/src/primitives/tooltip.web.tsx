@@ -5,7 +5,7 @@ import { useCn } from "../provider/ui-hooks";
 import { TextAncestorContext } from "./text-ancestor";
 import type { TooltipProps } from "./tooltip.types";
 
-export function Tooltip({ label, children }: TooltipProps): ReactNode {
+export function Tooltip({ label, children, testID }: TooltipProps): ReactNode {
   const cn = useCn();
   return (
     <BaseTooltip.Provider>
@@ -20,6 +20,7 @@ export function Tooltip({ label, children }: TooltipProps): ReactNode {
           <TextAncestorContext value={false}>
             <BaseTooltip.Positioner className="z-popover outline-none">
               <BaseTooltip.Popup
+                data-testid={testID}
                 className={cn(
                   "bg-toast text-on-toast z-popover rounded-xl px-2 py-1 text-xs",
                   "popup-motion",

@@ -1,16 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
 
-import { appHref, NavigationContext, UiProvider } from "@qntx/ui";
+import { appHref, NavigationContext, ToastHost, UiProvider } from "@qntx/ui";
 import type { AppHref, Navigation, ResolvedTheme } from "@qntx/ui";
 
 import { GalleryScreen } from "./screen";
+import { LARGEST_TEXT_SCALE_VARS } from "./text-scale.web";
 
 type Route = {
   group?: string | undefined;
   component?: string | undefined;
   state?: string | undefined;
   theme: ResolvedTheme;
+  direction: "ltr" | "rtl";
+  scale: "default" | "largest";
 };
 
 const themeFrom = (search: string): ResolvedTheme =>
@@ -23,6 +26,8 @@ const routeFrom = (pathname: string, search: string): Route => {
     component: component === "" ? undefined : component,
     state: state === "" ? undefined : state,
     theme: themeFrom(search),
+    direction: new URLSearchParams(search).get("dir") === "rtl" ? "rtl" : "ltr",
+    scale: new URLSearchParams(search).get("scale") === "largest" ? "largest" : "default",
   };
 };
 
@@ -94,6 +99,37 @@ export function App(): ReactElement {
     document.documentElement.dataset["theme"] = route.theme;
   }, [route.theme]);
 
+  useEffect(() => {
+    const html = document.documentElement;
+    const previous = html.dir;
+    html.dir = route.direction;
+    return () => {
+      html.dir = previous;
+    };
+  }, [route.direction]);
+
+  useEffect(() => {
+    if (route.scale !== "largest") {
+      return undefined;
+    }
+    const { style } = document.documentElement;
+    const previous = Object.keys(LARGEST_TEXT_SCALE_VARS).map(
+      (name) => [name, style.getPropertyValue(name)] as const,
+    );
+    for (const [name, value] of Object.entries(LARGEST_TEXT_SCALE_VARS)) {
+      style.setProperty(name, value);
+    }
+    return () => {
+      for (const [name, value] of previous) {
+        if (value === "") {
+          style.removeProperty(name);
+        } else {
+          style.setProperty(name, value);
+        }
+      }
+    };
+  }, [route.scale]);
+
   return (
     <NavigationContext value={navigation}>
       <UiProvider>
@@ -103,6 +139,7 @@ export function App(): ReactElement {
           state={route.state}
           theme={route.theme}
         />
+        <ToastHost />
       </UiProvider>
     </NavigationContext>
   );

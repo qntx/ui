@@ -19,6 +19,7 @@ export function UnreadDot({ accessibilityLabel, className, testID }: UnreadDotPr
   return (
     <View
       className={cn("bg-primary size-2 rounded-full", className)}
+      role={accessibilityLabel === undefined ? undefined : "img"}
       accessibilityLabel={accessibilityLabel}
       testID={testID}
     />

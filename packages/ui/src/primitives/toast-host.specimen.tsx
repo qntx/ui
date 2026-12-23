@@ -6,6 +6,11 @@ export const specimens = defineSpecimens({
   group: "feedback",
   component: "ToastHost",
   platforms: ["web", "ios", "android"],
+  drivers: {
+    Default: [{ action: "click", target: "toast-default", popup: "[role=dialog]" }],
+    Danger: [{ action: "click", target: "toast-danger", popup: "[role=dialog]" }],
+    WithAction: [{ action: "click", target: "toast-action", popup: "[role=dialog]" }],
+  },
   states: {
     Default: () => {
       return (

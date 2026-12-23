@@ -11,6 +11,29 @@ export const specimens = defineSpecimens({
   // System context menu on iOS, bottom sheet on Android and small web, pointer popup on desktop.
   platforms: ["web", "ios", "android"],
   responsive: true,
+  drivers: {
+    Default: [
+      {
+        action: "contextmenu",
+        target: "context-menu-trigger",
+        popup: "[role=dialog], [role=menu]",
+      },
+    ],
+    Kinds: [
+      {
+        action: "contextmenu",
+        target: "context-menu-kinds-trigger",
+        popup: "[role=dialog], [role=menu]",
+      },
+    ],
+    LongLabel: [
+      {
+        action: "contextmenu",
+        target: "context-menu-long-trigger",
+        popup: "[role=dialog], [role=menu]",
+      },
+    ],
+  },
   states: {
     Default: () => {
       const [item, setItem] = useState("");
@@ -18,7 +41,7 @@ export const specimens = defineSpecimens({
         <View className="gap-1">
           <ContextMenu
             feedback="control"
-            accessibilityLabel="Account identity"
+            accessibilityLabel="Context menu for alice@meowl.test"
             testID="context-menu-trigger"
             items={[
               {
@@ -57,7 +80,7 @@ export const specimens = defineSpecimens({
       return (
         <ContextMenu
           feedback="control"
-          accessibilityLabel="Note options"
+          accessibilityLabel="Context menu for bob@meowl.test"
           testID="context-menu-kinds-trigger"
           items={[
             {
@@ -96,7 +119,7 @@ export const specimens = defineSpecimens({
       return (
         <ContextMenu
           feedback="control"
-          accessibilityLabel="Note options"
+          accessibilityLabel="Context menu for carol@meowl.test"
           testID="context-menu-long-trigger"
           items={[
             {

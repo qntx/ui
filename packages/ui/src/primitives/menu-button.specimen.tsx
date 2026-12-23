@@ -20,6 +20,17 @@ export const specimens = defineSpecimens({
   // Card-menu panel at desktop widths, bottom sheet at mobile widths and on native.
   platforms: ["web", "ios", "android"],
   responsive: true,
+  drivers: {
+    Default: [{ action: "click", target: "menu-trigger", popup: "[role=dialog], [role=menu]" }],
+    Submenu: [
+      {
+        action: "click",
+        target: "menu-trigger",
+        popup: "[role=dialog], [role=menu]",
+        thenClick: "menu-item-sort",
+      },
+    ],
+  },
   states: {
     Default: () => {
       const [item, setItem] = useState("");
