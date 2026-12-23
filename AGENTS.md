@@ -6,4 +6,4 @@
 - Use the dependencies already in the project before writing your own or adding packages; read their docs and types first.
 - Decide for the long term; no stopgaps. Never hand-edit generated files; regenerate them.
 
-`bun run check` is the gate. It runs every step from an empty cache and writes `.logs/<step>.log`. A rule that matters is a check in it, not a sentence here. The design is `docs/rfc/0001-design-system.md`; design rules prose lives in <https://github.com/qntx/handbook>.
+`bun run check` is the gate. It runs every step from an empty cache and writes `.logs/<step>.log`. A rule that matters is a check in it, not a sentence here. The plan and its rules are `docs/rfc/0005-rebuild.md`, the component rules `docs/rfc/0002-design-system-v2.md` section 8; design rules prose lives in <https://github.com/qntx/handbook>.

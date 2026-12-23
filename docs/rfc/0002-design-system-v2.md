@@ -1,10 +1,10 @@
 # RFC 0002: qntx/ui version 2, design language and architecture
 
-- Status: draft
+- Status: accepted, amended by [RFC 0005](0005-rebuild.md)
 - Author: QuantX
 - Date: 2026-12-14
 - Baseline: Phase A, `feat/design-system-v1` at `b962d6b` (RFC 0001)
-- Appendices: [A benchmark](0002/benchmark.md), [B gap analysis](0002/gap-analysis.md), [C design language](0002/design-language.md), [visual directions](0002/directions/README.md), [D spikes](0002/spikes.md), [E token boundary](0002/token-boundary.md), [F rebuild order](0002/waves.md); figures in `docs/rfc/0002/`
+- Appendices: [A benchmark](0002/benchmark.md), [B gap analysis](0002/gap-analysis.md), [C design language](0002/design-language.md), [visual directions](0002/directions/README.md), [D spikes](0002/spikes.md), [E token boundary](0002/token-boundary.md); figures in `docs/rfc/0002/`
 
 ## 1. Summary
 
@@ -448,4 +448,4 @@ qntx sources
 
 - RFC 0001, design system Phase A: [`docs/rfc/0001-design-system.md`](0001-design-system.md)
 - QNTX identity: qntx/qntx.org (private repository; facts in appendix C §C.0)
-- Appendices of this RFC: [A](0002/benchmark.md), [B](0002/gap-analysis.md), [C](0002/design-language.md), [visual directions](0002/directions/README.md), [Android D2](0002/android-d2/README.md), [D](0002/spikes.md), [E](0002/token-boundary.md), [F](0002/waves.md)
+- Appendices of this RFC: [A](0002/benchmark.md), [B](0002/gap-analysis.md), [C](0002/design-language.md), [visual directions](0002/directions/README.md), [Android D2](0002/android-d2/README.md), [D](0002/spikes.md), [E](0002/token-boundary.md)
