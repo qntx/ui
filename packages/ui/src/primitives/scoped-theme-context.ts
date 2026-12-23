@@ -1,4 +1,4 @@
-import { createContext, use } from "react";
+import { createContext } from "react";
 
 import type { BrandName, ResolvedTheme } from "../theme";
 
@@ -10,13 +10,14 @@ export type ScopedThemePair = {
 export const ScopedThemeContext = createContext<ScopedThemePair | undefined>(undefined);
 
 /** Attributes a local overlay portal copies so it keeps the scoped pair outside the DOM subtree. */
-export function useScopedThemePortalAttributes(): Record<string, string> {
-  const scoped = use(ScopedThemeContext);
+export function scopedThemePortalAttributes(
+  scoped: ScopedThemePair | undefined,
+): Record<string, string> {
   if (scoped === undefined) {
     return {};
   }
-  return {
-    "data-theme": scoped.theme,
-    ...(scoped.brand === undefined ? {} : { "data-brand": scoped.brand }),
-  };
+  if (scoped.brand === undefined) {
+    return { "data-theme": scoped.theme };
+  }
+  return { "data-theme": scoped.theme, "data-brand": scoped.brand };
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { use, useEffect, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 import { Lightbox, useController, useNavigationState } from "yet-another-react-lightbox";
 import Zoom from "yet-another-react-lightbox/plugins/zoom";
@@ -10,7 +10,7 @@ import { useUiStrings } from "../provider/ui-hooks";
 import type { ImageViewerImplProps } from "./image-viewer-impl.types";
 import { MenuButton } from "./menu-button";
 import { OverlayPortalContext } from "./overlay-portal";
-import { useScopedThemePortalAttributes } from "./scoped-theme-context";
+import { ScopedThemeContext, scopedThemePortalAttributes } from "./scoped-theme-context";
 import { TextAncestorContext } from "./text-ancestor";
 
 /** The side panel column — the stage shrinks to the remaining width while it is open. */
@@ -169,7 +169,7 @@ export function ImageViewerImpl({
   const [current, setCurrent] = useState(index);
   const currentImage = images[current];
   const [overlayPortal, setOverlayPortal] = useState<HTMLElement | undefined>(undefined);
-  const scopedTheme = useScopedThemePortalAttributes();
+  const scopedTheme = scopedThemePortalAttributes(use(ScopedThemeContext));
   // The lightbox's NoScroll locks only `body`, and `scrollbar-gutter: stable` still paints the
   // track while `documentElement` overflows — lock the root too so the bar never flickers in.
   useEffect(() => {
