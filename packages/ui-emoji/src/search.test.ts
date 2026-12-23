@@ -42,6 +42,13 @@ describe("searchUnicodeEmoji", () => {
     expect(searchUnicodeEmoji("cracking").some((entry) => entry.key === "1faeb")).toBe(false);
   });
 
+  it("treats inherited object property names as unsupported locales", () => {
+    const keys = (entries: ReadonlyArray<{ key: string }>) => entries.map((entry) => entry.key);
+    expect(keys(searchUnicodeEmoji("eyes", { locales: ["toString"] }))).toStrictEqual(
+      keys(searchUnicodeEmoji("eyes", { locales: ["en"] })),
+    );
+  });
+
   it("honours the result limit", () => {
     expect(searchUnicodeEmoji("heart", { limit: 3 }).length).toBeLessThanOrEqual(3);
   });

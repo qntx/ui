@@ -72,7 +72,10 @@ export function emojiOnlyText(text: string): ReadonlyArray<string> | undefined {
     }
     // A regional-indicator pair is one flag; a lone indicator is still an emoji.
     const end = isRegional(cp) && isRegional(cps[i + 1] ?? -1) ? i + 2 : clusterEnd(cps, i + 1);
-    const glyph = String.fromCodePoint(...cps.slice(i, end));
+    const glyph = cps
+      .slice(i, end)
+      .map((point) => String.fromCodePoint(point))
+      .join("");
     if (emojiGlyph(glyph) === undefined) {
       return undefined;
     }

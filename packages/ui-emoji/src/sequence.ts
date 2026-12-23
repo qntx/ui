@@ -53,5 +53,5 @@ export function glyphOf(key: string): string {
       out.push(FE0F);
     }
   }
-  return String.fromCodePoint(...out);
+  return out.map((cp) => String.fromCodePoint(cp)).join("");
 }

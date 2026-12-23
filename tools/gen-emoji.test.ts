@@ -1,5 +1,5 @@
-import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -11,7 +11,9 @@ import {
   bundledNativeSource,
   checkGenerated,
   fe0fCodePoints,
+  fetchTree,
   knownDataSource,
+  metadataMap,
   qualifiedSource,
   resolveSources,
   writeResolveFiles,
@@ -45,7 +47,7 @@ const localeInput = [
   { tag: "zh-Hans", compact: zhRows },
 ] as const;
 
-function emojiFixture() {
+function emojiFixture(mismatch = false) {
   const bytes = Buffer.from("webp-bytes");
   const sha = createHash("sha256").update(bytes).digest("hex");
   return {
@@ -54,7 +56,9 @@ function emojiFixture() {
     emoji: {
       "1f600": {
         b160: { sha256: sha, bytes: bytes.length },
-        s160: { sha256: "a".repeat(64), bytes: 10 },
+        s160: mismatch
+          ? { sha256: "a".repeat(64), bytes: 10 }
+          : { sha256: sha, bytes: bytes.length },
         a160: { sha256: "b".repeat(64), bytes: 20, frames: 2, durationMs: 84 },
       },
     },
@@ -67,7 +71,7 @@ function fixture(withViolation = ""): string {
   mkdirSync(join(pkg, "assets/160"), { recursive: true });
   mkdirSync(join(pkg, "data"), { recursive: true });
   mkdirSync(join(pkg, "src"), { recursive: true });
-  const { bytes, sha, emoji } = emojiFixture();
+  const { bytes, sha, emoji } = emojiFixture(withViolation === "mismatch");
   writeFileSync(join(pkg, "assets/160", `${sha}.webp`), bytes);
   writeFileSync(
     join(pkg, "data/manifest.json"),
@@ -103,11 +107,64 @@ describe("buildEmojiJson", () => {
     });
   });
 
+  it("canonicalizes zero-padded hexcode words in catalog keys", () => {
+    const data = buildEmojiJson([
+      {
+        tag: "en",
+        compact: [
+          {
+            hexcode: "0031-FE0F-20E3",
+            label: "keycap: 1",
+            unicode: "1️⃣",
+            group: 8,
+            order: 3,
+          },
+        ],
+      },
+    ]);
+    expect(data[0]?.key).toBe("31-20e3");
+  });
+
   it("falls back to the English label when a locale has no label", () => {
     const data = buildEmojiJson(localeInput);
     const beaming = data.find((entry) => entry.key === "1f601");
     expect(beaming?.labels).toStrictEqual({ en: "beaming face", "zh-Hans": "beaming face" });
     expect(beaming?.keywords["zh-Hans"]).toStrictEqual([]);
+  });
+});
+
+describe("emoji source pipeline failures", () => {
+  it("rejects corrupt metadata instead of dropping its directory", async () => {
+    const sha = `test-${randomUUID()}`;
+    const relative = "assets/corrupt/metadata.json";
+    const repoRoot = new URL("../", import.meta.url).pathname;
+    const cacheRoot = join(repoRoot, ".cache/emoji-src/fluentui-emoji", sha);
+    mkdirSync(join(cacheRoot, "assets/corrupt"), { recursive: true });
+    writeFileSync(join(cacheRoot, relative), "{");
+    try {
+      await expect(metadataMap("fluentui-emoji", sha, [relative])).rejects.toThrow(relative);
+    } finally {
+      rmSync(cacheRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects a truncated upstream tree response", async () => {
+    const sha = `test-${randomUUID()}`;
+    const bin = mkdtempSync(join(tmpdir(), "emoji-gh-"));
+    const script = join(bin, "gh");
+    writeFileSync(script, "#!/bin/sh\nprintf '%s\\n' '{\"truncated\":true,\"tree\":[]}'\n");
+    chmodSync(script, 0o755);
+    const repoRoot = new URL("../", import.meta.url).pathname;
+    const cache = join(repoRoot, ".cache/emoji-src/_trees", `fluentui-emoji-${sha}.json`);
+    const path = process.env["PATH"] ?? "";
+    process.env["PATH"] = `${bin}:${path}`;
+    try {
+      await expect(fetchTree("fluentui-emoji", sha)).rejects.toThrow("truncated");
+    } finally {
+      process.env["PATH"] = path;
+      rmSync(bin, { recursive: true, force: true });
+      rmSync(cache, { force: true });
+    }
   });
 });
 
@@ -160,6 +217,12 @@ describe("resolveSources", () => {
 describe("checkGenerated", () => {
   it("passes on a consistent fixture", () => {
     expect(checkGenerated(fixture())).toStrictEqual([]);
+  });
+
+  it("flags a bundled still whose hash or size differs from the resolved still", () => {
+    expect(
+      checkGenerated(fixture("mismatch")).some((violation) => violation.includes("b160/s160")),
+    ).toBe(true);
   });
 
   it("flags an orphaned bundled asset", () => {

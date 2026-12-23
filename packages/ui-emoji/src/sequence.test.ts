@@ -31,6 +31,11 @@ describe("glyphOf", () => {
     }
   });
 
+  it("builds a long fully-qualified glyph without spreading it into one call", () => {
+    const key = Array.from({ length: 70000 }, () => "1f600").join("-200d-");
+    expect(() => glyphOf(key)).not.toThrow();
+  });
+
   it("normalizing a catalog sequence twice equals normalizing it once", () => {
     for (const entry of EMOJI_CATALOG) {
       const once = normalizeSequence(entry.glyph);

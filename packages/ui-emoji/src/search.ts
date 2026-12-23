@@ -85,9 +85,12 @@ export function searchUnicodeEmoji(
   if (normalized === "") {
     return [];
   }
+  const items = index();
+  const supportedLocales = new Set(Object.keys(items[0]?.labels ?? {}));
+  const effectiveLocales = locales.map((locale) => (supportedLocales.has(locale) ? locale : "en"));
   const ranked: Array<{ entry: EmojiEntry; rank: number }> = [];
-  for (const item of index()) {
-    const rank = score(item, normalized, locales);
+  for (const item of items) {
+    const rank = score(item, normalized, effectiveLocales);
     if (rank !== undefined) {
       ranked.push({ entry: item.entry, rank });
     }

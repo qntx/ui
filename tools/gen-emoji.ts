@@ -84,12 +84,13 @@ export const EMOJI_LOCALES: ReadonlyArray<EmojiLocaleInput> = [
   { tag: "zh-Hans", compact: zhCompact as CompactEntry[] },
 ];
 
-/** `hexcode` is hyphen-joined hex including FE0F — catalog keys strip it. */
+/** `hexcode` is hyphen-joined hex including FE0F — catalog keys strip it and use unpadded hex. */
 function normalizeHex(hexcode: string): string {
   return hexcode
     .toLowerCase()
     .split("-")
     .filter((h) => h !== "fe0f")
+    .map((h) => Number.parseInt(h, 16).toString(16))
     .join("-");
 }
 
@@ -261,7 +262,7 @@ async function pool<T>(items: ReadonlyArray<T>, size: number, job: (item: T) => 
   await Promise.all(workers);
 }
 
-async function fetchTree(repo: string, sha: string): Promise<string[]> {
+export async function fetchTree(repo: string, sha: string): Promise<string[]> {
   const cache = join(SRC_CACHE, "_trees", `${repo}-${sha}.json`);
   if (existsSync(cache)) {
     return JSON.parse(readFileSync(cache, "utf8")) as string[];
@@ -274,9 +275,25 @@ async function fetchTree(repo: string, sha: string): Promise<string[]> {
   if (result.code !== 0) {
     throw new Error(`gh api failed for ${repo}: ${result.stderr}`);
   }
-  const tree = (JSON.parse(result.stdout) as { tree: Array<{ path: string }> }).tree.map(
-    (node) => node.path,
-  );
+  let response: { tree?: Array<{ path?: unknown }>; truncated?: boolean };
+  try {
+    response = JSON.parse(result.stdout) as {
+      tree?: Array<{ path?: unknown }>;
+      truncated?: boolean;
+    };
+  } catch (error) {
+    throw new Error(`invalid tree response for ${repo}`, { cause: error });
+  }
+  if (response.truncated === true) {
+    throw new Error(`truncated tree response for ${repo}`);
+  }
+  if (
+    !Array.isArray(response.tree) ||
+    response.tree.some((node) => typeof node?.path !== "string")
+  ) {
+    throw new Error(`invalid tree response for ${repo}`);
+  }
+  const tree = response.tree.map((node) => node.path as string);
   mkdirSync(dirname(cache), { recursive: true });
   writeFileSync(cache, JSON.stringify(tree));
   return tree;
@@ -328,7 +345,7 @@ function dirsOf(files: ReadonlyArray<string>, suffix: string): Map<string, Map<s
   return dirs;
 }
 
-async function metadataMap(
+export async function metadataMap(
   repo: string,
   sha: string,
   files: ReadonlyArray<string>,
@@ -348,8 +365,9 @@ async function metadataMap(
       if (key !== undefined) {
         map.set(path.split("/")[1]!, key);
       }
-    } catch {
-      // A dir without readable metadata falls back to dir-name matching.
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      throw new Error(`metadata ${path}: ${detail}`, { cause: error });
     }
   });
   return map;
@@ -361,10 +379,7 @@ function glyphOrUnicodeKey(meta: { glyph?: string; unicode?: string }): string |
     return normalizeSequence(meta.glyph);
   }
   if (meta.unicode !== undefined) {
-    return meta.unicode
-      .split(" ")
-      .filter((w) => w !== "" && w.toLowerCase() !== "fe0f")
-      .join("-");
+    return normalizeHex(meta.unicode.trim().split(/\s+/).join("-"));
   }
   return undefined;
 }
@@ -751,6 +766,10 @@ export function checkGenerated(root = ROOT): string[] {
   const wanted = new Set<string>();
   for (const key of b160Keys) {
     const { sha256: sha, bytes } = manifest.emoji[key]!.b160!;
+    const still = manifest.emoji[key]!.s160;
+    if (still?.sha256 !== sha || still.bytes !== bytes) {
+      violations.push(`${key} b160/s160 hash or size mismatch`);
+    }
     wanted.add(`${sha}.webp`);
     const file = join(pkg, "assets/160", `${sha}.webp`);
     if (!existsSync(file)) {

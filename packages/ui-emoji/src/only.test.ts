@@ -33,6 +33,12 @@ describe("emojiOnlyText", () => {
     },
   );
 
+  it("rejects a long unsupported sequence without overflowing the call stack", () => {
+    const input = `${"😀\u200D".repeat(70000)}x`;
+    expect(() => emojiOnlyText(input)).not.toThrow();
+    expect(emojiOnlyText(input)).toBeUndefined();
+  });
+
   it.each(["", "   "])("no emoji at all: %j", (input) => {
     expect(emojiOnlyText(input)).toStrictEqual([]);
   });

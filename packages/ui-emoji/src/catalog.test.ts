@@ -12,9 +12,11 @@ import {
 import { normalizeSequence } from "./sequence";
 
 describe("catalog keys", () => {
-  it("every key equals normalizeSequence(glyph) — no FE0F left", () => {
-    for (const entry of EMOJI_CATALOG.slice(0, 400)) {
-      expect(entry.key).toBe(normalizeSequence(entry.glyph));
+  it("every key equals normalizeSequence(glyph) and resolves back to its entry", () => {
+    for (const entry of EMOJI_CATALOG) {
+      const key = normalizeSequence(entry.glyph);
+      expect(entry.key).toBe(key);
+      expect(emojiEntry(key)?.key).toBe(entry.key);
     }
     const fe0f = EMOJI_CATALOG.find((entry) => entry.key.includes("fe0f"));
     expect(fe0f).toBeUndefined();
