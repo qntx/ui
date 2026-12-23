@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { render, waitFor } from "@testing-library/react-native";
+import { act, render, waitFor } from "@testing-library/react-native";
 import type * as ReactModule from "react";
 import { Appearance, StatusBar } from "react-native";
 
@@ -76,10 +76,15 @@ describe("ThemeSync (native)", () => {
       override = scheme === "unspecified" || scheme === "auto" ? undefined : scheme;
     });
     jest.spyOn(Appearance, "addChangeListener").mockImplementation((cb) => {
-      listeners.push(() => {
+      const listener = (): void => {
         cb({ colorScheme: override ?? osScheme });
-      });
-      return { remove: jest.fn() };
+      };
+      listeners.push(listener);
+      return {
+        remove: jest.fn(() => {
+          listeners = listeners.filter((entry) => entry !== listener);
+        }),
+      };
     });
     jest.spyOn(StatusBar, "setBarStyle").mockImplementation((style) => {
       events.push(`statusbar:${style}`);
@@ -195,6 +200,65 @@ describe("ThemeSync (native)", () => {
       "applied",
     ]);
     expect(onApplied).toHaveBeenCalledTimes(2);
+  });
+
+  it("cancels stale applied callbacks across brand changes and unmount", async () => {
+    jest.useFakeTimers();
+    try {
+      const stale = jest.fn();
+      const current = jest.fn();
+      const unmounted = jest.fn();
+      const { rerender, unmount } = await render(
+        <ThemeSync accent="green" textSize="default" theme="light" onApplied={stale} />,
+      );
+      await rerender(
+        <ThemeSync
+          accent="green"
+          textSize="default"
+          theme="light"
+          brand="qntx"
+          onApplied={current}
+        />,
+      );
+      await act(() => {
+        jest.advanceTimersByTime(0);
+      });
+      expect(stale).not.toHaveBeenCalled();
+      expect(current).toHaveBeenCalledTimes(1);
+
+      await rerender(
+        <ThemeSync
+          accent="green"
+          textSize="default"
+          theme="dark"
+          brand="qntx"
+          onApplied={unmounted}
+        />,
+      );
+      await unmount();
+      await act(() => {
+        jest.advanceTimersByTime(0);
+      });
+      expect(unmounted).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("removes the system listener when leaving QNTX system mode", async () => {
+    const { rerender } = await render(
+      <ThemeSync accent="green" textSize="default" theme="system" brand="qntx" />,
+    );
+    expect(listeners).toHaveLength(1);
+    await rerender(<ThemeSync accent="green" textSize="default" theme="dark" brand="meowl" />);
+    expect(listeners).toHaveLength(0);
+
+    events = [];
+    osScheme = "dark";
+    for (const listener of listeners) {
+      listener();
+    }
+    expect(events).toStrictEqual([]);
   });
 
   // @spec TOKENS-V2

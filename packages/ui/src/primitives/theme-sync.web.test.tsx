@@ -72,6 +72,50 @@ describe("ThemeSync (web)", () => {
     expect(document.documentElement.style.colorScheme).toBe("dark");
   });
 
+  it("cancels stale applied callbacks across input changes and unmount", () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal("matchMedia", () => fakeMatchMedia(false));
+      const stale = vi.fn();
+      const current = vi.fn();
+      const unmounted = vi.fn();
+      const { rerender, unmount } = render(
+        <ThemeSync accent="green" textSize="default" theme="light" onApplied={stale} />,
+      );
+      rerender(
+        <ThemeSync
+          accent="green"
+          textSize="default"
+          theme="light"
+          brand="qntx"
+          onApplied={current}
+        />,
+      );
+      act(() => {
+        vi.advanceTimersByTime(0);
+      });
+      expect(stale).not.toHaveBeenCalled();
+      expect(current).toHaveBeenCalledTimes(1);
+
+      rerender(
+        <ThemeSync
+          accent="green"
+          textSize="default"
+          theme="dark"
+          brand="qntx"
+          onApplied={unmounted}
+        />,
+      );
+      unmount();
+      act(() => {
+        vi.advanceTimersByTime(0);
+      });
+      expect(unmounted).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   // @spec SET-ACCENT SET-FONT-SIZE
   it("puts the accent and the text size on the root for the generated token rules", () => {
     vi.stubGlobal("matchMedia", () => fakeMatchMedia(false));
