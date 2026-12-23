@@ -64,3 +64,146 @@ test.describe("gallery specimens", () => {
     }
   }
 });
+
+test.describe("gallery brand runtime", () => {
+  test("missing parameters select Meowl light and every combination reaches html", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await expect
+      .poll(async () =>
+        page.evaluate(() => [
+          document.documentElement.dataset["brand"],
+          document.documentElement.dataset["theme"],
+        ]),
+      )
+      .toEqual(["meowl", "light"]);
+
+    for (const [brand, theme] of [
+      ["meowl", "light"],
+      ["meowl", "dark"],
+      ["qntx", "light"],
+      ["qntx", "dark"],
+    ] as const) {
+      await page.goto(`/?brand=${brand}&theme=${theme}`);
+      await expect
+        .poll(async () =>
+          page.evaluate(() => [
+            document.documentElement.dataset["brand"],
+            document.documentElement.dataset["theme"],
+          ]),
+        )
+        .toEqual([brand, theme]);
+    }
+  });
+
+  test("rejects an unknown explicit brand", async ({ page }) => {
+    await page.goto("/?brand=acme");
+    await expect(page.getByText("Unknown brand")).toBeVisible();
+  });
+
+  test("preserves the query across links and history", async ({ page }) => {
+    await page.goto("/?brand=qntx&theme=dark");
+    await expect(page.getByTestId("gallery")).toBeVisible();
+    const first = page.locator('a[href^="/"]').first();
+    await expect(first).toHaveAttribute("href", /brand=qntx/);
+    await expect(first).toHaveAttribute("href", /theme=dark/);
+    await first.click();
+    await expect(page.getByTestId("gallery")).toBeVisible();
+    expect(new URL(page.url()).search).toBe("?brand=qntx&theme=dark");
+    await page.goBack();
+    await expect(page.getByTestId("gallery")).toBeVisible();
+    expect(new URL(page.url()).search).toBe("?brand=qntx&theme=dark");
+  });
+
+  for (const theme of ["light", "dark"] as const) {
+    test(`QNTX ${theme} renders a branded specimen`, async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 844 });
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.clock.setFixedTime(FIXED_TIME);
+      await page.goto(`/actions/Button?brand=qntx&theme=${theme}`);
+      await expect(page.getByTestId("gallery")).toBeVisible({ timeout: 30_000 });
+      await page.waitForLoadState("networkidle");
+      await page.evaluate(async () => document.fonts.ready);
+      const frame = page.getByTestId("gallery-preview-Variants");
+      await frame.scrollIntoViewIfNeeded();
+      await expect(frame).toHaveScreenshot(
+        `gallery-actions-Button-Variants-375-qntx-${theme}.png`,
+        { maxDiffPixels: 0 },
+      );
+    });
+  }
+});
+
+test.describe("gallery web fonts", () => {
+  const FONT_FIXTURE = `0123456789, theofPpl'sRubicCnadywBrzGjT.Lkm]JFvgAN-HDMIE"S()xWQYqVáKU=[Oé$:|/%Z;X`;
+
+  test("Meowl makes zero font fetches and QNTX fetches only the Latin pair", async ({ page }) => {
+    const fonts: string[] = [];
+    page.on("request", (request) => {
+      if (request.url().endsWith(".woff2")) {
+        fonts.push(new URL(request.url()).pathname);
+      }
+    });
+
+    await page.goto("/?brand=meowl");
+    await expect(page.getByTestId("gallery")).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await page.evaluate(async () => document.fonts.ready);
+    expect(fonts).toEqual([]);
+
+    await page.goto("/?brand=qntx");
+    await expect(page.getByTestId("gallery")).toBeVisible();
+    await page.evaluate(() => {
+      const probe = document.createElement("span");
+      probe.textContent = "0x1a2b9f0e";
+      probe.style.fontFamily = '"Geist Mono"';
+      document.body.append(probe);
+    });
+    await page.waitForLoadState("networkidle");
+    await page.evaluate(async () => document.fonts.ready);
+    expect(
+      fonts
+        .map((path) => path.split("/").at(-1) ?? "")
+        .toSorted((left, right) => left.localeCompare(right)),
+    ).toEqual([
+      expect.stringMatching(/^geist-mono-latin-wght-normal-.*\.woff2$/),
+      expect.stringMatching(/^inter-latin-wght-normal-.*\.woff2$/),
+    ]);
+  });
+
+  test("metric-adjusted fallbacks match the measured fixture widths", async ({ page }) => {
+    await page.goto("/?brand=qntx");
+    await expect(page.getByTestId("gallery")).toBeVisible();
+    const widths = await page.evaluate(async (sample) => {
+      const fixture = (family: string): HTMLSpanElement => {
+        const element = document.createElement("span");
+        element.textContent = sample;
+        element.style.fontFamily = family;
+        element.style.fontSize = "20px";
+        element.style.fontKerning = "none";
+        element.style.fontVariantLigatures = "none";
+        element.style.whiteSpace = "pre";
+        element.style.position = "absolute";
+        element.style.visibility = "hidden";
+        document.body.append(element);
+        return element;
+      };
+      const inter = fixture('"Inter"');
+      const interFallback = fixture('"Inter Fallback"');
+      const mono = fixture('"Geist Mono"');
+      const monoFallback = fixture('"Geist Mono Fallback"');
+      await document.fonts.ready;
+      return {
+        inter: inter.getBoundingClientRect().width,
+        interFallback: interFallback.getBoundingClientRect().width,
+        mono: mono.getBoundingClientRect().width,
+        monoFallback: monoFallback.getBoundingClientRect().width,
+      };
+    }, FONT_FIXTURE);
+    expect(Math.abs(widths.inter - widths.interFallback) / widths.inter).toBeLessThanOrEqual(
+      0.0025,
+    );
+    expect(Math.abs(widths.mono - widths.monoFallback) / widths.mono).toBeLessThanOrEqual(0.0025);
+  });
+});

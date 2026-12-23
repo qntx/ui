@@ -68,6 +68,16 @@ describe("generated outputs", () => {
     }
     const nativeSource = build.emitUniwindCss(build.core);
 
+    for (const fallback of Object.values(build.core.brands.qntx.fontFallback ?? {})) {
+      const sources = fallback.local.map((name) => `local("${name}")`).join(", ");
+      expect(web).toContain(`font-family: "${fallback.family}";`);
+      expect(web).toContain(`src: ${sources};`);
+      expect(web).toContain(`size-adjust: ${fallback.sizeAdjust};`);
+      expect(web).toContain(`ascent-override: ${fallback.ascentOverride};`);
+      expect(web).toContain(`descent-override: ${fallback.descentOverride};`);
+      expect(web).toContain(`line-gap-override: ${fallback.lineGapOverride};`);
+    }
+
     expect(values.brandNames).toStrictEqual(["meowl", "qntx"]);
     expect(values.themeNames).toStrictEqual(["light", "dark"]);
     const { colors, radii } = values;
