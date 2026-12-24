@@ -1,6 +1,6 @@
 # RFC 0006: design direction
 
-- Status: proposed in [#55](https://github.com/qntx/ui/issues/55). D1–D4 are settled.
+- Status: accepted in [#55](https://github.com/qntx/ui/issues/55)
 - Author: QuantX
 - Date: 2026-12-24
 - Baseline: qntx/ui `b83d16e`
