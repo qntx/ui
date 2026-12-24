@@ -176,7 +176,7 @@ A reference scores only the regions in its row. Both appearances of its pair sho
 | `thread`      | `approval`    | command header, mono command line, waiting status, approval card and actions                                                             |
 | `thread`      | `codex`       | reading width beside a split pane, prompt and reply hierarchy, inline code and file links, collapsed-history row                         |
 | `composer`    | `approval`    | composer field type, trailing attachment, voice and stop actions, lower branch, mode and permission controls                             |
-| `composer`    | `pi`          | single-row composer proportions, leading add action and trailing send action                                                             |
+| `composer`    | `pi`          | two-row composer proportions, prompt above, leading add action and trailing send action below                                            |
 | `composer`    | `geist`       | action button heights, padding, radius and label weight                                                                                  |
 | `diff`        | `codex`       | reading width beside a split pane; changed-file summary with signed counts                                                               |
 | `diff`        | `github-diff` | line numbers, signs, hunk header and diff colours                                                                                        |
