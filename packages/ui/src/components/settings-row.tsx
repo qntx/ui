@@ -129,7 +129,12 @@ export function SettingsRow({
   }
   if (href !== undefined) {
     return (
-      <Link feedback="row" href={href} className={rowClass} testID={testID}>
+      <Link
+        feedback="row"
+        href={href}
+        className={rowClass}
+        testID={testID}
+      >
         {body}
       </Link>
     );

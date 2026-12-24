@@ -2,6 +2,7 @@ import type { ReactElement, ReactNode } from "react";
 import { use } from "react";
 
 import { useCn, useUiStrings } from "../provider/ui-hooks";
+import { ActionSheetHeading } from "./action-sheet-heading";
 import { Icon } from "./icon";
 import type { MenuItem } from "./menu.types";
 import { Pressable } from "./pressable";
@@ -99,9 +100,11 @@ export function ActionSheet({
                 className="border-line native:border-t-hairline web:border-t -mx-4 my-1"
               />
             ) : row.kind === "heading" ? (
-              <View key={row.item.key} testID={row.item.testID} className="pt-2 pb-1">
-                <Text className="text-muted text-xs font-bold">{row.item.label}</Text>
-              </View>
+              <ActionSheetHeading
+                key={row.item.key}
+                label={row.item.label}
+                testID={row.item.testID}
+              />
             ) : (
               <Pressable
                 feedback="row"

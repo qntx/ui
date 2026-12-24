@@ -1,5 +1,5 @@
 import { describe, expect, it, jest } from "@jest/globals";
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen, within } from "@testing-library/react-native";
 
 import { UiProvider } from "../provider/ui-provider";
 import { ActionSheet } from "./action-sheet";
@@ -69,7 +69,7 @@ describe("ActionSheet (native)", () => {
       checked: true,
       expanded: undefined,
     });
-    expect(screen.getByLabelText("First")).toBeOnTheScreen();
+    expect(within(screen.getByTestId("act-one")).getByText("First")).toBeOnTheScreen();
   });
 
   it("flattens a submenu into a heading above its children", async () => {

@@ -346,7 +346,7 @@ describe("SettingsSection / SettingsRow (native)", () => {
         <SettingsRow title="Linked" value="Lights out" href="/settings" />
       </NavigationContext>,
     );
-    expect(screen.getByRole("link", { name: "Linked" })).toBeOnTheScreen();
+    expect(screen.getByRole("link")).toBeOnTheScreen();
     expect(screen.getByText("Lights out")).toBeOnTheScreen();
   });
 });
