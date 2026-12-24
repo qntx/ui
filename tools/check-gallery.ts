@@ -16,7 +16,7 @@ import type { SpecimenRecord } from "./gen-gallery";
 
 const COMPONENT_NAME = /^[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]*)*$/;
 const BASELINE_NAME =
-  /^gallery-([a-z]+)-([A-Z][A-Za-z0-9]*)-([A-Z][A-Za-z0-9]*)-(375|1280)-(light|dark)\.png$/;
+  /^gallery-([a-z]+)-([A-Z][A-Za-z0-9]*)-([A-Z][A-Za-z0-9]*)-(375|1280)-(?:(meowl|qntx)-)?(light|dark)\.png$/;
 
 type AstNode = {
   type: string;

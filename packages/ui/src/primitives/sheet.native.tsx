@@ -10,7 +10,7 @@ import {
   useState,
 } from "react";
 import { View as RNView } from "react-native";
-import { useResolveClassNames } from "uniwind";
+import { ScopedTheme as UniwindScopedTheme, useResolveClassNames, useUniwind } from "uniwind";
 
 import { TopBarScrollContext } from "../components/top-bar-scroll";
 import { useOverlayPresence } from "./overlay-presence";
@@ -112,7 +112,13 @@ export function Sheet({
   }, [mounted]);
   const detents = [...(snapPoints ?? ["auto"])];
   const card = useResolveClassNames("bg-card");
-
+  const { theme: activeTheme } = useUniwind();
+  // Android TrueSheet windows can drop the surrounding Uniwind scope (RFC 0002 D2). Read the
+  // selected pair before that boundary, then reapply it inside both window boundaries. A portal
+  // component inside the window would read the theme only after the context was already lost.
+  const themed = (content: ReactElement): ReactElement => (
+    <UniwindScopedTheme theme={activeTheme}>{textRoot(content)}</UniwindScopedTheme>
+  );
   // An absolute footer floats over the body without taking layout space, so a non-scrollable
   // body has to reserve it itself (scrollables get the same clearance from TrueSheet's
   // contentInsetAdjustment instead). Measured because footer content height varies.
@@ -171,7 +177,7 @@ export function Sheet({
       {...(footerContent === undefined
         ? {}
         : {
-            footer: textRoot(footerContent),
+            footer: themed(footerContent),
             // The footer floats above the body and pins to the sheet's bottom edge — v4
             // lays it out relative by default, so opt back into absolute.
             footerOptions: { position: "absolute" },
@@ -203,7 +209,7 @@ export function Sheet({
       {/* The drag handle is an overlay with a ~20pt hitbox on both platforms and it
             dismisses the sheet on tap, so the title and any interactive row must start
             below it. */}
-      {textRoot(
+      {themed(
         // A scrollable sheet fills the detent and lets the child `List` become the native
         // scrollable; the plain body view keeps the same chrome, no bottom padding.
         scrollable === true ? (

@@ -12,7 +12,7 @@ import {
   useBreakpoint,
   View,
 } from "@qntx/ui";
-import type { ResolvedTheme } from "@qntx/ui";
+import type { AppHref, ResolvedTheme } from "@qntx/ui";
 import { SPECIMEN_GROUPS, statesForPlatform } from "@qntx/ui/gallery";
 import type { SpecimenGroup, Specimens } from "@qntx/ui/gallery";
 
@@ -24,16 +24,22 @@ type TextScale = "default" | "largest";
 
 const allSpecimens: ReadonlyArray<Specimens> = specimens;
 
+function withSearch(path: AppHref, search: string): AppHref {
+  return `${path}${search}`;
+}
+
 function StateBlock({
   specimen,
   name,
   State,
   initialTheme,
+  search,
 }: {
   specimen: Specimens;
   name: string;
   State: ComponentType;
   initialTheme?: ResolvedTheme | undefined;
+  search: string;
 }): ReactElement {
   const appTheme = useResolvedTheme();
   // The segmented controls only override; the page theme wins until one is picked, so a mounted
@@ -45,7 +51,7 @@ function StateBlock({
     <View className="gap-2 py-3" testID={`gallery-state-${name}`}>
       <Link
         feedback="row"
-        href={`/${specimen.group}/${specimen.component}/${name}`}
+        href={withSearch(`/${specimen.group}/${specimen.component}/${name}`, search)}
         className="self-start"
       >
         <Text className="text-ink text-lg font-bold">{name}</Text>
@@ -93,10 +99,12 @@ function ComponentStates({
   specimen,
   state,
   theme,
+  search,
 }: {
   specimen: Specimens;
   state?: string | undefined;
   theme?: ResolvedTheme | undefined;
+  search: string;
 }): ReactElement {
   const entries = statesForPlatform(specimen, GALLERY_PLATFORM).filter(
     ([name]) => state === undefined || name === state,
@@ -110,13 +118,26 @@ function ComponentStates({
         {specimen.component}
       </Text>
       {entries.map(([name, State]) => (
-        <StateBlock key={name} specimen={specimen} name={name} State={State} initialTheme={theme} />
+        <StateBlock
+          key={name}
+          specimen={specimen}
+          name={name}
+          State={State}
+          initialTheme={theme}
+          search={search}
+        />
       ))}
     </View>
   );
 }
 
-function GroupedList({ byGroup }: { byGroup: Array<[SpecimenGroup, Specimens[]]> }): ReactElement {
+function GroupedList({
+  byGroup,
+  search,
+}: {
+  byGroup: Array<[SpecimenGroup, Specimens[]]>;
+  search: string;
+}): ReactElement {
   const titles: Record<SpecimenGroup, string> = {
     foundations: `Foundations`,
     actions: `Actions`,
@@ -142,7 +163,7 @@ function GroupedList({ byGroup }: { byGroup: Array<[SpecimenGroup, Specimens[]]>
             <Link
               feedback="row"
               key={item.component}
-              href={`/${item.group}/${item.component}`}
+              href={withSearch(`/${item.group}/${item.component}`, search)}
               className="py-1"
             >
               <Text className="text-ink text-body">{item.component}</Text>
@@ -158,9 +179,11 @@ function GroupedList({ byGroup }: { byGroup: Array<[SpecimenGroup, Specimens[]]>
 function ComponentChips({
   groupItems,
   selected,
+  search,
 }: {
   groupItems: Specimens[];
   selected: string;
+  search: string;
 }): ReactElement {
   return (
     <ScrollView
@@ -173,7 +196,7 @@ function ComponentChips({
         <Link
           feedback="row"
           key={item.component}
-          href={`/${item.group}/${item.component}`}
+          href={withSearch(`/${item.group}/${item.component}`, search)}
           className="shrink-0"
         >
           <Chip label={item.component} selected={item.component === selected} />
@@ -188,6 +211,7 @@ export type GalleryScreenProps = {
   component?: string | undefined;
   state?: string | undefined;
   theme?: ResolvedTheme | undefined;
+  search: string;
 };
 
 export function GalleryScreen({
@@ -195,6 +219,7 @@ export function GalleryScreen({
   component,
   state,
   theme,
+  search,
 }: GalleryScreenProps): ReactElement {
   const breakpoint = useBreakpoint();
   const wide = breakpoint !== "base" && breakpoint !== "sm";
@@ -219,7 +244,7 @@ export function GalleryScreen({
     body =
       component === undefined ? (
         <ScrollView className="flex-1">
-          <GroupedList byGroup={byGroup} />
+          <GroupedList byGroup={byGroup} search={search} />
         </ScrollView>
       ) : (
         <EmptyState title="No such specimen" description="Unknown component or group." />
@@ -228,10 +253,10 @@ export function GalleryScreen({
     body = (
       <View className="flex-1 flex-row">
         <ScrollView className="border-line w-72 shrink-0 border-e">
-          <GroupedList byGroup={byGroup} />
+          <GroupedList byGroup={byGroup} search={search} />
         </ScrollView>
         <ScrollView className="flex-1">
-          <ComponentStates specimen={selected} state={state} theme={theme} />
+          <ComponentStates specimen={selected} state={state} theme={theme} search={search} />
         </ScrollView>
       </View>
     );
@@ -239,9 +264,9 @@ export function GalleryScreen({
     const groupItems = visible.filter((s) => s.group === selected.group);
     body = (
       <View className="flex-1">
-        <ComponentChips groupItems={groupItems} selected={selected.component} />
+        <ComponentChips groupItems={groupItems} selected={selected.component} search={search} />
         <ScrollView className="flex-1">
-          <ComponentStates specimen={selected} state={state} theme={theme} />
+          <ComponentStates specimen={selected} state={state} theme={theme} search={search} />
         </ScrollView>
       </View>
     );

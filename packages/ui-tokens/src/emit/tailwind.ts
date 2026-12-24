@@ -1,6 +1,6 @@
 import { resolveTable } from "../derive";
 import { white, black } from "../primitives";
-import type { Tokens } from "../schema";
+import type { FontFallback, Tokens } from "../schema";
 import {
   validate,
   baseThemeVars,
@@ -70,6 +70,31 @@ function cardEdgeUtilities(wideQuery: string): string[] {
     "  }",
     "}",
   ];
+}
+
+function fontFallbackFaces(tokens: Tokens, scope: Scope): string[] {
+  const faces = new Map<string, FontFallback>();
+  for (const brand of scales(tokens, scope).brands) {
+    if (!brand.full) {
+      continue;
+    }
+    for (const fallback of Object.values(brand.fontFallback ?? {})) {
+      faces.set(fallback.family, fallback);
+    }
+  }
+  return [...faces.values()].flatMap((fallback) => [
+    "@font-face {",
+    `  font-family: "${fallback.family}";`,
+    "  font-style: normal;",
+    "  font-weight: 100 900;",
+    `  src: ${fallback.local.map((name) => `local("${name}")`).join(", ")};`,
+    `  size-adjust: ${fallback.sizeAdjust};`,
+    `  ascent-override: ${fallback.ascentOverride};`,
+    `  descent-override: ${fallback.descentOverride};`,
+    `  line-gap-override: ${fallback.lineGapOverride};`,
+    "}",
+    "",
+  ]);
 }
 
 /**
@@ -163,6 +188,11 @@ export function emitTailwindCss(tokens: Tokens, scope: Scope = "all"): string {
       ),
     );
   });
+  // `font-family` inherits as a computed value: without reapplying it where `--font-sans`
+  // changes, a subtree keeps the root face even when its brand boundary swaps the variable.
+  const fontBoundaries = block(":root:not([data-brand]), [data-brand]", [
+    "  font-family: var(--font-sans);",
+  ]);
   const accents = all
     ? Object.entries(tokens.brands.meowl.accents).flatMap(([name, choice]) =>
         block(
@@ -175,12 +205,14 @@ export function emitTailwindCss(tokens: Tokens, scope: Scope = "all"): string {
   const radii = radiusUtilities(tokens, t.radii, "web");
   return [
     `/* ${HEADER} */`,
+    ...fontFallbackFaces(tokens, scope),
     ...block("@theme", indent(themeVars)),
     ...block("@theme inline", indent(inline)),
     ...(zs.length > 0 ? [...zs, ""] : []),
     ...(radii.length > 0 ? [...radii, ""] : []),
     ...(all ? [...cardEdgeUtilities(wideQuery), ""] : []),
     ...themeBlocks,
+    ...(all ? fontBoundaries : []),
     ...(wide.length > 0 ? [`@media ${wideQuery} {`, ...wide.filter((l) => l !== ""), "}", ""] : []),
     ...accents,
     ...bindings,

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
 
-import { appHref, NavigationContext, UiProvider } from "@qntx/ui";
-import type { AppHref, Navigation, ResolvedTheme } from "@qntx/ui";
+import { appHref, EmptyState, NavigationContext, ThemeSync, UiProvider } from "@qntx/ui";
+import type { AppHref, BrandName, Navigation, ResolvedTheme } from "@qntx/ui";
 
 import { GalleryScreen } from "./screen";
 
@@ -11,18 +11,36 @@ type Route = {
   component?: string | undefined;
   state?: string | undefined;
   theme: ResolvedTheme;
+  brand: BrandName;
+  unknownBrand: boolean;
+  search: string;
 };
 
 const themeFrom = (search: string): ResolvedTheme =>
   new URLSearchParams(search).get("theme") === "dark" ? "dark" : "light";
 
+function brandFrom(search: string): { brand: BrandName; known: boolean } {
+  const explicit = new URLSearchParams(search).get("brand");
+  if (explicit === null) {
+    return { brand: "meowl", known: true };
+  }
+  if (explicit === "meowl" || explicit === "qntx") {
+    return { brand: explicit, known: true };
+  }
+  return { brand: "meowl", known: false };
+}
+
 const routeFrom = (pathname: string, search: string): Route => {
   const [group, component, state] = pathname.split("/").slice(1).map(decodeURIComponent);
+  const brand = brandFrom(search);
   return {
     group: group === "" ? undefined : group,
     component: component === "" ? undefined : component,
     state: state === "" ? undefined : state,
     theme: themeFrom(search),
+    brand: brand.brand,
+    unknownBrand: !brand.known,
+    search,
   };
 };
 
@@ -90,19 +108,26 @@ export function App(): ReactElement {
 
   const url = new URL(href, globalThis.location.origin);
   const route = routeFrom(url.pathname, url.search);
-  useEffect(() => {
-    document.documentElement.dataset["theme"] = route.theme;
-  }, [route.theme]);
 
   return (
     <NavigationContext value={navigation}>
       <UiProvider>
-        <GalleryScreen
-          group={route.group}
-          component={route.component}
-          state={route.state}
-          theme={route.theme}
-        />
+        {route.unknownBrand ? (
+          <div className="bg-base min-h-screen">
+            <EmptyState title="Unknown brand" description="Use ?brand=meowl or ?brand=qntx." />
+          </div>
+        ) : (
+          <>
+            <ThemeSync theme={route.theme} brand={route.brand} accent="green" textSize="default" />
+            <GalleryScreen
+              group={route.group}
+              component={route.component}
+              state={route.state}
+              theme={route.theme}
+              search={route.search}
+            />
+          </>
+        )}
       </UiProvider>
     </NavigationContext>
   );

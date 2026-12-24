@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { useCn } from "../provider/ui-hooks";
 import type { HoverCardProps } from "./hover-card.types";
+import { ScopedThemePortal } from "./scoped-theme-portal.web";
 import { TextAncestorContext } from "./text-ancestor";
 
 export function HoverCard({
@@ -28,28 +29,30 @@ export function HoverCard({
         {trigger}
       </PreviewCard.Trigger>
       <PreviewCard.Portal>
-        {/* Context crosses portals: reset Text nesting so overlay content keeps the default size. */}
-        <TextAncestorContext value={false}>
-          <PreviewCard.Positioner
-            className="z-popover outline-none"
-            side="bottom"
-            align="start"
-            collisionPadding={8}
-          >
-            <PreviewCard.Popup
-              // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- the spec calls for a generic `group`; a fieldset cannot be a Base UI popup
-              role="group"
-              aria-label={accessibilityLabel}
-              className={cn(
-                "bg-surface-raised shadow-popover z-popover w-hover-card rounded-xl p-4 outline-none",
-                "popup-motion",
-              )}
-              data-testid={testID}
+        <ScopedThemePortal>
+          {/* Context crosses portals: reset Text nesting so overlay content keeps the default size. */}
+          <TextAncestorContext value={false}>
+            <PreviewCard.Positioner
+              className="z-popover outline-none"
+              side="bottom"
+              align="start"
+              collisionPadding={8}
             >
-              {content}
-            </PreviewCard.Popup>
-          </PreviewCard.Positioner>
-        </TextAncestorContext>
+              <PreviewCard.Popup
+                // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- the spec calls for a generic `group`; a fieldset cannot be a Base UI popup
+                role="group"
+                aria-label={accessibilityLabel}
+                className={cn(
+                  "bg-surface-raised shadow-popover z-popover w-hover-card rounded-xl p-4 outline-none",
+                  "popup-motion",
+                )}
+                data-testid={testID}
+              >
+                {content}
+              </PreviewCard.Popup>
+            </PreviewCard.Positioner>
+          </TextAncestorContext>
+        </ScopedThemePortal>
       </PreviewCard.Portal>
     </PreviewCard.Root>
   );

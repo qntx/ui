@@ -11,6 +11,7 @@ import { MenuItems } from "./menu-items.web";
 import { MENU_POPUP_CLASS } from "./menu-styles";
 import { OverlayPortalContext } from "./overlay-portal";
 import { Pressable } from "./pressable";
+import { ScopedThemePortal } from "./scoped-theme-portal.web";
 import { TextAncestorContext } from "./text-ancestor";
 
 /**
@@ -84,19 +85,21 @@ export function ContextMenu({
         </Pressable>
       </BaseContextMenu.Trigger>
       <BaseContextMenu.Portal container={portal}>
-        {/* Context crosses portals: reset Text nesting so overlay content keeps the default size. */}
-        <TextAncestorContext value={false}>
-          <BaseContextMenu.Positioner
-            className="z-popover outline-none"
-            collisionBoundary={boundary}
-            collisionPadding={8}
-          >
-            <BaseContextMenu.Popup className={cn(MENU_POPUP_CLASS, "popup-motion outline-none")}>
-              {header}
-              <MenuItems items={items} />
-            </BaseContextMenu.Popup>
-          </BaseContextMenu.Positioner>
-        </TextAncestorContext>
+        <ScopedThemePortal>
+          {/* Context crosses portals: reset Text nesting so overlay content keeps the default size. */}
+          <TextAncestorContext value={false}>
+            <BaseContextMenu.Positioner
+              className="z-popover outline-none"
+              collisionBoundary={boundary}
+              collisionPadding={8}
+            >
+              <BaseContextMenu.Popup className={cn(MENU_POPUP_CLASS, "popup-motion outline-none")}>
+                {header}
+                <MenuItems items={items} />
+              </BaseContextMenu.Popup>
+            </BaseContextMenu.Positioner>
+          </TextAncestorContext>
+        </ScopedThemePortal>
       </BaseContextMenu.Portal>
     </BaseContextMenu.Root>
   );
