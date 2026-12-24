@@ -10,23 +10,27 @@ import {
   useState,
 } from "react";
 import { View as RNView } from "react-native";
-import { ScopedTheme as UniwindScopedTheme, useResolveClassNames, useUniwind } from "uniwind";
+import { useResolveClassNames } from "uniwind";
 
 import { TopBarScrollContext } from "../components/top-bar-scroll";
 import { useOverlayPresence } from "./overlay-presence";
 import { SafeArea } from "./safe-area";
+import { ScopedThemePortal } from "./scoped-theme-portal.native";
 import { SheetScrollableContext } from "./sheet-scrollable";
 import { SheetTitle } from "./sheet-title";
 import type { SheetProps } from "./sheet.types";
 import { TextAncestorContext } from "./text-ancestor";
 import { View } from "./view";
 
-// TrueSheet presents in its own window and renders the footer prop inside its tree — both
-// leave the Text subtree they were opened from, so Text nesting resets at each boundary.
-const textRoot = (content: ReactElement): ReactElement => (
-  <TextAncestorContext value={false}>
-    <TopBarScrollContext value={undefined}>{content}</TopBarScrollContext>
-  </TextAncestorContext>
+// TrueSheet presents in its own window and renders the footer prop inside its tree. Android
+// windows can drop the Uniwind scope (RFC 0002 D2), and both boundaries leave the Text and
+// TopBar subtrees they were opened from, so each carries its theme and reset contexts itself.
+const sheetWindowContent = (content: ReactElement): ReactElement => (
+  <ScopedThemePortal>
+    <TextAncestorContext value={false}>
+      <TopBarScrollContext value={undefined}>{content}</TopBarScrollContext>
+    </TextAncestorContext>
+  </ScopedThemePortal>
 );
 
 export function Sheet({
@@ -112,14 +116,6 @@ export function Sheet({
   }, [mounted]);
   const detents = [...(snapPoints ?? ["auto"])];
   const card = useResolveClassNames("bg-card");
-  const { theme: activeTheme } = useUniwind();
-  // Android TrueSheet windows drop the surrounding Uniwind scope (RFC 0002 D2). Reapply the
-  // pair at both React boundaries the window receives; ActionSheet reaches here with the root
-  // pair it deliberately restored, while an ordinary sheet keeps its local scope.
-  const themed = (content: ReactElement): ReactElement => (
-    <UniwindScopedTheme theme={activeTheme}>{textRoot(content)}</UniwindScopedTheme>
-  );
-
   // An absolute footer floats over the body without taking layout space, so a non-scrollable
   // body has to reserve it itself (scrollables get the same clearance from TrueSheet's
   // contentInsetAdjustment instead). Measured because footer content height varies.
@@ -178,7 +174,7 @@ export function Sheet({
       {...(footerContent === undefined
         ? {}
         : {
-            footer: themed(footerContent),
+            footer: sheetWindowContent(footerContent),
             // The footer floats above the body and pins to the sheet's bottom edge — v4
             // lays it out relative by default, so opt back into absolute.
             footerOptions: { position: "absolute" },
@@ -210,7 +206,7 @@ export function Sheet({
       {/* The drag handle is an overlay with a ~20pt hitbox on both platforms and it
             dismisses the sheet on tap, so the title and any interactive row must start
             below it. */}
-      {themed(
+      {sheetWindowContent(
         // A scrollable sheet fills the detent and lets the child `List` become the native
         // scrollable; the plain body view keeps the same chrome, no bottom padding.
         scrollable === true ? (
