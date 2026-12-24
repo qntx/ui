@@ -56,7 +56,7 @@ export const meowl = {
     strong: { light: "#D4D4D4", dark: "#3A3A3A" },
     ink: { light: black, dark: "#F3F5F7" },
     secondary: { light: "#424242", dark: "#CCCCCC" },
-    muted: { light: "#707070", dark: "#8C8C8C" },
+    muted: { light: "#666666", dark: "#8C8C8C" },
     iconMuted: { light: "#5F6368", dark: "#8E9399" },
     primaryHover: { light: "#272727", dark: "#D4D6D7" },
     onPrimary: { light: white, dark: "#101010" },

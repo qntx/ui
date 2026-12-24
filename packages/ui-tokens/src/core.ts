@@ -49,9 +49,7 @@ export const core = {
     toast: 60,
   },
   /**
-   * Text pairs that must reach 4.5:1 (WCAG 2.2 AA) in both themes. `danger` holds AA where it is
-   * listed here but not on the lighter `base`/`surface` fills — retuning it is a visual-language
-   * decision, not a mechanical remap.
+   * Text pairs that must reach 4.5:1 (WCAG 2.2 AA) in both themes.
    */
   contrast: [
     ["fg.default", "bg.surface", 4.5],
@@ -62,15 +60,20 @@ export const core = {
     ["fg.secondary", "bg.subtle", 4.5],
     ["fg.muted", "panel", 4.5],
     ["fg.muted", "bg.surface", 4.5],
+    ["fg.muted", "bg.canvas", 4.5],
     ["fg.muted", "bg.subtle", 4.5],
     ["gain", "bg.surface", 4.5],
+    ["gain", "bg.canvas", 4.5],
     ["gain", "bg.subtle", 4.5],
     ["loss", "bg.surface", 4.5],
+    ["loss", "bg.canvas", 4.5],
     ["loss", "bg.subtle", 4.5],
     ["fg.iconMuted", "bg.surface", 4.5],
     ["fg.iconMuted", "bg.canvas", 4.5],
     ["fg.iconMuted", "bg.subtle", 4.5],
     ["danger", "bg.surface", 4.5],
+    ["danger", "bg.canvas", 4.5],
+    ["danger", "bg.subtle", 4.5],
     ["warning", "bg.surface", 4.5],
     ["warning", "bg.canvas", 4.5],
     ["warning", "bg.subtle", 4.5],
