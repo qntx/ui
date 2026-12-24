@@ -1,22 +1,61 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { Visitor } from "oxc-parser";
-import type { CallExpression, Statement } from "oxc-parser";
-import { PNG } from "pngjs";
+import { parseSync, Visitor } from "oxc-parser";
+import type { Argument, Program } from "oxc-parser";
 
-import { walkAst, isAstNode } from "./ast";
+import { core } from "../packages/ui-tokens/src/build";
+import { colorStem } from "../packages/ui-tokens/src/emit/shared";
+import { scanClasses } from "./check-classnames";
 import { exportedComponents } from "./check-gallery";
+import { checkGroundTruth, splitVariants, utilityFamily } from "./class-ground-truth";
 import type { Component } from "./component-registry";
 import { components, legacy, slug } from "./component-registry";
-import { parse, stem, checkSource, entryFiles } from "./component-source";
 import { collectSpecimens, statesOnPlatform } from "./gen-gallery";
 import type { SpecimenRecord } from "./gen-gallery";
 
 const registry = "tools/component-registry.ts";
 const barrel = "packages/ui/src/index.ts";
 const manifest = "packages/ui/package.json";
+
+const stem = (name: string): string => `packages/ui/src/components/${slug(name)}`;
+
+function entryFiles(
+  root: string,
+  name: string,
+): { web: string; native: string; sources: string[] } {
+  const base = stem(name);
+  const resolve = (suffixes: string[]) => {
+    for (const suffix of suffixes) {
+      for (const ext of ["tsx", "ts"]) {
+        const file = `${base}.${suffix}.${ext}`;
+        if (existsSync(join(root, file))) {
+          return file;
+        }
+      }
+    }
+    return `${base}.tsx`;
+  };
+  const web = resolve(["web"]);
+  const native = resolve(["native"]);
+  return {
+    web,
+    native,
+    sources: [
+      ...new Set([web, resolve(["ios", "native"]), resolve(["android", "native"]), native]),
+    ],
+  };
+}
+
+function parse(file: string, text: string): Program {
+  const { program, errors } = parseSync(file, text);
+  const [error] = errors;
+  if (error) {
+    throw new Error(`${file}: ${error.message}`);
+  }
+  return program;
+}
 
 export function legacyCeiling(root: string): Set<string> {
   const git = (...args: string[]) =>
@@ -127,202 +166,205 @@ function packageEntries(root: string, names: Set<string>): string[] {
   return errors;
 }
 
-function caseKind(call: CallExpression): string | undefined {
-  let target = call.callee;
-  if (
-    target.type === "CallExpression" &&
-    target.callee.type === "MemberExpression" &&
-    target.callee.property.type === "Identifier" &&
-    target.callee.property.name === "each"
-  ) {
-    const [table] = target.arguments;
-    if (table?.type === "ArrayExpression" && table.elements.length === 0) {
-      return undefined;
-    }
-    target = target.callee.object;
+function literal(value: Argument | null): boolean {
+  switch (value?.type) {
+    case "Literal":
+      return true;
+    case "ObjectExpression":
+      return value.properties.every(
+        (prop) => prop.type === "Property" && !prop.computed && literal(prop.value),
+      );
+    case "ArrayExpression":
+      return value.elements.every(literal);
+    default:
+      return false;
   }
-  if (
-    target.type === "MemberExpression" &&
-    target.property.type === "Identifier" &&
-    target.property.name === "concurrent"
-  ) {
-    target = target.object;
-  }
-  return target.type === "Identifier" ? target.name : undefined;
 }
 
-function testCase(
-  statements: ReadonlyArray<Statement>,
-  name: string,
-  platform: "web" | "native" | "types",
-): boolean {
-  for (const node of statements) {
-    if (node.type !== "ExpressionStatement" || node.expression.type !== "CallExpression") {
-      continue;
-    }
-    const kind = caseKind(node.expression);
-    const [, body] = node.expression.arguments;
-    if (body?.type !== "ArrowFunctionExpression" && body?.type !== "FunctionExpression") {
-      continue;
-    }
-    if (kind === "describe" || kind === "suite") {
-      if (body.body?.type === "BlockStatement" && testCase(body.body.body, name, platform)) {
-        return true;
-      }
-      continue;
-    }
-    if (kind !== "test" && kind !== "it") {
-      continue;
-    }
-    const calls = new Set<string>();
-    let exercised = false;
-    walkAst(body, (child) => {
-      if (child.type !== "CallExpression" || !isAstNode(child["callee"])) {
-        return;
-      }
-      const fn = child["callee"];
-      const id = fn.type === "MemberExpression" ? fn["property"] : fn;
-      if (isAstNode(id) && typeof id.name === "string") {
-        calls.add(id.name);
-        if (id.name === "render" || id.name === "toMatchTypeOf" || id.name === "toEqualTypeOf") {
-          walkAst(child, (ref) => {
-            if (platform === "types" && ref.type === "TSTypeReference") {
-              const type = ref["typeName"];
-              if (
-                isAstNode(type) &&
-                typeof type.name === "string" &&
-                type.name.startsWith(name) &&
-                type.name.endsWith("Props")
-              ) {
-                exercised = true;
-              }
-            } else if (platform !== "types" && ref.type === "JSXIdentifier" && ref.name === name) {
-              exercised = true;
-            }
-          });
+async function checkRecipes(root: string, name: string, component: Component): Promise<string[]> {
+  const styles = `${stem(name)}.styles.ts`;
+  const path = join(root, styles);
+  if (!existsSync(path)) {
+    return [`${name}: missing slot recipes at ${styles}`];
+  }
+  const errors: string[] = [];
+  const fail = (reason: string) => {
+    errors.push(`${name}: ${styles}: ${reason}`);
+  };
+  const program = parse(styles, readFileSync(path, "utf8"));
+  const required = new Map(
+    Object.keys(component.parts).map((part) => [
+      part.charAt(0).toLowerCase() + part.slice(1),
+      part,
+    ]),
+  );
+  const calls = new Set<number>();
+  const imports = new Set<string>();
+  for (const node of program.body) {
+    if (node.type === "ImportDeclaration" && node.source.value === "class-variance-authority") {
+      for (const spec of node.specifiers) {
+        if (
+          spec.type === "ImportSpecifier" &&
+          spec.imported.type === "Identifier" &&
+          spec.imported.name === "cva"
+        ) {
+          imports.add(spec.local.name);
         }
       }
-    });
-    if (!exercised) {
-      continue;
     }
     if (
-      platform === "types"
-        ? calls.has("expectTypeOf")
-        : calls.has("expect") &&
-          calls.has("render") &&
-          (platform === "web" ? calls.has("keyboard") || calls.has("keyDown") : calls.has("press"))
+      node.type !== "ExportNamedDeclaration" ||
+      node.declaration?.type !== "VariableDeclaration" ||
+      node.declaration.kind !== "const"
     ) {
-      return true;
+      continue;
+    }
+    for (const { id, init } of node.declaration.declarations) {
+      if (
+        id.type !== "Identifier" ||
+        init?.type !== "CallExpression" ||
+        init.callee.type !== "Identifier" ||
+        init.callee.name !== "cva"
+      ) {
+        continue;
+      }
+      calls.add(init.start);
+      if (!required.delete(id.name)) {
+        fail(`unexpected slot recipe ${id.name}`);
+      }
+      const [, config] = init.arguments;
+      if (!init.arguments.every(literal) || (config && config.type !== "ObjectExpression")) {
+        fail(`${id.name}: use a literal cva config`);
+      }
     }
   }
-  return false;
+  if (!imports.has("cva")) {
+    fail("import cva from class-variance-authority");
+  }
+  for (const part of required.values()) {
+    fail(`missing ${part} slot recipe`);
+  }
+  new Visitor({
+    CallExpression(node) {
+      const { callee } = node;
+      const recipe =
+        callee.type === "Identifier"
+          ? imports.has(callee.name)
+          : callee.type === "MemberExpression" &&
+            callee.property.type === "Identifier" &&
+            callee.property.name === "cva";
+      if (recipe && !calls.has(node.start)) {
+        fail("extra cva call outside exported slot recipes");
+      }
+    },
+    Property({ key, value }) {
+      const field =
+        key.type === "Identifier" ? key.name : key.type === "Literal" ? key.value : undefined;
+      if (
+        (field === "variants" && value.type !== "ObjectExpression") ||
+        (field === "compoundVariants" && value.type !== "ArrayExpression")
+      ) {
+        fail("use literal variant maps in slot recipes");
+      }
+    },
+  }).visit(program);
+
+  const { contrast } = component;
+  const { sources } = entryFiles(root, name);
+  const { occurrences, violations } = scanClasses(root, [styles, ...sources]);
+  const classes = new Set(occurrences.map((item) => splitVariants(item.className).utility));
+  if (contrast.length === 0) {
+    fail("missing contrast pairs");
+  }
+  const covered = new Set<string>();
+  for (const [fg, bg] of contrast) {
+    covered.add(`text-${colorStem(fg)}`);
+    covered.add(`bg-${colorStem(bg)}`);
+    if (
+      !core.contrast.some(([a, b]) => a === fg && b === bg) ||
+      !classes.has(`text-${colorStem(fg)}`) ||
+      !classes.has(`bg-${colorStem(bg)}`)
+    ) {
+      fail(`contrast pair ${fg} on ${bg} absent from recipe or token checks`);
+    }
+  }
+  for (const utility of classes) {
+    if (
+      /^(text|bg)-/.test(utility) &&
+      utilityFamily(utility) === "color" &&
+      !covered.has(utility)
+    ) {
+      fail(`missing contrast pair for ${utility}`);
+    }
+  }
+  for (const { file, className, line } of occurrences) {
+    const { utility } = splitVariants(className);
+    if (file !== styles) {
+      errors.push(`${name}: ${file}:${line}: ${className} outside slot recipe`);
+    } else if (
+      /^-?(?:(?:min-|max-)?[hw]|size|gap(?:-[xy])?|[pm][tbxyse]?|inset(?:-[sexy])?|top|bottom|duration)-(?:[1-9]\d*|0\.\d+|px)/.test(
+        utility,
+      )
+    ) {
+      fail(`raw value ${className}`);
+    }
+  }
+  for (const v of [...violations, ...(await checkGroundTruth(root, occurrences))]) {
+    errors.push(`${name}: ${v.file}:${v.line}: ${v.className} ${v.reason}`);
+  }
+  return errors;
 }
 
-async function evidence(
+function evidence(
   root: string,
   name: string,
   component: Component,
   specimen: SpecimenRecord | undefined,
-): Promise<string[]> {
+): string[] {
   const errors: string[] = [];
-  const fail = (file: string, rule: string) => {
-    errors.push(`${name}: ${file}: ${rule}`);
-  };
-  const read = (file: string) => {
-    const path = join(root, file);
-    if (!existsSync(path)) {
-      fail(file, "missing evidence");
-      return "";
-    }
-    return readFileSync(path, "utf8");
-  };
   const prefix = stem(name);
-  const page = `docs/components/${slug(name)}.mdx`;
-  const docs = read(page);
-  errors.push(...(await checkSource(root, name, component, docs, read)));
-  for (const word of [name, component.apg, component.behaviour]) {
-    if (!word.trim() || !docs.includes(word)) {
-      fail(page, `document component, behaviour and APG pattern (${word})`);
-    }
-  }
-  if (!new RegExp(`\\b${name}\\b`).test(read("CHANGELOG.md"))) {
-    fail("CHANGELOG.md", "missing release note");
-  }
-  for (const platform of ["web", "native", "types"] as const) {
-    const file = `${prefix}.${platform}.test.${platform === "types" ? "ts" : "tsx"}`;
-    const text = read(file);
-    const program = parse(file, text);
-    const path = `./${slug(name)}${platform === "types" ? ".types" : ""}`;
-    if (
-      !program.body.some(
-        (node) => node.type === "ImportDeclaration" && node.source.value === path,
-      ) ||
-      !testCase(program.body, name, platform) ||
-      (platform === "types" && !text.includes("@ts-expect-error"))
-    ) {
-      fail(file, "missing interaction or type case");
-    }
-  }
-  const consumer = `tests/consumer/vite/src/${slug(name)}.tsx`;
-  const html = `tests/consumer/vite/${slug(name)}.html`;
-  if (!read(html).includes(`/src/${slug(name)}.tsx`)) {
-    fail(html, "missing isolated entry script");
-  }
-  const app = parse(consumer, read(consumer));
-  let rendered = false;
-  new Visitor({
-    JSXOpeningElement(node) {
-      const tag = node.name.type === "JSXMemberExpression" ? node.name.object : node.name;
-      if (tag.type === "JSXIdentifier" && tag.name === name) {
-        rendered = true;
-      }
-    },
-  }).visit(app);
+  const files = [
+    `${prefix}.types.ts`,
+    `${prefix}.web.test.tsx`,
+    `${prefix}.native.test.tsx`,
+    `${prefix}.types.test.ts`,
+    `tests/consumer/vite/src/${slug(name)}.tsx`,
+    `tests/consumer/vite/${slug(name)}.html`,
+    `docs/components/${slug(name)}.mdx`,
+  ];
   if (
-    !rendered ||
-    !app.body.some(
-      (node) =>
-        node.type === "ImportDeclaration" &&
-        node.source.value === `@qntx/ui/${slug(name)}` &&
-        node.specifiers.some((spec) => spec.local.name === name),
-    )
+    !existsSync(join(root, "CHANGELOG.md")) ||
+    !new RegExp(`\\b${name}\\b`).test(readFileSync(join(root, "CHANGELOG.md"), "utf8"))
   ) {
-    fail(consumer, "render the packed component");
+    errors.push(`${name}: CHANGELOG.md: missing release note`);
   }
   if (!specimen || specimen.file !== `${prefix}.specimen.tsx`) {
-    fail(`${prefix}.specimen.tsx`, "missing specimen");
-    return errors;
-  }
-  const references = new Set([
-    ...Object.values(component.specimens),
-    ...Object.values(component.parts).flatMap((part) => Object.values(part.states)),
-  ]);
-  for (const platform of ["web", "ios", "android"]) {
-    const actual = statesOnPlatform(specimen, platform);
-    for (const state of references) {
-      if (!actual.includes(state)) {
-        fail(specimen.file, `missing ${platform} state ${state}`);
-      }
-    }
-    for (const state of actual) {
-      for (const theme of ["light", "dark"]) {
-        const folder =
-          platform === "web" ? "__screenshots__/gallery.spec.ts" : `native/${platform}`;
-        const file = `tests/visual/${folder}/gallery-${specimen.group}-${name}-${state}-${platform === "web" ? "375" : platform}-${theme}.png`;
-        if (existsSync(join(root, file))) {
-          try {
-            const { width, height } = PNG.sync.read(readFileSync(join(root, file)));
-            if (width <= 1 || height <= 1) {
-              fail(file, "placeholder dimensions for visual baseline");
-            }
-          } catch (error) {
-            fail(file, `invalid visual baseline: ${String(error)}`);
-          }
-        } else {
-          fail(file, "missing visual baseline");
+    errors.push(`${name}: ${prefix}.specimen.tsx: missing specimen`);
+  } else {
+    const references = new Set([
+      ...Object.values(component.specimens),
+      ...Object.values(component.parts).flatMap((part) => Object.values(part.states)),
+    ]);
+    for (const platform of ["web", "ios", "android"]) {
+      const actual = statesOnPlatform(specimen, platform);
+      for (const state of references) {
+        if (!actual.includes(state)) {
+          errors.push(`${name}: ${specimen.file}: missing ${platform} state ${state}`);
         }
       }
+      for (const state of actual) {
+        for (const theme of ["light", "dark"]) {
+          const folder =
+            platform === "web" ? "__screenshots__/gallery.spec.ts" : `native/${platform}`;
+          const file = `tests/visual/${folder}/gallery-${specimen.group}-${name}-${state}-${platform === "web" ? "375" : platform}-${theme}.png`;
+          files.push(file);
+        }
+      }
+    }
+  }
+  for (const file of files) {
+    if (!statSync(join(root, file), { throwIfNoEntry: false })?.isFile()) {
+      errors.push(`${name}: ${file}: missing evidence`);
     }
   }
   return errors;
@@ -380,8 +422,12 @@ export async function checkConformance(
       errors.push(`${name}: ${registry}: invalid or missing parts`);
       continue;
     }
+    if (!component.apg.trim() || !component.behaviour.trim()) {
+      errors.push(`${name}: ${registry}: missing APG pattern or behaviour base`);
+    }
+    errors.push(...(await checkRecipes(root, name, component)));
     const specimen = specimens.find((item) => item.component === name);
-    errors.push(...(await evidence(root, name, component, specimen)));
+    errors.push(...evidence(root, name, component, specimen));
   }
   return errors;
 }

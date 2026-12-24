@@ -3,7 +3,6 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { PNG } from "pngjs";
 import { afterEach, expect, it } from "vite-plus/test";
 
 import { checkConformance, legacyCeiling } from "./check-conformance";
@@ -18,7 +17,7 @@ afterEach(() => {
 function fixture() {
   const root = mkdtempSync(join(tmpdir(), "ui-conformance-"));
   roots.push(root);
-  function write(file: string, source: string | Buffer) {
+  function write(file: string, source = "") {
     const path = join(root, file);
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, source);
@@ -30,25 +29,38 @@ const stem = "packages/ui/src/components/test-control";
 const recipes = `import { cva } from "class-variance-authority";
 export const root = cva("flex", { variants: { variant: { solid: "bg-surface", ghost: "flex" } }, defaultVariants: { variant: "solid" }, compoundVariants: [{ variant: ["solid", "ghost"], className: "flex" }] });
 export const label = cva("text-ink");`;
-const implementation = `import type {TestControlRootProps,TestControlLabelProps} from "./test-control.types";
-import { root, label } from "./test-control.styles";
+const implementation = `import { root, label } from "./test-control.styles";
 export const TestControl = {
- Root: ({ className, children,disabled,onPress,variant }:TestControlRootProps) => <View data-slot="test-control-root" data-disabled={disabled} onPress={onPress} className={cn(root({variant}), className)}>{children}</View>,
- Label: ({ className, children }:TestControlLabelProps) => <Text data-slot="test-control-label" className={cn(label(), className)}>{children}</Text>
+ Root: () => <View className={root()} />,
+ Label: () => <Text className={label()} />
 };`;
 
 it("rejects incomplete and invalid slot recipes", async () => {
-  const { root, write } = registeredFixture();
+  const { root, write, check } = registeredFixture();
   const source = `${stem}.tsx`;
   const styles = `${stem}.styles.ts`;
-  const check = async () => checkConformance(root, [], { TestControl: control }, new Set());
   rmSync(join(root, styles));
   await expect(check()).resolves.toContainEqual(expect.stringContaining(styles));
   write(styles, recipes);
   await expect(check()).resolves.toStrictEqual([]);
   for (const [changed, reason] of [
     [recipes.replace('export const label = cva("text-ink");', ""), "Label"],
-    [recipes.replace("label =", "other ="), "Label"],
+    [recipes.replace("label =", "other ="), "unexpected slot recipe other"],
+    [recipes.replace("class-variance-authority", "./other"), "import cva"],
+    [recipes.replace('cva("text-ink")', 'cva("text-ink", config)'), "literal"],
+    [recipes.replace("variants: {", "variants: { ...other,"), "literal"],
+    [recipes.replace('cva("text-ink")', "cva(...args)"), "literal"],
+    [recipes.replace("variants: {", "variants: [], other: {"), "literal"],
+    [
+      `${recipes.replace("{ cva }", "{ cva, cva as extra }")}\nconst another = extra("flex");`,
+      "extra cva",
+    ],
+    [recipes.replace('variant: "solid"', "variant: choice"), "literal"],
+    [
+      recipes.replace('ghost: "flex"', 'ghost: "text-muted"'),
+      "missing contrast pair for text-muted",
+    ],
+    [recipes.replace('ghost: "flex"', 'ghost: "bg-card"'), "missing contrast pair for bg-card"],
     [`${recipes}\nconst extra = cva("flex");`, "extra"],
     [recipes.replace("bg-surface", "bg-[#aaa]"), "arbitrary"],
     [recipes.replace("bg-surface", "ml-2"), "logical"],
@@ -61,7 +73,7 @@ it("rejects incomplete and invalid slot recipes", async () => {
     expect(errors.join("\n")).toContain(reason);
   }
   write(styles, recipes);
-  write(source, implementation.replace("root({variant})", 'root({variant}), "flex"'));
+  write(source, implementation.replace("root()", 'cn(root(), "flex")'));
   const errors = await check();
   expect(errors.join("\n")).toContain("outside");
 });
@@ -149,12 +161,6 @@ const control = {
   contrast: [["fg.default", "bg.subtle"]],
 } as const;
 
-const props = `import type { ReactNode } from "react";
-export type TestControlRootProps = { className?: string; disabled?: boolean; onPress?: () => void; variant?: "solid" | "ghost" } & (
-  { children: string; "aria-label"?: string } | { children?: ReactNode; "aria-label": string });
-export type TestControlLabelProps = { className?: string; children: ReactNode };
-`;
-
 function registeredFixture() {
   const { root, write } = fixture();
   const entry = JSON.stringify(indexEntry).replaceAll("/index.", "/components/test-control.");
@@ -164,7 +170,7 @@ function registeredFixture() {
   );
   write(indexFile, 'export { TestControl } from "./components/test-control";');
   write(`${stem}.tsx`, implementation);
-  write(`${stem}.types.ts`, props);
+  write(`${stem}.types.ts`);
   write(`${stem}.styles.ts`, recipes);
   const states = ["Rest", "Disabled", "Rtl", "ReducedMotion", "ReducedTransparency", "LargeText"];
   write(
@@ -173,264 +179,154 @@ function registeredFixture() {
     export const specimens = defineSpecimens({ component:"TestControl", group:"actions", platforms:["web","ios","android"],
     states:{${states.map((s) => `${s}:()=> <TestControl.Root>${s}</TestControl.Root>`).join(",")}} });`,
   );
-  const png = PNG.sync.write(new PNG({ width: 44, height: 44 }));
   for (const state of states) {
     for (const theme of ["light", "dark"]) {
       for (const platform of ["375", "ios", "android"]) {
         write(
           `tests/visual/${platform === "375" ? "__screenshots__/gallery.spec.ts" : `native/${platform}`}/gallery-actions-TestControl-${state}-${platform}-${theme}.png`,
-          png,
         );
       }
     }
   }
-  for (const platform of ["web", "native"]) {
-    write(
-      `${stem}.${platform}.test.tsx`,
-      `import { TestControl } from "./test-control";
-      it("activates",async()=>{ const view = await render(<TestControl.Root>Save</TestControl.Root>);
-        await user.${platform === "web" ? "keyboard" : "press"}(view); expect(onPress).toHaveBeenCalled(); });`,
-    );
+  for (const suffix of ["web.test.tsx", "native.test.tsx", "types.test.ts"]) {
+    write(`${stem}.${suffix}`);
   }
-  write(
-    `${stem}.types.test.ts`,
-    `import type {TestControlRootProps} from "./test-control.types";
-    it("allows content",()=>{expectTypeOf({ children:"Save" }).toMatchTypeOf<TestControlRootProps>();
-    // @ts-expect-error missing accessible name
-    const unnamed: TestControlRootProps = {}; });`,
-  );
-  write(
-    "tests/consumer/vite/src/test-control.tsx",
-    'import { TestControl } from "@qntx/ui/test-control"; createRoot(root).render(<TestControl.Root>Save</TestControl.Root>);',
-  );
-  write(
-    "tests/consumer/vite/test-control.html",
-    '<script type="module" src="/src/test-control.tsx"></script>',
-  );
-  write("docs/components/test-control.mdx", "# TestControl\nBase UI Button\nButton Pattern");
+  write("tests/consumer/vite/src/test-control.tsx");
+  write("tests/consumer/vite/test-control.html");
+  write("docs/components/test-control.mdx");
   write("CHANGELOG.md", "- TestControl ships");
-  return { root, write };
+  const check = async () => checkConformance(root, [], { TestControl: control }, new Set());
+  return { root, write, check };
 }
 
-it("joins registered parts to both platforms and nonempty evidence", async () => {
-  const { root, write } = registeredFixture();
-  const check = async () => checkConformance(root, [], { TestControl: control }, new Set());
+it("requires the files for each registered component, platform, state and theme", async () => {
+  const { root, write, check } = registeredFixture();
   await expect(check()).resolves.toStrictEqual([]);
+  for (const file of [
+    `${stem}.types.ts`,
+    `${stem}.web.test.tsx`,
+    `${stem}.native.test.tsx`,
+    `${stem}.types.test.ts`,
+    `${stem}.specimen.tsx`,
+    "tests/consumer/vite/src/test-control.tsx",
+    "tests/consumer/vite/test-control.html",
+    "docs/components/test-control.mdx",
+    "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-TestControl-Disabled-375-dark.png",
+    "tests/visual/native/ios/gallery-actions-TestControl-Rest-ios-light.png",
+    "tests/visual/native/android/gallery-actions-TestControl-LargeText-android-dark.png",
+  ]) {
+    const path = join(root, file);
+    const before = readFileSync(path, "utf8");
+    rmSync(path);
+    await expect(check()).resolves.toContainEqual(expect.stringContaining(file));
+    write(file, before);
+  }
+  write("CHANGELOG.md", "- TestControlGroup ships");
+  await expect(check()).resolves.toContainEqual(expect.stringMatching(/TestControl.*CHANGELOG/));
+});
+
+it("requires registered states on each platform", async () => {
+  const { root, write, check } = registeredFixture();
+  const path = `${stem}.specimen.tsx`;
+  const source = readFileSync(join(root, path), "utf8");
+  const platforms = ["web", "ios", "android"];
+  for (const platform of platforms) {
+    write(
+      path,
+      source.replace(
+        JSON.stringify(platforms),
+        JSON.stringify(platforms.filter((item) => item !== platform)),
+      ),
+    );
+    await expect(check()).resolves.toContainEqual(
+      expect.stringContaining(`missing ${platform} state Disabled`),
+    );
+  }
+  write(path, source.replace("Rtl:", "Other:"));
+  await expect(check()).resolves.toContainEqual(expect.stringContaining("missing web state Rtl"));
+});
+
+it("requires named parts, behaviour metadata and contrast pairs covered by tokens", async () => {
+  const { root, write } = registeredFixture();
   await expect(
     checkConformance(root, ["TestControl"], { TestControl: control }, new Set(["TestControl"])),
   ).resolves.toContainEqual(expect.stringMatching(/TestControl.*overlap/));
-  for (const [path, change, replacement, reason] of [
-    [manifestFile, "/test-control.mjs", "/other.mjs", "conditions"],
-    [`${stem}.tsx`, "{children}", "Save", "copy"],
-    [`${stem}.tsx`, "cn(root({variant}), className)", "root({variant})", "className"],
-    [
-      `${stem}.tsx`,
-      "export const TestControl",
-      "export const Extra = () => null; export const TestControl",
-      "unrelated subpath",
-    ],
-    [`${stem}.tsx`, "label(), className", "root({variant}), className", "label"],
-    [`${stem}.tsx`, "TestControlLabelProps)", "OtherProps)", "TestControlLabelProps"],
-    [`${stem}.tsx`, 'data-slot="test-control-root"', "", "test-control-root"],
-    [`${stem}.tsx`, "data-disabled", "disabled", "data-disabled"],
-    [`${stem}.tsx`, "label(), className", "className, label()", "className"],
-    [`${stem}.types.ts`, "className", "style", "className"],
-    [`${stem}.types.ts`, "children: ReactNode", "body: ReactNode", "children"],
-    [`${stem}.types.ts`, "disabled?: boolean", "render?: boolean", "render"],
-    [`${stem}.styles.ts`, "solid:", "loud:", "variant"],
-    [`${stem}.types.ts`, "solid", "loud", "variant"],
-    [`${stem}.types.ts`, "onPress", "onClick", "onPress"],
-    [`${stem}.types.ts`, '"aria-label":', '"aria-label"?:', "aria-label"],
-    [`${stem}.specimen.tsx`, "Disabled:", "Missing:", "Disabled"],
-    [`${stem}.native.test.tsx`, "expect", "log", "native.test"],
-    [`${stem}.web.test.tsx`, "<TestControl.Root>Save</TestControl.Root>", "<Other />", "web.test"],
-    [
-      `${stem}.types.test.ts`,
-      "toMatchTypeOf<TestControlRootProps>",
-      "toMatchTypeOf<OtherProps>",
-      "types.test",
-    ],
-    [`${stem}.web.test.tsx`, "keyboard", "click", "web.test"],
-    [`${stem}.web.test.tsx`, "it(", "it.each([])(", "web.test"],
-    [`${stem}.web.test.tsx`, "it(", "it.skip(", "web.test"],
-    [`${stem}.types.test.ts`, "expectTypeOf", "log", "types.test"],
-    ["tests/consumer/vite/src/test-control.tsx", "@qntx/ui/test-control", "@qntx/ui", "consumer"],
-    ["docs/components/test-control.mdx", "Button Pattern", "", "mdx"],
-    ["CHANGELOG.md", "TestControl", "", "CHANGELOG"],
+  for (const [partial, reason] of [
+    [{ parts: {} }, "parts"],
+    [{ parts: { ...control.parts, bad: control.parts.Label } }, "parts"],
+    [{ contrast: [] }, "missing contrast"],
+    [{ contrast: [["fg.default", "bg.canvas"]] }, "absent from recipe"],
+    [{ apg: "" }, "APG"],
+    [{ behaviour: " " }, "behaviour"],
   ] as const) {
-    const before = readFileSync(join(root, path), "utf8");
-    write(path, before.replace(change, replacement));
-    const errors = await check();
-    expect(errors.join("\n")).toContain(reason);
-    write(path, before);
-  }
-  const manifest = readFileSync(join(root, manifestFile), "utf8");
-  write(
-    manifestFile,
-    manifest.replaceAll(
-      "native/components/test-control.",
-      "native/components/test-control.native.",
-    ),
-  );
-  write(
-    `${stem}.native.tsx`,
-    'import {Host, Button} from "@expo/ui/jetpack-compose"; export function TestControl(){return <Host><View><Button>Press</Button></View></Host>;}',
-  );
-  await expect(check()).resolves.toContainEqual(expect.stringMatching(/native.tsx.*Host/));
-  rmSync(join(root, `${stem}.native.tsx`));
-  write(manifestFile, manifest);
-  for (const partial of [
-    { parts: {} },
-    { parts: { Root: control.parts.Root } },
-    { parts: { ...control.parts, Root: { ...control.parts.Root, states: {} } } },
-    { contrast: [] },
-    { contrast: [["fg.default", "bg.canvas"]] as const },
-    { apg: "" },
-  ]) {
     const errors = await checkConformance(
       root,
       [],
       { TestControl: { ...control, ...partial } },
       new Set(),
     );
-    expect(errors).not.toHaveLength(0);
+    expect(errors.join("\n")).toContain(reason);
   }
-  rmSync(
-    join(
-      root,
-      "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-TestControl-Disabled-375-dark.png",
-    ),
+  write(`${stem}.styles.ts`, recipes.replace("text-ink", "text-danger"));
+  const errors = await checkConformance(
+    root,
+    [],
+    { TestControl: { ...control, contrast: [["danger", "bg.subtle"]] } },
+    new Set(),
   );
-  await expect(check()).resolves.toContainEqual(expect.stringMatching(/Disabled-375-dark.png/));
+  expect(errors.join("\n")).toContain("absent from recipe or token checks");
 });
 
-it("checks the resolved hosts even when no shared implementation exists", async () => {
-  const { root, write } = registeredFixture();
-  const check = async () => checkConformance(root, [], { TestControl: control }, new Set());
-  rmSync(join(root, `${stem}.tsx`));
+it("checks conditions and named exports on the packed subpath", async () => {
+  const { root, write, check } = registeredFixture();
   const manifest = readFileSync(join(root, manifestFile), "utf8");
+  for (const path of [
+    "web/components/test-control.mjs",
+    "native/components/test-control.d.ts",
+    "web/index.d.mts",
+  ]) {
+    write(manifestFile, manifest.replace(path, "wrong"));
+    await expect(check()).resolves.toContainEqual(
+      expect.stringMatching(/package.json.*conditions/),
+    );
+  }
+  write(manifestFile, manifest);
+  const source = `${stem}.tsx`;
+  write(source, `${implementation}\nexport const Extra = () => null;`);
+  await expect(check()).resolves.toContainEqual(
+    expect.stringMatching(/unrelated subpath export Extra/),
+  );
+  write(source, "export {};");
+  await expect(check()).resolves.toContainEqual(expect.stringMatching(/missing named export/));
+  rmSync(join(root, source));
+  await expect(check()).resolves.toContainEqual(expect.stringMatching(/missing entry/));
+});
+
+it("checks classes in platform entries and their shared fallback", async () => {
+  const { root, write, check } = registeredFixture();
+  const manifest = readFileSync(join(root, manifestFile), "utf8");
+  const web = manifest.replaceAll(
+    "web/components/test-control.",
+    "web/components/test-control.web.",
+  );
+  const outside = implementation.replace("root()", '"flex"');
+  write(manifestFile, web);
+  write(`${stem}.web.tsx`, implementation);
+  write(`${stem}.tsx`, outside);
+  await expect(check()).resolves.toContainEqual(expect.stringMatching(/test-control.tsx.*outside/));
   write(
     manifestFile,
-    manifest
-      .replaceAll("web/components/test-control.", "web/components/test-control.web.")
-      .replaceAll("native/components/test-control.", "native/components/test-control.native."),
+    web.replaceAll("native/components/test-control.", "native/components/test-control.native."),
   );
-  for (const platform of ["web", "native"]) {
-    write(`${stem}.${platform}.tsx`, implementation);
-  }
+  write(`${stem}.native.tsx`, implementation);
   await expect(check()).resolves.toStrictEqual([]);
-  write(`${stem}.tsx`, implementation);
-  for (const platform of ["web", "native"]) {
+  rmSync(join(root, `${stem}.tsx`));
+  await expect(check()).resolves.toStrictEqual([]);
+  for (const platform of ["web", "native", "ios", "android"]) {
     const file = `${stem}.${platform}.tsx`;
-    write(file, implementation.replace("data-disabled", "disabled"));
+    write(file, outside);
     const errors = await check();
-    expect(errors.join("\n")).toContain(`${file}: test-control-root needs data-disabled`);
+    expect(errors.some((error) => error.includes(file) && error.includes("outside"))).toBe(true);
     write(file, implementation);
   }
-});
-
-it("accepts exact optional public props and accessibility hints", async () => {
-  const { root, write } = registeredFixture();
-  write(
-    `${stem}.types.ts`,
-    props
-      .replace(
-        "className?: string",
-        "testID?: string | undefined; accessibilityHint?: string; className?: string | undefined",
-      )
-      .replace("onPress?: () => void", "onPress?: (() => void) | undefined")
-      .replace('"ghost"', '"ghost" | undefined'),
-  );
-  await expect(
-    checkConformance(root, [], { TestControl: control }, new Set()),
-  ).resolves.toStrictEqual([]);
-});
-
-it.each([
-  ["styles.ts", recipes, ', ghost: "flex"', "", "ghost"],
-  ["styles.ts", recipes, 'ghost: "flex"', 'ghost: "flex", soft: "flex"', "soft"],
-  ["styles.ts", recipes, 'variant: "solid"', 'variant: "outline"', "outline"],
-  ["styles.ts", recipes, '["solid", "ghost"]', '["ghost","outline"]', "outline"],
-  ["types.ts", props, 'variant?: "solid" | "ghost"', "", "variant"],
-  ["tsx", implementation, "root({variant})", "root()", "variant"],
-  ["tsx", implementation, "root({variant})", 'root({variant:"solid"})', "variant"],
-] as const)(
-  "matches recipe and prop domains in %s case %#",
-  async (suffix, source, change, replacement, reason) => {
-    const { root, write } = registeredFixture();
-    write(`${stem}.${suffix}`, source.replace(change, replacement));
-    const errors = await checkConformance(root, [], { TestControl: control }, new Set());
-    expect(errors.join("\n")).toContain(reason);
-  },
-);
-
-it("accepts a boolean state variant forwarded to its slot", async () => {
-  const { root, write } = registeredFixture();
-  write(
-    `${stem}.styles.ts`,
-    recipes.replace("variants: {", 'variants: { disabled: {true: "opacity-50"},'),
-  );
-  write(`${stem}.tsx`, implementation.replace("root({variant})", "root({variant,disabled})"));
-  await expect(
-    checkConformance(root, [], { TestControl: control }, new Set()),
-  ).resolves.toStrictEqual([]);
-});
-
-it("accepts nested and parameterized discovered cases", async () => {
-  const { root, write } = registeredFixture();
-  for (const suffix of ["web.test.tsx", "native.test.tsx", "types.test.ts"]) {
-    const file = `${stem}.${suffix}`;
-    const text = readFileSync(join(root, file), "utf8");
-    write(file, `${text.replace('it("', 'describe("parts",()=>{ it.each([1])("')}});`);
-  }
-  await expect(
-    checkConformance(root, [], { TestControl: control }, new Set()),
-  ).resolves.toStrictEqual([]);
-});
-
-it.each([
-  "{copy}",
-  "{alias}",
-  "{flag ? copy : children}",
-  '{copy + "!"}',
-  `{\`Save \${children}\`}`,
-])("rejects copy through %s", async (expr) => {
-  const { root, write } = registeredFixture();
-  write(
-    `${stem}.tsx`,
-    `const copy = "Save"; const alias = copy;\n${implementation.replace("{children}", expr)}`,
-  );
-  await expect(
-    checkConformance(root, [], { TestControl: control }, new Set()),
-  ).resolves.toContainEqual(expect.stringMatching(/copy/));
-});
-
-it("rejects copy in accessibility attributes but allows caller text", async () => {
-  const { root, write } = registeredFixture();
-  const source = implementation.replace(
-    "data-disabled=",
-    "accessibilityHint={hint} data-disabled=",
-  );
-  write(`${stem}.tsx`, `const hint = "Save";\n${source}`);
-  await expect(
-    checkConformance(root, [], { TestControl: control }, new Set()),
-  ).resolves.toContainEqual(expect.stringMatching(/copy/));
-  write(
-    `${stem}.tsx`,
-    source.replace("children,disabled", "children, accessibilityHint:hint,disabled"),
-  );
-  await expect(
-    checkConformance(root, [], { TestControl: control }, new Set()),
-  ).resolves.toStrictEqual([]);
-});
-
-it("rejects placeholder PNGs for native visual evidence", async () => {
-  const { root, write } = registeredFixture();
-  write(
-    "tests/visual/native/ios/gallery-actions-TestControl-Rest-ios-light.png",
-    PNG.sync.write(new PNG({ width: 1, height: 1 })),
-  );
-  await expect(
-    checkConformance(root, [], { TestControl: control }, new Set()),
-  ).resolves.toContainEqual(expect.stringMatching(/Rest-ios-light.png/));
 });

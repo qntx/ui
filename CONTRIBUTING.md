@@ -55,22 +55,51 @@ To register a component, key `components` by its public name and use its kebab-c
 the package subpath, source files in `packages/ui/src/components`, docs and packed fixture.
 The complete fixture in `tools/check-conformance.test.ts` illustrates the checks.
 
-- Export each part's `NamePartProps` in `<name>.types.ts` and its lower-camel-case recipe
-  in `<name>.styles.ts`. Use `Root` for a single part. Set `data-slot="<name>-<part>"` and
-  merge the consumer class last, as in `cn(root({ variant, size }), className)`. Forward the
-  part's variant props to its recipe and keep their union members, recipe choices, default
-  selections and compound cases consistent. The checker follows platform suffixes on each tree.
-- Map each part's states to actual specimen names. Record the behaviour base, APG pattern,
-  semantic contrast pairs and accessibility specimens. Web and native tests render each
-  registered part at rest and in its declared states. Keep interaction cases beside the component
-  in `.web.test.tsx` and `.native.test.tsx`, with positive and negative type cases in `.types.test.ts`.
-- Provide the gallery light and dark baselines. Native evidence uses
-  `tests/visual/native/<platform>/gallery-<group>-<Name>-<State>-<platform>-<theme>.png`
-  for iOS and Android. Document the API in `docs/components/<name>.mdx` and add a changelog entry.
+- Export one lower-camel-case `cva` recipe per part from `<name>.styles.ts` with literal
+  arguments. Use `root` for a single part. Keep classes in that file. Register the text and
+  fill colour pairs from the token contrast gate.
+- Record the behaviour base and APG pattern. Map each part's applicable states and the
+  accessibility settings to specimen names on web, iOS and Android. The shared tests in
+  `packages/ui/conformance` render each part at rest and in each registered state.
+- Provide `<name>.types.ts`, `<name>.types.test.ts`, `<name>.web.test.tsx` and
+  `<name>.native.test.tsx` beside the implementation. Provide light and dark gallery baselines.
+  Native paths follow `tests/visual/native/<platform>/gallery-<group>-<Name>-<State>-<platform>-<theme>.png`.
+  Add `docs/components/<name>.mdx` and a changelog entry.
 - Point the export conditions directly at the component and add its native declaration entry.
   Run `bun tools/check-api.ts packages/ui --update` after packing. Add `<name>.html` and
   `src/<name>.tsx` in the Vite fixture. Record the allowed UI dependencies and gzip bytes for
   that isolated build in the registry. Explain growth over 5% in the pull request.
+
+### How to verify [RFC 0002 §8](docs/rfc/0002-design-system-v2.md#8-component-conventions-definition-of-done)
+
+The checker verifies exports, recipes, class strings and file evidence. Test runners execute
+the cases and the visual lane compares images. Button remains in the legacy list until
+[#48](https://github.com/qntx/ui/issues/48) adds the first registered component, rendered
+checks for recipe wiring and caller-supplied copy, and the shared vocabulary type tests.
+
+| Rule                         | Proof required for registration                                                                                                                                                                     |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Entry points and parts    | The checker compares barrel names, subpaths, conditions and resolved platform exports. Packed tests compare identity. The reviewer compares part names and namespace shape with Base UI.            |
+| 2. Content                   | Type tests exercise `children` and permitted string props. Rendered tests check that text and accessible names come from callers. The reviewer checks platform string exceptions.                   |
+| 3. Vocabulary                | The type checker enforces the shared variant, tone and size vocabulary. Negative type tests reject synonyms. The reviewer checks state names and `onPress` on both trees.                           |
+| 4. Part props and attributes | Type tests cover `className` and web `render`. Rendered tests check recipe results with caller classes last. Shared slot tests check `data-slot` and registered state attributes on both trees.     |
+| 5. Recipes                   | The checker requires one exported `cva` per part, rejects outside classes and checks token utilities, logical directions and compilation.                                                           |
+| 6. Type declarations         | The checker requires the types file. The type checker and API reports cover declarations and platform parity. The reviewer checks placement and documentation of platform-only props.               |
+| 7. Native composition        | The first platform control adds a rendered test for direct Compose `Host` children, Compose `Text` slots, full token colours and the SwiftUI host colour scheme. The reviewer checks applicability. |
+| 8. Keyboard                  | Rendered web interactions exercise the APG keyboard model. The reviewer matches the registered pattern to the docs.                                                                                 |
+| 9. Accessible names          | Positive and negative type cases prove that an unlabelled part requires `aria-label`. Rendered tests verify the resulting name.                                                                     |
+| 10. Nested controls          | Rendered web tests check interactive descendants. The reviewer checks that independent actions are siblings.                                                                                        |
+| 11. Native accessibility     | Native slot and interaction tests assert role, state and value on the owning element. The reviewer checks Maestro accessibility goldens.                                                            |
+| 12. axe                      | Run axe on rendered specimens with overlays open. The reviewer verifies zero serious or critical violations.                                                                                        |
+| 13. Accessibility settings   | The checker requires reduced motion, reduced transparency and large text specimens. Rendered tests and visual review verify behaviour and text scaling.                                             |
+| 14. RTL                      | The checker enforces logical utilities and an RTL specimen on each platform. Visual review verifies Arabic content and mirrored directional icons.                                                  |
+| 15. States                   | The reviewer identifies applicable states. The checker verifies their specimen references per platform. Shared tests render each registered part and state.                                         |
+| 16. Themes and contrast      | The checker matches recipe colours to token contrast pairs. The token gate checks contrast. Visual review covers the applicable theme, brand and density combinations.                              |
+| 17. Behaviour                | The checker requires web, native and type test files. Rendered unit and interaction tests exercise composition, state and events. The reviewer checks coverage.                                     |
+| 18. Baselines                | The checker requires light and dark files per platform and specimen state. Visual runners compare captures. The reviewer verifies runner provenance and open overlays.                              |
+| 19. Packed consumer          | The checker requires the isolated Vite fixture. The consumer gate builds and renders the packed entry without native peers and inspects the module graph and gzip size.                             |
+| 20. Component page           | The checker requires the page. The reviewer checks the description, example, variant grid, anatomy, API, state and keyboard tables, native screenshots, behaviour base and lifecycle badge.         |
+| 21. Release notes            | The checker finds the component name in the changelog. The reviewer checks the release section and migration paragraph for breaking changes.                                                        |
 
 ## Native runtime proof
 
