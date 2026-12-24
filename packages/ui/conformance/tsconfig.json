@@ -1,0 +1,8 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "moduleSuffixes": [".web", ""],
+    "lib": ["es2023", "dom", "dom.iterable"]
+  },
+  "include": ["*.ts", "*.tsx", "../src/**/*.web.d.ts"]
+}

@@ -226,7 +226,7 @@ const config: UserConfig = defineConfig({
     tasks: {
       typecheck: {
         command:
-          "tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.ios.json && tsc --noEmit -p tsconfig.android.json && tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
+          "tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.ios.json && tsc --noEmit -p tsconfig.android.json && tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p conformance",
         dependsOn: [{ task: "build", from: "dependencies" }],
       },
     },
@@ -247,7 +247,7 @@ const config: UserConfig = defineConfig({
     environmentOptions: {
       happyDOM: { settings: { handleDisabledFileLoadingAsSuccess: true } },
     },
-    include: ["src/**/*.test.{ts,tsx}"],
+    include: ["src/**/*.test.{ts,tsx}", "conformance/*.web.test.tsx"],
     exclude: ["**/*.native.test.tsx"],
     coverage: {
       provider: "v8",

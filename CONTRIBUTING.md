@@ -44,6 +44,32 @@ below and writes its output to `.logs/<step>.log`:
 
 Resume from a step with `bun tools/gate.ts --from <step>` or run one with `--only <step>`.
 
+## Component conformance
+
+`bun tools/check-conformance.ts` runs in lint. Fetch `origin/main` first. Each component in
+`packages/ui/src/index.ts` belongs to exactly one list in `tools/component-registry.ts`. Delete
+its legacy entry when removing or migrating it. The merge base sets the ceiling for legacy
+membership. A gallery exemption only affects screenshot coverage.
+
+To register a component, key `components` by its public name and use its kebab-case name for
+the package subpath, source files in `packages/ui/src/components`, docs and packed fixture.
+The complete fixture in `tools/check-conformance.test.ts` illustrates the checks.
+
+- Export each part's `NamePartProps` in `<name>.types.ts` and its lower-camel-case recipe
+  in `<name>.styles.ts`. Use `Root` for a single part. Set `data-slot="<name>-<part>"` and
+  merge the consumer class last, as in `cn(root(options), className)`.
+- Map each part's states to actual specimen names. Record the behaviour base, APG pattern,
+  semantic contrast pairs and accessibility specimens. Web and native tests render each
+  registered part at rest and in its declared states. Keep interaction cases beside the component
+  in `.web.test.tsx` and `.native.test.tsx`, with positive and negative type cases in `.types.test.ts`.
+- Provide the gallery light and dark baselines. Native evidence uses
+  `tests/visual/native/<platform>/gallery-<group>-<Name>-<State>-<platform>-<theme>.png`
+  for iOS and Android. Document the API in `docs/components/<name>.mdx` and add a changelog entry.
+- Point the export conditions directly at the component and add its native declaration entry.
+  Run `bun tools/check-api.ts packages/ui --update` after packing. Add `<name>.html` and
+  `src/<name>.tsx` in the Vite fixture. Record the allowed UI dependencies and gzip bytes for
+  that isolated build in the registry. Explain growth over 5% in the pull request.
+
 ## Native runtime proof
 
 `bun run test:native-runtime` runs the iOS simulator runtime proof outside the gate. It prepares

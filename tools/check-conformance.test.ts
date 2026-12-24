@@ -1,10 +1,12 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
+import { PNG } from "pngjs";
 import { afterEach, expect, it } from "vite-plus/test";
 
-import { checkRecipes } from "./check-conformance";
+import { checkConformance, legacyCeiling } from "./check-conformance";
 
 const roots: string[] = [];
 afterEach(() => {
@@ -16,7 +18,7 @@ afterEach(() => {
 function fixture() {
   const root = mkdtempSync(join(tmpdir(), "ui-conformance-"));
   roots.push(root);
-  function write(file: string, source: string) {
+  function write(file: string, source: string | Buffer) {
     const path = join(root, file);
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, source);
@@ -28,18 +30,19 @@ const stem = "packages/ui/src/components/test-control";
 const recipes = `import { cva } from "class-variance-authority";
 export const root = cva("flex", { variants: { variant: { solid: "bg-surface" } } });
 export const label = cva("text-ink");`;
-const implementation = `import { root, label } from "./test-control.styles";
+const implementation = `import type {TestControlRootProps,TestControlLabelProps} from "./test-control.types";
+import { root, label } from "./test-control.styles";
 export const TestControl = {
- Root: ({ className, children }) => <View className={cn(root(), className)}>{children}</View>,
- Label: ({ className, children }) => <Text className={cn(label(), className)}>{children}</Text>
+ Root: ({ className, children,disabled,onPress }:TestControlRootProps) => <View data-slot="test-control-root" data-disabled={disabled} onPress={onPress} className={cn(root(), className)}>{children}</View>,
+ Label: ({ className, children }:TestControlLabelProps) => <Text data-slot="test-control-label" className={cn(label(), className)}>{children}</Text>
 };`;
 
 it("rejects incomplete and invalid slot recipes", async () => {
-  const { root, write } = fixture();
+  const { root, write } = registeredFixture();
   const source = `${stem}.tsx`;
   const styles = `${stem}.styles.ts`;
-  const check = async () => checkRecipes(root, "TestControl", ["Root", "Label"], [source]);
-  write(source, implementation);
+  const check = async () => checkConformance(root, [], { TestControl: control }, new Set());
+  rmSync(join(root, styles));
   await expect(check()).resolves.toContainEqual(expect.stringContaining(styles));
   write(styles, recipes);
   await expect(check()).resolves.toStrictEqual([]);
@@ -61,4 +64,222 @@ it("rejects incomplete and invalid slot recipes", async () => {
   write(source, implementation.replace("root()", 'root(), "flex"'));
   const errors = await check();
   expect(errors.join("\n")).toContain("outside");
+});
+
+const indexFile = "packages/ui/src/index.ts";
+const manifestFile = "packages/ui/package.json";
+const indexEntry = {
+  browser: { types: "./dist/web/index.d.mts", default: "./dist/web/index.mjs" },
+  "react-native": { types: "./dist/native/index.d.ts", default: "./dist/native/index.js" },
+  default: { types: "./dist/web/index.d.mts", default: "./dist/web/index.mjs" },
+};
+
+it("partitions exports exactly once and forbids legacy additions", async () => {
+  const { root, write } = fixture();
+  const base = new Set(["OldControl", "Removed"]);
+  const check = async (names: string[]) => checkConformance(root, names, {}, base);
+  write(manifestFile, JSON.stringify({ exports: { ".": indexEntry } }));
+  write(indexFile, 'export { Legacy as OldControl, type Other } from "./old";');
+  await expect(check(["OldControl"])).resolves.toStrictEqual([]);
+  await expect(check(["OldControl", "Removed"])).resolves.toContainEqual(
+    expect.stringMatching(/Removed.*stale/),
+  );
+  await expect(check(["OldControl", "OldControl"])).resolves.toContainEqual(
+    expect.stringMatching(/OldControl.*duplicate/),
+  );
+  write(indexFile, 'export { Legacy as OldControl, Widget as NewControl } from "./old";');
+  await expect(check(["OldControl"])).resolves.toContainEqual(
+    expect.stringMatching(/NewControl.*unregistered/),
+  );
+  await expect(check(["OldControl", "NewControl"])).resolves.toContainEqual(
+    expect.stringMatching(/NewControl.*legacy/),
+  );
+  write(indexFile, 'export * from "./other"');
+  await expect(check([])).rejects.toThrow(/index.ts.*star/);
+  write(indexFile, 'export { Button, Thing as Button } from "./other"');
+  await expect(check([])).rejects.toThrow(/index.ts.*Button/);
+  write(indexFile, 'export { OldControl } from "./old"');
+  write(manifestFile, JSON.stringify({ exports: { ".": indexEntry, "./rogue": indexEntry } }));
+  await expect(check(["OldControl"])).resolves.toContainEqual(
+    expect.stringMatching(/package.json.*rogue/),
+  );
+});
+
+it("reads the legacy ceiling from the actual merge base and fails on unreadable history", () => {
+  const { root, write } = fixture();
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8" });
+  git("init", "-q");
+  git("config", "user.name", "Fixture");
+  git("config", "user.email", "fixture@example.invalid");
+  expect(() => legacyCeiling(root)).toThrow(/merge base/);
+  write(indexFile, 'export { Legacy as OldControl } from "./old";');
+  git("add", ".");
+  git("commit", "-qm", "test: initial");
+  git("update-ref", "refs/remotes/origin/main", "HEAD");
+  expect(legacyCeiling(root)).toStrictEqual(new Set(["OldControl"]));
+  write("tools/component-registry.ts", 'export const legacy = ["OldControl"];');
+  git("add", ".");
+  git("commit", "-qm", "test: enumerate");
+  git("update-ref", "refs/remotes/origin/main", "HEAD");
+  write("tools/component-registry.ts", 'export const legacy = ["NewControl"];');
+  git("commit", "-qam", "test: swap");
+  expect(legacyCeiling(root)).toStrictEqual(new Set(["OldControl"]));
+  git("update-ref", "refs/remotes/origin/main", "HEAD");
+  write("tools/component-registry.ts", "export const legacy = getNames();");
+  git("commit", "-qam", "test: malformed");
+  git("update-ref", "refs/remotes/origin/main", "HEAD");
+  expect(() => legacyCeiling(root)).toThrow(/component-registry.ts/);
+});
+
+const control = {
+  bundle: { gzip: 1000, dependencies: [] },
+  behaviour: "Base UI Button",
+  apg: "Button Pattern",
+  parts: {
+    Root: { kind: "action", role: "button", states: { disabled: "Disabled" } },
+    Label: { kind: "content", states: {} },
+  },
+  specimens: {
+    rest: "Rest",
+    rtl: "Rtl",
+    reducedMotion: "ReducedMotion",
+    reducedTransparency: "ReducedTransparency",
+    largeText: "LargeText",
+  },
+  contrast: [["fg.default", "bg.subtle"]],
+} as const;
+
+const props = `import type { ReactNode } from "react";
+export type TestControlRootProps = { className?: string; disabled?: boolean; onPress?: () => void; variant?: "solid" | "ghost" } & (
+  { children: string; "aria-label"?: string } | { children?: ReactNode; "aria-label": string });
+export type TestControlLabelProps = { className?: string; children: ReactNode };
+`;
+
+function registeredFixture() {
+  const { root, write } = fixture();
+  const entry = JSON.stringify(indexEntry).replaceAll("/index.", "/components/test-control.");
+  write(
+    manifestFile,
+    JSON.stringify({ exports: { ".": indexEntry, "./test-control": JSON.parse(entry) } }),
+  );
+  write(indexFile, 'export { TestControl } from "./components/test-control";');
+  write(`${stem}.tsx`, implementation);
+  write(`${stem}.types.ts`, props);
+  write(`${stem}.styles.ts`, recipes);
+  const states = ["Rest", "Disabled", "Rtl", "ReducedMotion", "ReducedTransparency", "LargeText"];
+  write(
+    `${stem}.specimen.tsx`,
+    `import { TestControl } from "./test-control";
+    export const specimens = defineSpecimens({ component:"TestControl", group:"actions", platforms:["web","ios","android"],
+    states:{${states.map((s) => `${s}:()=> <TestControl.Root>${s}</TestControl.Root>`).join(",")}} });`,
+  );
+  const png = PNG.sync.write(new PNG({ width: 1, height: 1 }));
+  for (const state of states) {
+    for (const theme of ["light", "dark"]) {
+      for (const platform of ["375", "ios", "android"]) {
+        write(
+          `tests/visual/${platform === "375" ? "__screenshots__/gallery.spec.ts" : `native/${platform}`}/gallery-actions-TestControl-${state}-${platform}-${theme}.png`,
+          png,
+        );
+      }
+    }
+  }
+  for (const platform of ["web", "native"]) {
+    write(
+      `${stem}.${platform}.test.tsx`,
+      `import { TestControl } from "./test-control";
+      it("activates",async()=>{ const view = await render(<TestControl.Root>Save</TestControl.Root>);
+        await user.${platform === "web" ? "keyboard" : "press"}(view); expect(onPress).toHaveBeenCalled(); });`,
+    );
+  }
+  write(
+    `${stem}.types.test.ts`,
+    `import type {TestControlRootProps} from "./test-control.types";
+    it("allows content",()=>{expectTypeOf({ children:"Save" }).toMatchTypeOf<TestControlRootProps>();
+    // @ts-expect-error missing accessible name
+    const unnamed: TestControlRootProps = {}; });`,
+  );
+  write(
+    "tests/consumer/vite/src/test-control.tsx",
+    'import { TestControl } from "@qntx/ui/test-control"; createRoot(root).render(<TestControl.Root>Save</TestControl.Root>);',
+  );
+  write(
+    "tests/consumer/vite/test-control.html",
+    '<script type="module" src="/src/test-control.tsx"></script>',
+  );
+  write("docs/components/test-control.mdx", "# TestControl\nBase UI Button\nButton Pattern");
+  write("CHANGELOG.md", "- TestControl ships");
+  return { root, write };
+}
+
+it("joins registered parts to both platforms and nonempty evidence", async () => {
+  const { root, write } = registeredFixture();
+  const check = async () => checkConformance(root, [], { TestControl: control }, new Set());
+  await expect(check()).resolves.toStrictEqual([]);
+  await expect(
+    checkConformance(root, ["TestControl"], { TestControl: control }, new Set(["TestControl"])),
+  ).resolves.toContainEqual(expect.stringMatching(/TestControl.*overlap/));
+  for (const [path, change, replacement, reason] of [
+    [manifestFile, "/test-control.mjs", "/other.mjs", "conditions"],
+    [`${stem}.tsx`, "{children}", "Save", "copy"],
+    [`${stem}.tsx`, "cn(root(), className)", "root()", "className"],
+    [
+      `${stem}.tsx`,
+      "export const TestControl",
+      "export const Extra = () => null; export const TestControl",
+      "unrelated subpath",
+    ],
+    [`${stem}.tsx`, "label(), className", "root(), className", "label"],
+    [`${stem}.tsx`, "TestControlLabelProps)", "OtherProps)", "TestControlLabelProps"],
+    [`${stem}.tsx`, 'data-slot="test-control-root"', "", "test-control-root"],
+    [`${stem}.tsx`, "data-disabled", "disabled", "data-disabled"],
+    [`${stem}.tsx`, "label(), className", "className, label()", "className"],
+    [`${stem}.types.ts`, "className", "style", "className"],
+    [`${stem}.types.ts`, "children: ReactNode", "body: ReactNode", "children"],
+    [`${stem}.types.ts`, "disabled?: boolean", "render?: boolean", "render"],
+    [`${stem}.styles.ts`, "solid:", "loud:", "variant"],
+    [`${stem}.types.ts`, "solid", "loud", "variant"],
+    [`${stem}.types.ts`, "onPress", "onClick", "onPress"],
+    [`${stem}.types.ts`, '"aria-label":', '"aria-label"?:', "aria-label"],
+    [`${stem}.specimen.tsx`, "Disabled:", "Missing:", "Disabled"],
+    [`${stem}.native.test.tsx`, "expect", "log", "native.test"],
+    [`${stem}.web.test.tsx`, "keyboard", "click", "web.test"],
+    [`${stem}.types.test.ts`, "expectTypeOf", "log", "types.test"],
+    ["tests/consumer/vite/src/test-control.tsx", "@qntx/ui/test-control", "@qntx/ui", "consumer"],
+    ["docs/components/test-control.mdx", "Button Pattern", "", "mdx"],
+    ["CHANGELOG.md", "TestControl", "", "CHANGELOG"],
+  ] as const) {
+    const before = readFileSync(join(root, path), "utf8");
+    write(path, before.replace(change, replacement));
+    const errors = await check();
+    expect(errors.join("\n")).toContain(reason);
+    write(path, before);
+  }
+  write(
+    `${stem}.native.tsx`,
+    'import {Host, Button} from "@expo/ui/jetpack-compose"; export function Control(){return <Host><View><Button>Press</Button></View></Host>;}',
+  );
+  await expect(check()).resolves.toContainEqual(expect.stringMatching(/native.tsx.*Host/));
+  rmSync(join(root, `${stem}.native.tsx`));
+  for (const partial of [
+    { parts: {} },
+    { contrast: [] },
+    { contrast: [["fg.default", "bg.canvas"]] as const },
+    { apg: "" },
+  ]) {
+    const errors = await checkConformance(
+      root,
+      [],
+      { TestControl: { ...control, ...partial } },
+      new Set(),
+    );
+    expect(errors).not.toHaveLength(0);
+  }
+  rmSync(
+    join(
+      root,
+      "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-TestControl-Disabled-375-dark.png",
+    ),
+  );
+  await expect(check()).resolves.toContainEqual(expect.stringMatching(/Disabled-375-dark.png/));
 });

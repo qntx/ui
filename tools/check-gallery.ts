@@ -14,69 +14,60 @@ import { GALLERY_EXEMPTIONS } from "./gallery-exemptions";
 import { collectSpecimens, statesOnPlatform } from "./gen-gallery";
 import type { SpecimenRecord } from "./gen-gallery";
 
-const COMPONENT_NAME = /^[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]*)*$/;
+const COMPONENT_NAME = /^[A-Z][A-Za-z0-9]*$/;
 const BASELINE_NAME =
   /^gallery-([a-z]+)-([A-Z][A-Za-z0-9]*)-([A-Z][A-Za-z0-9]*)-(375|1280)-(?:(meowl|qntx)-)?(light|dark)\.png$/;
 
-type AstNode = {
-  type: string;
-  name?: unknown;
-  value?: unknown;
-  [key: string]: unknown;
-};
-
-function valueExports(path: string, componentOnly: boolean): Set<string> {
-  const { program } = parseSync(path, readFileSync(path, "utf8"));
+export function exportedComponents(path: string, source = readFileSync(path, "utf8")): Set<string> {
+  const { program, errors } = parseSync(path, source);
+  const [error] = errors;
+  if (error) {
+    throw new Error(`${path}: ${error.message}`);
+  }
   const names = new Set<string>();
-  for (const node of ((program as unknown as AstNode)["body"] as AstNode[] | undefined) ?? []) {
-    if (node.type === "ExportAllDeclaration" && node["exportKind"] !== "type") {
-      names.add("*");
+  function add(name: string) {
+    if (!COMPONENT_NAME.test(name) || name.endsWith("Context")) {
+      return;
+    }
+    if (names.has(name)) {
+      throw new Error(`${path}: duplicate component export ${name}`);
+    }
+    names.add(name);
+  }
+  for (const node of program.body) {
+    if (node.type === "ExportAllDeclaration" && node.exportKind !== "type") {
+      if (!node.exported) {
+        throw new Error(`${path}: opaque star export`);
+      }
+      add(node.exported.type === "Identifier" ? node.exported.name : node.exported.value);
+    }
+    if (node.type === "ExportDefaultDeclaration") {
+      throw new Error(`${path}: expected named component exports`);
+    }
+    if (node.type !== "ExportNamedDeclaration" || node.exportKind === "type") {
       continue;
     }
-    if (node.type !== "ExportNamedDeclaration" || node["exportKind"] === "type") {
-      continue;
-    }
-    for (const specifier of (node["specifiers"] as AstNode[] | undefined) ?? []) {
-      if (specifier["exportKind"] === "type") {
-        continue;
-      }
-      const exported = specifier["exported"] as AstNode | undefined;
-      const name =
-        exported?.type === "Identifier"
-          ? exported.name
-          : exported?.type === "Literal"
-            ? exported.value
-            : undefined;
-      if (
-        typeof name === "string" &&
-        (!componentOnly || (COMPONENT_NAME.test(name) && !name.endsWith("Context")))
-      ) {
-        names.add(name);
+    for (const { exportKind, exported } of node.specifiers) {
+      if (exportKind !== "type") {
+        add(exported.type === "Identifier" ? exported.name : exported.value);
       }
     }
-    const declaration = node["declaration"] as AstNode | null | undefined;
-    const declarations =
-      declaration?.type === "VariableDeclaration"
-        ? ((declaration["declarations"] as AstNode[] | undefined) ?? [])
-        : declaration === null || declaration === undefined
-          ? []
-          : [declaration];
-    for (const declarator of declarations) {
-      const id = (declarator["id"] as AstNode | undefined) ?? declarator;
-      const name = id?.name;
-      if (
-        typeof name === "string" &&
-        (!componentOnly || (COMPONENT_NAME.test(name) && !name.endsWith("Context")))
-      ) {
-        names.add(name);
+    const decl = node.declaration;
+    if (decl?.type === "VariableDeclaration") {
+      for (const { id } of decl.declarations) {
+        if (id.type !== "Identifier") {
+          throw new Error(`${path}: export components by name`);
+        }
+        add(id.name);
       }
+    } else if (
+      (decl?.type === "FunctionDeclaration" || decl?.type === "ClassDeclaration") &&
+      decl.id
+    ) {
+      add(decl.id.name);
     }
   }
   return names;
-}
-
-export function exportedComponents(indexPath: string): Set<string> {
-  return valueExports(indexPath, true);
 }
 
 function* walkPngs(dir: string): Generator<string> {

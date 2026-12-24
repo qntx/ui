@@ -1,131 +1,337 @@
+import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { parseSync, Visitor } from "oxc-parser";
+import { Visitor } from "oxc-parser";
+import type { Program } from "oxc-parser";
+import { PNG } from "pngjs";
 
-import { scanClasses } from "./check-classnames";
-import { checkGroundTruth, splitVariants } from "./class-ground-truth";
+import { walkAst, isAstNode } from "./ast";
+import { exportedComponents } from "./check-gallery";
+import type { Component } from "./component-registry";
+import { components, legacy, slug } from "./component-registry";
+import { parse, stem, checkSource } from "./component-source";
+import { collectSpecimens, statesOnPlatform } from "./gen-gallery";
+import type { SpecimenRecord } from "./gen-gallery";
 
-const slug = (name: string) => name.replaceAll(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
-const stem = (name: string) => `packages/ui/src/components/${slug(name)}`;
+const registry = "tools/component-registry.ts";
+const barrel = "packages/ui/src/index.ts";
+const manifest = "packages/ui/package.json";
 
-function parse(file: string, text: string) {
-  const { program, errors } = parseSync(file, text);
-  const [error] = errors;
-  if (error) {
-    throw new Error(`${file}: ${error.message}`);
-  }
-  return program;
-}
-
-export async function checkRecipes(
-  root: string,
-  name: string,
-  parts: ReadonlyArray<string>,
-  files: ReadonlyArray<string>,
-): Promise<string[]> {
-  const styles = `${stem(name)}.styles.ts`;
-  const path = join(root, styles);
-  if (!existsSync(path)) {
-    return [`${name}: missing slot recipes at ${styles}`];
-  }
-  const errors: string[] = [];
-  const fail = (reason: string) => errors.push(`${name}: ${styles}: ${reason}`);
-  const program = parse(styles, readFileSync(path, "utf8"));
-  const required = new Map(
-    parts.map((part) => [part.charAt(0).toLowerCase() + part.slice(1), part]),
-  );
-  const calls = new Set<number>();
-  const imported = program.body.some(
-    (node) =>
-      node.type === "ImportDeclaration" &&
-      node.source.value === "class-variance-authority" &&
-      node.specifiers.some(
-        (spec) =>
-          spec.type === "ImportSpecifier" &&
-          spec.local.name === "cva" &&
-          spec.imported.type === "Identifier" &&
-          spec.imported.name === "cva",
-      ),
-  );
-  if (!imported) {
-    fail("import cva from class-variance-authority");
-  }
-  for (const node of program.body) {
-    if (
-      node.type !== "ExportNamedDeclaration" ||
-      node.declaration?.type !== "VariableDeclaration" ||
-      node.declaration.kind !== "const"
-    ) {
-      continue;
+export function legacyCeiling(root: string): Set<string> {
+  const git = (...args: string[]) =>
+    execFileSync("git", args, {
+      cwd: root,
+      encoding: "utf8",
+      stdio: "pipe",
+      timeout: 10_000,
+    });
+  try {
+    const base = git("merge-base", "HEAD", "origin/main").trim();
+    if (!git("ls-tree", "--name-only", base, "--", registry).trim()) {
+      return exportedComponents(barrel, git("show", `${base}:${barrel}`));
     }
-    for (const { id, init } of node.declaration.declarations) {
+    const { body } = parse(registry, git("show", `${base}:${registry}`));
+    for (const node of body) {
       if (
-        id.type !== "Identifier" ||
-        init?.type !== "CallExpression" ||
-        init.callee.type !== "Identifier" ||
-        init.callee.name !== "cva"
+        node.type !== "ExportNamedDeclaration" ||
+        node.declaration?.type !== "VariableDeclaration"
       ) {
         continue;
       }
-      if (!required.delete(id.name)) {
-        fail(`unexpected slot recipe ${id.name}`);
-      }
-      calls.add(init.start);
-      const [, config] = init.arguments;
-      if (config && config.type !== "ObjectExpression") {
-        fail(`${id.name}: use a literal cva config`);
+      for (const { id, init } of node.declaration.declarations) {
+        if (id.type !== "Identifier" || id.name !== "legacy" || init?.type !== "ArrayExpression") {
+          continue;
+        }
+        return new Set(
+          init.elements.map((el) => {
+            if (el?.type !== "Literal" || typeof el.value !== "string") {
+              throw new Error("expected literal legacy names");
+            }
+            return el.value;
+          }),
+        );
       }
     }
+    throw new Error("missing literal legacy list");
+  } catch (error) {
+    throw new Error(`${registry}: cannot read legacy components at merge base with origin/main`, {
+      cause: error,
+    });
   }
-  for (const part of required.values()) {
-    fail(`missing ${part} slot recipe`);
-  }
-  new Visitor({
-    CallExpression(node) {
-      if (
-        node.callee.type === "Identifier" &&
-        node.callee.name === "cva" &&
-        !calls.has(node.start)
-      ) {
-        fail("extra cva call outside exported slot recipes");
-      }
-    },
-    Property(node) {
-      const key =
-        node.key.type === "Identifier"
-          ? node.key.name
-          : node.key.type === "Literal"
-            ? node.key.value
-            : undefined;
-      if (
-        (key === "variants" && node.value.type !== "ObjectExpression") ||
-        (key === "compoundVariants" && node.value.type !== "ArrayExpression") ||
-        node.computed
-      ) {
-        fail("use literal variant maps in slot recipes");
-      }
-    },
-    SpreadElement() {
-      fail("cannot verify spread in slot recipe");
-    },
-  }).visit(program);
+}
 
-  const { occurrences, violations } = scanClasses(root, [styles, ...files]);
-  for (const { file, className, line } of occurrences) {
-    const { utility } = splitVariants(className);
-    if (file !== styles) {
-      errors.push(`${name}: ${file}:${line}: ${className} outside slot recipe`);
-    } else if (
-      /^-?(?:(?:min-|max-)?[hw]|size|gap(?:-[xy])?|[pm][tbxyse]?|inset(?:-[sexy])?|top|bottom|duration)-(?:[1-9]\d*|0\.\d+|px)/.test(
-        utility,
-      )
-    ) {
-      fail(`raw value ${className}`);
+function packageEntries(root: string, names: Set<string>): string[] {
+  const pkg: unknown = JSON.parse(readFileSync(join(root, manifest), "utf8"));
+  if (
+    !pkg ||
+    typeof pkg !== "object" ||
+    !("exports" in pkg) ||
+    !pkg.exports ||
+    typeof pkg.exports !== "object"
+  ) {
+    return [`${manifest}: missing exports map`];
+  }
+  const errors: string[] = [];
+  const entries = new Map([[".", "index"]]);
+  for (const name of names) {
+    entries.set(`./${slug(name)}`, name);
+  }
+  const auxiliary = new Set([
+    "./gallery",
+    "./testing/*",
+    "./web.css",
+    "./native.css",
+    "./package.json",
+  ]);
+  for (const key of Object.keys(pkg.exports)) {
+    if (!auxiliary.has(key) && !entries.has(key)) {
+      errors.push(`${manifest}: unregistered subpath ${key}`);
     }
   }
-  for (const v of [...violations, ...(await checkGroundTruth(root, occurrences))]) {
-    errors.push(`${name}: ${v.file}:${v.line}: ${v.className} ${v.reason}`);
+  for (const [key, name] of entries) {
+    const file = key === "." ? "index" : `components/${slug(name)}`;
+    const web = { types: `./dist/web/${file}.d.mts`, default: `./dist/web/${file}.mjs` };
+    const native = { types: `./dist/native/${file}.d.ts`, default: `./dist/native/${file}.js` };
+    const expected = { browser: web, "react-native": native, default: web };
+    if (JSON.stringify(Reflect.get(pkg.exports, key)) !== JSON.stringify(expected)) {
+      errors.push(
+        `${name}: ${manifest}: missing or incorrect export conditions for ${key} (types first, web default)`,
+      );
+    }
+    if (key === ".") {
+      continue;
+    }
+    const source = `packages/ui/src/${file}.tsx`;
+    const path = join(root, source);
+    if (!existsSync(path)) {
+      errors.push(`${name}: missing entry ${source}`);
+      continue;
+    }
+    const exported = exportedComponents(path);
+    if (!exported.has(name)) {
+      errors.push(`${name}: missing named export in ${source}`);
+    }
+    for (const other of exported) {
+      if (other !== name) {
+        errors.push(`${name}: ${source}: unrelated subpath export ${other}`);
+      }
+    }
   }
   return errors;
+}
+
+function testCase(program: Program, platform: "web" | "native" | "types"): boolean {
+  for (const node of program.body) {
+    if (node.type !== "ExpressionStatement" || node.expression.type !== "CallExpression") {
+      continue;
+    }
+    const { callee, arguments: args } = node.expression;
+    if (callee.type !== "Identifier" || !["test", "it"].includes(callee.name)) {
+      continue;
+    }
+    const [, body] = args;
+    if (body?.type !== "ArrowFunctionExpression" && body?.type !== "FunctionExpression") {
+      continue;
+    }
+    const calls = new Set<string>();
+    walkAst(body, (child) => {
+      if (child.type !== "CallExpression" || !isAstNode(child["callee"])) {
+        return;
+      }
+      const fn = child["callee"];
+      const id = fn.type === "MemberExpression" ? fn["property"] : fn;
+      if (isAstNode(id) && typeof id.name === "string") {
+        calls.add(id.name);
+      }
+    });
+    if (
+      platform === "types"
+        ? calls.has("expectTypeOf")
+        : calls.has("expect") &&
+          calls.has("render") &&
+          (platform === "web" ? calls.has("keyboard") || calls.has("keyDown") : calls.has("press"))
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+async function evidence(
+  root: string,
+  name: string,
+  component: Component,
+  specimen: SpecimenRecord | undefined,
+): Promise<string[]> {
+  const errors: string[] = [];
+  const fail = (file: string, rule: string) => {
+    errors.push(`${name}: ${file}: ${rule}`);
+  };
+  const read = (file: string) => {
+    const path = join(root, file);
+    if (!existsSync(path)) {
+      fail(file, "missing evidence");
+      return "";
+    }
+    return readFileSync(path, "utf8");
+  };
+  const prefix = stem(name);
+  const page = `docs/components/${slug(name)}.mdx`;
+  const docs = read(page);
+  errors.push(...(await checkSource(root, name, component, docs, read)));
+  for (const word of [name, component.apg, component.behaviour]) {
+    if (!word.trim() || !docs.includes(word)) {
+      fail(page, `document component, behaviour and APG pattern (${word})`);
+    }
+  }
+  if (!new RegExp(`\\b${name}\\b`).test(read("CHANGELOG.md"))) {
+    fail("CHANGELOG.md", "missing release note");
+  }
+  for (const platform of ["web", "native", "types"] as const) {
+    const file = `${prefix}.${platform}.test.${platform === "types" ? "ts" : "tsx"}`;
+    const text = read(file);
+    const program = parse(file, text);
+    const path = `./${slug(name)}${platform === "types" ? ".types" : ""}`;
+    if (
+      !program.body.some(
+        (node) => node.type === "ImportDeclaration" && node.source.value === path,
+      ) ||
+      !testCase(program, platform) ||
+      (platform === "types" && !text.includes("@ts-expect-error"))
+    ) {
+      fail(file, "missing interaction or type case");
+    }
+  }
+  const consumer = `tests/consumer/vite/src/${slug(name)}.tsx`;
+  const html = `tests/consumer/vite/${slug(name)}.html`;
+  if (!read(html).includes(`/src/${slug(name)}.tsx`)) {
+    fail(html, "missing isolated entry script");
+  }
+  const app = parse(consumer, read(consumer));
+  let rendered = false;
+  new Visitor({
+    JSXOpeningElement(node) {
+      const tag = node.name.type === "JSXMemberExpression" ? node.name.object : node.name;
+      if (tag.type === "JSXIdentifier" && tag.name === name) {
+        rendered = true;
+      }
+    },
+  }).visit(app);
+  if (
+    !rendered ||
+    !app.body.some(
+      (node) =>
+        node.type === "ImportDeclaration" &&
+        node.source.value === `@qntx/ui/${slug(name)}` &&
+        node.specifiers.some((spec) => spec.local.name === name),
+    )
+  ) {
+    fail(consumer, "render the packed component");
+  }
+  if (!specimen || specimen.file !== `${prefix}.specimen.tsx`) {
+    fail(`${prefix}.specimen.tsx`, "missing specimen");
+    return errors;
+  }
+  const references = new Set([
+    ...Object.values(component.specimens),
+    ...Object.values(component.parts).flatMap((part) => Object.values(part.states)),
+  ]);
+  for (const platform of ["web", "ios", "android"]) {
+    const actual = statesOnPlatform(specimen, platform);
+    for (const state of references) {
+      if (!actual.includes(state)) {
+        fail(specimen.file, `missing ${platform} state ${state}`);
+      }
+    }
+    for (const state of actual) {
+      for (const theme of ["light", "dark"]) {
+        const folder =
+          platform === "web" ? "__screenshots__/gallery.spec.ts" : `native/${platform}`;
+        const file = `tests/visual/${folder}/gallery-${specimen.group}-${name}-${state}-${platform === "web" ? "375" : platform}-${theme}.png`;
+        if (existsSync(join(root, file))) {
+          try {
+            PNG.sync.read(readFileSync(join(root, file)));
+          } catch (error) {
+            fail(file, `invalid visual baseline: ${String(error)}`);
+          }
+        } else {
+          fail(file, "missing visual baseline");
+        }
+      }
+    }
+  }
+  return errors;
+}
+
+export async function checkConformance(
+  root: string,
+  v1: ReadonlyArray<string>,
+  registered: typeof components,
+  base: ReadonlySet<string>,
+): Promise<string[]> {
+  const exports = exportedComponents(join(root, barrel));
+  const errors: string[] = [];
+  const seen = new Set<string>();
+  for (const name of v1) {
+    if (seen.has(name)) {
+      errors.push(`${name}: duplicate legacy entry in ${registry}`);
+    }
+    if (!base.has(name)) {
+      errors.push(`${name}: legacy additions forbidden in ${registry}`);
+    }
+    seen.add(name);
+  }
+  const entries = new Set(Object.keys(registered));
+  if (seen.has("Button")) {
+    entries.add("Button");
+  }
+  for (const name of Object.keys(registered)) {
+    if (seen.has(name)) {
+      errors.push(`${name}: overlapping registration in ${registry}`);
+    }
+    seen.add(name);
+  }
+  for (const name of exports) {
+    if (!seen.has(name)) {
+      errors.push(`${name}: unregistered export in ${barrel}`);
+    }
+  }
+  for (const name of seen) {
+    if (!exports.has(name)) {
+      errors.push(`${name}: stale entry in ${registry}`);
+    }
+  }
+  if (errors.length > 0) {
+    return errors;
+  }
+  errors.push(...packageEntries(root, entries));
+  if (errors.length > 0 || Object.keys(registered).length === 0) {
+    return errors;
+  }
+  const specimens = collectSpecimens(root);
+  for (const [name, component] of Object.entries(registered)) {
+    const parts = Object.keys(component.parts);
+    if (!parts.includes("Root") || parts.some((part) => !/^[A-Z][A-Za-z0-9]*$/.test(part))) {
+      errors.push(`${name}: ${registry}: invalid or missing parts`);
+      continue;
+    }
+    const specimen = specimens.find((item) => item.component === name);
+    errors.push(...(await evidence(root, name, component, specimen)));
+  }
+  return errors;
+}
+
+if (import.meta.main) {
+  const root = join(import.meta.dirname, "..");
+  const errors = await checkConformance(root, legacy, components, legacyCeiling(root));
+  for (const error of errors) {
+    console.error(error);
+  }
+  if (errors.length > 0) {
+    process.exit(1);
+  }
+  console.log(
+    `Conformance passed for ${legacy.length} legacy and ${Object.keys(components).length} registered components`,
+  );
 }
