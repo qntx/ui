@@ -154,6 +154,8 @@ describe("collectVisualShots", () => {
       "gallery-actions-Button-Open-375-dark.png",
       "gallery-actions-Button-Default-375-light-meowl-rtl-default-static-0.png",
       "gallery-actions-Button-Default-375-light-meowl-ltr-largest-static-0.png",
+      "gallery-actions-Button-Default-375-light-qntx-ltr-default-static-0.png",
+      "gallery-actions-Button-Default-375-dark-qntx-ltr-default-static-0.png",
     ]);
     expect(shots.filter((shot) => shot.overlay)).toHaveLength(4);
   });
@@ -172,6 +174,8 @@ describe("collectVisualShots", () => {
       ["open", "gallery-actions-Button-Default-375-dark.png"],
       ["open", "gallery-actions-Button-Default-375-light-meowl-rtl-default-open-0.png"],
       ["open", "gallery-actions-Button-Default-375-light-meowl-ltr-largest-open-0.png"],
+      ["open", "gallery-actions-Button-Default-375-light-qntx-ltr-default-open-0.png"],
+      ["open", "gallery-actions-Button-Default-375-dark-qntx-ltr-default-open-0.png"],
     ]);
   });
 
@@ -185,6 +189,8 @@ describe("collectVisualShots", () => {
       "gallery-actions-Button-Default-1280-dark.png",
       "gallery-actions-Button-Default-375-light-meowl-rtl-default-static-0.png",
       "gallery-actions-Button-Default-375-light-meowl-ltr-largest-static-0.png",
+      "gallery-actions-Button-Default-375-light-qntx-ltr-default-static-0.png",
+      "gallery-actions-Button-Default-375-dark-qntx-ltr-default-static-0.png",
     ]);
   });
 });

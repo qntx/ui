@@ -24,6 +24,7 @@ function caseName(shot: VisualShot): string {
     shot.state,
     `${shot.width}px`,
     shot.theme,
+    ...(shot.brand === "qntx" ? [shot.brand] : []),
     shot.direction,
     shot.scale,
     action,
@@ -45,6 +46,9 @@ async function prepareCase(page: Page, shot: VisualShot): Promise<Locator> {
     await page.clock.setFixedTime(FIXED_TIME);
   }
   const search = new URLSearchParams({ theme: shot.theme });
+  if (shot.brand === "qntx") {
+    search.set("brand", "qntx");
+  }
   if (shot.direction === "rtl") {
     search.set("dir", "rtl");
   }
@@ -280,12 +284,39 @@ async function assertOverlay(page: Page, frame: Locator, shot: VisualShot): Prom
   await expectSettledBaseUi(page);
 }
 
+/**
+ * Covers every video and spinner with a fixed-position overlay whose box is the element box snapped
+ * outward to integer page coordinates, and returns the overlays as mask targets. The fractional
+ * edge of an element box (a 16:9 video is 165.375px tall at the preview width) rasterizes
+ * differently depending on the absolute sub-pixel position of the specimen on the page, which the
+ * isolated route cannot reproduce from the old list layout. Snapped to integer rows and columns the
+ * mask covers whole pixels only, so the capture is independent of where the frame lands on the
+ * device pixel grid.
+ */
+async function snappedMaskCovers(page: Page): Promise<Locator> {
+  await page.evaluate(() => {
+    for (const cover of document.querySelectorAll("[data-visual-mask-cover]")) {
+      cover.remove();
+    }
+    for (const element of document.querySelectorAll("video, svg.qntx-spinner")) {
+      const box = element.getBoundingClientRect();
+      const cover = document.createElement("div");
+      cover.dataset["visualMaskCover"] = "";
+      const left = Math.floor(box.x + globalThis.scrollX);
+      const top = Math.floor(box.y + globalThis.scrollY);
+      cover.style.cssText = `position:absolute;pointer-events:none;background:transparent;left:${String(left)}px;top:${String(top)}px;width:${String(Math.ceil(box.x + globalThis.scrollX + box.width) - left)}px;height:${String(Math.ceil(box.y + globalThis.scrollY + box.height) - top)}px;`;
+      document.body.append(cover);
+    }
+  });
+  return page.locator("[data-visual-mask-cover]");
+}
+
 async function captureShot(page: Page, frame: Locator, shot: VisualShot): Promise<void> {
   const options = {
     maxDiffPixels: 0,
     // Video playback positions are unstable, and spinner SMIL animations keep running
     // under `animations: "disabled"`.
-    mask: [page.locator("video"), page.locator("svg.qntx-spinner")],
+    mask: [await snappedMaskCovers(page)],
   };
   const target = shot.overlay ? page : frame;
   await expect.soft(target).toHaveScreenshot(shot.filename, options);
@@ -494,24 +525,6 @@ test.describe("gallery brand runtime", () => {
     await expect(page.getByTestId("gallery")).toBeVisible();
     expect(new URL(page.url()).search).toBe("?brand=qntx&theme=dark");
   });
-
-  for (const theme of ["light", "dark"] as const) {
-    test(`QNTX ${theme} renders a branded specimen`, async ({ page }) => {
-      await page.setViewportSize({ width: 375, height: 844 });
-      await page.emulateMedia({ reducedMotion: "reduce" });
-      await page.clock.setFixedTime(FIXED_TIME);
-      await page.goto(`/actions/Button?brand=qntx&theme=${theme}`);
-      await expect(page.getByTestId("gallery")).toBeVisible({ timeout: 30_000 });
-      await page.waitForLoadState("networkidle");
-      await page.evaluate(async () => document.fonts.ready);
-      const frame = page.getByTestId("gallery-preview-Variants");
-      await frame.scrollIntoViewIfNeeded();
-      await expect(frame).toHaveScreenshot(
-        `gallery-actions-Button-Variants-375-qntx-${theme}.png`,
-        { maxDiffPixels: 0 },
-      );
-    });
-  }
 });
 
 test.describe("gallery web fonts", () => {

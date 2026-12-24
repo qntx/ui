@@ -446,13 +446,14 @@ export const VISUAL_WIDTHS = [375, 1280] as const;
 
 export type VisualTheme = (typeof VISUAL_THEMES)[number];
 export type VisualWidth = (typeof VISUAL_WIDTHS)[number];
+export type VisualBrand = "meowl" | "qntx";
 export type VisualDirection = "ltr" | "rtl";
 export type VisualScale = "default" | "largest";
 export type VisualShotAction = "static" | SpecimenDriverAction;
 
 /** The extra filename facts of a non-default visual case. */
 export type VisualShotVariant = {
-  readonly brand: "meowl";
+  readonly brand: VisualBrand;
   readonly direction: VisualDirection;
   readonly scale: VisualScale;
   readonly action: VisualShotAction;
@@ -465,6 +466,7 @@ export type VisualShot = {
   readonly specimen: SpecimenRecord;
   readonly state: string;
   readonly theme: VisualTheme;
+  readonly brand: VisualBrand;
   readonly width: VisualWidth;
   readonly direction: VisualDirection;
   readonly scale: VisualScale;
@@ -501,10 +503,11 @@ function visualShot(
   driver: SpecimenDriver | undefined,
   driverIndex: number | undefined,
   additional: boolean,
+  brand: VisualBrand = "meowl",
 ): VisualShot {
   const variant = additional
     ? {
-        brand: "meowl" as const,
+        brand,
         direction,
         scale,
         action,
@@ -515,6 +518,7 @@ function visualShot(
     specimen,
     state,
     theme,
+    brand,
     width,
     direction,
     scale,
@@ -634,6 +638,46 @@ export function collectVisualShots(records: SpecimenRecord[]): VisualShot[] {
             firstDrivers[firstOpen],
             firstOpen,
             true,
+          ),
+        );
+      }
+    }
+
+    // #47 landed while this harness was in flight, so this branch adds the default state of
+    // every component in the QNTX brand in both themes: one case each at 375px, left-to-right,
+    // default scale. An already-open first state shows the open overlay there, exactly like the
+    // right-to-left and largest-text cases.
+    for (const theme of VISUAL_THEMES) {
+      if (firstOpen === -1) {
+        shots.push(
+          visualShot(
+            specimen,
+            first,
+            theme,
+            375,
+            "ltr",
+            "default",
+            "static",
+            undefined,
+            undefined,
+            true,
+            "qntx",
+          ),
+        );
+      } else {
+        shots.push(
+          visualShot(
+            specimen,
+            first,
+            theme,
+            375,
+            "ltr",
+            "default",
+            "open",
+            firstDrivers[firstOpen],
+            firstOpen,
+            true,
+            "qntx",
           ),
         );
       }
