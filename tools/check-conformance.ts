@@ -3,14 +3,14 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { Visitor } from "oxc-parser";
-import type { Program } from "oxc-parser";
+import type { CallExpression, Statement } from "oxc-parser";
 import { PNG } from "pngjs";
 
 import { walkAst, isAstNode } from "./ast";
 import { exportedComponents } from "./check-gallery";
 import type { Component } from "./component-registry";
 import { components, legacy, slug } from "./component-registry";
-import { parse, stem, checkSource } from "./component-source";
+import { parse, stem, checkSource, entryFiles } from "./component-source";
 import { collectSpecimens, statesOnPlatform } from "./gen-gallery";
 import type { SpecimenRecord } from "./gen-gallery";
 
@@ -61,6 +61,8 @@ export function legacyCeiling(root: string): Set<string> {
   }
 }
 
+const output = (file: string) => file.slice("packages/ui/src/".length).replace(/\.tsx?$/, "");
+
 function packageEntries(root: string, names: Set<string>): string[] {
   const pkg: unknown = JSON.parse(readFileSync(join(root, manifest), "utf8"));
   if (
@@ -90,48 +92,86 @@ function packageEntries(root: string, names: Set<string>): string[] {
     }
   }
   for (const [key, name] of entries) {
-    const file = key === "." ? "index" : `components/${slug(name)}`;
-    const web = { types: `./dist/web/${file}.d.mts`, default: `./dist/web/${file}.mjs` };
-    const native = { types: `./dist/native/${file}.d.ts`, default: `./dist/native/${file}.js` };
+    const files =
+      key === "." ? { web: barrel, native: barrel, sources: [] } : entryFiles(root, name);
+    const webFile = output(files.web);
+    const nativeFile = output(files.native);
+    const web = { types: `./dist/web/${webFile}.d.mts`, default: `./dist/web/${webFile}.mjs` };
+    const native = {
+      types: `./dist/native/${nativeFile}.d.ts`,
+      default: `./dist/native/${nativeFile}.js`,
+    };
     const expected = { browser: web, "react-native": native, default: web };
     if (JSON.stringify(Reflect.get(pkg.exports, key)) !== JSON.stringify(expected)) {
       errors.push(
         `${name}: ${manifest}: missing or incorrect export conditions for ${key} (types first, web default)`,
       );
     }
-    if (key === ".") {
-      continue;
-    }
-    const source = `packages/ui/src/${file}.tsx`;
-    const path = join(root, source);
-    if (!existsSync(path)) {
-      errors.push(`${name}: missing entry ${source}`);
-      continue;
-    }
-    const exported = exportedComponents(path);
-    if (!exported.has(name)) {
-      errors.push(`${name}: missing named export in ${source}`);
-    }
-    for (const other of exported) {
-      if (other !== name) {
-        errors.push(`${name}: ${source}: unrelated subpath export ${other}`);
+    for (const source of files.sources) {
+      const path = join(root, source);
+      if (!existsSync(path)) {
+        errors.push(`${name}: missing entry ${source}`);
+        continue;
+      }
+      const exported = exportedComponents(path);
+      if (!exported.has(name)) {
+        errors.push(`${name}: missing named export in ${source}`);
+      }
+      for (const other of exported) {
+        if (other !== name) {
+          errors.push(`${name}: ${source}: unrelated subpath export ${other}`);
+        }
       }
     }
   }
   return errors;
 }
 
-function testCase(program: Program, name: string, platform: "web" | "native" | "types"): boolean {
-  for (const node of program.body) {
+function caseKind(call: CallExpression): string | undefined {
+  let target = call.callee;
+  if (
+    target.type === "CallExpression" &&
+    target.callee.type === "MemberExpression" &&
+    target.callee.property.type === "Identifier" &&
+    target.callee.property.name === "each"
+  ) {
+    const [table] = target.arguments;
+    if (table?.type === "ArrayExpression" && table.elements.length === 0) {
+      return undefined;
+    }
+    target = target.callee.object;
+  }
+  if (
+    target.type === "MemberExpression" &&
+    target.property.type === "Identifier" &&
+    target.property.name === "concurrent"
+  ) {
+    target = target.object;
+  }
+  return target.type === "Identifier" ? target.name : undefined;
+}
+
+function testCase(
+  statements: ReadonlyArray<Statement>,
+  name: string,
+  platform: "web" | "native" | "types",
+): boolean {
+  for (const node of statements) {
     if (node.type !== "ExpressionStatement" || node.expression.type !== "CallExpression") {
       continue;
     }
-    const { callee, arguments: args } = node.expression;
-    if (callee.type !== "Identifier" || !["test", "it"].includes(callee.name)) {
+    const kind = caseKind(node.expression);
+    const [, body] = node.expression.arguments;
+    if (body?.type !== "ArrowFunctionExpression" && body?.type !== "FunctionExpression") {
       continue;
     }
-    const [, body] = args;
-    if (body?.type !== "ArrowFunctionExpression" && body?.type !== "FunctionExpression") {
+    if (kind === "describe" || kind === "suite") {
+      if (body.body?.type === "BlockStatement" && testCase(body.body.body, name, platform)) {
+        return true;
+      }
+      continue;
+    }
+    if (kind !== "test" && kind !== "it") {
       continue;
     }
     const calls = new Set<string>();
@@ -218,7 +258,7 @@ async function evidence(
       !program.body.some(
         (node) => node.type === "ImportDeclaration" && node.source.value === path,
       ) ||
-      !testCase(program, name, platform) ||
+      !testCase(program.body, name, platform) ||
       (platform === "types" && !text.includes("@ts-expect-error"))
     ) {
       fail(file, "missing interaction or type case");
@@ -272,7 +312,10 @@ async function evidence(
         const file = `tests/visual/${folder}/gallery-${specimen.group}-${name}-${state}-${platform === "web" ? "375" : platform}-${theme}.png`;
         if (existsSync(join(root, file))) {
           try {
-            PNG.sync.read(readFileSync(join(root, file)));
+            const { width, height } = PNG.sync.read(readFileSync(join(root, file)));
+            if (width <= 1 || height <= 1) {
+              fail(file, "placeholder dimensions for visual baseline");
+            }
           } catch (error) {
             fail(file, `invalid visual baseline: ${String(error)}`);
           }

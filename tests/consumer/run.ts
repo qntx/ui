@@ -187,11 +187,13 @@ const testVite = async (directory: string): Promise<void> => {
     );
     const isolated = join(directory, "dist", entry);
     const modules = readFileSync(join(isolated, "modules.txt"), "utf8").split("\n");
-    const target = `web/components/${entry}.mjs`;
+    const target = modules.find(
+      (id) => id === `web/components/${entry}.mjs` || id === `web/components/${entry}.web.mjs`,
+    );
     const allowed = new Set([target, ...bundle.dependencies]);
     const unrelated = modules.filter((id) => !allowed.has(id));
     report.assert(
-      modules.includes(target) && unrelated.length === 0,
+      target !== undefined && unrelated.length === 0,
       `${name} subpath isolation in dist/${entry}/modules.txt`,
       unrelated.join("\n"),
     );

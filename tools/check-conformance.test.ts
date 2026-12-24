@@ -28,12 +28,12 @@ function fixture() {
 
 const stem = "packages/ui/src/components/test-control";
 const recipes = `import { cva } from "class-variance-authority";
-export const root = cva("flex", { variants: { variant: { solid: "bg-surface" } } });
+export const root = cva("flex", { variants: { variant: { solid: "bg-surface", ghost: "flex" } }, defaultVariants: { variant: "solid" }, compoundVariants: [{ variant: ["solid", "ghost"], className: "flex" }] });
 export const label = cva("text-ink");`;
 const implementation = `import type {TestControlRootProps,TestControlLabelProps} from "./test-control.types";
 import { root, label } from "./test-control.styles";
 export const TestControl = {
- Root: ({ className, children,disabled,onPress }:TestControlRootProps) => <View data-slot="test-control-root" data-disabled={disabled} onPress={onPress} className={cn(root(), className)}>{children}</View>,
+ Root: ({ className, children,disabled,onPress,variant }:TestControlRootProps) => <View data-slot="test-control-root" data-disabled={disabled} onPress={onPress} className={cn(root({variant}), className)}>{children}</View>,
  Label: ({ className, children }:TestControlLabelProps) => <Text data-slot="test-control-label" className={cn(label(), className)}>{children}</Text>
 };`;
 
@@ -61,7 +61,7 @@ it("rejects incomplete and invalid slot recipes", async () => {
     expect(errors.join("\n")).toContain(reason);
   }
   write(styles, recipes);
-  write(source, implementation.replace("root()", 'root(), "flex"'));
+  write(source, implementation.replace("root({variant})", 'root({variant}), "flex"'));
   const errors = await check();
   expect(errors.join("\n")).toContain("outside");
 });
@@ -173,7 +173,7 @@ function registeredFixture() {
     export const specimens = defineSpecimens({ component:"TestControl", group:"actions", platforms:["web","ios","android"],
     states:{${states.map((s) => `${s}:()=> <TestControl.Root>${s}</TestControl.Root>`).join(",")}} });`,
   );
-  const png = PNG.sync.write(new PNG({ width: 1, height: 1 }));
+  const png = PNG.sync.write(new PNG({ width: 44, height: 44 }));
   for (const state of states) {
     for (const theme of ["light", "dark"]) {
       for (const platform of ["375", "ios", "android"]) {
@@ -222,14 +222,14 @@ it("joins registered parts to both platforms and nonempty evidence", async () =>
   for (const [path, change, replacement, reason] of [
     [manifestFile, "/test-control.mjs", "/other.mjs", "conditions"],
     [`${stem}.tsx`, "{children}", "Save", "copy"],
-    [`${stem}.tsx`, "cn(root(), className)", "root()", "className"],
+    [`${stem}.tsx`, "cn(root({variant}), className)", "root({variant})", "className"],
     [
       `${stem}.tsx`,
       "export const TestControl",
       "export const Extra = () => null; export const TestControl",
       "unrelated subpath",
     ],
-    [`${stem}.tsx`, "label(), className", "root(), className", "label"],
+    [`${stem}.tsx`, "label(), className", "root({variant}), className", "label"],
     [`${stem}.tsx`, "TestControlLabelProps)", "OtherProps)", "TestControlLabelProps"],
     [`${stem}.tsx`, 'data-slot="test-control-root"', "", "test-control-root"],
     [`${stem}.tsx`, "data-disabled", "disabled", "data-disabled"],
@@ -251,6 +251,8 @@ it("joins registered parts to both platforms and nonempty evidence", async () =>
       "types.test",
     ],
     [`${stem}.web.test.tsx`, "keyboard", "click", "web.test"],
+    [`${stem}.web.test.tsx`, "it(", "it.each([])(", "web.test"],
+    [`${stem}.web.test.tsx`, "it(", "it.skip(", "web.test"],
     [`${stem}.types.test.ts`, "expectTypeOf", "log", "types.test"],
     ["tests/consumer/vite/src/test-control.tsx", "@qntx/ui/test-control", "@qntx/ui", "consumer"],
     ["docs/components/test-control.mdx", "Button Pattern", "", "mdx"],
@@ -262,12 +264,21 @@ it("joins registered parts to both platforms and nonempty evidence", async () =>
     expect(errors.join("\n")).toContain(reason);
     write(path, before);
   }
+  const manifest = readFileSync(join(root, manifestFile), "utf8");
+  write(
+    manifestFile,
+    manifest.replaceAll(
+      "native/components/test-control.",
+      "native/components/test-control.native.",
+    ),
+  );
   write(
     `${stem}.native.tsx`,
-    'import {Host, Button} from "@expo/ui/jetpack-compose"; export function Control(){return <Host><View><Button>Press</Button></View></Host>;}',
+    'import {Host, Button} from "@expo/ui/jetpack-compose"; export function TestControl(){return <Host><View><Button>Press</Button></View></Host>;}',
   );
   await expect(check()).resolves.toContainEqual(expect.stringMatching(/native.tsx.*Host/));
   rmSync(join(root, `${stem}.native.tsx`));
+  write(manifestFile, manifest);
   for (const partial of [
     { parts: {} },
     { parts: { Root: control.parts.Root } },
@@ -291,4 +302,135 @@ it("joins registered parts to both platforms and nonempty evidence", async () =>
     ),
   );
   await expect(check()).resolves.toContainEqual(expect.stringMatching(/Disabled-375-dark.png/));
+});
+
+it("checks the resolved hosts even when no shared implementation exists", async () => {
+  const { root, write } = registeredFixture();
+  const check = async () => checkConformance(root, [], { TestControl: control }, new Set());
+  rmSync(join(root, `${stem}.tsx`));
+  const manifest = readFileSync(join(root, manifestFile), "utf8");
+  write(
+    manifestFile,
+    manifest
+      .replaceAll("web/components/test-control.", "web/components/test-control.web.")
+      .replaceAll("native/components/test-control.", "native/components/test-control.native."),
+  );
+  for (const platform of ["web", "native"]) {
+    write(`${stem}.${platform}.tsx`, implementation);
+  }
+  await expect(check()).resolves.toStrictEqual([]);
+  write(`${stem}.tsx`, implementation);
+  for (const platform of ["web", "native"]) {
+    const file = `${stem}.${platform}.tsx`;
+    write(file, implementation.replace("data-disabled", "disabled"));
+    const errors = await check();
+    expect(errors.join("\n")).toContain(`${file}: test-control-root needs data-disabled`);
+    write(file, implementation);
+  }
+});
+
+it("accepts exact optional public props and accessibility hints", async () => {
+  const { root, write } = registeredFixture();
+  write(
+    `${stem}.types.ts`,
+    props
+      .replace(
+        "className?: string",
+        "testID?: string | undefined; accessibilityHint?: string; className?: string | undefined",
+      )
+      .replace("onPress?: () => void", "onPress?: (() => void) | undefined")
+      .replace('"ghost"', '"ghost" | undefined'),
+  );
+  await expect(
+    checkConformance(root, [], { TestControl: control }, new Set()),
+  ).resolves.toStrictEqual([]);
+});
+
+it.each([
+  ["styles.ts", recipes, ', ghost: "flex"', "", "ghost"],
+  ["styles.ts", recipes, 'ghost: "flex"', 'ghost: "flex", soft: "flex"', "soft"],
+  ["styles.ts", recipes, 'variant: "solid"', 'variant: "outline"', "outline"],
+  ["styles.ts", recipes, '["solid", "ghost"]', '["ghost","outline"]', "outline"],
+  ["types.ts", props, 'variant?: "solid" | "ghost"', "", "variant"],
+  ["tsx", implementation, "root({variant})", "root()", "variant"],
+  ["tsx", implementation, "root({variant})", 'root({variant:"solid"})', "variant"],
+] as const)(
+  "matches recipe and prop domains in %s case %#",
+  async (suffix, source, change, replacement, reason) => {
+    const { root, write } = registeredFixture();
+    write(`${stem}.${suffix}`, source.replace(change, replacement));
+    const errors = await checkConformance(root, [], { TestControl: control }, new Set());
+    expect(errors.join("\n")).toContain(reason);
+  },
+);
+
+it("accepts a boolean state variant forwarded to its slot", async () => {
+  const { root, write } = registeredFixture();
+  write(
+    `${stem}.styles.ts`,
+    recipes.replace("variants: {", 'variants: { disabled: {true: "opacity-50"},'),
+  );
+  write(`${stem}.tsx`, implementation.replace("root({variant})", "root({variant,disabled})"));
+  await expect(
+    checkConformance(root, [], { TestControl: control }, new Set()),
+  ).resolves.toStrictEqual([]);
+});
+
+it("accepts nested and parameterized discovered cases", async () => {
+  const { root, write } = registeredFixture();
+  for (const suffix of ["web.test.tsx", "native.test.tsx", "types.test.ts"]) {
+    const file = `${stem}.${suffix}`;
+    const text = readFileSync(join(root, file), "utf8");
+    write(file, `${text.replace('it("', 'describe("parts",()=>{ it.each([1])("')}});`);
+  }
+  await expect(
+    checkConformance(root, [], { TestControl: control }, new Set()),
+  ).resolves.toStrictEqual([]);
+});
+
+it.each([
+  "{copy}",
+  "{alias}",
+  "{flag ? copy : children}",
+  '{copy + "!"}',
+  `{\`Save \${children}\`}`,
+])("rejects copy through %s", async (expr) => {
+  const { root, write } = registeredFixture();
+  write(
+    `${stem}.tsx`,
+    `const copy = "Save"; const alias = copy;\n${implementation.replace("{children}", expr)}`,
+  );
+  await expect(
+    checkConformance(root, [], { TestControl: control }, new Set()),
+  ).resolves.toContainEqual(expect.stringMatching(/copy/));
+});
+
+it("rejects copy in accessibility attributes but allows caller text", async () => {
+  const { root, write } = registeredFixture();
+  const source = implementation.replace(
+    "data-disabled=",
+    "accessibilityHint={hint} data-disabled=",
+  );
+  write(`${stem}.tsx`, `const hint = "Save";\n${source}`);
+  await expect(
+    checkConformance(root, [], { TestControl: control }, new Set()),
+  ).resolves.toContainEqual(expect.stringMatching(/copy/));
+  write(
+    `${stem}.tsx`,
+    source.replace("children,disabled", "children, accessibilityHint:hint,disabled"),
+  );
+  await expect(
+    checkConformance(root, [], { TestControl: control }, new Set()),
+  ).resolves.toStrictEqual([]);
+});
+
+it("rejects placeholder PNGs for native visual evidence", async () => {
+  const { root, write } = registeredFixture();
+  write(
+    "tests/visual/native/ios/gallery-actions-TestControl-Rest-ios-light.png",
+    PNG.sync.write(new PNG({ width: 1, height: 1 })),
+  );
+  await expect(
+    checkConformance(root, [], { TestControl: control }, new Set()),
+  ).resolves.toContainEqual(expect.stringMatching(/Rest-ios-light.png/));
 });

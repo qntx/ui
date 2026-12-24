@@ -2,7 +2,14 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { parseSync, Visitor } from "oxc-parser";
-import type { Program, TSType, TSPropertySignature, JSXAttribute } from "oxc-parser";
+import type {
+  Argument,
+  Expression,
+  Program,
+  TSType,
+  TSPropertySignature,
+  JSXAttribute,
+} from "oxc-parser";
 
 import { core } from "../packages/ui-tokens/src/build";
 import { colorStem } from "../packages/ui-tokens/src/emit/shared";
@@ -12,6 +19,33 @@ import type { Component } from "./component-registry";
 import { slug } from "./component-registry";
 
 export const stem = (name: string): string => `packages/ui/src/components/${slug(name)}`;
+
+export function entryFiles(
+  root: string,
+  name: string,
+): { web: string; native: string; sources: string[] } {
+  const base = stem(name);
+  const resolve = (suffixes: string[]) => {
+    for (const suffix of suffixes) {
+      for (const ext of ["tsx", "ts"]) {
+        const file = `${base}.${suffix}.${ext}`;
+        if (existsSync(join(root, file))) {
+          return file;
+        }
+      }
+    }
+    return `${base}.tsx`;
+  };
+  const web = resolve(["web"]);
+  const native = resolve(["native"]);
+  return {
+    web,
+    native,
+    sources: [
+      ...new Set([web, resolve(["ios", "native"]), resolve(["android", "native"]), native]),
+    ],
+  };
+}
 
 export function parse(file: string, text: string): Program {
   const { program, errors } = parseSync(file, text);
@@ -24,22 +58,115 @@ export function parse(file: string, text: string): Program {
 
 const recipeName = (part: string) => part.charAt(0).toLowerCase() + part.slice(1);
 
+type Domains = Map<string, Set<string> | "boolean">;
+
+function properties(value: Argument | null | undefined): Map<string, Expression> {
+  const result = new Map<string, Expression>();
+  if (value?.type === "ObjectExpression") {
+    for (const prop of value.properties) {
+      if (prop.type !== "Property" || prop.computed) {
+        continue;
+      }
+      const key =
+        prop.key.type === "Identifier"
+          ? prop.key.name
+          : prop.key.type === "Literal"
+            ? prop.key.value
+            : undefined;
+      if (typeof key === "string") {
+        result.set(key, prop.value);
+      }
+    }
+  }
+  return result;
+}
+
+function checkVariants(
+  config: Argument | undefined,
+  domains: Domains,
+  fail: (reason: string) => void,
+): string[] {
+  const fields = properties(config);
+  const variants = properties(fields.get("variants"));
+  const choices = new Map<string, Set<string>>();
+  for (const key of new Set([...domains.keys(), ...variants.keys()])) {
+    const defined = new Set(properties(variants.get(key)).keys());
+    const typed = domains.get(key);
+    if (typed === "boolean" && !variants.has(key)) {
+      continue;
+    }
+    choices.set(key, defined);
+    if (!typed || defined.size === 0) {
+      fail(`${key} needs both a typed prop and a variant map`);
+    }
+    for (const choice of defined) {
+      if (typed === "boolean" ? choice !== "true" && choice !== "false" : !typed?.has(choice)) {
+        fail(`${key} recipe choice ${choice} is not typed`);
+      }
+    }
+    if (!typed || typed === "boolean") {
+      continue;
+    }
+    for (const choice of typed) {
+      if (!defined.has(choice)) {
+        fail(`${key} has no recipe for ${choice}`);
+      }
+    }
+  }
+  function checkSelections(value: Argument | null, compound: boolean) {
+    if (value?.type !== "ObjectExpression") {
+      fail("use literal defaults and compound variants");
+      return;
+    }
+    for (const [key, selection] of properties(value)) {
+      if (compound && (key === "class" || key === "className")) {
+        continue;
+      }
+      const options =
+        compound && selection.type === "ArrayExpression" ? selection.elements : [selection];
+      for (const option of options) {
+        if (option?.type !== "Literal" || !choices.get(key)?.has(String(option.value))) {
+          fail(
+            `${key} invalid recipe selection ${option?.type === "Literal" ? String(option.value) : "expression"}`,
+          );
+        }
+      }
+    }
+  }
+  const defaults = fields.get("defaultVariants");
+  if (defaults) {
+    checkSelections(defaults, false);
+  }
+  const compound = fields.get("compoundVariants");
+  if (compound?.type === "ArrayExpression") {
+    for (const item of compound.elements) {
+      checkSelections(item, true);
+    }
+  }
+  return [...variants.keys()];
+}
+
 async function checkRecipes(
   root: string,
   name: string,
-  parts: ReadonlyArray<string>,
+  domains: Map<string, Domains>,
   files: ReadonlyArray<string>,
   contrast: Component["contrast"],
-): Promise<string[]> {
+) {
+  const axes = new Map<string, string[]>();
   const styles = `${stem(name)}.styles.ts`;
   const path = join(root, styles);
   if (!existsSync(path)) {
-    return [`${name}: missing slot recipes at ${styles}`];
+    return { errors: [`${name}: missing slot recipes at ${styles}`], axes };
   }
   const errors: string[] = [];
-  const fail = (reason: string) => errors.push(`${name}: ${styles}: ${reason}`);
+  const fail = (reason: string) => {
+    errors.push(`${name}: ${styles}: ${reason}`);
+  };
   const program = parse(styles, readFileSync(path, "utf8"));
-  const required = new Map(parts.map((part) => [recipeName(part), part]));
+  const required = new Map(
+    [...domains].map(([part, values]) => [recipeName(part), { part, values }]),
+  );
   const calls = new Set<number>();
   const imported = program.body.some(
     (node) =>
@@ -73,17 +200,21 @@ async function checkRecipes(
       ) {
         continue;
       }
-      if (!required.delete(id.name)) {
-        fail(`unexpected slot recipe ${id.name}`);
-      }
+      const part = required.get(id.name);
       calls.add(init.start);
+      if (!part) {
+        fail(`unexpected slot recipe ${id.name}`);
+        continue;
+      }
+      required.delete(id.name);
       const [, config] = init.arguments;
+      axes.set(id.name, checkVariants(config, part.values, fail));
       if (config && config.type !== "ObjectExpression") {
         fail(`${id.name}: use a literal cva config`);
       }
     }
   }
-  for (const part of required.values()) {
+  for (const { part } of required.values()) {
     fail(`missing ${part} slot recipe`);
   }
   new Visitor({
@@ -103,25 +234,6 @@ async function checkRecipes(
           : node.key.type === "Literal"
             ? node.key.value
             : undefined;
-      if (
-        (key === "variant" || key === "size" || key === "tone") &&
-        node.value.type === "ObjectExpression"
-      ) {
-        for (const item of node.value.properties) {
-          if (item.type !== "Property") {
-            continue;
-          }
-          const choice =
-            item.key.type === "Identifier"
-              ? item.key.name
-              : item.key.type === "Literal"
-                ? item.key.value
-                : undefined;
-          if (typeof choice !== "string" || !validChoice(name, key, choice)) {
-            fail(`invalid ${key} recipe value`);
-          }
-        }
-      }
       if (
         (key === "variants" && node.value.type !== "ObjectExpression") ||
         (key === "compoundVariants" && node.value.type !== "ArrayExpression") ||
@@ -176,7 +288,7 @@ async function checkRecipes(
   for (const v of [...violations, ...(await checkGroundTruth(root, occurrences))]) {
     errors.push(`${name}: ${v.file}:${v.line}: ${v.className} ${v.reason}`);
   }
-  return errors;
+  return { errors, axes };
 }
 
 const vocabulary = {
@@ -216,6 +328,27 @@ function checkTypes(
     }
     return type;
   }
+  function values(prop: TSPropertySignature | undefined): TSType[] {
+    const type = prop?.typeAnnotation?.typeAnnotation;
+    if (!type) {
+      return [];
+    }
+    function members(input: TSType): TSType[] {
+      const value = resolve(input);
+      if (value.type === "TSParenthesizedType") {
+        return members(value.typeAnnotation);
+      }
+      if (value.type === "TSUnionType") {
+        return value.types.flatMap(members);
+      }
+      if (prop?.optional && value.type === "TSUndefinedKeyword") {
+        return [];
+      }
+      return [value];
+    }
+    return members(type);
+  }
+  const domains = new Map<string, Domains>();
   function branches(type: TSType): TSPropertySignature[][] {
     const value = resolve(type);
     if (value.type === "TSUnionType") {
@@ -244,6 +377,8 @@ function checkTypes(
     return [value.members.filter((member) => member.type === "TSPropertySignature")];
   }
   for (const [part, info] of Object.entries(component.parts)) {
+    const choices: Domains = new Map();
+    domains.set(part, choices);
     const id = `${name}${part}Props`;
     const type = declarations.get(id);
     if (!type || !exported.has(id)) {
@@ -270,13 +405,14 @@ function checkTypes(
       if (!children) {
         fail(`${id} requires children`);
       }
-      const className = props.get("className")?.typeAnnotation?.typeAnnotation;
-      if (!className || className.type !== "TSStringKeyword") {
+      const className = values(props.get("className"));
+      if (className.length !== 1 || className[0]?.type !== "TSStringKeyword") {
         fail(`${id} requires className: string`);
       }
+      const onPress = values(props.get("onPress"));
       if (
         info.kind === "action" &&
-        props.get("onPress")?.typeAnnotation?.typeAnnotation.type !== "TSFunctionType"
+        (onPress.length !== 1 || onPress[0]?.type !== "TSFunctionType")
       ) {
         fail(`${id} requires onPress`);
       }
@@ -293,17 +429,19 @@ function checkTypes(
         if (typeof key !== "string" || !prop.typeAnnotation) {
           continue;
         }
-        const value = resolve(prop.typeAnnotation.typeAnnotation);
+        const options = values(prop);
         if (
           /^(onClick|onTap|onChange|onChangeText|is[A-Z].*|label|title|content|color|appearance|density|asChild|render|accessibilityLabel)$/.test(
             key,
           ) ||
-          (value.type === "TSStringKeyword" &&
+          (options.some((option) => option.type === "TSStringKeyword") &&
             ![
               "children",
               "className",
               "aria-label",
               "aria-description",
+              "accessibilityHint",
+              "testID",
               "value",
               "defaultValue",
             ].includes(key))
@@ -311,8 +449,10 @@ function checkTypes(
           fail(`${id}: invalid prop ${key}`);
         }
         if (key === "variant" || key === "tone" || key === "size") {
-          const values = value.type === "TSUnionType" ? value.types : [value];
-          for (const variant of values) {
+          const previous = choices.get(key);
+          const allowed = previous instanceof Set ? previous : new Set<string>();
+          choices.set(key, allowed);
+          for (const variant of options) {
             if (
               variant.type !== "TSLiteralType" ||
               variant.literal.type !== "Literal" ||
@@ -320,18 +460,24 @@ function checkTypes(
               !validChoice(name, key, variant.literal.value)
             ) {
               fail(`${id}: invalid ${key}`);
+            } else {
+              allowed.add(variant.literal.value);
             }
           }
+        } else if (options.length === 1 && options[0]?.type === "TSBooleanKeyword") {
+          choices.set(key, "boolean");
         }
       }
     }
   }
+  return domains;
 }
 
 function checkImplementation(
   program: Program,
   name: string,
   component: Component,
+  axes: Map<string, string[]>,
   fail: (message: string) => void,
 ) {
   const parts = new Set<string>();
@@ -371,27 +517,6 @@ function checkImplementation(
             parts.add(prop.key.name);
           }
         }
-      }
-    },
-    JSXText(node) {
-      if (node.value.trim()) {
-        fail("literal copy in JSX");
-      }
-    },
-    JSXExpressionContainer(node) {
-      if (node.expression.type === "Literal" && typeof node.expression.value === "string") {
-        fail("literal copy in JSX");
-      }
-    },
-    JSXAttribute(node) {
-      if (
-        node.name.type === "JSXIdentifier" &&
-        /^(title|label|aria-label|accessibilityLabel|placeholder|alt|accessibilityHint)$/.test(
-          node.name.name,
-        ) &&
-        node.value?.type === "Literal"
-      ) {
-        fail("literal accessibility copy");
       }
     },
   }).visit(program);
@@ -442,15 +567,22 @@ function checkImplementation(
     if (last?.type !== "Identifier" || last.name !== "className") {
       fail(`${slot} must merge className last`);
     }
-    if (
-      !call.arguments.some(
-        (arg) =>
-          arg.type === "CallExpression" &&
-          arg.callee.type === "Identifier" &&
-          arg.callee.name === recipe,
-      )
-    ) {
+    const invocation = call.arguments.find(
+      (arg) =>
+        arg.type === "CallExpression" &&
+        arg.callee.type === "Identifier" &&
+        arg.callee.name === recipe,
+    );
+    if (invocation?.type !== "CallExpression") {
       fail(`${slot} must use the ${recipe} recipe`);
+      continue;
+    }
+    const options = properties(invocation.arguments[0]);
+    for (const key of axes.get(recipe) ?? []) {
+      const arg = options.get(key);
+      if (arg?.type !== "Identifier" || arg.name !== key) {
+        fail(`${slot} must forward ${key} to ${recipe}`);
+      }
     }
   }
 }
@@ -533,11 +665,6 @@ function checkPlatform(
     "JSXElement:exit"() {
       parents.pop();
     },
-    JSXText(node) {
-      if (node.value.trim()) {
-        fail("literal copy in JSX");
-      }
-    },
   }).visit(program);
 }
 
@@ -549,28 +676,24 @@ export async function checkSource(
   read: (file: string) => string,
 ): Promise<string[]> {
   const prefix = stem(name);
-  const platforms = ["web", "native", "ios", "android"]
-    .map((key) => `${prefix}.${key}.tsx`)
-    .filter((file) => existsSync(join(root, file)));
-  const errors = await checkRecipes(
-    root,
-    name,
-    Object.keys(component.parts),
-    [`${prefix}.tsx`, ...platforms],
-    component.contrast,
-  );
+  const { sources } = entryFiles(root, name);
+  const errors: string[] = [];
   const fail = (file: string, message: string) => {
     errors.push(`${name}: ${file}: ${message}`);
   };
   const types = `${prefix}.types.ts`;
-  checkTypes(parse(types, read(types)), name, component, (message) => fail(types, message));
-  const source = `${prefix}.tsx`;
-  checkImplementation(parse(source, read(source)), name, component, (message) =>
-    fail(source, message),
+  const domains = checkTypes(parse(types, read(types)), name, component, (message) =>
+    fail(types, message),
   );
-  for (const file of platforms) {
-    checkPlatform(parse(file, read(file)), file, docs, (reason) => fail(file, reason));
+  const recipes = await checkRecipes(root, name, domains, sources, component.contrast);
+  errors.push(...recipes.errors);
+  for (const file of sources) {
+    const program = parse(file, read(file));
+    const report = (message: string) => fail(file, message);
+    checkImplementation(program, name, component, recipes.axes, report);
+    if (file !== `${prefix}.tsx`) {
+      checkPlatform(program, file, docs, report);
+    }
   }
-
   return errors;
 }

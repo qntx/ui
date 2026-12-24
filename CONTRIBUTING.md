@@ -57,7 +57,9 @@ The complete fixture in `tools/check-conformance.test.ts` illustrates the checks
 
 - Export each part's `NamePartProps` in `<name>.types.ts` and its lower-camel-case recipe
   in `<name>.styles.ts`. Use `Root` for a single part. Set `data-slot="<name>-<part>"` and
-  merge the consumer class last, as in `cn(root(options), className)`.
+  merge the consumer class last, as in `cn(root({ variant, size }), className)`. Forward the
+  part's variant props to its recipe and keep their union members, recipe choices, default
+  selections and compound cases consistent. The checker follows platform suffixes on each tree.
 - Map each part's states to actual specimen names. Record the behaviour base, APG pattern,
   semantic contrast pairs and accessibility specimens. Web and native tests render each
   registered part at rest and in its declared states. Keep interaction cases beside the component

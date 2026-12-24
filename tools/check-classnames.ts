@@ -357,6 +357,7 @@ type FileEntry = {
 };
 
 type ScanState = {
+  purpose: "classes" | "copy";
   root: string;
   violations: ClassViolation[];
   occurrences: ClassOccurrence[];
@@ -879,7 +880,6 @@ const UNWRAP_TYPES = new Set([
 ]);
 
 const NO_CLASS_TYPES = new Set([
-  "BinaryExpression",
   "UnaryExpression",
   "UpdateExpression",
   "AwaitExpression",
@@ -1018,9 +1018,22 @@ function resolveExprInner(
 ): Value[] {
   switch (node.type) {
     case "Literal":
+    case "TemplateElement":
     case "ObjectExpression":
       return [{ kind: "node", node, fctx, scopes }];
+    case "BinaryExpression":
+      if (state.purpose !== "copy" || node.operator !== "+") {
+        return [];
+      }
+      return [node.left, node.right]
+        .filter(isNode)
+        .flatMap((item) => resolveExpr(state, item, scopes, fctx));
     case "TemplateLiteral":
+      if (state.purpose === "copy") {
+        return [...arr(node.quasis), ...arr(node.expressions)]
+          .filter(isNode)
+          .flatMap((item) => resolveExpr(state, item, scopes, fctx));
+      }
       return arr(node.expressions).length > 0
         ? [
             {
@@ -1522,12 +1535,59 @@ function isScopeNode(type: string): boolean {
   );
 }
 
-function scanNode(state: ScanState, fctx: FileEntry): void {
+function scanNode(state: ScanState, fctx: FileEntry, checkCopy: boolean): void {
+  function copy(value: AstNode, scopes: Scope[]) {
+    const expression = value.type === "JSXExpressionContainer" ? obj(value.expression) : value;
+    if (!expression) {
+      return;
+    }
+    const values = resolveExpr({ ...state, purpose: "copy" }, expression, scopes, fctx);
+    for (const leaf of values) {
+      if (leaf.kind !== "node") {
+        continue;
+      }
+      const text =
+        leaf.node.type === "TemplateElement"
+          ? leaf.node.value && typeof leaf.node.value === "object" && "cooked" in leaf.node.value
+            ? leaf.node.value.cooked
+            : undefined
+          : leaf.node.value;
+      if (typeof text === "string" && text.trim()) {
+        violate(state, leaf.fctx, leaf.node, "literal copy in JSX");
+      }
+    }
+  }
   const walk = (node: AstNode, scopes: Scope[], noClassProps: boolean): void => {
     switch (node.type) {
+      case "JSXElement":
+      case "JSXFragment":
+        if (checkCopy) {
+          for (const child of arr(node["children"])) {
+            if (!isNode(child)) {
+              continue;
+            }
+            if (child.type === "JSXExpressionContainer") {
+              copy(child, scopes);
+            }
+            if (child.type === "JSXText" && typeof child.value === "string" && child.value.trim()) {
+              violate(state, fctx, child, "literal copy in JSX");
+            }
+          }
+        }
+        break;
       case "JSXAttribute": {
         const attr = jsxAttrName(node);
         const value = obj(node.value);
+        if (
+          checkCopy &&
+          attr &&
+          /^(children|title|label|aria-label|aria-description|accessibilityLabel|placeholder|alt|accessibilityHint)$/.test(
+            attr,
+          ) &&
+          value
+        ) {
+          copy(value, scopes);
+        }
         if (attr !== undefined && isClassAttr(attr) && !noClassProps) {
           if (value) {
             if (value.type === "Literal" && typeof value.value === "string") {
@@ -1669,6 +1729,7 @@ function* colorScanDirs(root: string): Generator<string> {
 function newState(root: string): ScanState {
   return {
     root,
+    purpose: "classes",
     violations: [],
     occurrences: [],
     files: new Map(),
@@ -1701,7 +1762,7 @@ export function scanClasses(
   for (const file of files ?? classFiles(root)) {
     const entry = ensureFile(state, join(root, file), file);
     if (entry !== null) {
-      scanNode(state, entry);
+      scanNode(state, entry, files !== undefined);
     }
   }
   if (files !== undefined) {
