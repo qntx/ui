@@ -11,10 +11,12 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
+import { gzipSync } from "node:zlib";
 
 import { chromium, expect } from "@playwright/test";
 import { spawn } from "bun";
 
+import { packedEntries, slug } from "../../tools/component-registry.ts";
 import { CONSUMER_PREVIEW_PORT, CONSUMER_RUN_SERVER_PORT } from "../../tools/ports.ts";
 import { busyPort, spawnTracked, stopChildren, waitForPort } from "../visual/dev-env.ts";
 import {
@@ -177,6 +179,33 @@ const testVite = async (directory: string): Promise<void> => {
   requireSuccess(build, "vite build");
   report.assert(true, "vite build exits 0");
 
+  for (const [name, bundle] of packedEntries) {
+    const entry = slug(name);
+    requireSuccess(
+      execute(["bun", "run", "build", "--mode", `entry-${entry}`], directory),
+      `${name} subpath isolation`,
+    );
+    const isolated = join(directory, "dist", entry);
+    const modules = readFileSync(join(isolated, "modules.txt"), "utf8").split("\n");
+    const target = modules.find(
+      (id) => id === `web/components/${entry}.mjs` || id === `web/components/${entry}.web.mjs`,
+    );
+    const allowed = new Set([target, ...bundle.dependencies]);
+    const unrelated = modules.filter((id) => !allowed.has(id));
+    report.assert(
+      target !== undefined && unrelated.length === 0,
+      `${name} subpath isolation in dist/${entry}/modules.txt`,
+      unrelated.join("\n"),
+    );
+    const bytes = walkFiles(isolated)
+      .filter((file) => file.endsWith(".js"))
+      .reduce((sum, file) => sum + gzipSync(readFileSync(file)).length, 0);
+    report.assert(
+      bytes > 0 && bytes <= bundle.gzip * 1.05,
+      `${name} dist/${entry}: ${bytes} gzip bytes (baseline ${bundle.gzip})`,
+      "Document growth over 5% in the pull request before updating the baseline.",
+    );
+  }
   const cssFiles = walkFiles(join(directory, "dist", "assets")).filter((file) =>
     file.endsWith(".css"),
   );
@@ -238,6 +267,17 @@ const testVite = async (directory: string): Promise<void> => {
     });
     try {
       const page = await browser.newPage();
+      for (const name of packedEntries.keys()) {
+        const entry = slug(name);
+        await page.goto(`http://127.0.0.1:${PREVIEW_PORT}/${entry}/${entry}.html`);
+        if (name === "Button") {
+          await expect(page.getByRole("button", { name: "Isolated Button" })).toBeVisible();
+          report.assert(true, "Button subpath isolation");
+        } else {
+          await expect(page.locator(`[data-slot="${entry}-root"]`)).toBeVisible();
+          report.assert(true, `${name} subpath isolation`);
+        }
+      }
       await page.goto(`http://127.0.0.1:${PREVIEW_PORT}/`, { waitUntil: "networkidle" });
       await expect(page.getByTestId("consumer-button")).toBeVisible();
       await expect(page.getByTestId("consumer-field")).toBeVisible();
@@ -492,6 +532,12 @@ const testExpo = (directory: string): void => {
       nativeLines.length > 0,
       "tsc --listFilesOnly loads node_modules/@qntx/ui/dist/native/index.d.ts",
       `matching lines: ${nativeLines.length}`,
+    );
+    check(
+      lines.some((line) =>
+        line.endsWith("node_modules/@qntx/ui/dist/native/components/button.d.ts"),
+      ),
+      "Button subpath resolves its native declaration at dist/native/components/button.d.ts",
     );
     const webLines = lines.filter((line) => line.includes("node_modules/@qntx/ui/dist/web/"));
     check(

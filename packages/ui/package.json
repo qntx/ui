@@ -43,6 +43,20 @@
         "default": "./dist/web/index.mjs"
       }
     },
+    "./button": {
+      "browser": {
+        "types": "./dist/web/components/button.d.mts",
+        "default": "./dist/web/components/button.mjs"
+      },
+      "react-native": {
+        "types": "./dist/native/components/button.d.ts",
+        "default": "./dist/native/components/button.js"
+      },
+      "default": {
+        "types": "./dist/web/components/button.d.mts",
+        "default": "./dist/web/components/button.mjs"
+      }
+    },
     "./gallery": {
       "types": "./dist/gallery.d.mts",
       "default": "./dist/gallery.mjs"
