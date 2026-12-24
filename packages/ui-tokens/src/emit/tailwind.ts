@@ -212,7 +212,7 @@ export function emitTailwindCss(tokens: Tokens, scope: Scope = "all"): string {
     ...(radii.length > 0 ? [...radii, ""] : []),
     ...(all ? [...cardEdgeUtilities(wideQuery), ""] : []),
     ...themeBlocks,
-    ...fontBoundaries,
+    ...(all ? fontBoundaries : []),
     ...(wide.length > 0 ? [`@media ${wideQuery} {`, ...wide.filter((l) => l !== ""), "}", ""] : []),
     ...accents,
     ...bindings,

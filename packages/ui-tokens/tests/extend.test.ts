@@ -110,6 +110,7 @@ describe("extension stylesheets", () => {
     expect(webDelta).toContain("--color-brand-fill: var(--qntx-brand-fill);");
     expect(webDelta).not.toContain("--qntx-ink:");
     expect(webDelta).not.toContain("--color-*: initial;");
+    expect(webDelta).not.toContain("font-family: var(--font-sans);");
     expect(webDelta).not.toContain("@custom-variant web");
     expect(nativeDelta).toContain("--color-brand: unset;");
     expect(nativeDelta).not.toContain("--color-ink: unset;");
