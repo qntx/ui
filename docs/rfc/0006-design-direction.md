@@ -138,9 +138,9 @@ Keep the split scene at 1440 × 900 against t3 and shadcn. On phones compare fee
 
 ## 6. First batch
 
-1. Replace the built-in brands with the neutral theme and public build API. Prove it with a packed consumer.
-2. Move the product theme to qntx/social. Compare the same screens on the old and new packages before tuning the product.
-3. Add the six workbench scenes and enforce the comparison in §5.
+1. [qntx/ui#57](https://github.com/qntx/ui/issues/57). Replace the built-in brands with the neutral theme and public build API. Prove it with a packed consumer.
+2. [qntx/social#658](https://github.com/qntx/social/issues/658). Move the product theme to qntx/social. Compare the same screens on the old and new packages before tuning the product.
+3. [qntx/ui#58](https://github.com/qntx/ui/issues/58). Add the six workbench scenes and enforce the comparison in §5.
 
 The product and gallery can follow the same package in parallel. Finish both before the family pilots. The old two-brand instructions in #30, #33 and #48 cease to apply when the new API lands. Keep their state coverage. #30 then covers the seven phone scenes and split only. qntx/social#636 tunes the product later.
 
