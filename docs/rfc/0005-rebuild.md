@@ -29,7 +29,7 @@ The library ships one neutral theme and a public theme API. The product owns its
 
 ### R2. The look is decided on whole screens, before the components
 
-A component that is correct alone can still make a poor screen. Build the six [workbench scenes](0006-design-direction.md#4-scenes) first. Keep the other eight scenes in the plan: feed, thread, profile, chat, settings, wallet and form on a phone, and a split view with navigation, list and detail on a wide screen. They use library components and static content, hold no product logic, and render in light and dark. The values of the look are tuned on the scenes and then become the visual baselines. A later component that makes a scene worse is wrong, even when its own specimen passes.
+A component that is correct alone can still make a poor screen. Build the seven [workbench scenes](0006-design-direction.md#4-scenes) first. Keep the other eight scenes in the plan: feed, thread, profile, chat, settings, wallet and form on a phone, and a split view with navigation, list and detail on a wide screen. They use library components and static content, hold no product logic, and render in light and dark. The values of the look are tuned on the scenes and then become the visual baselines. A later component that makes a scene worse is wrong, even when its own specimen passes.
 
 Rules the look follows:
 
@@ -93,14 +93,14 @@ A family is finished when the product runs it and the old code is gone. There is
 
 ### R8. Order
 
-| Stage                      | Result                                                                                  | Product effect                                                  |
-| -------------------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| U1 Theme and scenes        | Neutral default and public API, product handoff, six workbench scenes and the look gate | Meowl owns its theme. Both products can judge the desktop look. |
-| U2 Boundary and mechanism  | Wallet move, boundary, entry points, recipes, conformance, web states, native gallery   | Meowl owns its wallet views                                     |
-| U3 Surfaces and actions    | The family and icons                                                                    | Workspace, thread and details                                   |
-| U4 Forms                   | The family                                                                              | Composer and settings                                           |
-| U5 Overlays and navigation | The family                                                                              | Palette, menus and panels. Meowl owns its shell.                |
-| U6 Content and `1.0.0`     | Emoji, media, component pages from types                                                | Reactions, picker and viewer                                    |
+| Stage                      | Result                                                                                    | Product effect                                                  |
+| -------------------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| U1 Theme and scenes        | Neutral default and public API, product handoff, seven workbench scenes and the look gate | Meowl owns its theme. Both products can judge the desktop look. |
+| U2 Boundary and mechanism  | Wallet move, boundary, entry points, recipes, conformance, web states, native gallery     | Meowl owns its wallet views                                     |
+| U3 Surfaces and actions    | The family and icons                                                                      | Workspace, thread and details                                   |
+| U4 Forms                   | The family                                                                                | Composer and settings                                           |
+| U5 Overlays and navigation | The family                                                                                | Palette, menus and panels. Meowl owns its shell.                |
+| U6 Content and `1.0.0`     | Emoji, media, component pages from types                                                  | Reactions, picker and viewer                                    |
 
 Finish U2 prerequisites alongside U1. The existing phone and split plan follows the workbench. Ship U3, U4 and U5 in order. Build the ovo desktop interface once all three pass. The emoji data package remains independent.
 

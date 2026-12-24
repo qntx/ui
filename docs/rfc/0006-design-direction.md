@@ -10,7 +10,7 @@
 
 1. **D1.** Ship one neutral default and a public theme API. A product owns its brand. Meowl moves to qntx/social. Any ovo theme lives in qntx/bot. Delete the product data and all references to it in the library. No aliases.
 2. **D2.** Use ink on achromatic surfaces. Keep the edges below the text. Reserve colour for meaning. Fit controls into a desktop window.
-3. **D3.** Design six workbench screens in light and dark before the component families.
+3. **D3.** Design seven workbench screens in light and dark before the component families.
 4. **D4.** Compare each scene with the pinned screens at the same size and appearance. Two or more independent reviewers from different model families must each put it at least level with the references on every rule.
 
 ## 2. Evidence
@@ -51,6 +51,19 @@ The wide default uses #d9d9d9 / #323233 for both the group border and its 1 px d
 [PR #24865](https://github.com/pingdotgg/t3code/pull/24865) shipped a switch. Four models compared fresh screens against Codex and Claude. Read titles fell to 75%. The editor rested at two lines. Lucide moved to 1.75 on a 24 grid. Radii became 4/6/8/12/16. One judge moved the same references from about 8.5 to 9.6 and reported a win despite a loss on spacing. Keep the comparison and the individual scores.
 
 [PR #28839](https://github.com/pingdotgg/t3code/pull/28839) was open at capture. It put the seven roles in [Text](https://github.com/pingdotgg/t3code/blob/757a48166ec65846efebb694d6a47effd2677d2c/apps/web/src/components/ui/text.tsx), backed by [tokens](https://github.com/pingdotgg/t3code/blob/757a48166ec65846efebb694d6a47effd2677d2c/apps/web/src/index.css). The [row](https://github.com/pingdotgg/t3code/blob/757a48166ec65846efebb694d6a47effd2677d2c/apps/web/src/components/sidebar/SidebarThreadRow.tsx) adds height per line. Sidebar inset and gap are 8, row inset 10. Desktop buttons are 28/32 with press scale 0.97. A step enters over 180. See also the [approval](https://github.com/pingdotgg/t3code/pull/28840) ([light](0006/approval-light.png) · [dark](0006/approval-dark.png)) and [settings](https://github.com/pingdotgg/t3code/pull/28842) ([light](0006/general-light.png) · [dark](0006/general-dark.png)) layers on the same Replay fixtures.
+
+### Bots
+
+The [ovo brief](https://github.com/qntx/bot/issues/266) changes what a person sees. One list entry stands for one bot. Its last message and status must fit beside its name. Select it to continue the conversation.
+
+| Reference                                                                                                                                                                             | Measured sample                                                                                                                                                                                                                   | Gap to close                                                                                                                                                                                                                             |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Muse](https://muse.ai/blog/how-we-designed-muse) [light](0006/muse-light.png) · [dark](0006/muse-dark.png)                                                                           | Muse 20.1 on macOS. In the 1280 × 906 sample of a 1340 × 949 window the dark composer spans about 430 × 56 pixels, #323232 on #181819. Two controls flank the prompt.                                                             | About 59 pt high. The two 28 controls in the Grok sample would leave about 15 pt above and below. Our 40 chat control leaves about 9. Keep attachment and send. Remove the model and permission controls of the workbench composer here. |
+| [Grok Bot](https://docs.grok.com/grok-bot/chat-and-collaboration) [light](0006/grok-light.png) · [dark](0006/grok-dark.png)                                                           | The live composer at the foot of the guide is 672 × 45, radius 22, two 28 buttons. Field 15/20 at 400. Fill #fff / #1f1f1f. Focused edge alpha 24% / 22%. Transitions 150 and 300.                                                | Two 28 buttons take 16 less width than two medium 36 icon buttons. Reserve one action at each end.                                                                                                                                       |
+| [Dots](https://chatgpt.com/dots/) conversation [light](0006/dots-light.png) · [dark](0006/dots-dark.png) and list [light](0006/dots-list-light.png) · [dark](0006/dots-list-dark.png) | The desktop illustrations are 1204 × 678. Incoming bubbles move from #fff to #f3f3f3 in light and #212121 to #303030 in dark. The first three list rows show two lines each, an icon and no intervening rules.                    | The fill changes by 12 or 15 channel levels. Our wide divider alone moves 38 or 28. Use space and a surface step between messages.                                                                                                       |
+| [Orca Bots](https://github.com/stablyai/orca/pull/79561) [light](0006/orca-bots-light.png) · [dark](0006/orca-bots-dark.png)                                                          | Read the New column. The [public bot view](https://orca.dev/bots) ([dark detail](0006/bot-view-dark.png)) has a 260 × 48 row, radius 10, a 32 avatar, gap 8, name 13/20 at 400 and preview 12/16. Selected fill is #f4f4f4 at 9%. | Our two-line row is 66 with a 22 icon and gap 12. The bot row fits an avatar 10 px wider in 18 less height. Keep the preview. Drop the child chat list.                                                                                  |
+
+The installed Muse and Orca windows contained private conversations. Only the local Muse geometry and colours are recorded. The Muse pair shows Meta's status example in both page appearances. Its inset stays light. Orca supplied both sidebar appearances in one comparison. Each capture shows the corresponding half at source resolution. Grok Bot was absent and the product page required verification. Use the guide's working composer. Dots is part of ChatGPT. Use OpenAI's public desktop assets. Judge only the named regions. The guide and status example cannot establish a native dark chat palette. Use the Dots pair for that comparison.
 
 ### Components and native
 
@@ -116,14 +129,17 @@ Load the generated output once at the app root. The same data must reach first p
 
 Use static local data, one fixture per task. Open `/scenes/<slug>?theme=light` or `dark` without gallery chrome. Use the same project, branch, file and line counts across screens. Start with a 256 rail, a flexible centre with a 760 reading limit and an optional 360 inspector. Use logical edges. No product shell, editor engine, repository access or model call. New families replace the corresponding composition in place.
 
-| Slug          | What must be visible                                                                                      | Compare with both appearances of |
-| ------------- | --------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| `sessions`    | Two projects, collapsed and expanded, selected, unread, running and failed sessions, long title and times | t3, linear                       |
-| `thread`      | Prompt, reply, expanded command with result, collapsed tool call, code and a signed two-line diff         | approval, t3, codex              |
-| `composer`    | Two lines, attached file, model and permission controls, send, stop and a queued turn                     | approval, pi, geist              |
-| `diff`        | File tree, selected file, hunk header, aligned old and new numbers, additions, removals and checks        | t3, codex, shadcn                |
-| `preferences` | Search, groups, labelled controls, description, switch, invalid field and keyboard focus                  | general, claude, orca            |
-| `palette`     | Open over the thread, query, grouped commands, selected result, key hints and no results                  | palette, base                    |
+| Slug          | What must be visible                                                                                               | Compare with both appearances of       |
+| ------------- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------- |
+| `bots`        | Bot list with avatar, name, status and last message. Selected bot, conversation, quiet composer and settings entry | muse, grok, dots, dots-list, orca-bots |
+| `sessions`    | Two projects, collapsed and expanded, selected, unread, running and failed sessions, long title and times          | t3, linear                             |
+| `thread`      | Prompt, reply, expanded command with result, collapsed tool call, code and a signed two-line diff                  | approval, t3, codex                    |
+| `composer`    | Two lines, attached file, model and permission controls, send, stop and a queued turn                              | approval, pi, geist                    |
+| `diff`        | File tree, selected file, hunk header, aligned old and new numbers, additions, removals and checks                 | t3, codex, shadcn                      |
+| `preferences` | Search, groups, labelled controls, description, switch, invalid field and keyboard focus                           | general, claude, orca                  |
+| `palette`     | Open over the thread, query, grouped commands, selected result, key hints and no results                           | palette, base                          |
+
+In `bots` show only bots. Keep sessions, tools, providers, sandboxes and extensions out of the visible and accessible trees. The settings entry belongs to the selected bot. No project rail or inspector. The other six scenes test library capabilities. The product design follows in qntx/bot#266.
 
 Use the names in §2 as file stems in [0006/](0006/). Append `-light.png` or `-dark.png`. The palette pair is [light](0006/palette-light.png) · [dark](0006/palette-dark.png). Compare like regions. For example the Codex split tests the width left to read a thread. It supplies no evidence about diff colours. Radix and HeroUI are control studies. Apple sets the native type scale.
 
@@ -140,7 +156,7 @@ Keep the split scene at 1440 × 900 against t3 and shadcn. On phones compare fee
 
 1. [qntx/ui#57](https://github.com/qntx/ui/issues/57). Replace the built-in brands with the neutral theme and public build API. Prove it with a packed consumer.
 2. [qntx/social#658](https://github.com/qntx/social/issues/658). Move the product theme to qntx/social. Compare the same screens on the old and new packages before tuning the product.
-3. [qntx/ui#58](https://github.com/qntx/ui/issues/58). Add the six workbench scenes and enforce the comparison in §5.
+3. [qntx/ui#58](https://github.com/qntx/ui/issues/58). Add the seven workbench scenes and enforce the comparison in §5.
 
 The product and gallery can follow the same package in parallel. Finish both before the family pilots. The old two-brand instructions in #30, #33 and #48 cease to apply when the new API lands. Keep their state coverage. #30 then covers the seven phone scenes and split only. qntx/social#636 tunes the product later.
 
