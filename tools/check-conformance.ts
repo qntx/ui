@@ -121,7 +121,7 @@ function packageEntries(root: string, names: Set<string>): string[] {
   return errors;
 }
 
-function testCase(program: Program, platform: "web" | "native" | "types"): boolean {
+function testCase(program: Program, name: string, platform: "web" | "native" | "types"): boolean {
   for (const node of program.body) {
     if (node.type !== "ExpressionStatement" || node.expression.type !== "CallExpression") {
       continue;
@@ -135,6 +135,7 @@ function testCase(program: Program, platform: "web" | "native" | "types"): boole
       continue;
     }
     const calls = new Set<string>();
+    let exercised = false;
     walkAst(body, (child) => {
       if (child.type !== "CallExpression" || !isAstNode(child["callee"])) {
         return;
@@ -143,8 +144,28 @@ function testCase(program: Program, platform: "web" | "native" | "types"): boole
       const id = fn.type === "MemberExpression" ? fn["property"] : fn;
       if (isAstNode(id) && typeof id.name === "string") {
         calls.add(id.name);
+        if (id.name === "render" || id.name === "toMatchTypeOf" || id.name === "toEqualTypeOf") {
+          walkAst(child, (ref) => {
+            if (platform === "types" && ref.type === "TSTypeReference") {
+              const type = ref["typeName"];
+              if (
+                isAstNode(type) &&
+                typeof type.name === "string" &&
+                type.name.startsWith(name) &&
+                type.name.endsWith("Props")
+              ) {
+                exercised = true;
+              }
+            } else if (platform !== "types" && ref.type === "JSXIdentifier" && ref.name === name) {
+              exercised = true;
+            }
+          });
+        }
       }
     });
+    if (!exercised) {
+      continue;
+    }
     if (
       platform === "types"
         ? calls.has("expectTypeOf")
@@ -197,7 +218,7 @@ async function evidence(
       !program.body.some(
         (node) => node.type === "ImportDeclaration" && node.source.value === path,
       ) ||
-      !testCase(program, platform) ||
+      !testCase(program, name, platform) ||
       (platform === "types" && !text.includes("@ts-expect-error"))
     ) {
       fail(file, "missing interaction or type case");

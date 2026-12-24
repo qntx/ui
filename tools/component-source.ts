@@ -396,7 +396,11 @@ function checkImplementation(
     },
   }).visit(program);
   const names = Object.keys(component.parts);
-  if (names.length > 1 && (parts.size !== names.length || names.some((part) => !parts.has(part)))) {
+  if (
+    slots.size !== names.length ||
+    ((parts.size > 0 || names.length > 1) &&
+      (parts.size !== names.length || names.some((part) => !parts.has(part))))
+  ) {
     fail("compound parts differ from registry");
   }
   for (const [part, info] of Object.entries(component.parts)) {
@@ -408,6 +412,15 @@ function checkImplementation(
     }
     if (!attrs?.has("className")) {
       fail(`${slot} must set data-slot and className`);
+    }
+    for (const attr of attrs?.keys() ?? []) {
+      if (
+        attr.startsWith("data-") &&
+        attr !== "data-slot" &&
+        !Object.hasOwn(info.states, attr.slice(5))
+      ) {
+        fail(`${slot} has unregistered state ${attr}`);
+      }
     }
     for (const state of Object.keys(info.states)) {
       if (!attrs?.has(`data-${state}`)) {

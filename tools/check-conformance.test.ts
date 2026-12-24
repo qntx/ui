@@ -243,6 +243,13 @@ it("joins registered parts to both platforms and nonempty evidence", async () =>
     [`${stem}.types.ts`, '"aria-label":', '"aria-label"?:', "aria-label"],
     [`${stem}.specimen.tsx`, "Disabled:", "Missing:", "Disabled"],
     [`${stem}.native.test.tsx`, "expect", "log", "native.test"],
+    [`${stem}.web.test.tsx`, "<TestControl.Root>Save</TestControl.Root>", "<Other />", "web.test"],
+    [
+      `${stem}.types.test.ts`,
+      "toMatchTypeOf<TestControlRootProps>",
+      "toMatchTypeOf<OtherProps>",
+      "types.test",
+    ],
     [`${stem}.web.test.tsx`, "keyboard", "click", "web.test"],
     [`${stem}.types.test.ts`, "expectTypeOf", "log", "types.test"],
     ["tests/consumer/vite/src/test-control.tsx", "@qntx/ui/test-control", "@qntx/ui", "consumer"],
@@ -263,6 +270,8 @@ it("joins registered parts to both platforms and nonempty evidence", async () =>
   rmSync(join(root, `${stem}.native.tsx`));
   for (const partial of [
     { parts: {} },
+    { parts: { Root: control.parts.Root } },
+    { parts: { ...control.parts, Root: { ...control.parts.Root, states: {} } } },
     { contrast: [] },
     { contrast: [["fg.default", "bg.canvas"]] as const },
     { apg: "" },
