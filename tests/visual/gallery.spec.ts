@@ -24,7 +24,6 @@ function caseName(shot: VisualShot): string {
     shot.state,
     `${shot.width}px`,
     shot.theme,
-    ...(shot.brand === "qntx" ? [shot.brand] : []),
     shot.direction,
     shot.scale,
     action,
@@ -46,9 +45,6 @@ async function prepareCase(page: Page, shot: VisualShot): Promise<Locator> {
     await page.clock.setFixedTime(FIXED_TIME);
   }
   const search = new URLSearchParams({ theme: shot.theme });
-  if (shot.brand === "qntx") {
-    search.set("brand", "qntx");
-  }
   if (shot.direction === "rtl") {
     search.set("dir", "rtl");
   }
@@ -525,6 +521,24 @@ test.describe("gallery brand runtime", () => {
     await expect(page.getByTestId("gallery")).toBeVisible();
     expect(new URL(page.url()).search).toBe("?brand=qntx&theme=dark");
   });
+
+  for (const theme of ["light", "dark"] as const) {
+    test(`QNTX ${theme} renders a branded specimen`, async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 844 });
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.clock.setFixedTime(FIXED_TIME);
+      await page.goto(`/actions/Button?brand=qntx&theme=${theme}`);
+      await expect(page.getByTestId("gallery")).toBeVisible({ timeout: 30_000 });
+      await page.waitForLoadState("networkidle");
+      await page.evaluate(async () => document.fonts.ready);
+      const frame = page.getByTestId("gallery-preview-Variants");
+      await frame.scrollIntoViewIfNeeded();
+      await expect(frame).toHaveScreenshot(
+        `gallery-actions-Button-Variants-375-qntx-${theme}.png`,
+        { maxDiffPixels: 0 },
+      );
+    });
+  }
 });
 
 test.describe("gallery web fonts", () => {

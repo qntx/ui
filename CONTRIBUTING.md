@@ -45,9 +45,9 @@ below and writes its output to `.logs/<step>.log`:
 The visual step renders each web specimen state in isolation in the pinned Chromium image. Besides
 static captures it drives the declared hover, press, focus and overlay cases, captures settled portal
 content, scans every case with axe for serious or critical violations, and compares pixel-exact
-baselines. The default state of every component adds one right-to-left image, one largest-text image
-(both light, 375px) and one QNTX-brand image per theme. Regenerate reviewed baseline changes with
-`bun run test:visual --update-snapshots`.
+baselines. The default state of every component adds one right-to-left image and one largest-text
+image (both light, 375px). Regenerate reviewed baseline changes with `bun run test:visual
+--update-snapshots`.
 
 Resume from a step with `bun tools/gate.ts --from <step>` or run one with `--only <step>`.
 
