@@ -1679,24 +1679,33 @@ function newState(root: string): ScanState {
   };
 }
 
-export function scanClasses(root: string): {
+function* classFiles(root: string): Generator<string> {
+  for (const { dir, shared } of SCAN_DIRS) {
+    const abs = join(root, dir);
+    if (existsSync(abs)) {
+      for (const file of walkFiles(abs, shared)) {
+        yield relative(root, file.path).split(sep).join("/");
+      }
+    }
+  }
+}
+
+export function scanClasses(
+  root: string,
+  files?: ReadonlyArray<string>,
+): {
   violations: ClassViolation[];
   occurrences: ClassOccurrence[];
 } {
   const state = newState(root);
-  for (const { dir, shared } of SCAN_DIRS) {
-    const abs = join(root, dir);
-    if (!existsSync(abs)) {
-      continue;
+  for (const file of files ?? classFiles(root)) {
+    const entry = ensureFile(state, join(root, file), file);
+    if (entry !== null) {
+      scanNode(state, entry);
     }
-    for (const file of walkFiles(abs, shared)) {
-      const rel = relative(root, file.path).split(sep).join("/");
-      const fctx = ensureFile(state, file.path, rel);
-      if (fctx === null) {
-        continue;
-      }
-      scanNode(state, fctx);
-    }
+  }
+  if (files !== undefined) {
+    return { violations: state.violations, occurrences: state.occurrences };
   }
   for (const dir of colorScanDirs(root)) {
     for (const file of walkFiles(dir, false)) {
