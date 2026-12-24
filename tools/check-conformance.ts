@@ -3,7 +3,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { parseSync, Visitor } from "oxc-parser";
-import type { Argument, Program } from "oxc-parser";
+import type { Argument, CallExpression, Program } from "oxc-parser";
 
 import { core } from "../packages/ui-tokens/src/build";
 import { colorStem } from "../packages/ui-tokens/src/emit/shared";
@@ -191,14 +191,15 @@ async function checkRecipes(root: string, name: string, component: Component): P
   const fail = (reason: string) => {
     errors.push(`${name}: ${styles}: ${reason}`);
   };
-  const program = parse(styles, readFileSync(path, "utf8"));
+  const source = readFileSync(path, "utf8");
+  const program = parse(styles, source);
   const required = new Map(
     Object.keys(component.parts).map((part) => [
       part.charAt(0).toLowerCase() + part.slice(1),
       part,
     ]),
   );
-  const calls = new Set<number>();
+  const calls: CallExpression[] = [];
   const imports = new Set<string>();
   for (const node of program.body) {
     if (node.type === "ImportDeclaration" && node.source.value === "class-variance-authority") {
@@ -228,7 +229,7 @@ async function checkRecipes(root: string, name: string, component: Component): P
       ) {
         continue;
       }
-      calls.add(init.start);
+      calls.push(init);
       if (!required.delete(id.name)) {
         fail(`unexpected slot recipe ${id.name}`);
       }
@@ -253,7 +254,7 @@ async function checkRecipes(root: string, name: string, component: Component): P
           : callee.type === "MemberExpression" &&
             callee.property.type === "Identifier" &&
             callee.property.name === "cva";
-      if (recipe && !calls.has(node.start)) {
+      if (recipe && !calls.includes(node)) {
         fail("extra cva call outside exported slot recipes");
       }
     },
@@ -297,9 +298,16 @@ async function checkRecipes(root: string, name: string, component: Component): P
       fail(`missing contrast pair for ${utility}`);
     }
   }
-  for (const { file, className, line } of occurrences) {
+  const lineStarts = [0, ...Array.from(source.matchAll(/\n/g), (match) => match.index + 1)];
+  for (const { file, className, line, col } of occurrences) {
     const { utility } = splitVariants(className);
-    if (file !== styles) {
+    const start = lineStarts[line - 1];
+    const offset = start === undefined ? undefined : start + col - 1;
+    if (
+      file !== styles ||
+      offset === undefined ||
+      !calls.some((call) => call.start <= offset && offset < call.end)
+    ) {
       errors.push(`${name}: ${file}:${line}: ${className} outside slot recipe`);
     } else if (
       /^-?(?:(?:min-|max-)?[hw]|size|gap(?:-[xy])?|[pm][tbxyse]?|inset(?:-[sexy])?|top|bottom|duration)-(?:[1-9]\d*|0\.\d+|px)/.test(

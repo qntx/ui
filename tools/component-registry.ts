@@ -128,7 +128,10 @@ export const legacy: ReadonlyArray<string> = [
 ];
 
 export const slug = (name: string): string =>
-  name.replaceAll(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
+  name
+    .replaceAll(/([A-Z])([A-Z][a-z])/g, "$1-$2")
+    .replaceAll(/([a-z0-9])([A-Z])/g, "$1-$2")
+    .toLowerCase();
 
 export const packedEntries = new Map(
   Object.entries(components).map(([name, entry]) => [name, entry.bundle]),

@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { afterEach, expect, it } from "vite-plus/test";
 
 import { checkConformance, legacyCeiling } from "./check-conformance";
+import { slug } from "./component-registry";
 
 const roots: string[] = [];
 afterEach(() => {
@@ -72,10 +73,25 @@ it("rejects incomplete and invalid slot recipes", async () => {
     const errors = await check();
     expect(errors.join("\n")).toContain(reason);
   }
+  write(styles, `${recipes} export const detached = cn("flex");`);
+  write(
+    source,
+    implementation
+      .replace("{ root, label }", "{ root, label, detached }")
+      .replace("root()", "cn(root(), detached)"),
+  );
+  await expect(check()).resolves.toContainEqual(
+    expect.stringMatching(/test-control\.styles\.ts.*flex outside slot recipe/),
+  );
   write(styles, recipes);
   write(source, implementation.replace("root()", 'cn(root(), "flex")'));
   const errors = await check();
   expect(errors.join("\n")).toContain("outside");
+});
+
+it("derives kebab-case names at catalogue acronym boundaries", () => {
+  expect(slug("OTPField")).toBe("otp-field");
+  expect(slug("IconButton")).toBe("icon-button");
 });
 
 const indexFile = "packages/ui/src/index.ts";
