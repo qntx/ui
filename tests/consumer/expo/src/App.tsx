@@ -3,7 +3,6 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import {
   ActionSheet,
-  Button,
   ContextMenu,
   Pressable,
   ScopedTheme,
@@ -12,6 +11,7 @@ import {
   UiProvider,
   View,
 } from "@qntx/ui";
+import { Button } from "@qntx/ui/button";
 
 // tests/native-runtime/states.ts keeps the harness copy. The fixture ships as a standalone package
 // and cannot import repo code; a drifted state name fails the real run with the ready timeout.

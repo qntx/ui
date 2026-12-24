@@ -159,7 +159,7 @@ const pack: PackUserConfig[] = [
     plugins: [compiler(), compiledOutputContract(false)],
   },
   {
-    entry: { index: "src/index.ts" },
+    entry: { index: "src/index.ts", "components/button": "src/components/button.tsx" },
     platform: "neutral",
     tsconfig: "tsconfig.ios.json",
     outDir: "dist/native",

@@ -1,8 +1,9 @@
 /**
  * API-surface snapshot: run API Extractor on every `types` leaf in a package exports map, including
  * nested condition objects and `./testing/*`-style wildcards, and compare the report against the
- * committed `api/<slug>.api.md`. For `@qntx/ui` the web and native root reports must be identical:
- * the platforms share one public type contract. Re-baseline with `--update` after `vp pack`.
+ * committed `api/<slug>.api.md`. For `@qntx/ui` the web and native reports for each platform entry
+ * must be identical: the platforms share one public type contract. Re-baseline with `--update`
+ * after `vp pack`.
  */
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -215,16 +216,22 @@ export function checkApi(dir: string, update = false): ApiCheckResult {
   }
 
   if (pkgName === "@qntx/ui") {
-    const webReport = join(reportDir, "index.web.api.md");
-    const nativeReport = join(reportDir, "index.native.api.md");
-    if (!existsSync(webReport) || !existsSync(nativeReport)) {
-      failures.push("index.web/index.native report missing");
-    } else {
+    for (const [key, value] of Object.entries(exportsMap)) {
+      if (key !== "." && !(isRecord(value) && ("browser" in value || "react-native" in value))) {
+        continue;
+      }
+      const slug = slugOf(key);
+      const webReport = join(reportDir, `${slug}.web.api.md`);
+      const nativeReport = join(reportDir, `${slug}.native.api.md`);
+      if (!existsSync(webReport) || !existsSync(nativeReport)) {
+        failures.push(`${slug}.web/${slug}.native report missing`);
+        continue;
+      }
       const web = readFileSync(webReport, "utf8");
       const native = readFileSync(nativeReport, "utf8");
       if (web !== native) {
         failures.push(
-          `index.web.api.md and index.native.api.md differ (${firstDifference(web, native)})`,
+          `${slug}.web.api.md and ${slug}.native.api.md differ (${firstDifference(web, native)})`,
         );
       }
     }

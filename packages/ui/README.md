@@ -4,6 +4,20 @@ Universal React components of the qntx design system: a DOM build for web bundle
 
 Documentation and consumer guides live in [docs/](https://github.com/qntx/ui/tree/main/docs).
 
+## Button
+
+Import Button directly to keep the rest of the component catalogue out of the module graph.
+
+```tsx
+import { Button, type ButtonProps } from "@qntx/ui/button";
+
+const props: ButtonProps = { label: "Save", variant: "primary" };
+<Button {...props} />;
+```
+
+The root export and this entry share the same Button, ButtonProps, ButtonSize and ButtonVariant.
+Browser and default resolution use the web build without native peers. Metro uses the React Native build.
+
 ## License
 
 Licensed under the MIT License ([LICENSE](LICENSE) or <https://opensource.org/licenses/MIT>).

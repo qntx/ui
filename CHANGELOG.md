@@ -4,6 +4,8 @@ Both packages, `@qntx/ui-tokens` and `@qntx/ui`, share one version.
 
 ## [Unreleased]
 
+- Button and its existing types are available from `@qntx/ui/button` on web and native.
+
 - Breaking change to `@qntx/ui-tokens` and its generator. Select Meowl or QNTX with
   `colors[brand][theme][role]` and `radii[brand]`. Use semantic roles in contrast pairs.
   Accents and shadows belong to brands. Class metadata, breakpoints and icon geometry are
