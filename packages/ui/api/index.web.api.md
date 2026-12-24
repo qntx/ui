@@ -4,6 +4,7 @@
 
 ```ts
 
+import { BrandName } from '@qntx/ui-tokens';
 import { ClassRegistry } from '@qntx/ui-tokens/build';
 import { ClassValue } from 'clsx';
 import { ComponentType } from 'react';
@@ -229,6 +230,8 @@ type BlurTargetProviderProps = {
 
 // @public
 export type BlurTargetRef = HostRef;
+
+export { BrandName }
 
 // @public (undocumented)
 export type Breakpoint = "base" | "sm" | "md" | "lg" | "xl";
@@ -1583,6 +1586,7 @@ export function ScopedTheme(input: ScopedThemeProps): ReactElement;
 // @public (undocumented)
 export type ScopedThemeProps = {
     readonly theme: ResolvedTheme;
+    readonly brand?: BrandName | undefined;
     readonly children?: ReactNode;
 };
 
@@ -2100,6 +2104,7 @@ export function ThemeSync(input: ThemeSyncProps): ReactNode;
 // @public (undocumented)
 export type ThemeSyncProps = {
     theme: ThemePreference;
+    brand?: BrandName | undefined;
     accent: AccentName;
     textSize: TextSize;
     onApplied?: (() => void) | undefined;
@@ -2156,6 +2161,7 @@ export function Tooltip(input: TooltipProps): ReactNode;
 export type TooltipProps = {
     label: string;
     children?: ReactNode;
+    testID?: string | undefined;
 };
 
 // @public (undocumented)

@@ -14,7 +14,6 @@ import { collectSpecimens, collectVisualShots } from "./gen-gallery";
 import type { SpecimenRecord } from "./gen-gallery";
 
 const COMPONENT_NAME = /^[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]*)*$/;
-
 type AstNode = {
   type: string;
   name?: unknown;
@@ -93,6 +92,11 @@ function checkOrphanBaselines(root: string, specimens: SpecimenRecord[], errors:
     return;
   }
   const expected = new Set(collectVisualShots(specimens).map((shot) => shot.filename));
+  // The spec's brand-runtime block captures the qntx Button Variants pair by hand — outside the
+  // specimen matrix, which covers meowl only.
+  for (const theme of ["light", "dark"]) {
+    expected.add(`gallery-actions-Button-Variants-375-qntx-${theme}.png`);
+  }
   for (const path of walkPngs(base)) {
     const png = basename(path);
     if (!expected.has(png)) {

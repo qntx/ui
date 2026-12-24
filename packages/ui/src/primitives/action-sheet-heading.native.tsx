@@ -5,8 +5,8 @@ import { Text } from "./text";
 import { View } from "./view";
 
 /**
- * A flattened submenu's label row. Native screen readers have no menu-children rule to
- * conflict with, and the heading role lets users jump between the flattened sections.
+ * A flattened submenu's label row. Native screen readers have no menu-children rule to conflict
+ * with, and the heading role lets users jump between the flattened sections.
  */
 export function ActionSheetHeading({ label, testID }: ActionSheetHeadingProps): ReactElement {
   return (

@@ -1,3 +1,4 @@
+import Color from "colorjs.io";
 import { wcagContrast, wcagLuminance } from "culori";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -16,6 +17,16 @@ function color(theme: ThemeName, key: string): string {
 }
 
 const THEMES: ReadonlyArray<ThemeName> = ["light", "dark"];
+
+type CoreBrand = keyof typeof core.brands;
+
+function brandColor(brand: CoreBrand, theme: ThemeName, key: string): string {
+  const value = resolveTable(core.brands[brand].colors, theme, "web")[key];
+  if (value === undefined) {
+    throw new Error(`no ${brand} ${theme} colour ${key}`);
+  }
+  return value;
+}
 
 describe("core contrast guarantees (WCAG 2.2)", () => {
   it("keeps every text pair and accent choice in both themes", () => {
@@ -42,6 +53,75 @@ describe("core contrast guarantees (WCAG 2.2)", () => {
   it("keeps white on danger-fill AA", () => {
     expect(wcagContrast("#FFFFFF", color("light", "danger.solid"))).toBeGreaterThanOrEqual(4.5);
     expect(wcagContrast("#FFFFFF", color("dark", "danger.solid"))).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe("C.8 APCA pair rules", () => {
+  const rules = {
+    highContrastText: { wcag: 4.5, lc: 75 },
+    lowContrastText: { wcag: 4.5, lc: 60 },
+    solidContrast: { wcag: 4.5, lc: 75 },
+    nonText: { wcag: 3, lc: 30 },
+  } as const;
+  type PairRule = (typeof rules)[keyof typeof rules];
+
+  const apcaLc = (foreground: string, background: string): number =>
+    Math.abs(Color.contrast(background, foreground, "APCA"));
+  const pairPasses = (foreground: string, background: string, rule: PairRule): boolean =>
+    wcagContrast(foreground, background) >= rule.wcag && apcaLc(foreground, background) >= rule.lc;
+
+  const opaqueBackgrounds = ["bg.canvas", "bg.surface", "bg.subtle", "bg.raised", "bg.muted"];
+  const resolvedCases = (Object.keys(core.brands) as CoreBrand[]).flatMap((brand) =>
+    THEMES.flatMap((theme) =>
+      opaqueBackgrounds.map((background) => ({ brand, theme, background })),
+    ),
+  );
+
+  it.each(resolvedCases)(
+    "resolves $brand $theme fg.default on $background with WCAG and APCA",
+    ({ brand, theme, background }) => {
+      const foreground = brandColor(brand, theme, "fg.default");
+      const surface = brandColor(brand, theme, background);
+      expect(pairPasses(foreground, surface, rules.highContrastText)).toBe(true);
+    },
+  );
+
+  it.each([
+    {
+      name: "high-contrast text",
+      rule: rules.highContrastText,
+      pass: ["#0A0A0A", "#FFFFFF"],
+      fail: ["#707070", "#FFFFFF"],
+    },
+    {
+      name: "low-contrast text",
+      rule: rules.lowContrastText,
+      pass: ["#707070", "#FFFFFF"],
+      fail: ["#AAAAAA", "#151515"],
+    },
+    {
+      name: "solid contrast",
+      rule: rules.solidContrast,
+      pass: ["#FFFFFF", "#0A0A0A"],
+      fail: ["#707070", "#FFFFFF"],
+    },
+    {
+      name: "non-text contrast",
+      rule: rules.nonText,
+      pass: ["#636363", "#FFFFFF"],
+      fail: ["#636363", "#151515"],
+    },
+  ] as const)("accepts a passing $name input and rejects a failing one", ({ rule, pass, fail }) => {
+    expect(pairPasses(pass[0], pass[1], rule)).toBe(true);
+    expect(wcagContrast(fail[0], fail[1])).toBeGreaterThanOrEqual(rule.wcag);
+    expect(apcaLc(fail[0], fail[1])).toBeLessThan(rule.lc);
+    expect(pairPasses(fail[0], fail[1], rule)).toBe(false);
+  });
+
+  it("keeps the WCAG floor when APCA alone would pass", () => {
+    expect(wcagContrast("#777777", "#FFFFFF")).toBeLessThan(4.5);
+    expect(apcaLc("#777777", "#FFFFFF")).toBeGreaterThanOrEqual(60);
+    expect(pairPasses("#777777", "#FFFFFF", rules.lowContrastText)).toBe(false);
   });
 });
 

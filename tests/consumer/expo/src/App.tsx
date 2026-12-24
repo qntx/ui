@@ -1,7 +1,17 @@
 import { useEffect, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
-import { Button, ContextMenu, Pressable, Sheet, Text, UiProvider, View } from "@qntx/ui";
+import {
+  ActionSheet,
+  Button,
+  ContextMenu,
+  Pressable,
+  ScopedTheme,
+  Text,
+  ThemeSync,
+  UiProvider,
+  View,
+} from "@qntx/ui";
 
 // tests/native-runtime/states.ts keeps the harness copy. The fixture ships as a standalone package
 // and cannot import repo code; a drifted state name fails the real run with the ready timeout.
@@ -53,14 +63,19 @@ function ConsumerScreen() {
           <Text>Context menu target</Text>
         </View>
       </ContextMenu>
-      <Sheet
+      <ActionSheet
         open={sheetOpen}
         onOpenChange={setSheetOpen}
-        title="Consumer sheet"
-        snapPoints={["auto"]}
-      >
-        <Text>Consumer sheet body</Text>
-      </Sheet>
+        title="Consumer actions"
+        items={[
+          {
+            key: "consumer",
+            label: "Consumer action",
+            onSelect: () => undefined,
+            testID: "consumer-action",
+          },
+        ]}
+      />
     </View>
   );
 }
@@ -69,7 +84,12 @@ export function App() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <UiProvider>
-        <ConsumerScreen />
+        <ThemeSync theme="dark" brand="qntx" accent="green" textSize="default" />
+        <ScopedTheme theme="dark" brand="meowl">
+          <ScopedTheme theme="light">
+            <ConsumerScreen />
+          </ScopedTheme>
+        </ScopedTheme>
       </UiProvider>
     </GestureHandlerRootView>
   );

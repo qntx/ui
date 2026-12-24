@@ -2,20 +2,22 @@ import type { ReactElement } from "react";
 import { use } from "react";
 import { ScopedTheme as UniwindScopedTheme, useUniwind } from "uniwind";
 
-import { nativeScheme } from "../theme";
+import { decodeNativeTheme, encodeNativeTheme } from "../theme";
 import { RootThemeContext } from "./root-theme-context";
 import type { ScopedThemeProps } from "./scoped-theme.types";
 
 /**
  * Renders `children` with another theme's color tokens (Uniwind scoped theme) and records the root
- * app theme: the outermost scope reads it from `useUniwind`, nested scopes pass it through.
+ * app pair: the outermost scope reads it from `useUniwind`, nested scopes pass it through. A scope
+ * inherits the nearest brand unless its own `brand` is set.
  */
-export function ScopedTheme({ theme, children }: ScopedThemeProps): ReactElement {
+export function ScopedTheme({ theme, brand, children }: ScopedThemeProps): ReactElement {
   const captured = use(RootThemeContext);
-  const { theme: appTheme } = useUniwind();
-  const root = captured ?? nativeScheme(appTheme);
+  const { theme: activeTheme } = useUniwind();
+  const active = decodeNativeTheme(activeTheme);
+  const root = captured ?? active;
   return (
-    <UniwindScopedTheme theme={appTheme.startsWith("qntx-") ? `qntx-${theme}` : theme}>
+    <UniwindScopedTheme theme={encodeNativeTheme(brand ?? active.brand, theme)}>
       <RootThemeContext value={root}>{children}</RootThemeContext>
     </UniwindScopedTheme>
   );

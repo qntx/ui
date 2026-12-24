@@ -19,7 +19,28 @@ export function resolveBrand(brand: Brand): BrandTokens & { colors: RoleColors }
   const surface = { light: white, dark: srgbHex(0.195, 0, 0) };
   return {
     ...components(brand),
-    fontFamily: { sans: "Inter, sans-serif", mono: '"Geist Mono", monospace' },
+    fontFamily: {
+      sans: 'Inter, "Inter Fallback", sans-serif',
+      mono: '"Geist Mono", "Geist Mono Fallback", monospace',
+    },
+    fontFallback: {
+      sans: {
+        family: "Inter Fallback",
+        local: ["Arial", "Liberation Sans"],
+        sizeAdjust: "107.119387%",
+        ascentOverride: "90.436478%",
+        descentOverride: "22.517954%",
+        lineGapOverride: "0%",
+      },
+      mono: {
+        family: "Geist Mono Fallback",
+        local: ["Courier New", "Liberation Mono"],
+        sizeAdjust: "99.983727%",
+        ascentOverride: "100.516357%",
+        descentOverride: "29.504801%",
+        lineGapOverride: "0%",
+      },
+    },
     wide: { light: {}, dark: {} },
     accents: {},
     colors: roles(brand, {

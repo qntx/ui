@@ -10,6 +10,7 @@ import { RootThemeContext } from "./root-theme-context";
 import { runAfterDismiss } from "./run-after-dismiss";
 import { SafeArea } from "./safe-area";
 import { ScopedTheme } from "./scoped-theme";
+import { ScopedThemeContext } from "./scoped-theme-context";
 import { Sheet } from "./sheet";
 import { Text } from "./text";
 import { View } from "./view";
@@ -182,5 +183,15 @@ export function ActionSheet({
       <SafeArea edges={BOTTOM_EDGE} />
     </Sheet>
   );
-  return rootTheme === undefined ? sheet : <ScopedTheme theme={rootTheme}>{sheet}</ScopedTheme>;
+  // Native sheet windows stay in the React tree and reapply the captured root pair below. Web
+  // portal mount nodes never carry a theme scope: clear the local scope so this root-owned sheet's
+  // ScopedThemePortal copies nothing and the document pair applies at any mount node.
+  const rootOwnedSheet = <ScopedThemeContext value={undefined}>{sheet}</ScopedThemeContext>;
+  return rootTheme === undefined ? (
+    rootOwnedSheet
+  ) : (
+    <ScopedTheme theme={rootTheme.theme} brand={rootTheme.brand}>
+      {rootOwnedSheet}
+    </ScopedTheme>
+  );
 }

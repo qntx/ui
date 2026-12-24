@@ -5,9 +5,9 @@ import { Text } from "./text";
 import { View } from "./view";
 
 /**
- * A flattened submenu's label row. Aria menus may contain only menu items, groups and
- * separators, so on web the row carries no role — it labels visually, like Base UI's group
- * labels, and stays invisible to the menu's required-children computation.
+ * A flattened submenu's label row. Aria menus may contain only menu items, groups and separators,
+ * so on web the row carries no role — it labels visually, like Base UI's group labels, and stays
+ * invisible to the menu's required-children computation.
  */
 export function ActionSheetHeading({ label, testID }: ActionSheetHeadingProps): ReactElement {
   return (

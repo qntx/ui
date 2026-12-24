@@ -122,8 +122,9 @@ describe("MenuButton (android)", () => {
       </UiProvider>,
     );
     await fireEvent.press(screen.getByTestId("note-menu"));
-    const lightScope = await screen.findByTestId("scoped-light");
-    expect(within(lightScope).getByTestId("menu-copy")).toBeOnTheScreen();
+    const lightScopes = await screen.findAllByTestId("scoped-light");
+    expect(lightScopes).toHaveLength(2);
+    expect(within(lightScopes[1]!).getByTestId("menu-copy")).toBeOnTheScreen();
   });
 });
 

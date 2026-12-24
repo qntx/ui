@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, jest } from "@jest/globals";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react-native";
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 
 import { haptics } from "../platform/haptics";
 import { NavigationContext } from "../platform/navigation";
@@ -38,6 +38,7 @@ jest.mock("uniwind", () => ({
     mockResolvedClasses.push(className);
     return {};
   },
+  ScopedTheme: ({ children }: { children?: ReactNode }): ReactNode => children,
 }));
 
 afterEach(async () => {

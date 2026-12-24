@@ -1,43 +1,57 @@
-import { useEffect, useEffectEvent } from "react";
+import { useEffectEvent, useLayoutEffect } from "react";
 import type { ReactNode } from "react";
 
 import { colors } from "@qntx/ui-tokens";
 
 import { useSystemDark } from "../hooks/use-system-dark";
 import { resolveTheme } from "../theme";
-import type { ThemeSyncProps } from "./theme-sync.types";
+import type { BrandName, ResolvedTheme } from "../theme";
+import type { AccentName, TextSize, ThemeSyncProps } from "./theme-sync.types";
 
-function applyTheme(resolved: ReturnType<typeof resolveTheme>): void {
+function applyTheme(
+  brand: BrandName,
+  resolved: ResolvedTheme,
+  accent: AccentName,
+  textSize: TextSize,
+): void {
   const root = document.documentElement;
+  root.dataset["brand"] = brand;
   root.dataset["theme"] = resolved;
-  root.style.colorScheme = resolved === "light" ? "light" : "dark";
+  root.dataset["accent"] = accent;
+  root.dataset["textSize"] = textSize;
+  root.style.colorScheme = resolved;
   let meta = document.querySelector('meta[name="theme-color"]');
   if (meta === null) {
     meta = document.createElement("meta");
     meta.setAttribute("name", "theme-color");
     document.head.append(meta);
   }
-  meta.setAttribute("content", colors.meowl[resolved]["bg.canvas"]);
+  meta.setAttribute("content", colors[brand][resolved]["bg.canvas"]);
 }
 
 /**
- * Syncs `<html data-theme>`, color-scheme and the theme-color meta tag, plus `data-accent`
- * (SET-ACCENT) and `data-text-size` (SET-FONT-SIZE), which the generated stylesheet maps onto the
- * accent and text-size tokens.
+ * Syncs `<html data-brand>` and `<html data-theme>`, color-scheme, the theme-color meta tag,
+ * `data-accent` (SET-ACCENT) and `data-text-size` (SET-FONT-SIZE) from one resolved input set. The
+ * write is a layout effect so the first paint already carries the selected pair; `onApplied` is
+ * still deferred to the next task and a stale timer is cancelled when the inputs change.
  */
-export function ThemeSync({ theme, accent, textSize, onApplied }: ThemeSyncProps): ReactNode {
+export function ThemeSync({
+  theme,
+  brand = "meowl",
+  accent,
+  textSize,
+  onApplied,
+}: ThemeSyncProps): ReactNode {
   const systemDark = useSystemDark();
   const applied = useEffectEvent((): void => {
     onApplied?.();
   });
-  useEffect(() => {
-    applyTheme(resolveTheme(theme, systemDark));
-    applied();
-  }, [theme, systemDark]);
-  useEffect(() => {
-    const root = document.documentElement;
-    root.dataset["accent"] = accent;
-    root.dataset["textSize"] = textSize;
-  }, [accent, textSize]);
+  useLayoutEffect(() => {
+    applyTheme(brand, resolveTheme(theme, systemDark), accent, textSize);
+    const timer = setTimeout(applied);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [theme, systemDark, brand, accent, textSize]);
   return null;
 }

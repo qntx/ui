@@ -31,6 +31,7 @@ export type BrandTokens = {
     readonly radii: Readonly<Record<string, number>>;
     readonly shadows: Brand["materials"]["shadows"];
     readonly fontFamily: Readonly<Record<"sans" | "mono", string>>;
+    readonly fontFallback?: Readonly<Record<"sans" | "mono", FontFallback>> | undefined;
 };
 
 // @public
@@ -343,6 +344,16 @@ export type Extended<B extends CoreTokens, E extends TokenExtension> = Added<Pic
 export function extendTokens<const B extends CoreTokens, const E extends TokenExtension>(base: B, extension: E & NewKeysOnly<B, E> & WideColorsOnly<E> & {
     readonly contrast?: ReadonlyArray<readonly [ColorKey<B, E>, ColorKey<B, E>, number]>;
 }): Extended<B, E>;
+
+// @public
+export type FontFallback = {
+    readonly family: string;
+    readonly local: ReadonlyArray<string>;
+    readonly sizeAdjust: string;
+    readonly ascentOverride: string;
+    readonly descentOverride: string;
+    readonly lineGapOverride: string;
+};
 
 // @public
 export type Foundation = {

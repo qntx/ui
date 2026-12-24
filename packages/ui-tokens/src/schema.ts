@@ -10,6 +10,16 @@ export type ThemeColor = Readonly<Record<ThemeName, ColorValue>>;
 
 export type ThemedString = Readonly<Record<ThemeName, string>>;
 
+/** CSS font-metric overrides of a local fallback face, as percentages. */
+export type FontFallback = {
+  readonly family: string;
+  readonly local: ReadonlyArray<string>;
+  readonly sizeAdjust: string;
+  readonly ascentOverride: string;
+  readonly descentOverride: string;
+  readonly lineGapOverride: string;
+};
+
 export type TextStep = { readonly size: number; readonly lineHeight: number };
 
 /** A size in points; a few split per platform (`gutter`). */
@@ -37,6 +47,7 @@ export type BrandTokens = {
   readonly radii: Readonly<Record<string, number>>;
   readonly shadows: Brand["materials"]["shadows"];
   readonly fontFamily: Readonly<Record<"sans" | "mono", string>>;
+  readonly fontFallback?: Readonly<Record<"sans" | "mono", FontFallback>> | undefined;
 };
 
 export type TokenScales = {

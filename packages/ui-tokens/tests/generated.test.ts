@@ -8,6 +8,7 @@ import * as build from "../src/build";
 import { resolveTable } from "../src/derive";
 import { colorStem } from "../src/emit/shared";
 import * as values from "../src/index";
+import type { FontFallback } from "../src/schema";
 import { declarations, NATIVE_ENTRY, utilities, WEB_ENTRY } from "./support";
 
 const variantNames = {
@@ -18,6 +19,14 @@ function webValue(brand: string, theme: string, key: string, value: string): str
   return brand === "meowl" && key === "accent.solid"
     ? `var(--qntx-choice-${theme}, ${value})`
     : value;
+}
+
+function qntxFontFallbacks(): FontFallback[] {
+  const fallback = build.core.brands.qntx.fontFallback;
+  if (fallback === undefined) {
+    throw new Error("qntx font fallbacks are missing");
+  }
+  return Object.values(fallback);
 }
 
 describe("generated outputs", () => {
@@ -67,6 +76,19 @@ describe("generated outputs", () => {
       );
     }
     const nativeSource = build.emitUniwindCss(build.core);
+
+    for (const fallback of qntxFontFallbacks()) {
+      const sources = fallback.local.map((name) => `local("${name}")`).join(", ");
+      expect(web).toContain(`font-family: "${fallback.family}";`);
+      expect(web).toContain(`src: ${sources};`);
+      expect(web).toContain(`size-adjust: ${fallback.sizeAdjust};`);
+      expect(web).toContain(`ascent-override: ${fallback.ascentOverride};`);
+      expect(web).toContain(`descent-override: ${fallback.descentOverride};`);
+      expect(web).toContain(`line-gap-override: ${fallback.lineGapOverride};`);
+    }
+    expect(web).toContain(
+      ":root:not([data-brand]), [data-brand] {\n  font-family: var(--font-sans);",
+    );
 
     expect(values.brandNames).toStrictEqual(["meowl", "qntx"]);
     expect(values.themeNames).toStrictEqual(["light", "dark"]);

@@ -93,6 +93,8 @@ export const compilerCacheAllowlist: Readonly<Record<string, string>> = {
     "returns its trigger prop unchanged; nothing to memoize",
   "dist/native/primitives/link-nav.native.js":
     "inert native stub: reads no reactive input and returns the fixed inert target plus no-op click handler",
+  "dist/native/primitives/scoped-theme-portal.native.js":
+    "returns its children prop unchanged; nothing to memoize",
   "dist/native/primitives/screen-focus.js":
     "compiler emits no events for this use-only context hook: returns ScreenFocusContext unchanged",
   "dist/native/primitives/screen-settled.js":

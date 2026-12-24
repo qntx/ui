@@ -52,6 +52,7 @@ export function scales(
       radii: full ? brand.radii : (e?.radii ?? {}),
       shadows: full ? brand.shadows : {},
       fontFamily: brand.fontFamily,
+      fontFallback: brand.fontFallback,
     };
   });
   return {

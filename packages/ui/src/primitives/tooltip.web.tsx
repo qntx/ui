@@ -2,6 +2,7 @@ import { Tooltip as BaseTooltip } from "@base-ui/react/tooltip";
 import type { ReactNode } from "react";
 
 import { useCn } from "../provider/ui-hooks";
+import { ScopedThemePortal } from "./scoped-theme-portal.web";
 import { TextAncestorContext } from "./text-ancestor";
 import type { TooltipProps } from "./tooltip.types";
 
@@ -16,20 +17,22 @@ export function Tooltip({ label, children, testID }: TooltipProps): ReactNode {
           {children}
         </BaseTooltip.Trigger>
         <BaseTooltip.Portal>
-          {/* Context crosses portals: reset Text nesting so overlay content keeps the default size. */}
-          <TextAncestorContext value={false}>
-            <BaseTooltip.Positioner className="z-popover outline-none">
-              <BaseTooltip.Popup
-                data-testid={testID}
-                className={cn(
-                  "bg-toast text-on-toast z-popover rounded-xl px-2 py-1 text-xs",
-                  "popup-motion",
-                )}
-              >
-                {label}
-              </BaseTooltip.Popup>
-            </BaseTooltip.Positioner>
-          </TextAncestorContext>
+          <ScopedThemePortal>
+            {/* Context crosses portals: reset Text nesting so overlay content keeps the default size. */}
+            <TextAncestorContext value={false}>
+              <BaseTooltip.Positioner className="z-popover outline-none">
+                <BaseTooltip.Popup
+                  data-testid={testID}
+                  className={cn(
+                    "bg-toast text-on-toast z-popover rounded-xl px-2 py-1 text-xs",
+                    "popup-motion",
+                  )}
+                >
+                  {label}
+                </BaseTooltip.Popup>
+              </BaseTooltip.Positioner>
+            </TextAncestorContext>
+          </ScopedThemePortal>
         </BaseTooltip.Portal>
       </BaseTooltip.Root>
     </BaseTooltip.Provider>
