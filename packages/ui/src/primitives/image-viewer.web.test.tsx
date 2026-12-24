@@ -1,10 +1,14 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
-import type { ReactElement, ReactNode } from "react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { HTMLAttributes, ReactElement, ReactNode } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 
+import { NavigationContext } from "../platform/navigation";
+import type { Navigation } from "../platform/navigation";
 import { UiProvider } from "../provider/ui-provider";
 import { testMedia } from "../testing/brands";
 import { ImageViewer } from "./image-viewer";
+import { ScopedTheme } from "./scoped-theme.web";
+import { Sheet } from "./sheet.web";
 
 // The lightbox and its plugins load lazily on first open; the stub renders the custom chrome the
 // wrapper wires through `render` overrides (close, prev/next, controls) and exposes the props so
@@ -18,10 +22,14 @@ const lightbox = vi.hoisted(() => ({
 
 vi.mock("yet-another-react-lightbox", async () => {
   const React = await import("react");
+  const { createPortal } = await import("react-dom");
   return {
     Lightbox: (props: Record<string, unknown>): ReactElement => {
       lightbox.props = props;
       const overrides = props["render"] as Record<string, () => ReactNode> | undefined;
+      const portal = props["portal"] as
+        | { container?: HTMLAttributes<HTMLDivElement> | undefined }
+        | undefined;
       React.useEffect(() => {
         const onKeyDown = (event: KeyboardEvent): void => {
           if (event.key === "Escape") {
@@ -33,13 +41,16 @@ vi.mock("yet-another-react-lightbox", async () => {
           document.removeEventListener("keydown", onKeyDown);
         };
       });
-      return React.createElement(
-        "div",
-        { "data-testid": "lightbox" },
-        overrides?.["buttonClose"]?.(),
-        overrides?.["buttonPrev"]?.(),
-        overrides?.["buttonNext"]?.(),
-        overrides?.["controls"]?.(),
+      return createPortal(
+        React.createElement(
+          "div",
+          { "data-testid": "lightbox", ...portal?.container },
+          overrides?.["buttonClose"]?.(),
+          overrides?.["buttonPrev"]?.(),
+          overrides?.["buttonNext"]?.(),
+          overrides?.["controls"]?.(),
+        ),
+        document.body,
       );
     },
     useController: () => ({
@@ -78,8 +89,25 @@ function stubBreakpoint(width: number): void {
   });
 }
 
+function makeNavigation(): Navigation {
+  return {
+    push: vi.fn(),
+    replace: vi.fn(),
+    setSearch: vi.fn(),
+    back: vi.fn(),
+    canGoBack: vi.fn(() => true),
+    preload: vi.fn(),
+    home: vi.fn(),
+    pushOverlay: vi.fn((_onBack: () => void) => () => undefined),
+  };
+}
+
 function renderViewer(ui: ReactElement): ReturnType<typeof render> {
-  return render(<UiProvider>{ui}</UiProvider>);
+  return render(
+    <UiProvider>
+      <NavigationContext value={makeNavigation()}>{ui}</NavigationContext>
+    </UiProvider>,
+  );
 }
 
 function containerRight(): number {
@@ -133,7 +161,7 @@ describe("ImageViewer (web)", () => {
   });
 
   it("pages through the prev and next buttons, hiding them at the ends", async () => {
-    renderViewer(<ImageViewer images={IMAGES} index={1} open onClose={vi.fn()} />);
+    const first = renderViewer(<ImageViewer images={IMAGES} index={1} open onClose={vi.fn()} />);
     await findByTestId("image-viewer-prev");
     act(() => {
       fireEvent.click(screen.getByTestId("image-viewer-prev"));
@@ -143,10 +171,11 @@ describe("ImageViewer (web)", () => {
     expect(lightbox.controller.next).toHaveBeenCalledTimes(1);
     lightbox.navState.prevDisabled = true;
     lightbox.navState.nextDisabled = true;
-    const view = renderViewer(<ImageViewer images={IMAGES} index={0} open onClose={vi.fn()} />);
-    await screen.findAllByTestId("lightbox");
-    expect(view.container.querySelector('[data-testid="image-viewer-prev"]')).toBeNull();
-    expect(view.container.querySelector('[data-testid="image-viewer-next"]')).toBeNull();
+    first.unmount();
+    renderViewer(<ImageViewer images={IMAGES} index={0} open onClose={vi.fn()} />);
+    await findByTestId("lightbox");
+    expect(screen.queryByTestId("image-viewer-prev")).toBeNull();
+    expect(screen.queryByTestId("image-viewer-next")).toBeNull();
     lightbox.navState.prevDisabled = false;
     lightbox.navState.nextDisabled = false;
   });
@@ -159,6 +188,56 @@ describe("ImageViewer (web)", () => {
       fireEvent.keyDown(document, { key: "Escape" });
     });
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps viewer menu actions at the root while ordinary viewer sheets keep the scope", async () => {
+    stubBreakpoint(375);
+    document.documentElement.dataset["brand"] = "qntx";
+    document.documentElement.dataset["theme"] = "light";
+    try {
+      renderViewer(
+        <ScopedTheme theme="dark" brand="meowl">
+          <ImageViewer
+            images={IMAGES}
+            index={0}
+            open
+            onClose={vi.fn()}
+            menuItems={() => [
+              {
+                key: "read",
+                label: "Read",
+                onSelect: () => undefined,
+                testID: "viewer-menu-read",
+              },
+            ]}
+            overlays={
+              <Sheet open onOpenChange={() => undefined} title="Viewer sheet">
+                <span data-testid="viewer-sheet-body">sheet</span>
+              </Sheet>
+            }
+          />
+        </ScopedTheme>,
+      );
+      const viewer = await findByTestId("lightbox");
+      act(() => {
+        fireEvent.click(screen.getByTestId("image-viewer-menu"));
+      });
+      const action = await screen.findByTestId("viewer-menu-read");
+      await waitFor(() => {
+        expect(viewer.contains(action)).toBe(true);
+      });
+      expect(action.closest("[data-theme]")).toBe(document.documentElement);
+
+      for (const testid of ["viewer-sheet-body", "image-viewer-close"]) {
+        const boundary = screen.getByTestId(testid).closest<HTMLElement>("[data-theme]");
+        expect(boundary).not.toBe(document.documentElement);
+        expect(boundary?.dataset["theme"]).toBe("dark");
+        expect(boundary?.dataset["brand"]).toBe("meowl");
+      }
+    } finally {
+      delete document.documentElement.dataset["brand"];
+      delete document.documentElement.dataset["theme"];
+    }
   });
 
   it("renders the footer under the image", async () => {

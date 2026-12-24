@@ -177,8 +177,8 @@ export function ActionSheet({
     </Sheet>
   );
   // Native sheet windows stay in the React tree and reapply the captured root pair below. Web
-  // portals leave it under <body>, where the root pair already applies: clear the local scope so
-  // ScopedThemePortal does not copy it into a root-owned action sheet.
+  // portal mount nodes never carry a theme scope: clear the local scope so this root-owned sheet's
+  // ScopedThemePortal copies nothing and the document pair applies at any mount node.
   const rootOwnedSheet = <ScopedThemeContext value={undefined}>{sheet}</ScopedThemeContext>;
   return rootTheme === undefined ? (
     rootOwnedSheet

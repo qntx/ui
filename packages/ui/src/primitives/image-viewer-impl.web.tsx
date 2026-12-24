@@ -1,4 +1,4 @@
-import { use, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 import { Lightbox, useController, useNavigationState } from "yet-another-react-lightbox";
 import Zoom from "yet-another-react-lightbox/plugins/zoom";
@@ -10,7 +10,7 @@ import { useUiStrings } from "../provider/ui-hooks";
 import type { ImageViewerImplProps } from "./image-viewer-impl.types";
 import { MenuButton } from "./menu-button";
 import { OverlayPortalContext } from "./overlay-portal";
-import { ScopedThemeContext, scopedThemePortalAttributes } from "./scoped-theme-context";
+import { ScopedThemePortal } from "./scoped-theme-portal.web";
 import { TextAncestorContext } from "./text-ancestor";
 
 /** The side panel column — the stage shrinks to the remaining width while it is open. */
@@ -169,7 +169,6 @@ export function ImageViewerImpl({
   const [current, setCurrent] = useState(index);
   const currentImage = images[current];
   const [overlayPortal, setOverlayPortal] = useState<HTMLElement | undefined>(undefined);
-  const scopedTheme = scopedThemePortalAttributes(use(ScopedThemeContext));
   // The lightbox's NoScroll locks only `body`, and `scrollbar-gutter: stable` still paints the
   // track while `documentElement` overflows — lock the root too so the bar never flickers in.
   useEffect(() => {
@@ -183,7 +182,6 @@ export function ImageViewerImpl({
   return (
     <Lightbox
       open
-      portal={{ container: scopedTheme }}
       close={onClose}
       index={index}
       slides={images.map((image) => ({ src: image.src, alt: image.alt }))}
@@ -213,38 +211,50 @@ export function ImageViewerImpl({
         // stage free of stock toolbar buttons.
         buttonClose: () => undefined,
         buttonZoom: () => undefined,
-        buttonPrev: () => <PrevButton />,
-        buttonNext: () => <NextButton />,
+        buttonPrev: () => (
+          <ScopedThemePortal>
+            <PrevButton />
+          </ScopedThemePortal>
+        ),
+        buttonNext: () => (
+          <ScopedThemePortal>
+            <NextButton />
+          </ScopedThemePortal>
+        ),
         controls: () => (
           // Context crosses portals: reset Text nesting so overlay content keeps the default size.
           <TextAncestorContext value={false}>
             <TopBarScrollContext value={undefined}>
               <OverlayPortalContext value={overlayPortal}>
-                <Chrome
-                  onClose={onClose}
-                  footer={footer}
-                  asideCapable={asideCapable}
-                  asideOpen={showAside}
-                  onToggleAside={() => {
-                    setAsideOpen((value) => !value);
-                  }}
-                  aside={aside}
-                  menu={
-                    menuItems === undefined || currentImage === undefined ? undefined : (
-                      <MenuButton
-                        trigger={<IconButtonFace variant="scrim" icon="menu" />}
-                        accessibilityLabel={strings.imageOptions}
-                        triggerClassName="rounded-full"
-                        testID="image-viewer-menu"
-                        align="end"
-                        items={menuItems(currentImage)}
-                      />
-                    )
-                  }
-                />
-                {/* Overlay surfaces render inside the lightbox portal so they stack above it —
-                a root-level dialog's z-modal (50) sits under the portal's 9999. */}
-                {overlays}
+                <ScopedThemePortal>
+                  <Chrome
+                    onClose={onClose}
+                    footer={footer}
+                    asideCapable={asideCapable}
+                    asideOpen={showAside}
+                    onToggleAside={() => {
+                      setAsideOpen((value) => !value);
+                    }}
+                    aside={aside}
+                    menu={
+                      menuItems === undefined || currentImage === undefined ? undefined : (
+                        <MenuButton
+                          trigger={<IconButtonFace variant="scrim" icon="menu" />}
+                          accessibilityLabel={strings.imageOptions}
+                          triggerClassName="rounded-full"
+                          testID="image-viewer-menu"
+                          align="end"
+                          items={menuItems(currentImage)}
+                        />
+                      )
+                    }
+                  />
+                  {/* Overlay surfaces render inside the lightbox portal so they stack above it —
+                  a root-level dialog's z-modal (50) sits under the portal's 9999. */}
+                  {overlays}
+                </ScopedThemePortal>
+                {/* The mount node is outside the scoped boundary: it is a stacking container only,
+                so root-owned overlays can inherit the document pair here. */}
                 <div
                   ref={(element) => {
                     setOverlayPortal(element ?? undefined);
