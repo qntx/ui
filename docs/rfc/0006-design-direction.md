@@ -4,14 +4,14 @@
 - Author: QuantX
 - Date: 2026-12-24
 - Baseline: qntx/ui `b83d16e`
-- Amends [RFC 0005](0005-rebuild.md) R1, R5, R8 and §4.3. Replaces the brand and density matrix of [RFC 0002](0002-design-system-v2.md) and the separator floor of §C.8. [RFC 0003](0003-motion-interaction.md) still governs movement and optical corrections.
+- Amends [RFC 0005](0005-rebuild.md) R1, R5, R8 and §4.3. Replaces the brand and density matrix of [RFC 0002](0002-design-system-v2.md), its Web ≥ 640 px type column, separator floor, invalid edge and list-item selection indicator. [RFC 0003](0003-motion-interaction.md) still governs movement and optical corrections.
 
 ## 1. Decisions
 
 1. **D1.** Ship one neutral default and a public theme API. A product owns its brand. Meowl moves to qntx/social. Any ovo theme lives in qntx/bot. Delete the product data and all references to it in the library. No aliases.
 2. **D2.** Use ink on achromatic surfaces. Keep the edges below the text. Reserve colour for meaning. Fit controls into a desktop window.
 3. **D3.** Design seven workbench screens in light and dark before the component families.
-4. **D4.** Compare each scene with the pinned screens at the same size and appearance. Two or more independent reviewers from different model families must each put it at least level with the references on every rule.
+4. **D4.** Compare each scene with the pinned screens at the same size and appearance, on the seven static rules and only in the regions §4 assigns. Two or more independent reviewers from different model families must each put it at least level with the references there. States and motion pass or fail against RFC 0002 §C.11 and RFC 0003.
 
 ## 2. Evidence
 
@@ -52,18 +52,24 @@ The wide default uses #d9d9d9 / #323233 for both the group border and its 1 px d
 
 [PR #28839](https://github.com/pingdotgg/t3code/pull/28839) was open at capture. It put the seven roles in [Text](https://github.com/pingdotgg/t3code/blob/757a48166ec65846efebb694d6a47effd2677d2c/apps/web/src/components/ui/text.tsx), backed by [tokens](https://github.com/pingdotgg/t3code/blob/757a48166ec65846efebb694d6a47effd2677d2c/apps/web/src/index.css). The [row](https://github.com/pingdotgg/t3code/blob/757a48166ec65846efebb694d6a47effd2677d2c/apps/web/src/components/sidebar/SidebarThreadRow.tsx) adds height per line. Sidebar inset and gap are 8, row inset 10. Desktop buttons are 28/32 with press scale 0.97. A step enters over 180. See also the [approval](https://github.com/pingdotgg/t3code/pull/28840) ([light](0006/approval-light.png) · [dark](0006/approval-dark.png)) and [settings](https://github.com/pingdotgg/t3code/pull/28842) ([light](0006/general-light.png) · [dark](0006/general-dark.png)) layers on the same Replay fixtures.
 
+### Diff
+
+[GitHub PR #49](https://github.com/qntx/ui/pull/49/files) [light](0006/github-diff-light.png) · [dark](0006/github-diff-dark.png) is the merged unified diff of `docs/rfc/0005-rebuild.md` in the MIT-licensed public qntx/ui repository. It was captured signed out on 2026-12-24 at 1440 × 900, with the colour scheme set by the browser. The frame holds a hunk header, additions and removals, and no account, avatar menu or private content.
+
+A one-line diff row is 20 high; the hunk header is 28. Code, line numbers and row signs use the `ui-monospace` stack at 12/20, 400. In light, context text is #1f2328, line numbers and hunk text #59636e, the hunk fill #ddf4ff with a #b6e3ff number gutter, the addition fill #dafbe1 with #aceebb, and the removal fill #ffebe9 with #ffcecb. Row signs inherit #1f2328. In dark, context text and row signs are #f0f6fc, line numbers and hunk text #9198a1, the hunk fill is 56/139/253 at 10% with a #0c2d6b gutter, the addition fill is 46/160/67 at 15% with 63/185/80 at 30% in the gutter, and the removal fill is 248/81/73 at 10% with the same colour at 30% in the gutter.
+
 ### Bots
 
 The [ovo brief](https://github.com/qntx/bot/issues/266) changes what a person sees. One list entry stands for one bot. Its last message and status must fit beside its name. Select it to continue the conversation.
 
-| Reference                                                                                                                                                                             | Measured sample                                                                                                                                                                                                                   | Gap to close                                                                                                                                                                                                                             |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Muse](https://muse.ai/blog/how-we-designed-muse) [light](0006/muse-light.png) · [dark](0006/muse-dark.png)                                                                           | Muse 20.1 on macOS. In the 1280 × 906 sample of a 1340 × 949 window the dark composer spans about 430 × 56 pixels, #323232 on #181819. Two controls flank the prompt.                                                             | About 59 pt high. The two 28 controls in the Grok sample would leave about 15 pt above and below. Our 40 chat control leaves about 9. Keep attachment and send. Remove the model and permission controls of the workbench composer here. |
-| [Grok Bot](https://docs.grok.com/grok-bot/chat-and-collaboration) [light](0006/grok-light.png) · [dark](0006/grok-dark.png)                                                           | The live composer at the foot of the guide is 672 × 45, radius 22, two 28 buttons. Field 15/20 at 400. Fill #fff / #1f1f1f. Focused edge alpha 24% / 22%. Transitions 150 and 300.                                                | Two 28 buttons take 16 less width than two medium 36 icon buttons. Reserve one action at each end.                                                                                                                                       |
-| [Dots](https://chatgpt.com/dots/) conversation [light](0006/dots-light.png) · [dark](0006/dots-dark.png) and list [light](0006/dots-list-light.png) · [dark](0006/dots-list-dark.png) | The desktop illustrations are 1204 × 678. Incoming bubbles move from #fff to #f3f3f3 in light and #212121 to #303030 in dark. The first three list rows show two lines each, an icon and no intervening rules.                    | The fill changes by 12 or 15 channel levels. Our wide divider alone moves 38 or 28. Use space and a surface step between messages.                                                                                                       |
-| [Orca Bots](https://github.com/stablyai/orca/pull/79561) [light](0006/orca-bots-light.png) · [dark](0006/orca-bots-dark.png)                                                          | Read the New column. The [public bot view](https://orca.dev/bots) ([dark detail](0006/bot-view-dark.png)) has a 260 × 48 row, radius 10, a 32 avatar, gap 8, name 13/20 at 400 and preview 12/16. Selected fill is #f4f4f4 at 9%. | Our two-line row is 66 with a 22 icon and gap 12. The bot row fits an avatar 10 px wider in 18 less height. Keep the preview. Drop the child chat list.                                                                                  |
+| Reference                                                                                                                                                                             | Measured sample                                                                                                                                                                                                                                                                                                                          | Gap to close                                                                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Muse](https://muse.ai/blog/how-we-designed-muse) [light](0006/muse-light.png) · [dark](0006/muse-dark.png)                                                                           | The public status inset. The avatar is 84 across, the name sits directly below it and the live status line follows with a small leading glyph. The inset stays light in both page appearances.                                                                                                                                           | Avatar, name and live status read as one group. The inset gives no composer or palette evidence.                                                        |
+| [Grok Bot](https://docs.grok.com/grok-bot/chat-and-collaboration) [light](0006/grok-light.png) · [dark](0006/grok-dark.png)                                                           | The live composer at the foot of the guide is 672 × 45, radius 22, two 28 buttons. Field 15/20 at 400. Fill #fff / #1f1f1f. Focused edge alpha 24% / 22%. Transitions 150 and 300.                                                                                                                                                       | Two 28 buttons take 16 less width than two medium 36 icon buttons. Reserve one action at each end.                                                      |
+| [Dots](https://chatgpt.com/dots/) conversation [light](0006/dots-light.png) · [dark](0006/dots-dark.png) and list [light](0006/dots-list-light.png) · [dark](0006/dots-list-dark.png) | The desktop illustrations are 1204 × 678. Incoming bubbles move from #fff to #f3f3f3 in light and #212121 to #303030 in dark. The first three list rows show two lines each, an icon and no intervening rules.                                                                                                                           | The fill changes by 12 or 15 channel levels. Our wide divider alone moves 38 or 28. Use space and a surface step between messages.                      |
+| [Orca Bots](https://github.com/stablyai/orca/pull/79561) [light](0006/orca-bots-light.png) · [dark](0006/orca-bots-dark.png)                                                          | Read the New column. Each row carries an avatar, name, preview or status and trailing time without separators. The [public bot view](https://orca.dev/bots) ([dark detail](0006/bot-view-dark.png)) has a 260 × 48 row, radius 10, a 32 avatar, gap 8, name 13/20 at 400 and preview 12/16. That detail is dark-only and scores nothing. | Our two-line row is 66 with a 22 icon and gap 12. The bot row fits an avatar 10 px wider in 18 less height. Keep the preview. Drop the child chat list. |
 
-The installed Muse and Orca windows contained private conversations. Only the local Muse geometry and colours are recorded. The Muse pair shows Meta's status example in both page appearances. Its inset stays light. Orca supplied both sidebar appearances in one comparison. Each capture shows the corresponding half at source resolution. Grok Bot was absent and the product page required verification. Use the guide's working composer. Dots is part of ChatGPT. Use OpenAI's public desktop assets. Judge only the named regions. The guide and status example cannot establish a native dark chat palette. Use the Dots pair for that comparison.
+The installed Muse and Orca windows contained private conversations. The Muse pair shows Meta's public status example in both page appearances, and its inset stays light. Orca supplied both sidebar appearances in one comparison. Each capture shows the corresponding half at source resolution. Grok Bot was absent and the product page required verification, so use the guide's working composer. Dots is part of ChatGPT, so use OpenAI's public desktop assets. Judge only the regions §4 names. Muse shows no composer, and neither Muse nor Grok establishes a chat palette. The Dots pair judges message surfaces. `bot-view-dark` is a detail and scores nothing.
 
 ### Components and native
 
@@ -80,7 +86,7 @@ Do not infer a font weight, a source alpha or a duration from a still. In partic
 
 ## 3. The default
 
-The default has one palette per appearance at all widths. The canvas holds panes. A pane has no shadow. A selected row has a fill and a mark. A primary action uses ink. Numbers use tabular figures. A sign, label or icon always accompanies status colour.
+The default has one palette per appearance at all widths. The canvas holds panes. A pane has no shadow. A selected navigation row changes fill and weight, not layout. A primary action uses ink. Numbers use tabular figures. A sign, label or icon always accompanies status colour.
 
 | Role                                         | Light                       | Dark                        |
 | -------------------------------------------- | --------------------------- | --------------------------- |
@@ -93,25 +99,38 @@ The default has one palette per appearance at all widths. The canvas holds panes
 | Hover / active or selected                   | black 4% / 8%               | white 6% / 10%              |
 | Primary / hover / on primary                 | #171717 / #303030 / #ffffff | #f5f5f5 / #dedede / #111111 |
 | Danger text / success text / warning text    | #931c24 / #125729 / #684200 | #ffbabc / #9ee6ae / #ffda91 |
+| Danger edge                                  | #b4232b                     | #ec5d5e                     |
 | Danger solid / on danger                     | #b4232b / #ffffff           | #de2f39 / #ffffff           |
 | Scrim                                        | black 32%                   | black 56%                   |
 
-Use danger solid for invalid edges on canvas and surface. On the dark surface this gives 3.90:1 and |Lc| 30.4. White on the same red reaches 4.59:1 and |Lc| 75.7. Use muted for inactive icons. Accent equals primary. Diff additions and removals use success and danger text, with 8% of that colour under the line. Preserve the signs. Use the existing role derivations for other tints. No glass by default. A popup alone gets a 1 px labelled edge, then black at 6% on 0 2 4 and 10% on 0 8 24. Dark uses 24% and 32%. No spread.
+A navigation row at rest uses secondary text at 400. Selected, it uses the selected fill and default text at 500. The weight is the sign that does not depend on colour. Labels stay on one line, so the change never moves the layout. A row that chooses a value, such as a menu option, also shows a 16 check in its trailing slot. Unread uses a dot, never weight. This replaces the indicator of RFC 0002 §C.11 for list items.
+
+Use `danger.edge` for the edge and icon of every invalid control on every backing; `danger.solid` is a fill only. A backing is canvas, surface, raised, subtle or muted, including the same backing under the hover or selected fill. The worst case is muted under the dark white 10% selected fill, #414141: 3.06:1 and |Lc| 31.7. White on the dark solid reaches 4.59:1 and |Lc| 75.7. Use muted for inactive icons. Accent equals primary. Diff additions and removals use success and danger text, with 8% of that colour under the line. Preserve the signs. Use the existing role derivations for other tints. No glass by default. A popup alone gets a 1 px labelled edge, then black at 6% on 0 2 4 and 10% on 0 8 24. Dark uses 24% and 32%. No spread.
 
 The 6/8 separator sits between Claude and the T3 seam. On the surface it rounds to #f0f0f0 / #2a2a2a. This replaces the decorative APCA floor and parity rule of RFC 0002 §C.8. Test the composited line on each surface. Its contrast must be above 1 and below the edge and every text role. Web uses 1 CSS px. Native uses the platform hairline. Keep §C.8 for text and identifying controls, including the APCA pairs, 4.5:1 text and 3:1 essential edges. Focus uses a 2 px outline, offset 2. Test hover, pressed, selected and invalid backgrounds too.
 
-| Desktop role          | Size / line | Weight |
-| --------------------- | ----------- | ------ |
-| Page                  | 22/28       | 600    |
-| Section               | 16/24       | 600    |
-| Thread                | 15/24       | 400    |
-| Body and prompt       | 14/20       | 400    |
-| Label                 | 14/20       | 500    |
-| Compact control       | 13/18       | 500    |
-| Code                  | 13/20       | 400    |
-| Metadata and key hint | 12/16       | 500    |
+| Role             | Desktop size / line | Weight | Tracking |
+| ---------------- | ------------------- | ------ | -------- |
+| `display`        | 40/48               | 600    | 0        |
+| `title-1`        | 28/36               | 600    | 0        |
+| `title-2`        | 22/28               | 600    | 0        |
+| `title-3`        | 16/24               | 600    | 0        |
+| `headline`       | 16/24               | 600    | 0        |
+| `reading` (new)  | 15/24               | 400    | 0        |
+| `body`           | 14/20               | 400    | 0        |
+| `label`          | 14/20               | 500    | 0        |
+| `body-sm`        | 13/18               | 400    | 0        |
+| `label-sm` (new) | 13/18               | 500    | 0        |
+| `code` (new)     | 13/20               | 400    | 0        |
+| `footnote`       | 12/16               | 500    | 0        |
+| `caption`        | 12/16               | 500    | 0        |
+| `amount-hero`    | 48/56               | 700    | 0        |
+| `amount-lg`      | 28/36               | 600    | 0        |
+| `amount`         | 14/20               | 500    | 0        |
 
-Use Inter with optical sizing and Geist Mono for code. T3 supplies the 14/12 split. Keep 15 for long reading and give it 4 more leading than today's body. Keep hints at 12 for legibility. Native follows §C.2. Phone inputs start at 16. Let text enlarge and rows grow.
+This table replaces the "Web ≥ 640 px" column of RFC 0002 §C.2. Phone web and native columns stay. On phone web and native, `reading` uses the `body` values, `label-sm` uses the `label` values and `code` uses the `body-sm` sizes in mono. Tracking is 0 for every desktop role because the optical axis already tightens large sizes (RFC 0003 §12.1). `body-sm` serves table cells and descriptions, `label-sm` is the compact control, and `code` is mono.
+
+Use Inter with optical sizing and Geist Mono for code. T3 supplies the 14/12 split. Keep 15 for long reading and give it 4 more leading than today's body. Keep hints at 12 for legibility. Native follows the phone and platform columns of §C.2. Phone inputs start at 16. Let text enlarge and rows grow.
 
 - Use 4/8/12/16/20/24/32 for gaps. Pane gap 8. Rail inset 8. Reading gutter 20. Put 8 between icon and label. Group related items at 4 and separate groups by 16.
 - Use radii 4 for keycaps, 6 for rows, 8 for fields and buttons, 12 for cards and composer, 16 for floating dialogs. These follow T3 and Geist. Apply the corner rule of RFC 0003 §12.4. Only circular controls and avatars use full radius by default.
@@ -123,34 +142,62 @@ Use Inter with optical sizing and Geist Mono for code. T3 supplies the 14/12 spl
 
 Choose one complete theme at build time. Export `core` with a single `theme` and the typed `ThemeTokens` from `@qntx/ui-tokens/build`. Pass `extendTokens(core, { theme, ...extra })` to the existing web, native and module emitters. Omitting `theme` selects the default. A supplied theme replaces the complete role table, fonts, accents, wide overrides, radii and shadows. Validate both appearances and all required keys. Keep additive product keys and collision checks separate. A consumer can spread the default and replace the tables it needs.
 
-Load the generated output once at the app root. The same data must reach first paint, portals and native controls. Keep `system`, `light` and `dark` as preferences. Resolve system before rendering. Native registers only light and dark. Drop brand props, name maps, query switches and selectors. No product import in a recipe, emitter or test fixture. A third-party theme must work from the packed packages.
+In `ThemeTokens` each font family is `{ stack, fallback }`. Both keys are required. `fallback` holds the metric overrides of the fallback face, or `null` when the stack names system fonts only. Validation rejects a missing key. It does not try to detect web fonts.
+
+Load the generated output once at the app root. The same data must reach first paint, portals and native controls. Keep `system`, `light` and `dark` as preferences. Resolve system before rendering. Native registers only light and dark. Drop brand props, name maps, query switches and brand selectors; only brand selectors go. `data-accent` and the native accent variable stay. ThemeSync drives them from the saved preference, choosing among the `accents` of the one built theme. An unknown accent uses the theme's primary. No product import in a recipe, emitter or test fixture. A third-party theme must work from the packed packages.
 
 ## 4. Scenes
 
 Use static local data, one fixture per task. Open `/scenes/<slug>?theme=light` or `dark` without gallery chrome. Use the same project, branch, file and line counts across screens. Start with a 256 rail, a flexible centre with a 760 reading limit and an optional 360 inspector. Use logical edges. No product shell, editor engine, repository access or model call. New families replace the corresponding composition in place.
 
-| Slug          | What must be visible                                                                                               | Compare with both appearances of       |
+| Slug          | What must be visible                                                                                               | Reference stems                        |
 | ------------- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------- |
 | `bots`        | Bot list with avatar, name, status and last message. Selected bot, conversation, quiet composer and settings entry | muse, grok, dots, dots-list, orca-bots |
 | `sessions`    | Two projects, collapsed and expanded, selected, unread, running and failed sessions, long title and times          | t3, linear                             |
-| `thread`      | Prompt, reply, expanded command with result, collapsed tool call, code and a signed two-line diff                  | approval, t3, codex                    |
+| `thread`      | Prompt, reply, expanded command with result, collapsed tool call, code and a signed two-line diff                  | approval, codex                        |
 | `composer`    | Two lines, attached file, model and permission controls, send, stop and a queued turn                              | approval, pi, geist                    |
-| `diff`        | File tree, selected file, hunk header, aligned old and new numbers, additions, removals and checks                 | t3, codex, shadcn                      |
+| `diff`        | File tree, selected file, hunk header, aligned old and new numbers, additions, removals and checks                 | codex, github-diff                     |
 | `preferences` | Search, groups, labelled controls, description, switch, invalid field and keyboard focus                           | general, claude, orca                  |
 | `palette`     | Open over the thread, query, grouped commands, selected result, key hints and no results                           | palette, base                          |
 
 In `bots` show only bots. Keep sessions, tools, providers, sandboxes and extensions out of the visible and accessible trees. The settings entry belongs to the selected bot. No project rail or inspector. The other six scenes test library capabilities. The product design follows in qntx/bot#266.
 
-Use the names in §2 as file stems in [0006/](0006/). Append `-light.png` or `-dark.png`. The palette pair is [light](0006/palette-light.png) · [dark](0006/palette-dark.png). Compare like regions. For example the Codex split tests the width left to read a thread. It supplies no evidence about diff colours. Radix and HeroUI are control studies. Apple sets the native type scale.
+A reference scores only the regions in its row. Both appearances of its pair show every region listed. A region the scene needs and no reference shows is pass or fail against §3, not a relative score. Evidence is missing, and blocks, only when a listed region has no capture.
 
-Keep the split scene at 1440 × 900 against t3 and shadcn. On phones compare feed, thread, profile, chat and wallet with [Item](https://ui.shadcn.com/docs/components/base/item) ([light](0006/phone-light.png) · [dark](0006/phone-dark.png)) for row hierarchy and actions. Compare settings and form with [Field](https://ui.shadcn.com/docs/components/base/field) ([light](0006/phone-form-light.png) · [dark](0006/phone-form-dark.png)) for labels and states. Add a matched capture for any rule these references cannot show before scoring it. Do not compare a phone with a scaled desktop.
+| Scene         | Stem          | Regions the reference scores                                                                                                             |
+| ------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `bots`        | `muse`        | grouping of the selected bot's avatar, name and live status line; never palette or composer                                              |
+| `bots`        | `grok`        | composer height, field type and end actions; never the chat palette                                                                      |
+| `bots`        | `dots`        | message surfaces and spacing                                                                                                             |
+| `bots`        | `dots-list`   | list rows without rules                                                                                                                  |
+| `bots`        | `orca-bots`   | row height, avatar, name, preview, status and time                                                                                       |
+| `sessions`    | `t3`          | session row hierarchy and spacing; repository, title, branch, status or time placement; selected card                                    |
+| `sessions`    | `linear`      | group labels, row height and inset, leading icon and label alignment                                                                     |
+| `thread`      | `approval`    | command header, mono command line, waiting status, approval card and actions                                                             |
+| `thread`      | `codex`       | reading width beside a split pane, prompt and reply hierarchy, inline code and file links, collapsed-history row                         |
+| `composer`    | `approval`    | composer field type, trailing attachment, voice and stop actions, lower branch, mode and permission controls                             |
+| `composer`    | `pi`          | single-row composer proportions, leading add action and trailing send action                                                             |
+| `composer`    | `geist`       | action button heights, padding, radius and label weight                                                                                  |
+| `diff`        | `codex`       | reading width beside a split pane; changed-file summary with signed counts                                                               |
+| `diff`        | `github-diff` | line numbers, signs, hunk header and diff colours                                                                                        |
+| `preferences` | `general`     | settings search and key hint, selected navigation row, section grouping, label and description rows, select and switch trailing controls |
+| `preferences` | `claude`      | settings search, section grouping, label and description rows, textarea, trailing select and segmented controls                          |
+| `preferences` | `orca`        | label and description rows, switch, segmented control and preview surface                                                                |
+| `palette`     | `palette`     | query field, group label, selected result, result row height and spacing, footer action                                                  |
+| `palette`     | `base`        | compact menu row height and inset, separators and floating popup edge                                                                    |
+
+No `bots` pair shows a selected bot, so selection in that scene is pass or fail against §3. `t3` shows no thread or diff hunk, and `shadcn` shows no diff hunk, so those stems score nothing in those scenes. Radix and HeroUI are control studies. Apple sets the native type scale. They inform §3 and are not rows of this matrix.
+
+Use the names in §2 as file stems in [0006/](0006/). Append `-light.png` or `-dark.png`. The palette pair is [light](0006/palette-light.png) · [dark](0006/palette-dark.png). Each stem in the matrix names one light and one dark file at the same size. A missing or wrong-size capture for a listed region blocks review.
+
+Keep the split scene at 1440 × 900 against t3 and shadcn. On phones compare feed, thread, profile, chat and wallet with [Item](https://ui.shadcn.com/docs/components/base/item) ([light](0006/phone-light.png) · [dark](0006/phone-dark.png)) for row hierarchy and actions. Compare settings and form with [Field](https://ui.shadcn.com/docs/components/base/field) ([light](0006/phone-form-light.png) · [dark](0006/phone-form-dark.png)) for labels and states. Do not score a region these references cannot show; add a matched capture first if it should score. Do not compare a phone with a scaled desktop.
 
 ## 5. The look gate
 
-1. For every changed scene and every scene using a changed component, attach before, after and each reference side by side. Match size and appearance exactly. A new scene starts with the same composition on the previous tokens. Keep the fixture fixed. Also attach the state and reduced-motion strips of RFC 0003 §11. A still cannot prove motion.
-2. At least two reviewers from different model families work independently. Neither wrote the change. Each records the head, model family, scene, appearance, state, reference file, R2 rule, observation and relative score before seeing another verdict.
-3. Score hierarchy, alignment, structure, floor, icon weight, rhythm, numbers and states separately. Use −1 for worse, 0 for equal and +1 for better. Name the measurement behind the score. For example, record the two text starts in px. Use N/A only when the feature is absent on both sides and say why. Missing evidence blocks review.
-4. Every applicable score from every reviewer against every reference must be at least 0. No averaging. Fix a loss and rescore the affected comparisons on the new head. An independent maintainer checks the sheets and the §4.2 gates before accepting new baselines. Store the results with the pull request. A reference refresh is a separate reviewed change.
+1. For every changed scene and every scene using a changed component, attach before, after and each reference side by side. Match size and appearance exactly. A new scene starts with the same composition on the previous tokens. Keep the fixture fixed. Also attach our own state, motion and reduced-motion strips of RFC 0003 §11. A still cannot prove motion. No reference strip is needed.
+2. At least two reviewers from different model families work independently. Neither wrote the change. Each records the head, model family, scene, appearance, reference file, region, R2 rule, observation and relative score before seeing another verdict. For states and motion they record the strip, the rule of RFC 0002 §C.11 or RFC 0003, and pass or fail.
+3. References score the seven static rules of RFC 0005 R2: hierarchy, alignment, structure, floor, icon weight, rhythm and numbers. Use −1 for worse, 0 for equal and +1 for better. Name the measurement behind the score. For example, record the two text starts in px. Use N/A only when the feature is absent on both sides and say why. The scores apply to the static rules only. Missing capture for a listed region blocks review.
+4. States are pass or fail against RFC 0002 §C.11 and RFC 0003, using our own state, motion and reduced-motion strips. One failed state blocks. Every applicable static score from every reviewer against every reference must be at least 0. No averaging. Fix a loss or failed state and rescore the affected comparisons on the new head. An independent maintainer checks the sheets and the §4.2 gates before accepting new baselines. Store the results with the pull request. A reference refresh is a separate reviewed change.
 
 ## 6. First batch
 
