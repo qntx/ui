@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 jest.mock("react-native-reanimated", () => {
   const ReactNative = jest.requireActual("react-native");
@@ -45,12 +46,23 @@ jest.mock("react-native-reanimated", () => {
   };
 });
 
-import { Switch, toast } from "@qntx/ui";
+import { Button as BarrelButton, Switch, toast } from "@qntx/ui";
 import { colors } from "@qntx/ui-tokens";
+import { Button } from "@qntx/ui/button";
 import { getToasts } from "@qntx/ui/testing/toast";
 import { createUniwindMock } from "@qntx/ui/testing/uniwind";
 
 import { App } from "../src/App";
+
+test("Button subpath isolation", async () => {
+  expect(Button).toBe(BarrelButton);
+  await render(
+    <GestureHandlerRootView>
+      <Button label="Isolated Button" />
+    </GestureHandlerRootView>,
+  );
+  expect(screen.getByText("Isolated Button")).toBeTruthy();
+});
 
 test("renders the consumer screen through the fixture app root", async () => {
   jest.useFakeTimers();

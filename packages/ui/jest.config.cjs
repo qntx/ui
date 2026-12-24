@@ -4,7 +4,7 @@ const preset = require("./jest/native.config.cjs");
 module.exports = {
   ...preset,
   rootDir: ".",
-  testMatch: ["<rootDir>/src/**/*.native.test.tsx"],
+  testMatch: ["<rootDir>/src/**/*.native.test.tsx", "<rootDir>/conformance/*.native.test.tsx"],
   coverageThreshold: {
     global: {
       branches: 72,

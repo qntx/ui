@@ -373,7 +373,7 @@ RFC 0002 sets typography, radius, elevation, hairlines, focus and icons (§C.2, 
 
 Measured (`0003/craft-optical.png`): `@fontsource-variable/inter` 5.3.1's default import ships the weight axis only, so `font-optical-sizing: auto` does nothing; the package's `opsz.css` loads files with the optical size axis (14–32). The Latin file grows from 48,256 to 72,920 bytes (+24.7 KB, +51 %). "Balance 12,345.67" at 40 px measures 335.4 px with today's rule (weight axis only, −0.02 em), 309.4 px with the optical axis and the same tracking, and 323.0 px with the optical axis and no tracking; at 28 px (`title-1`, −0.015 em) 237.1, 223.0 and 230.2 px. The optical axis tightens display sizes by itself, as the system font does on Apple platforms, where optical sizes are applied automatically and continuously (Apple HIG Typography; the older SF Text and SF Display pair switched at 20 pt, WWDC20 session 10175).
 
-Rule: the QNTX web brand loads Inter with the optical size axis (`@fontsource-variable/inter/opsz.css`) and `font-optical-sizing: auto`, and the tracking of `display`, `title-1` and `title-2` becomes 0, because the axis already applies display spacing and the old tracking on top tightens twice (7.7 % against 3.7 % at 40 px). Cost: 24.7 KB once per visitor, inside the font conditions of §C.2.
+Rule: the QNTX web brand loads Inter with the optical size axis (`@fontsource-variable/inter/opsz.css`) and `font-optical-sizing: auto`, and the tracking of `display`, `title-1` and `title-2` becomes 0, because the axis already applies display spacing and the old tracking on top tightens twice (7.7 % against 3.7 % at 40 px). Cost: 24.7 KB once per visitor, inside the font conditions of §C.2. [RFC 0006](0006-design-direction.md) §3 extends the zero-tracking desktop rule to every desktop role.
 
 ### 12.2 Layered shadows
 
@@ -438,7 +438,7 @@ Each changes a line of appendix C; none reopens a decision.
 2. §C.12 durations: "`slow` 300 ms (overlays in), `deliberate` 450 ms (sheets)" describe presences that M1 drives with springs. Amend to: durations serve colour, cross-fades and loops; presences use roles. Evidence: the measured t90 of the roles (91–197 ms) and the references (53–340 ms).
 3. §C.12 "overlays scale from 0.96 and fade from their anchor": split into anchored popups (fastest roles) and dialogs (`spatial`), per §7. Evidence: §3 conclusion 2.
 4. §C.12 "switches move their thumb with `press`": the web switch uses `spatial`, the role nearest the platform Toggle (S3: platform t90 about 150 ms, `press` 67 ms, `spatial` 100 ms).
-5. §C.2 tracking and web font files: load Inter with the optical size axis and set the tracking of `display`, `title-1` and `title-2` to 0 (§12.1).
+5. §C.2 tracking and web font files: load Inter with the optical size axis and set the tracking of `display`, `title-1` and `title-2` to 0 (§12.1). [RFC 0006](0006-design-direction.md) §3 extends the zero desktop tracking to every role.
 6. §C.5 shadows in direction B: a ring layer first in every shadow token (§12.2); §C.5 hairlines: one `border-width.hairline` token (§12.3).
 7. §C.4 concentric rule: binds shapes in a parent's corner region, allows capsules (§12.4).
 8. §C.9 focus: `outline`, never `box-shadow`; the focused element carries the visible shape's radius (§12.5).

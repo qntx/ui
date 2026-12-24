@@ -2,8 +2,13 @@ import { useState } from "react";
 import { createRoot } from "react-dom/client";
 
 import { Button, Pressable, Text, TextField, UiProvider, View } from "@qntx/ui";
+import { Button as SubpathButton } from "@qntx/ui/button";
 
 import "./styles.css";
+
+if (Button !== SubpathButton) {
+  throw new Error("Button barrel and subpath differ");
+}
 
 function App() {
   const [value, setValue] = useState("");
