@@ -80,10 +80,10 @@ The default has one palette per appearance at all widths. The canvas holds panes
 | Hover / active or selected                   | black 4% / 8%               | white 6% / 10%              |
 | Primary / hover / on primary                 | #171717 / #303030 / #ffffff | #f5f5f5 / #dedede / #111111 |
 | Danger text / success text / warning text    | #931c24 / #125729 / #684200 | #ffbabc / #9ee6ae / #ffda91 |
-| Danger solid / on danger                     | #b4232b / #ffffff           | #d32f39 / #ffffff           |
+| Danger solid / on danger                     | #b4232b / #ffffff           | #de2f39 / #ffffff           |
 | Scrim                                        | black 32%                   | black 56%                   |
 
-Use muted for inactive icons. Accent equals primary. Diff additions and removals use success and danger text, with 8% of that colour under the line. Preserve the signs. Use the existing role derivations for other tints. No glass by default. A popup alone gets a 1 px labelled edge, then black at 6% on 0 2 4 and 10% on 0 8 24. Dark uses 24% and 32%. No spread.
+Use danger solid for invalid edges on canvas and surface. On the dark surface this gives 3.90:1 and |Lc| 30.4. White on the same red reaches 4.59:1 and |Lc| 75.7. Use muted for inactive icons. Accent equals primary. Diff additions and removals use success and danger text, with 8% of that colour under the line. Preserve the signs. Use the existing role derivations for other tints. No glass by default. A popup alone gets a 1 px labelled edge, then black at 6% on 0 2 4 and 10% on 0 8 24. Dark uses 24% and 32%. No spread.
 
 The 6/8 separator sits between Claude and the T3 seam. On the surface it rounds to #f0f0f0 / #2a2a2a. This replaces the decorative APCA floor and parity rule of RFC 0002 §C.8. Test the composited line on each surface. Its contrast must be above 1 and below the edge and every text role. Web uses 1 CSS px. Native uses the platform hairline. Keep §C.8 for text and identifying controls, including the APCA pairs, 4.5:1 text and 3:1 essential edges. Focus uses a 2 px outline, offset 2. Test hover, pressed, selected and invalid backgrounds too.
 
