@@ -1,14 +1,14 @@
 # RFC 0005: the rebuild of qntx/ui
 
-- Status: accepted
+- Status: accepted, amended by [RFC 0006](0006-design-direction.md)
 - Author: QuantX
 - Date: 2026-12-23
 - Baseline: qntx/ui `origin/main` `ef6a263`, qntx/social `origin/main` `f40404ce1`
-- Replaces: RFC 0002 appendix F (the wave order, removed). Amends RFC 0002 D1, D7, §6, §9, §10 and §12. Where this page and an older RFC differ, this page wins.
+- Replaces: RFC 0002 appendix F (the wave order, removed). Amends RFC 0002 D1, D7, §6, §9, §10 and §12. RFC 0006 takes precedence here.
 
 ## 1. Summary
 
-qntx/ui becomes a design system that Meowl, the ovo desktop application and later the community can use. RFC 0002 and RFC 0003 hold the research and the component rules, and they stay. This page changes four things: the look of Meowl improves instead of being reproduced, product code leaves the library, the first catalogue holds only what a product uses, and work moves in component families that each reach the product before the next one starts.
+qntx/ui becomes a design system that Meowl, the ovo desktop application and later the community can use. RFC 0002 and RFC 0003 hold the research and the component rules, and they stay. The neutral default and the desktop workbench come first. Products own their brands. Each family reaches a product before the next product step.
 
 ## 2. What is wrong today
 
@@ -23,23 +23,13 @@ Measured on the baseline.
 
 ## 3. Decisions
 
-### R1. One design language, two brands
+### R1. One neutral default
 
-QNTX and Meowl share one language: ink actions on achromatic neutrals, soft depth, pill controls, concentric corners, spring motion, glass only on controls that float over content. A brand is token data. Recipes and markup never branch on a brand.
-
-|                               | QNTX                               | Meowl                                                                                         |
-| ----------------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------- |
-| Primary action                | ink                                | ink                                                                                           |
-| Accent                        | ink                                | green by default, blue or graphite by user choice; only for selected, on and confirmed states |
-| Surface                       | white cards on a light gray canvas | cards floating on a floor on a phone, one surface colour on a wide screen                     |
-| Radii: surface, block, nested | 20, 12, 8                          | 36, 24, 12, concentric with the 48 avatar                                                     |
-| Web text                      | Inter                              | the system font, so that the first screen loads no font                                       |
-
-Meowl keeps the identity its product rules define: the floor and the cards, the concentric radii, the line icons, and no colour as decoration. The green primary action of direction C is dropped.
+The library ships one neutral theme and a public theme API. The product owns its data. Meowl lives in qntx/social. Any ovo theme lives in qntx/bot. Remove product references from the library in the same change, without aliases. [RFC 0006 §3](0006-design-direction.md#3-the-default) fixes the values.
 
 ### R2. The look is decided on whole screens, before the components
 
-A component that is correct alone can still make a poor screen. The gallery gets a permanent set of **scenes**: feed, thread, profile, chat, settings, wallet and form on a phone, and a split view with navigation, list and detail on a wide screen. They use library components and static content, hold no product logic, and render in both brands and both themes. The values of the look are tuned on the scenes and then become the visual baselines. A later component that makes a scene worse is wrong, even when its own specimen passes.
+A component that is correct alone can still make a poor screen. Build the seven [workbench scenes](0006-design-direction.md#4-scenes) first. Keep the other eight scenes in the plan: feed, thread, profile, chat, settings, wallet and form on a phone, and a split view with navigation, list and detail on a wide screen. They use library components and static content, hold no product logic, and render in light and dark. The values of the look are tuned on the scenes and then become the visual baselines. A later component that makes a scene worse is wrong, even when its own specimen passes.
 
 Rules the look follows:
 
@@ -56,7 +46,7 @@ Rules the look follows:
 
 | Package           | Holds                                                                                     |
 | ----------------- | ----------------------------------------------------------------------------------------- |
-| `@qntx/ui-tokens` | the token source, the brands, the generators (RFC 0002 appendix E)                        |
+| `@qntx/ui-tokens` | the token source, the default, the generators (RFC 0002 appendix E)                       |
 | `@qntx/ui`        | foundations, general components, icons, media; one entry point for each component         |
 | `@qntx/ui-emoji`  | emoji data and images ([RFC 0004](0004-emoji.md)); apart because the images weigh 4.9 MiB |
 
@@ -75,9 +65,9 @@ The generic part stays in the library as a general component: `SettingsRow`, `In
 
 The library contains no product name, no protocol word, no asset address and no user-facing string. A check in `bun run check` proves it.
 
-### R5. Two dimensions: theme and brand
+### R5. Light and dark
 
-The density dimension is dropped. A dense view uses `size="sm"`. Native then registers four themes instead of twelve. RFC 0002 §C.14 and `densityNames` in appendix E do not apply.
+One theme per build. System resolves to light or dark. Native registers these two names. A dense control uses `size="sm"`. There is no brand or density selector. RFC 0002 §C.14 and the brand and density permutations in §8 no longer apply.
 
 ### R6. The first catalogue is what the products use
 
@@ -103,18 +93,18 @@ A family is finished when the product runs it and the old code is gone. There is
 
 ### R8. Order
 
-| Stage                      | Result                                                                                                                                                          | Product effect                                                                    |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| U1 Look and tokens         | three-tier tokens with the output unchanged as the proof of the refactor, then the scenes and the new values                                                    | Meowl takes the new look through tokens: colour, type, spacing, radii, separators |
-| U2 Boundary and mechanism  | wallet views moved, the boundary check, one entry point for each component, recipes, conformance suite, states and overlays in the visual tests, native gallery | Meowl owns its wallet views                                                       |
-| U3 Surfaces and actions    | the family, and the icons                                                                                                                                       | feed, thread, profile, settings                                                   |
-| U4 Forms                   | the family                                                                                                                                                      | settings, sign-in, wallet send                                                    |
-| U5 Overlays and navigation | the family                                                                                                                                                      | menus, sheets, dialogs, chat; Meowl owns its shell                                |
-| U6 Content and `1.0.0`     | emoji, media, documentation pages from types                                                                                                                    | reactions, picker, viewer                                                         |
+| Stage                      | Result                                                                                    | Product effect                                                  |
+| -------------------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| U1 Theme and scenes        | Neutral default and public API, product handoff, seven workbench scenes and the look gate | Meowl owns its theme. Both products can judge the desktop look. |
+| U2 Boundary and mechanism  | Wallet move, boundary, entry points, recipes, conformance, web states, native gallery     | Meowl owns its wallet views                                     |
+| U3 Surfaces and actions    | The family and icons                                                                      | Workspace, thread and details                                   |
+| U4 Forms                   | The family                                                                                | Composer and settings                                           |
+| U5 Overlays and navigation | The family                                                                                | Palette, menus and panels. Meowl owns its shell.                |
+| U6 Content and `1.0.0`     | Emoji, media, component pages from types                                                  | Reactions, picker and viewer                                    |
 
-The emoji data package and the move of the wallet views do not depend on U1 and run beside it. ovo adopts the QNTX brand when its desktop interface is built; it needs U3 to U5.
+Finish U2 prerequisites alongside U1. The existing phone and split plan follows the workbench. Ship U3, U4 and U5 in order. Build the ovo desktop interface once all three pass. The emoji data package remains independent.
 
-`1.0.0` is cut when Meowl has shipped every family for one release and ovo runs on the QNTX brand. The documentation site (RFC 0002 D5) follows `1.0.0`; until then the gallery and the pages in `docs/` are the documentation.
+Cut `1.0.0` when Meowl has shipped every family for one release and ovo runs on the finished library. The documentation site follows.
 
 ## 4. Definition of done
 
@@ -128,7 +118,7 @@ RFC 0002 §8, without the density items. In short: compound parts with Base UI n
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Types and API report | strict, no `any`, no unexplained cast, every new export named in the pull request with its consumer                                                                     |
 | Conformance suite    | every registered component passes every checkable rule; an unregistered component fails                                                                                 |
-| Visual, web          | zero changed pixels without a reviewed baseline; every state and every open overlay; both brands, both themes, right-to-left, largest text                              |
+| Visual, web          | zero changed pixels without a reviewed baseline; every state and every open overlay; light and dark, right-to-left, largest text                                        |
 | Visual, native       | iOS and Android screenshot of each changed component                                                                                                                    |
 | Accessibility        | axe: zero serious or critical findings; keyboard model of the WAI-ARIA pattern tested; touch targets of 44 points on iOS and 48 on Android                              |
 | Contrast             | text 4.5:1 and the APCA pairs of §C.8; 3:1 where a boundary identifies the control                                                                                      |
@@ -139,7 +129,7 @@ RFC 0002 §8, without the density items. In short: compound parts with Base UI n
 
 ### 4.3 The look
 
-A machine cannot decide that a screen is good. A pull request that changes a scene or a component shows before and after for both brands and themes, and it merges after a maintainer who did not write it has compared the images with §3 R2. The comparison names each rule and its result.
+Use [RFC 0006 §5](0006-design-direction.md#5-the-look-gate). Show before, after and the pinned references side by side at the same size and appearance. At least two independent reviewers from different model families score every R2 rule. Each scene must match or beat every reference on every applicable rule in both appearances.
 
 ### 4.4 The product step
 
@@ -154,10 +144,10 @@ The web suites of qntx/social pass, the changed screens were looked at on iOS, A
 
 ## 6. Risks
 
-| Risk                                                 | Answer                                                                                                   |
-| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| The new look changes every baseline of Meowl at once | U1 changes token data only; the baselines change in one pull request with the scenes as the reference    |
-| Two repositories move together                       | the `next` tag and exact versions; the library removes nothing before the product step is ready to merge |
-| Builders follow rules but miss taste                 | the scenes and values are fixed first; §4.3 has a separate judge                                         |
-| Native screenshots are slow                          | changed components on a pull request, the full set at the end of a family                                |
-| Removing exports breaks an unknown user of `0.1.0`   | `0.x` allows it; the changelog names each removal                                                        |
+| Risk                                               | Answer                                                                                                   |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| The handoff changes the product look               | Compare the product against its last release before changing any brand values                            |
+| Two repositories move together                     | the `next` tag and exact versions; the library removes nothing before the product step is ready to merge |
+| Builders follow rules but miss taste               | the scenes and values are fixed first; §4.3 has a separate judge                                         |
+| Native screenshots are slow                        | changed components on a pull request, the full set at the end of a family                                |
+| Removing exports breaks an unknown user of `0.1.0` | `0.x` allows it; the changelog names each removal                                                        |
