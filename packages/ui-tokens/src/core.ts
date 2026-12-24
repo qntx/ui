@@ -48,9 +48,7 @@ export const core = {
     modal: 50,
     toast: 60,
   },
-  /**
-   * Text pairs that must reach 4.5:1 (WCAG 2.2 AA) in both themes.
-   */
+  /** Text pairs that must reach 4.5:1 (WCAG 2.2 AA) in both themes. */
   contrast: [
     ["fg.default", "bg.surface", 4.5],
     ["fg.default", "bg.canvas", 4.5],
