@@ -14,7 +14,7 @@ if (wsEndpoint === undefined) {
 
 export default defineConfig({
   testDir: "./",
-  testMatch: "gallery.spec.ts",
+  testMatch: "*.spec.ts",
   // Baselines render in one fixed image only, so the names carry no platform suffix.
   snapshotPathTemplate: "{testDir}/__screenshots__/{testFilePath}/{arg}{ext}",
   expect: {
@@ -35,7 +35,10 @@ export default defineConfig({
   projects: [
     {
       name: "gallery",
-      use: { browserName: "chromium", baseURL: `http://127.0.0.1:${GALLERY_PORT}` },
+      use: {
+        browserName: "chromium",
+        baseURL: `http://127.0.0.1:${GALLERY_PORT}`,
+      },
     },
   ],
 });
