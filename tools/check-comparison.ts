@@ -143,6 +143,9 @@ export function validateComparatorLedger(input: unknown): string[] {
       if (status !== undefined && !LICENSE_STATUS.has(status)) {
         errors.push(`${item}.license: unknown status ${status}`);
       }
+      if (REQUIRED_LICENSE_CHECKS.includes(id) && status === "open") {
+        errors.push(`${item}.license: named license restriction is missing`);
+      }
       stringField(license, "text", `${item}.license`, errors);
       httpsField(license, "url", `${item}.license`, errors);
       stringField(license, "restriction", `${item}.license`, errors);

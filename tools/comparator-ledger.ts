@@ -91,7 +91,7 @@ export const COMPARATOR_LEDGER: ReadonlyArray<ComparatorEntry> = [
     dimension: "web-headless",
     version: "@base-ui/react@1.9.0",
     date: COMPARATOR_LEDGER_DATE,
-    url: "https://base-ui.com/react/components/button",
+    url: "https://github.com/mui/base-ui/blob/v1.9.0/docs/src/app/(docs)/react/components/button/page.mdx",
     license: mit("https://github.com/mui/base-ui/blob/master/LICENSE"),
     access: "runnable",
     coverage: [
@@ -150,20 +150,23 @@ export const COMPARATOR_LEDGER: ReadonlyArray<ComparatorEntry> = [
   },
   {
     id: "reka-ui",
-    name: "Reka UI Button",
+    name: "Reka UI Primitive",
     dimension: "web-headless",
     version: "reka-ui@2.12.0",
     date: COMPARATOR_LEDGER_DATE,
-    url: "https://reka-ui.com/docs/components/button",
+    url: "https://reka-ui.com/docs/utilities/primitive",
     license: mit("https://github.com/unovue/reka-ui/blob/v2/LICENSE"),
     access: "documentation-only",
     accessReason:
       "Vue implementation; behavior is a primary-source reference but not runnable in the React candidate harness",
     coverage: [
-      covered("keyboard", "the primitive delegates activation to the native button element"),
+      covered(
+        "keyboard",
+        "Primitive can render a native button; unsafe non-button values are not treated as native buttons",
+      ),
       uncovered(
         "pending-focus",
-        "no pinned pending-focus behavior was found in the public Button documentation",
+        "Reka UI has no standalone Button document; no pinned pending-focus behavior was found in the Primitive documentation",
       ),
       uncovered("visual-density", "headless distribution ships no pinned visual treatment"),
     ],
@@ -329,7 +332,7 @@ export const COMPARATOR_LEDGER: ReadonlyArray<ComparatorEntry> = [
     dimension: "cross-platform",
     version: "react-native-paper@5.15.5",
     date: COMPARATOR_LEDGER_DATE,
-    url: "https://callstack.github.io/react-native-paper/docs/components/Button/",
+    url: "https://oss.callstack.com/react-native-paper/docs/components/Button/Button",
     license: mit("https://github.com/callstack/react-native-paper/blob/main/LICENSE.md"),
     access: "runnable",
     coverage: [
@@ -337,7 +340,10 @@ export const COMPARATOR_LEDGER: ReadonlyArray<ComparatorEntry> = [
         "visual-density",
         "documented Material mode, color, icon, loading and compact treatments",
       ),
-      covered("target-size", "Material touch-target guidance applies to the native control"),
+      covered(
+        "target-size",
+        "hitSlop and contentStyle sizing are documented for the native control",
+      ),
       uncovered("ios-render", "no pinned slow-validation dialog render is published"),
       uncovered("android-render", "no pinned slow-validation dialog render is published"),
       uncovered("pending-focus", "no pinned pending-focus behavior is documented"),
@@ -495,14 +501,15 @@ export const COMPARATOR_LEDGER: ReadonlyArray<ComparatorEntry> = [
     date: COMPARATOR_LEDGER_DATE,
     url: "https://primevue.dev/button/",
     license: {
-      status: "open",
-      text: "MIT",
-      url: "https://github.com/primefaces/primevue/blob/master/LICENSE.md",
-      restriction: "permission and copyright notices must be preserved",
+      status: "commercial",
+      text: "PrimeUI community or commercial license with license-key enforcement",
+      url: "https://primeui.dev/licenses",
+      restriction:
+        "the primevue@5.0.6 tarball requires community eligibility or a paid per-developer license, forbids reverse-engineering, extraction, redistribution as a component library and OEM use without a separate license",
     },
     access: "documentation-only",
     accessReason:
-      "Vue implementation; behavior is a primary-source reference but not runnable in the React candidate harness",
+      "Vue implementation with a restricted v5 license; public documentation may inform behavior, but no code or assets are copied and it is not runnable in the React candidate harness",
     coverage: [
       covered(
         "visual-density",

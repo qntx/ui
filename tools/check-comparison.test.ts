@@ -39,6 +39,14 @@ it("validates comparator ledger metadata, license restrictions, exclusions and u
   Reflect.set(polaris, "accessReason", "");
   expect(validateComparatorLedger(unreasoned).join("\n")).toMatch(/exclusion/);
 
+  const openLicensed = COMPARATOR_LEDGER.map((entry) => ({ ...entry }));
+  const primevue = openLicensed.find((entry) => entry.id === "primevue");
+  if (primevue === undefined) {
+    throw new Error("ledger is missing primevue");
+  }
+  Reflect.set(primevue, "license", { ...primevue.license, status: "open" });
+  expect(validateComparatorLedger(openLicensed).join("\n")).toMatch(/license restriction/);
+
   expect(
     validateCoverageOutcomes([
       { cell: "pending-focus", coverage: "uncovered", outcome: "win" },

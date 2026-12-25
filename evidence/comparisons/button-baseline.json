@@ -220,7 +220,7 @@
       "coverage": "observed",
       "outcome": "loss",
       "observation": "Button has no aria-busy or explicit pending accessible state. It injects Spinner, whose default localized label is Loading, inside a button whose own aria-label remains the action label; native accessibilityState omits busy.",
-      "loss": "A slow validation transition has no designed action-specific useful announcement or reliable name continuity.",
+      "loss": "A slow validation transition has no component-owned pending state or designed action-specific useful announcement; whether the nested spinner produces any speech remains unverified.",
       "evidence": [
         "packages/ui/src/components/button.tsx:135-147",
         "packages/ui/src/primitives/spinner.web.tsx:20-28,48-55",
@@ -273,9 +273,9 @@
     {
       "id": "web-pending-state-not-exposed",
       "status": "confirmed",
-      "current": "the button has no aria-busy or explicit pending state and the action label is visually hidden rather than semantically coordinated",
+      "current": "the button has no aria-busy or explicit pending state; the action label is visually hidden and the nested spinner label is not coordinated with it",
       "reference": "base-ui",
-      "consequence": "assistive technology gets no reliable action-specific pending name or announcement",
+      "consequence": "assistive technology gets no designed pending state or useful action-specific announcement",
       "evidence": ["packages/ui/src/components/button.tsx:135-147"]
     },
     {
