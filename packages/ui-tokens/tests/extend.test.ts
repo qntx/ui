@@ -215,6 +215,26 @@ describe("extendTokens", () => {
     ).toThrow("extension wide.light.missing is not an extension colour");
   });
 
+  it("reserves shadow and built-in colour stems in both emission scopes", () => {
+    for (const key of ["shadow.popover", "white", "black"] as const) {
+      const colors = {
+        ...customTheme.colors,
+        [key]: { light: "#123456", dark: "#654321" },
+      };
+      const theme = { ...customTheme, colors };
+      expect(() =>
+        extendTokens(core, { theme }),
+      ).toThrow(`reserved colour utility ${key}`);
+      expect(() =>
+        extendTokens(core, { colors: { [key]: { light: "#123456", dark: "#654321" } } }),
+      ).toThrow(`reserved colour utility ${key}`);
+      const tokens = { ...core, theme };
+      for (const scope of ["all", "extension"] as const) {
+        expect(() => emitTailwindCss(tokens, scope)).toThrow(`reserved colour utility ${key}`);
+      }
+    }
+  });
+
   it("refuses typography names that collide with colour names", () => {
     expect(() =>
       extendTokens(core, {

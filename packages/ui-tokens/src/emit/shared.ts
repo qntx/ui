@@ -77,6 +77,15 @@ const REQUIRED_RADII = [
 
 const tokenName = (key: string): boolean => /^[a-zA-Z0-9]+(?:[.-][a-zA-Z0-9]+)*$/.test(key);
 
+/** Colour stems already owned by shadow utilities and Tailwind's built-in white/black. */
+export function reservedColorStems(theme: ThemeTokens): ReadonlySet<string> {
+  return new Set([
+    "white",
+    "black",
+    ...Object.keys(theme.shadows).flatMap((key) => [`shadow-${key}`, `shadow-${kebab(key)}`]),
+  ]);
+}
+
 function validateColor(key: string, color: ThemeTokens["colors"][string] | undefined): void {
   if (color === undefined) {
     throw new Error(`missing light role ${key}`);
@@ -112,9 +121,13 @@ export function validateTheme(theme: ThemeTokens): void {
       throw new Error(`missing light role ${key}`);
     }
   }
+  const reserved = reservedColorStems(theme);
   for (const [key, color] of Object.entries(theme.colors)) {
     if (!tokenName(key)) {
       throw new Error(`invalid token name ${key}`);
+    }
+    if (reserved.has(colorStem(key))) {
+      throw new Error(`reserved colour utility ${key}`);
     }
     validateColor(key, color);
   }

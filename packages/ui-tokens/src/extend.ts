@@ -1,5 +1,11 @@
 import { classRegistry } from "./emit/module";
-import { assertNoTextColorCollisions, colorStem, kebab, validateTheme } from "./emit/shared";
+import {
+  assertNoTextColorCollisions,
+  colorStem,
+  kebab,
+  reservedColorStems,
+  validateTheme,
+} from "./emit/shared";
 import type {
   CoreTokens,
   ThemeName,
@@ -111,9 +117,13 @@ export function extendTokens(
               ? Object.keys(selected[table]).map(stem)
               : registry[table].map(stem),
           );
+    const reserved = table === "colors" ? reservedColorStems(selected) : undefined;
     for (const key of Object.keys(extension[table] ?? {})) {
       if (!/^[a-zA-Z0-9]+(?:[.-][a-zA-Z0-9]+)*$/.test(key)) {
         throw new Error(`invalid token name ${key}`);
+      }
+      if (reserved?.has(stem(key)) === true) {
+        throw new Error(`reserved colour utility ${key}`);
       }
       if (used.has(stem(key))) {
         const owner = table === "colors" || table === "radii" ? "theme" : "core";
