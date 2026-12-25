@@ -82,6 +82,50 @@ describe("generated radius utilities", () => {
   });
 });
 
+
+describe("generated RFC 0006 responsive defaults", () => {
+  const webCss = readFileSync(join(import.meta.dirname, "../generated/tailwind.css"), "utf8");
+  const nativeCss = readFileSync(join(import.meta.dirname, "../generated/uniwind.css"), "utf8");
+
+  it("emits the compact desktop type and control scales only at wide web widths", () => {
+    expect(webCss).toContain("--text-body: calc(0.9375rem * var(--qntx-text-scale));");
+    expect(webCss).toContain("--min-height-control-md: 36px;");
+    expect(webCss).toContain("--spacing-control-md: 16px;");
+    const wide = webCss.slice(webCss.indexOf("@media (min-width: 500px)"));
+    for (const line of [
+      "--text-body: calc(0.875rem * var(--qntx-text-scale));",
+      "--text-body--line-height: calc(1.25rem * var(--qntx-text-scale));",
+      "--text-reading: calc(0.9375rem * var(--qntx-text-scale));",
+      "--text-reading--line-height: calc(1.5rem * var(--qntx-text-scale));",
+      "--text-label-sm: calc(0.8125rem * var(--qntx-text-scale));",
+      "--text-label-sm--line-height: calc(1.125rem * var(--qntx-text-scale));",
+      "--text-code: calc(0.8125rem * var(--qntx-text-scale));",
+      "--text-code--line-height: calc(1.25rem * var(--qntx-text-scale));",
+      "--min-height-control-sm: 28px;",
+      "--spacing-control-sm: 8px;",
+      "--min-height-control-md: 32px;",
+      "--spacing-control-md: 12px;",
+      "--min-height-control-lg: 40px;",
+      "--spacing-control-lg: 16px;",
+    ]) {
+      expect(wide).toContain(line);
+    }
+    expect(nativeCss).toContain("--text-body: 15px;");
+    expect(nativeCss).toContain("--min-height-control-md: 36px;");
+    expect(nativeCss).toContain("--spacing-control-md: 16px;");
+    expect(nativeCss).not.toContain("--min-height-control-md: 32px;");
+  });
+
+  it("emits the reading, compact label and code utilities on both platforms", async () => {
+    for (const entry of [WEB_ENTRY, NATIVE_ENTRY]) {
+      const ds = await designSystem(entry);
+      for (const cls of ["text-reading", "text-label-sm", "text-code"]) {
+        expect(ds.candidatesToCss([cls])[0], cls).not.toBeNull();
+      }
+    }
+  });
+});
+
 describe("generated native platform tokens", () => {
   it("pins font families per platform", async () => {
     const ds = await designSystem(NATIVE_ENTRY);

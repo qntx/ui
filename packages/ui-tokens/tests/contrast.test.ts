@@ -144,9 +144,15 @@ describe("core contrast guarantees (WCAG 2.2)", () => {
         expect(lineContrast).toBeLessThan(
           wcagContrast(color(theme, "border.default"), color(theme, backing)),
         );
+        const labelledEdge = composite(color(theme, "border.strong"), color(theme, backing));
         expect(lineContrast).toBeLessThan(
-          wcagContrast(color(theme, "fg.muted"), color(theme, backing)),
+          wcagContrast(labelledEdge, color(theme, backing)),
         );
+        for (const text of TEXT_ROLES) {
+          expect(lineContrast).toBeLessThan(
+            wcagContrast(color(theme, text), color(theme, backing)),
+          );
+        }
       }
     }
 

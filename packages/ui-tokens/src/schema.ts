@@ -88,6 +88,8 @@ export type IconButtonSize = {
 /** The tokens only the org core defines. */
 export type Foundation = {
   readonly fontWeights: Readonly<Record<string, number>>;
+  /** Wide web replacements for the compact desktop scale; phone web and native keep `typography`. */
+  readonly wideTypography: Readonly<Record<string, TextStep>>;
   readonly spacingUnit: number;
   readonly tracking: Readonly<Record<string, string>>;
   readonly aspect: Readonly<Record<string, string>>;

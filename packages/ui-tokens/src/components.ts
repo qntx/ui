@@ -6,6 +6,13 @@ export const controls = {
   lg: { height: 11 * unit, padding: 5 * unit },
 } as const;
 
+/** Compact desktop controls; phone web and native keep `controls`. */
+export const wideControls = {
+  sm: { height: 7 * unit, padding: 2 * unit },
+  md: { height: 8 * unit, padding: 3 * unit },
+  lg: { height: 10 * unit, padding: 4 * unit },
+} as const;
+
 export const iconButton = {
   hitArea: 44,
   sizes: {

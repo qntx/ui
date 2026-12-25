@@ -270,6 +270,26 @@ export const typography = {
     "size": 15,
     "lineHeight": 20,
   },
+  "body-sm": {
+    "size": 14,
+    "lineHeight": 20,
+  },
+  "label": {
+    "size": 15,
+    "lineHeight": 20,
+  },
+  "reading": {
+    "size": 15,
+    "lineHeight": 20,
+  },
+  "label-sm": {
+    "size": 15,
+    "lineHeight": 20,
+  },
+  "code": {
+    "size": 14,
+    "lineHeight": 20,
+  },
   "md": {
     "size": 16,
     "lineHeight": 20,

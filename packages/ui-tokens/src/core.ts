@@ -10,6 +10,11 @@ export const core = {
     "2xs": { size: 11, lineHeight: 13 },
     xs: { size: 13, lineHeight: 16 },
     body: { size: 15, lineHeight: 20 },
+    "body-sm": { size: 14, lineHeight: 20 },
+    label: { size: 15, lineHeight: 20 },
+    reading: { size: 15, lineHeight: 20 },
+    "label-sm": { size: 15, lineHeight: 20 },
+    code: { size: 14, lineHeight: 20 },
     md: { size: 16, lineHeight: 20 },
     lg: { size: 17, lineHeight: 24 },
     xl: { size: 20, lineHeight: 24 },
@@ -24,6 +29,14 @@ export const core = {
     giant: { size: 72, lineHeight: 76 },
   },
   nativeTypography: {},
+  wideTypography: {
+    body: { size: 14, lineHeight: 20 },
+    "body-sm": { size: 13, lineHeight: 18 },
+    label: { size: 14, lineHeight: 20 },
+    reading: { size: 15, lineHeight: 24 },
+    "label-sm": { size: 13, lineHeight: 18 },
+    code: { size: 13, lineHeight: 20 },
+  },
   sizes: {
     /** The app shell's central content column. */
     main: 600,

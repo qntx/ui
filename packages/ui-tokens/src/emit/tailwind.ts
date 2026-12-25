@@ -1,3 +1,4 @@
+import { wideControls } from "../components";
 import { resolveTable } from "../derive";
 import { white, black } from "../primitives";
 import type { FontFallback, ThemeTokens, Tokens } from "../schema";
@@ -142,6 +143,24 @@ export function emitTailwindCss(tokens: Tokens, scope: Scope = "all"): string {
     ...radiusVars(tokens, t.radii, "web"),
   ];
   const wide: string[] = [];
+  if (all) {
+    wide.push(
+      ...block(
+        ":root",
+        indent(
+          [
+            ...textSizeVars(tokens.wideTypography, scaledRem),
+            ...Object.entries(wideControls).flatMap(([name, { height, padding }]) => [
+              `--min-height-control-${name}: ${px(height)};`,
+              `--spacing-control-${name}: ${px(padding)};`,
+            ]),
+          ],
+          "    ",
+        ),
+        "  ",
+      ),
+    );
+  }
   for (const theme of THEMES) {
     for (const [key, value] of Object.entries(resolveTable(t.colors, theme, "web"))) {
       const color =

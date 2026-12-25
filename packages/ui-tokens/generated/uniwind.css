@@ -42,6 +42,16 @@
   --text-xs--line-height: 16px;
   --text-body: 15px;
   --text-body--line-height: 20px;
+  --text-body-sm: 14px;
+  --text-body-sm--line-height: 20px;
+  --text-label: 15px;
+  --text-label--line-height: 20px;
+  --text-reading: 15px;
+  --text-reading--line-height: 20px;
+  --text-label-sm: 15px;
+  --text-label-sm--line-height: 20px;
+  --text-code: 14px;
+  --text-code--line-height: 20px;
   --text-md: 16px;
   --text-md--line-height: 20px;
   --text-lg: 17px;

@@ -67,6 +67,16 @@
   --text-xs--line-height: calc(1rem * var(--qntx-text-scale));
   --text-body: calc(0.9375rem * var(--qntx-text-scale));
   --text-body--line-height: calc(1.25rem * var(--qntx-text-scale));
+  --text-body-sm: calc(0.875rem * var(--qntx-text-scale));
+  --text-body-sm--line-height: calc(1.25rem * var(--qntx-text-scale));
+  --text-label: calc(0.9375rem * var(--qntx-text-scale));
+  --text-label--line-height: calc(1.25rem * var(--qntx-text-scale));
+  --text-reading: calc(0.9375rem * var(--qntx-text-scale));
+  --text-reading--line-height: calc(1.25rem * var(--qntx-text-scale));
+  --text-label-sm: calc(0.9375rem * var(--qntx-text-scale));
+  --text-label-sm--line-height: calc(1.25rem * var(--qntx-text-scale));
+  --text-code: calc(0.875rem * var(--qntx-text-scale));
+  --text-code--line-height: calc(1.25rem * var(--qntx-text-scale));
   --text-md: calc(1rem * var(--qntx-text-scale));
   --text-md--line-height: calc(1.25rem * var(--qntx-text-scale));
   --text-lg: calc(1.0625rem * var(--qntx-text-scale));
@@ -1219,6 +1229,29 @@
 
 :root {
   font-family: var(--font-sans);
+}
+
+@media (min-width: 500px) {
+  :root {
+    --text-body: calc(0.875rem * var(--qntx-text-scale));
+    --text-body--line-height: calc(1.25rem * var(--qntx-text-scale));
+    --text-body-sm: calc(0.8125rem * var(--qntx-text-scale));
+    --text-body-sm--line-height: calc(1.125rem * var(--qntx-text-scale));
+    --text-label: calc(0.875rem * var(--qntx-text-scale));
+    --text-label--line-height: calc(1.25rem * var(--qntx-text-scale));
+    --text-reading: calc(0.9375rem * var(--qntx-text-scale));
+    --text-reading--line-height: calc(1.5rem * var(--qntx-text-scale));
+    --text-label-sm: calc(0.8125rem * var(--qntx-text-scale));
+    --text-label-sm--line-height: calc(1.125rem * var(--qntx-text-scale));
+    --text-code: calc(0.8125rem * var(--qntx-text-scale));
+    --text-code--line-height: calc(1.25rem * var(--qntx-text-scale));
+    --min-height-control-sm: 28px;
+    --spacing-control-sm: 8px;
+    --min-height-control-md: 32px;
+    --spacing-control-md: 12px;
+    --min-height-control-lg: 40px;
+    --spacing-control-lg: 16px;
+  }
 }
 
 :root:not([data-theme]), [data-theme="light"] {
