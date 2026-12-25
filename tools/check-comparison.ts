@@ -424,6 +424,7 @@ export function validateButtonBaselineStudy(input: unknown): string[] {
   if (!Array.isArray(findings) || findings.length === 0) {
     errors.push("button baseline: missing comparator findings");
   } else {
+    const findingCells = new Set<string>();
     for (const [index, value] of findings.entries()) {
       const prefix = `button baseline.comparatorFindings[${index}]`;
       if (!isRecord(value)) {
@@ -434,13 +435,21 @@ export function validateButtonBaselineStudy(input: unknown): string[] {
       if (id !== undefined && !ledgerIds.has(id)) {
         errors.push(`${prefix}: unknown comparator ${id}`);
       }
-      stringField(value, "cell", prefix, errors);
+      const cell = stringField(value, "cell", prefix, errors);
+      if (cell !== undefined) {
+        findingCells.add(cell);
+      }
       const evidence = stringField(value, "evidence", prefix, errors);
       if (evidence !== undefined && evidence !== "observed" && evidence !== "documented") {
         errors.push(`${prefix}: comparator findings must be observed or documented, not uncovered`);
       }
       stringField(value, "finding", prefix, errors);
       stringField(value, "strongestResult", prefix, errors);
+    }
+    for (const cell of requiredCells) {
+      if (!findingCells.has(cell)) {
+        errors.push(`button baseline: missing comparator finding for ${cell}`);
+      }
     }
   }
 

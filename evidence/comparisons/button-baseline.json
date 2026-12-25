@@ -32,8 +32,7 @@
       "cancellation",
       "announcements",
       "long-text",
-      "press-feedback",
-      "bundle-size"
+      "press-feedback"
     ]
   },
   "platforms": [
@@ -80,6 +79,48 @@
       "evidence": "documented",
       "finding": "accessibleWhenDisabled keeps a disabled button focusable and uses aria-disabled rather than removing it from the focus order.",
       "strongestResult": "focus order survives the disabled state"
+    },
+    {
+      "id": "primer-react",
+      "cell": "pending-focus",
+      "evidence": "documented",
+      "finding": "Primer's loading Button sets aria-disabled and preserves focus automatically.",
+      "strongestResult": "focus is preserved while repeat activation is blocked"
+    },
+    {
+      "id": "react-aria-components",
+      "cell": "cancellation",
+      "evidence": "documented",
+      "finding": "React Aria press handling fires onPress only when the press is released over the target, reports press end over or outside the target and cancels press interactions on scroll.",
+      "strongestResult": "normalized release-inside dispatch with explicit cancellation edges"
+    },
+    {
+      "id": "react-aria-components",
+      "cell": "announcements",
+      "evidence": "documented",
+      "finding": "React Aria says pending state changes must be announced and the progress indicator must stay in the accessibility tree as soon as the button becomes pending.",
+      "strongestResult": "pending start and end are announced without losing the action context"
+    },
+    {
+      "id": "base-ui",
+      "cell": "announcements",
+      "evidence": "documented",
+      "finding": "Base UI warns that descendant text changes are unreliable on a focused button and recommends aria-labelledby for the changing accessible name.",
+      "strongestResult": "an explicit controlled accessible name during loading"
+    },
+    {
+      "id": "primer-react",
+      "cell": "announcements",
+      "evidence": "documented",
+      "finding": "Primer's documented loading markup keeps the action label as the labelled-by target and adds a visually hidden Loading description.",
+      "strongestResult": "the action name remains stable while Loading is described"
+    },
+    {
+      "id": "carbon",
+      "cell": "long-text",
+      "evidence": "documented",
+      "finding": "Carbon says a button label that is too long for the available space should overflow and wrap to a second line; truncation is not recommended.",
+      "strongestResult": "long localized text remains fully visible by wrapping"
     },
     {
       "id": "primer-react",
@@ -391,7 +432,7 @@
   "evidence": [
     {
       "kind": "visual-command",
-      "command": "bun run test:visual --grep Button",
+      "command": "bun run test:visual -- --grep Button",
       "head": "f7104affb500ca0fba86b86031eae81803ea345d",
       "result": "exit 0; 56 Chromium tests passed in the pinned Playwright container",
       "artifacts": [
@@ -424,7 +465,7 @@
     },
     {
       "kind": "consumer-command",
-      "command": "bun run test:consumer vite",
+      "command": "bun run test:consumer -- vite",
       "head": "f7104affb500ca0fba86b86031eae81803ea345d",
       "result": "exit 0; Button dist/button measured 100170 gzip bytes, matching the 100170 byte registry baseline",
       "artifacts": [

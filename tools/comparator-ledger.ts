@@ -203,7 +203,39 @@ export const COMPARATOR_LEDGER: ReadonlyArray<ComparatorEntry> = [
     coverage: [
       covered("visual-density", "documented variant, size, icon and loading treatments"),
       covered("press-feedback", "documented state visuals cover hover, active, focus and disabled"),
-      uncovered("pending-focus", "public guidance does not pin focus retention while loading"),
+      covered("pending-focus", "loading sets aria-disabled and preserves focus automatically"),
+      covered(
+        "announcements",
+        "the documented loading markup uses a visually hidden Loading description",
+      ),
+      uncovered("ios-render", "web-only styled comparator"),
+      uncovered("android-render", "web-only styled comparator"),
+    ],
+  },
+  {
+    id: "carbon",
+    name: "Carbon Button",
+    dimension: "styled",
+    version: "@carbon/react@1.123.0",
+    date: COMPARATOR_LEDGER_DATE,
+    url: "https://www.carbondesignsystem.com/building-blocks/core/components/button/guidelines",
+    license: {
+      status: "open",
+      text: "Apache-2.0",
+      url: "https://github.com/carbon-design-system/carbon/blob/main/LICENSE",
+      restriction: "permission, license notice and patent terms apply",
+    },
+    access: "runnable",
+    coverage: [
+      covered(
+        "long-text",
+        "guidance says an overlong label should wrap to a second line rather than truncate",
+      ),
+      covered("visual-density", "documented emphasis, size and full-span button guidance"),
+      uncovered(
+        "pending-focus",
+        "no pinned pending-focus behavior was found in the public Button guidance",
+      ),
       uncovered("ios-render", "web-only styled comparator"),
       uncovered("android-render", "web-only styled comparator"),
     ],

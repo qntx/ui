@@ -32,10 +32,12 @@ The current baseline does not claim a win under this protocol. It maps the exist
 
 | Comparator or rule | Evidence | Strongest relevant result | Use in this study |
 | --- | --- | --- | --- |
-| React Aria Components Button 1.23.0 | documented | pending buttons remain focusable, block repeat activation and announce pending state | strongest web behavior reference |
+| React Aria Components Button 1.23.0 | documented | pending buttons remain focusable, block repeat activation, announce pending state, and press handling dispatches only for release inside with cancellation edges | strongest web behavior reference |
 | Base UI Button 1.9.0 | documented | `focusableWhenDisabled` plus explicit `aria-labelledby`; descendant text changes alone are unreliable | pending-focus and name-continuity reference |
 | Ariakit Button 0.4.45 | documented | `accessibleWhenDisabled` preserves focus order with `aria-disabled` | alternative pending-focus design |
-| Primer React 38.50.0, Radix Themes 3.3.0, MUI 9.6.0, Ant Design 6.7.5, HeroUI 3.2.9 | documented | styled hierarchy, density, icons, loading and state feedback | visual-density and state-feedback references |
+| Primer React 38.50.0 | documented | loading sets `aria-disabled`, preserves focus, keeps the action label and adds a hidden Loading description | strong pending-focus and announcement reference |
+| Carbon 1.123.0 | documented | an overlong label wraps to a second line rather than truncating | long localized text reference |
+| Radix Themes 3.3.0, MUI 9.6.0, Ant Design 6.7.5, HeroUI 3.2.9 | documented | styled hierarchy, density, icons, loading and state feedback | visual-density and state-feedback references |
 | Tamagui 3.3.3 and React Native Paper 5.15.5 | documented | cross-platform sizing and Material native treatments | cross-platform API and geometry references |
 | Apple HIG and Material 3 | documented | 44 pt and 48 dp platform target guidance | native guidance, not runnable candidates |
 | APG, WCAG 2.5.8 and WCAG 2.4.11 | documented | keyboard, target-size and focus-visibility floors | mandatory floors, not competitive wins |
@@ -52,7 +54,7 @@ The dated machine-readable ledger, including license restrictions and uncovered 
 | Cancellation and press feedback | Web `Pressable` wires click/contextmenu but no qntx press-start, press-end or cancellation state. In the committed Chromium captures, hover and press are exactly identical in both themes: 0 differing pixels of 38048 with `pixelmatch` threshold 0. | **loss:** no engaged or cancelled press feedback before dispatch. |
 | Announcements | `Button` has no `aria-busy` or explicit pending state. The spinner's localized `Loading` label is injected inside a button whose accessible label remains the action label, without coordination; native `accessibilityState` omits busy. | **loss:** no component-owned pending state or designed action-specific useful announcement; live nested-spinner speech is unverified. |
 | Long text | Existing wrapping specimens show long English and Chinese labels wrapping and growing the pill rather than clipping. | baseline fact; not a comparative win |
-| Bundle size | `bun run test:consumer vite` measures isolated `dist/button` at 100170 gzip bytes, matching the registry baseline. | reproducible baseline fact |
+| Bundle size | `bun run test:consumer -- vite` measures isolated `dist/button` at 100170 gzip bytes, matching the registry baseline. | reproducible baseline fact |
 
 The exact adverse findings are preserved in the evidence JSON. A loss in this study never clears the component.
 
@@ -101,8 +103,8 @@ Commands run from the repository root:
 
 | Command | Result |
 | --- | --- |
-| `bun run test:visual --grep Button` | exit 0; 56 Chromium tests passed in the pinned Playwright container |
-| `bun run test:consumer vite` | exit 0; `Button dist/button: 100170 gzip bytes (baseline 100170)` |
+| `bun run test:visual -- --grep Button` | exit 0; 56 Chromium tests passed in the pinned Playwright container |
+| `bun run test:consumer -- vite` | exit 0; `Button dist/button: 100170 gzip bytes (baseline 100170)` |
 
 Important raw captures:
 

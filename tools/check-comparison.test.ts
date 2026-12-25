@@ -91,6 +91,18 @@ it("validates Button baseline study and preserves adverse findings without claim
   requiredRecord(loss, "loss row")["loss"] = "";
   expect(validateButtonBaselineStudy(unrecordedLoss).join("\n")).toMatch(/loss/);
 
+  const missingComparator = readStudy();
+  const { comparatorFindings } = missingComparator;
+  if (!Array.isArray(comparatorFindings)) {
+    throw new TypeError("comparatorFindings is not an array");
+  }
+  missingComparator["comparatorFindings"] = comparatorFindings.filter(
+    (value) => !isRecord(value) || value["cell"] !== "cancellation",
+  );
+  expect(validateButtonBaselineStudy(missingComparator).join("\n")).toMatch(
+    /missing comparator finding for cancellation/,
+  );
+
   const nativeMeasured = readStudy();
   const { platforms } = nativeMeasured;
   if (!Array.isArray(platforms)) {
