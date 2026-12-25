@@ -196,9 +196,15 @@ platform splits, wide keys outside the extension, duplicate additions and failin
 offending key and appearance, and writes no partial output. Use `contrastViolations` to read
 individual failures and `classPolicy` to check class names.
 
-Radius keys keep their original spelling in the generated JS table. Utilities and the class registry
-use kebab case, so `radii["product.card"]` supplies `rounded-product-card`. Adding `productCard`
-alongside `product.card` would produce the same class and is rejected.
+Radius and shadow keys keep their original spelling in the theme data. Utilities and the class
+registry use kebab case. For example, a radius named `product.card` supplies `rounded-product-card`,
+and a replacement shadow with that name supplies `shadow-product-card`. Within either table,
+`product.card`, `productCard` and `product-card` would name the same utility. Choose one spelling.
+
+The generator checks every radius against all logical corners and sides of the selected theme
+and additions. A radius named `se.card` would apply `rounded-se-card` to all four corners, but that
+class already sets the start-end corner of `card`. Generation stops with the key and conflicting
+class. A name like `se.tile` works if there is no `tile` radius.
 
 Use `ScopedTheme` for a subtree pinned to one appearance. Scopes do not write document metadata,
 and portals opened inside them follow the scope:

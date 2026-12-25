@@ -82,19 +82,35 @@ const tokenName = (key: string): boolean => /^[a-zA-Z0-9]+(?:[.-][a-zA-Z0-9]+)*$
 export const textScaleStem = "text-scale";
 export const choiceStem = (theme: ThemeName): string => `choice-${theme}`;
 export const themedStem = (theme: ThemeName, key: string): string => `${theme}-${key}`;
-export const shadowStem = (key: string): string => `shadow-${key}`;
+export const shadowStem = (key: string): string => `shadow-${kebab(key)}`;
 const radiusStem = (key: string): string => `radius-${key}`;
 const squircleStem = (key: string): string => `squircle-${key}`;
 
 function validateBindings(theme: ThemeTokens): void {
+  const owners = new Map<string, string>();
+  function claim(key: string, binding: string): void {
+    const previous = owners.get(binding);
+    if (previous !== undefined) {
+      throw new Error(`${key} conflicts with ${previous} at ${binding}`);
+    }
+    owners.set(binding, key);
+  }
+  for (const key of Object.keys(theme.radii)) {
+    for (const [cls] of radiusBindings(kebab(key))) {
+      claim(key, cls);
+    }
+  }
   const colors = Object.keys(theme.colors).map(colorStem);
-  const shadows = Object.keys(theme.shadows).map(shadowStem);
+  const shadows = Object.keys(theme.shadows).map((key) => {
+    const binding = shadowStem(key);
+    claim(key, binding);
+    return binding;
+  });
   const reserved = new Set([
     "white",
     "black",
     textScaleStem,
     ...shadows,
-    ...shadows.map(kebab),
     ...[...dynamicRadii].flatMap((key) => [radiusStem(key), squircleStem(key)]),
     ...THEMES.flatMap((name) => [
       choiceStem(name),
@@ -288,13 +304,7 @@ export function validate(tokens: Tokens): void {
   validateRequiredTables(tokens.theme);
   validateThemeValues(tokens.theme);
   assertNoTextColorCollisions(tokens);
-  for (const table of [
-    tokens.sizes,
-    tokens.zIndex,
-    tokens.theme.radii,
-    tokens.typography,
-    tokens.nativeTypography,
-  ]) {
+  for (const table of [tokens.sizes, tokens.zIndex, tokens.typography, tokens.nativeTypography]) {
     const keys = Object.keys(table);
     if (new Set(keys.map(kebab)).size !== keys.length) {
       throw new Error("duplicate utility");
@@ -381,6 +391,17 @@ const RADIUS_SIDES = {
   ee: ["border-end-end-radius"],
 } as const;
 
+export function radiusClass(stem: string, side = ""): string {
+  return `rounded-${side === "" ? "" : `${side}-`}${stem}`;
+}
+
+export function radiusBindings(stem: string): Array<[string, ReadonlyArray<string>]> {
+  return Object.entries(RADIUS_SIDES).map(([side, longhands]) => [
+    radiusClass(stem, side),
+    longhands,
+  ]);
+}
+
 /**
  * One `@utility` per (side, radius) — always the plain arc. Continuous curvature belongs to
  * SquircleView alone: on native it sets `border-curve`; on web the `squircle` marker class upgrades
@@ -395,11 +416,9 @@ export function radiusUtilities(
     if (name === "full") {
       return [];
     }
-    const stem = kebab(name);
     const dynamic = dynamicRadii.has(name);
     const value = dynamic ? `var(--qntx-${radiusStem(name)})` : px(radius);
-    return Object.entries(RADIUS_SIDES).map(([side, longhands]) => {
-      const cls = `rounded-${side === "" ? "" : `${side}-`}${stem}`;
+    return radiusBindings(kebab(name)).map(([cls, longhands]) => {
       const decls = longhands.map((lh) => `${lh}: ${value};`).join("\n  ");
       if (platform === "native") {
         return `@utility ${cls} {\n  ${decls}\n}`;

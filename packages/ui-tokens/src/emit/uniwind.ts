@@ -9,6 +9,7 @@ import {
   HEADER,
   indent,
   colorStem,
+  shadowStem,
   motionVars,
   radiusUtilities,
   scales,
@@ -48,7 +49,9 @@ export function emitUniwindCss(tokens: Tokens, scope: Scope = "all"): string {
       ...Object.entries(resolveTable(t.colors, theme, "native")).map(
         ([key, value]) => `--color-${colorStem(key)}: ${value};`,
       ),
-      ...Object.entries(t.shadows).map(([key, values]) => `--shadow-${key}: ${values[theme]};`),
+      ...Object.entries(t.shadows).map(
+        ([key, values]) => `--${shadowStem(key)}: ${values[theme]};`,
+      ),
       ...radiusVars(tokens, t.radii, "native"),
     ];
     if (lines.length > 0) {
@@ -97,7 +100,7 @@ export function emitUniwindCss(tokens: Tokens, scope: Scope = "all"): string {
   // Register the themeable colours after the namespace reset so Tailwind emits colour utilities.
   const placeholders = [
     ...colorKeys.map((key) => `--color-${colorStem(key)}: unset;`),
-    ...Object.keys(t.shadows).map((name) => `--shadow-${name}: unset;`),
+    ...Object.keys(t.shadows).map((name) => `--${shadowStem(name)}: unset;`),
     ...(all ? [`--color-white: ${white};`, `--color-black: ${black};`] : []),
   ];
   const zs = zUtilities(t.zIndex);

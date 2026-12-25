@@ -133,7 +133,9 @@ export function emitTailwindCss(tokens: Tokens, scope: Scope = "all"): string {
       ];
   const inline = [
     ...colorKeys.map((key) => `--color-${colorStem(key)}: var(--${PREFIX}-${colorStem(key)});`),
-    ...Object.keys(t.shadows).map((name) => `--shadow-${name}: var(--${PREFIX}-shadow-${name});`),
+    ...Object.keys(t.shadows)
+      .map(shadowStem)
+      .map((key) => `--${key}: var(--${PREFIX}-${key});`),
     ...(all ? [`--color-white: ${white};`, `--color-black: ${black};`] : []),
   ];
   const rootLines = [

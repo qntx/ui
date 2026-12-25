@@ -7,7 +7,7 @@ import { classRegistry, emitModule } from "../src/emit/module";
 import { emitTailwindCss } from "../src/emit/tailwind";
 import { emitUniwindCss } from "../src/emit/uniwind";
 import { extendTokens } from "../src/extend";
-import type { ThemeTokens } from "../src/schema";
+import type { ThemeTokens, Tokens } from "../src/schema";
 import { customTheme } from "./custom-theme";
 import { declarations, NATIVE_ENTRY, utilities, WEB_ENTRY } from "./support";
 
@@ -339,6 +339,97 @@ describe("radius utility names", () => {
     expect(declarations(css, "rounded-se-product-inset")).toContain(
       "border-start-end-radius: 7px;",
     );
+  });
+});
+
+describe("final utility names", () => {
+  const scopes = [
+    ["all", '@import "tailwindcss";', '@import "tailwindcss"; @import "uniwind";'],
+    ["extension", WEB_ENTRY, NATIVE_ENTRY],
+  ] as const;
+  const spellings = (prefix: string) => [`${prefix}.card`, `${prefix}Card`, `${prefix}-card`];
+
+  function rejectsBeforeOutput(tokens: Tokens, error: string) {
+    for (const [scope] of scopes) {
+      for (const emit of [emitModule, emitTailwindCss, emitUniwindCss]) {
+        expect(() => emit(tokens, scope)).toThrow(error);
+      }
+    }
+  }
+
+  it("rejects ambiguous radius utilities", () => {
+    for (const side of ["t", "b", "s", "e", "ss", "se", "es", "ee"]) {
+      for (const key of spellings(side)) {
+        const radii = { [key]: 18 };
+        const error = `${key} conflicts with card at rounded-${side}-card`;
+        expect(() => extendTokens(core, { radii })).toThrow(error);
+        const additive = { ...core.theme, radii: { ...core.theme.radii, ...radii } };
+        rejectsBeforeOutput({ ...core, theme: additive, extension: { radii } }, error);
+        const theme = { ...customTheme, radii: { ...customTheme.radii, ...radii } };
+        expect(() => extendTokens(core, { theme })).toThrow(error);
+        rejectsBeforeOutput({ ...core, theme }, error);
+      }
+    }
+  });
+
+  it("reports the binding shared by a replacement and addition", () => {
+    const theme = { ...customTheme, radii: { ...customTheme.radii, "product.card": 18 } };
+    expect(() => extendTokens(core, { theme, radii: { productCard: 7 } })).toThrow(
+      "radii.productCard at rounded-product-card",
+    );
+    expect(() => extendTokens(core, { theme, radii: { "se.product.card": 7 } })).toThrow(
+      "se.product.card conflicts with product.card at rounded-se-product-card",
+    );
+  });
+
+  it("rejects duplicate normalized shadow bindings", () => {
+    const keys = spellings("product");
+    for (const [index, first] of keys.entries()) {
+      for (const second of keys.slice(index + 1)) {
+        const shadows = {
+          ...customTheme.shadows,
+          [first]: customTheme.shadows.float,
+          [second]: customTheme.shadows.popover,
+        };
+        const theme = { ...customTheme, shadows };
+        const error = `${second} conflicts with ${first} at shadow-product-card`;
+        expect(() => extendTokens(core, { theme })).toThrow(error);
+        rejectsBeforeOutput({ ...core, theme }, error);
+      }
+    }
+  });
+
+  it("compiles normalized replacement shadows", async () => {
+    const shadow = customTheme.shadows.popover;
+    for (const key of spellings("product")) {
+      const theme = { ...customTheme, shadows: { ...customTheme.shadows, [key]: shadow } };
+      const tokens = extendTokens(core, { theme, radii: { "se.tile": 18 } });
+      expect(tokens.theme.shadows[key]).toStrictEqual(shadow);
+      const classes = ["shadow-product-card", "rounded-se-tile"];
+      const policy = classPolicy(tokens);
+      for (const cls of classes) {
+        expect(policy.exactClasses.has(cls)).toBe(true);
+      }
+      for (const [scope, web, native] of scopes) {
+        const webCss = await utilities(`${web}\n${emitTailwindCss(tokens, scope)}`, classes);
+        const nativeCss = await utilities(`${native}\n${emitUniwindCss(tokens, scope)}`, classes);
+        for (const css of [webCss, nativeCss]) {
+          expect(declarations(css, "rounded-se-tile")).toContain("border-radius: 18px;");
+          expect(declarations(css, "shadow-product-card")).toContain("box-shadow:");
+        }
+        expect(declarations(webCss, "shadow-product-card")).toContain(
+          "--tw-shadow: var(--qntx-shadow-product-card);",
+        );
+        for (const name of ["light", "dark"] as const) {
+          expect(webCss).toContain(`--qntx-${name}-shadow-product-card: ${shadow[name]};`);
+          expect(nativeCss).toContain(`--shadow-product-card: ${shadow[name]};`);
+        }
+        const registry = classRegistry(tokens, scope);
+        expect(registry.shadows).toStrictEqual(["float", "popover", "product-card"]);
+        expect(registry.radii).toContain("se-tile");
+        expect(emitModule(tokens, scope)).toContain('"se.tile": 18');
+      }
+    }
   });
 });
 

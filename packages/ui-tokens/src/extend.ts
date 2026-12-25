@@ -3,6 +3,7 @@ import {
   assertNoTextColorCollisions,
   colorStem,
   kebab,
+  radiusClass,
   validateThemeValues,
   validateRequiredTables,
 } from "./emit/shared";
@@ -121,7 +122,8 @@ export function extendTokens(
       }
       if (used.has(stem(key))) {
         const owner = table === "colors" || table === "radii" ? "theme" : "core";
-        throw new Error(`extension redefines ${owner} ${table}.${key}`);
+        const binding = table === "radii" ? ` at ${radiusClass(kebab(key))}` : "";
+        throw new Error(`extension redefines ${owner} ${table}.${key}${binding}`);
       }
       used.add(stem(key));
     }

@@ -1,11 +1,9 @@
 import { classRegistry } from "./emit/module";
-import { colorStem, kebab, textColorCollisions } from "./emit/shared";
+import { colorStem, kebab, radiusBindings, shadowStem, textColorCollisions } from "./emit/shared";
 import type { Tokens } from "./schema";
 
 /** Filename suffixes that fork a module per platform; each lists the platforms it feeds. */
 const platformSuffixes = { web: ["web"], native: ["native", "ios", "android"] } as const;
-
-const RADIUS_PREFIXES = ["", "t-", "b-", "s-", "e-", "ss-", "se-", "es-", "ee-"];
 
 const EXACT_CLASSES = [
   "flex",
@@ -136,9 +134,7 @@ export function classPolicy(tokens: Tokens): ClassPolicy {
   const spacingNames = registry.sizes;
   const spacingArg = String.raw`(?:\d+(?:\.\d+)?|px|full|auto|${spacingNames.join("|")})`;
   const fractionArg = String.raw`\d+\/\d+`;
-  const radii = registry.radii.flatMap((name) =>
-    RADIUS_PREFIXES.map((side) => `rounded-${side}${name}`),
-  );
+  const radii = registry.radii.flatMap((key) => radiusBindings(key).map(([cls]) => cls));
   return {
     platformSuffixes,
     platformSuffixRe: new RegExp(
@@ -159,11 +155,7 @@ export function classPolicy(tokens: Tokens): ClassPolicy {
     // Canonical Tailwind v4 data variants: presence shorthand `data-name:` or a value selector
     // `data-[name=value]`; the bracketed presence form `data-[name]` is deliberately excluded.
     dataVariantPattern: /^data-(?:[a-z][a-z0-9-]*|\[[a-z][a-z0-9-]*=[^\]]+\])$/,
-    exactClasses: new Set([
-      ...EXACT_CLASSES,
-      ...registry.shadows.map((name) => `shadow-${name}`),
-      ...radii,
-    ]),
+    exactClasses: new Set([...EXACT_CLASSES, ...registry.shadows.map(shadowStem), ...radii]),
     utilityPatterns: [
       /^items-(?:start|end|center|baseline|stretch)$/,
       /^justify-(?:start|end|center|between|around|evenly)$/,

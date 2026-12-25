@@ -37,7 +37,7 @@ export function classRegistry(tokens: Tokens, scope: Scope = "all"): ClassRegist
         : []),
     ],
     zIndex: Object.keys(t.zIndex).map(kebab),
-    shadows: Object.keys(t.shadows),
+    shadows: Object.keys(t.shadows).map(kebab),
   };
 }
 
