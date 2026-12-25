@@ -11,6 +11,7 @@ import {
   UiProvider,
   View,
 } from "@qntx/ui";
+import { resolveAccent } from "@qntx/ui-tokens";
 import { Button as SubpathButton } from "@qntx/ui/button";
 
 import * as themeTokens from "./generated/theme";
@@ -43,7 +44,10 @@ Object.assign(window, {
 
 function App() {
   const [value, setValue] = useState("");
-  const [accent, setAccent] = useState<string | undefined>("copper");
+  const [accent, setAccent] = useState<string | undefined>(params.get("accent") ?? "copper");
+  const palette = matchMedia(`(min-width: ${themeTokens.breakpoints.sm}px)`).matches
+    ? themeTokens.wide[theme]
+    : themeTokens.colors.web[theme];
   return (
     <UiProvider classes={themeTokens.classes}>
       <ThemeSync accent={accent} textSize="default" theme={theme} tokens={themeTokens} />
@@ -58,9 +62,12 @@ function App() {
         <Button
           label="Clear consumer accent"
           variant="secondary"
-          onPress={() => setAccent("missing")}
+          onPress={() => setAccent(undefined)}
           testID="consumer-clear-accent"
         />
+        <output data-testid="js-accent">
+          {resolveAccent(themeTokens.accents, accent, theme, palette["accent.solid"])}
+        </output>
         <View className="bg-accent h-2 w-2" testID="consumer-accent-probe" />
         <View
           className="min-h-control-md px-control-md flex-row gap-3"

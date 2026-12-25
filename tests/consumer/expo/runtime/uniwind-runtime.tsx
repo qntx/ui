@@ -1,8 +1,11 @@
-import { render, screen, cleanup } from "@testing-library/react-native";
+import { render, screen, cleanup, renderHook } from "@testing-library/react-native";
 import { Platform, StyleSheet } from "react-native";
-import { Uniwind } from "uniwind";
+import { Uniwind, useResolveClassNames } from "uniwind";
+
+import { resolveAccent } from "@qntx/ui-tokens";
 
 import { App } from "../src/App";
+import * as tokens from "../src/generated/theme";
 import { packedUniwindFactories } from "./packed-uniwind";
 
 const originalOS = Platform.OS;
@@ -38,6 +41,30 @@ describe.each(["iOS", "Android"] as const)("%s packed Uniwind", (platform) => {
       });
       const amount = StyleSheet.flatten(screen.getByTestId("consumer-amount").props.style);
       expect(amount.letterSpacing).toBeCloseTo(ios ? -0.88 : -0.96, 6);
+    });
+
+    test("resolves the same accent across outputs", async () => {
+      const primary = light ? "#5936B8" : "#C7B8FF";
+      const fallback = tokens.colors.native[theme]["accent.solid"];
+      expect(fallback).toBe(primary);
+      Uniwind.setTheme(theme);
+      const initial = await renderHook(() => useResolveClassNames("bg-accent"));
+      expect(initial.result.current.backgroundColor).toBe(primary.toLowerCase());
+      await initial.unmount();
+      const app = await render(<App theme={theme} />);
+      for (const [choice, expected] of [
+        [undefined, primary],
+        ["copper", light ? "#8A4B16" : "#F2A35E"],
+        ["missing", primary],
+        ["default", light ? "#125729" : "#9EE6AE"],
+        [undefined, primary],
+      ] as const) {
+        await app.rerender(<App theme={theme} accent={choice} />);
+        expect(resolveAccent(tokens.accents, choice, theme, fallback)).toBe(expected);
+        expect(screen.getByTestId("consumer-native-accent-probe")).toHaveStyle({
+          backgroundColor: expected.toLowerCase(),
+        });
+      }
     });
 
     test("consumer theme reaches every surface", async () => {

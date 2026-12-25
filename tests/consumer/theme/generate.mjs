@@ -16,6 +16,7 @@ const theme = {
   ...core.theme,
   colors: {
     ...core.theme.colors,
+    primary: { light: "#5936B8", dark: "#C7B8FF" },
     "bg.canvas": {
       light: { web: "#F7F4EE", native: "#F5F1EA" },
       dark: { web: "#101614", native: "#0D120F" },
@@ -27,6 +28,7 @@ const theme = {
   },
   accents: {
     copper: { light: "#8A4B16", dark: "#F2A35E" },
+    default: { light: "#125729", dark: "#9EE6AE" },
   },
   radii: { ...core.theme.radii, card: 18 },
   fontFamily: {

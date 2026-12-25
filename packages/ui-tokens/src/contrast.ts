@@ -1,4 +1,5 @@
 import { contrastRatio, resolveTable, withPrimary } from "./derive";
+import { resolveAccent } from "./roles";
 import type { Tokens } from "./schema";
 
 /** All WCAG failures for the selected theme, including product pairs and each accent choice. */
@@ -31,9 +32,13 @@ export function contrastViolations(tokens: Tokens): string[] {
           failures.push(`${pair} ${ratio.toFixed(2)} < ${min}`);
         }
       };
+      const primary = colors["accent.solid"];
+      if (primary === undefined) {
+        failures.push(`${theme} ${platform} accent.solid: unknown colour`);
+        continue;
+      }
       for (const choice of [undefined, ...Object.keys(tokens.theme.accents)]) {
-        const accent =
-          choice === undefined ? colors["accent.solid"] : tokens.theme.accents[choice]?.[theme];
+        const accent = resolveAccent(tokens.theme.accents, choice, theme, primary);
         const value = (key: string) => (key === "accent.solid" ? accent : colors[key]);
         const changed = (key: string) =>
           Object.hasOwn(wide, key) && (key !== "accent.solid" || choice === undefined);

@@ -420,7 +420,7 @@ portal: ${JSON.stringify(portal)}`,
           surface: "#F2F2F2",
           productFill: { narrow: "#F0EAFF", wide: "#FFFFFF" },
           productInk: "#5936B8",
-          primary: { narrow: "#171717", wide: "#262626" },
+          primary: { narrow: "#5936B8", wide: "#262626" },
           accent: "#8A4B16",
         },
         dark: {
@@ -428,7 +428,7 @@ portal: ${JSON.stringify(portal)}`,
           surface: "#262626",
           productFill: { narrow: "#241647", wide: "#171717" },
           productInk: "#C7B8FF",
-          primary: { narrow: "#F5F5F5", wide: "#E5E5E5" },
+          primary: { narrow: "#C7B8FF", wide: "#E5E5E5" },
           accent: "#F2A35E",
         },
       } as const;
@@ -487,6 +487,8 @@ portal: ${JSON.stringify(portal)}`,
             JSON.stringify(state),
           );
 
+          const jsAccent = page.getByTestId("js-accent");
+          await expect(jsAccent).toHaveText(themeValues.accent);
           await page.getByTestId("consumer-clear-accent").click();
           await page.waitForFunction(
             () => document.documentElement.dataset["accent"] === undefined,
@@ -497,6 +499,20 @@ portal: ${JSON.stringify(portal)}`,
             `${theme} consumer accent at ${width}px falls back to the primary after clearing a known choice`,
             JSON.stringify(cleared),
           );
+          await expect(jsAccent).toHaveText(themeValues.primary[scale]);
+          for (const [accent, expectedAccent] of [
+            ["missing", themeValues.primary[scale]],
+            ["default", theme === "light" ? "#125729" : "#9EE6AE"],
+          ] as const) {
+            await page.goto(`http://127.0.0.1:${PREVIEW_PORT}/?theme=${theme}&accent=${accent}`);
+            await expect(jsAccent).toHaveText(expectedAccent);
+            const selected = await readColors();
+            report.assert(
+              selected.accentFill === rgb(expectedAccent),
+              `resolves the same accent across outputs (${theme}, ${width}px, ${accent})`,
+              JSON.stringify(selected),
+            );
+          }
         }
       }
     } finally {

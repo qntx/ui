@@ -171,6 +171,7 @@ describe("generated outputs", () => {
       "fontScale",
       "motion",
       "radii",
+      "resolveAccent",
       "sizes",
       "themeNames",
       "typography",

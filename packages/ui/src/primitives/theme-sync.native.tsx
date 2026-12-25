@@ -7,6 +7,7 @@ import {
   accents as neutralAccents,
   breakpoints as neutralBreakpoints,
   colors as neutralColors,
+  resolveAccent,
   themeNames,
   wide as neutralWide,
 } from "@qntx/ui-tokens";
@@ -71,10 +72,14 @@ export function ThemeSync({
   }, [theme]);
   // SET-ACCENT: both themes' accent variable, so a later theme switch keeps the choice.
   useLayoutEffect(() => {
-    const choice = accent === undefined ? undefined : tokens.accents[accent];
     for (const name of themeNames) {
       Uniwind.updateCSSVariables(name, {
-        "--color-accent": choice?.[name] ?? tokens.colors.native[name].primary,
+        "--color-accent": resolveAccent(
+          tokens.accents,
+          accent,
+          name,
+          tokens.colors.native[name].primary,
+        ),
       });
     }
   }, [accent, tokens]);

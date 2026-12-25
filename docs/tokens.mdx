@@ -98,6 +98,7 @@ const theme = {
   ...core.theme,
   colors: {
     ...core.theme.colors,
+    primary: { light: "#5936B8", dark: "#C7B8FF" },
     "bg.canvas": {
       light: { web: "#F7F4EE", native: "#F5F1EA" },
       dark: { web: "#101614", native: "#0D120F" },
@@ -109,6 +110,7 @@ const theme = {
   },
   accents: {
     copper: { light: "#8A4B16", dark: "#F2A35E" },
+    default: { light: "#125729", dark: "#9EE6AE" },
   },
   radii: { ...core.theme.radii, card: 18 },
   fontFamily: {
@@ -178,7 +180,15 @@ export function Root({ children }: { children: React.ReactNode }) {
 ```
 
 `accent.solid` is the active accent slot: a missing or unknown choice falls back to `primary`, so a
-wide table overrides `primary` and never names `accent.solid`.
+wide table overrides `primary` and never names `accent.solid`. The generated module exposes the
+initial active value in `colors` and in any wide overlay that overrides primary. For a direct JS
+read, import `resolveAccent` from `@qntx/ui-tokens` and call
+`resolveAccent(themeTokens.accents, savedChoice, appearance, palette.primary)` after applying the
+wide overlay on web. A choice named `default` is selected only by that exact name.
+
+The desktop type ramp starts at 640 CSS pixels. The `sm` breakpoint still selects wide colours.
+Phone body and reading use 16/24 on web, 17/22 on iOS and 16/24 on Android. Type steps can carry
+`ios` and `android` size and line-height pairs, a numeric weight and tracking in em.
 
 Extensions may add `colors`, `wide` overrides of their own colours, `typography`, `nativeTypography`,
 `radii`, `sizes`, `zIndex` and `contrast` pairs. The generator rejects missing roles, malformed

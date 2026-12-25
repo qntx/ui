@@ -1,3 +1,17 @@
+import type { AccentChoices, ThemeName } from "./schema";
+
+/** Resolve a saved choice against the primary for the current platform, width and appearance. */
+export function resolveAccent(
+  choices: AccentChoices,
+  choice: string | undefined,
+  theme: ThemeName,
+  primary: string,
+): string {
+  const selected =
+    choice !== undefined && Object.hasOwn(choices, choice) ? choices[choice] : undefined;
+  return selected === undefined ? primary : selected[theme];
+}
+
 export const stems = {
   "bg.canvas": "base",
   "bg.surface": "card",
