@@ -36,12 +36,12 @@ export type UniwindMock = {
  * import { colors } from "../generated/theme.gen";
  *
  * export const { useResolveClassNames, useUniwind, withUniwind, Uniwind, ScopedTheme } =
- *   createUniwindMock(colors.web.light);
+ *   createUniwindMock(colors.native.light);
  * ```
  */
 export function createUniwindMock(extensionLightColors: UniwindMockThemeColors = {}): UniwindMock {
   const lightColors: UniwindMockThemeColors = Object.fromEntries([
-    ...Object.entries(colorRoles).map(([stem, role]) => [stem, colors.web.light[role]] as const),
+    ...Object.entries(colorRoles).map(([stem, role]) => [stem, colors.native.light[role]] as const),
     ...Object.entries(extensionLightColors).map(
       ([role, value]) =>
         [
