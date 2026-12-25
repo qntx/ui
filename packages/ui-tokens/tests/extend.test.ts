@@ -44,6 +44,45 @@ const missingThemeTables = [
   ["fontFamily", (({ fontFamily: _fontFamily, ...theme }) => theme)(customTheme)],
 ] as const;
 
+const missingThemeKeys = [
+  [
+    "missing dark role bg.canvas",
+    {
+      ...customTheme,
+      colors: {
+        ...customTheme.colors,
+        "bg.canvas": { light: customTheme.colors["bg.canvas"].light },
+      },
+    },
+  ],
+  [
+    "missing wide.dark",
+    { ...customTheme, wide: (({ dark: _dark, ...wide }) => wide)(customTheme.wide) },
+  ],
+  [
+    "missing accents.copper",
+    { ...customTheme, accents: { copper: { light: customTheme.accents.copper.light } } },
+  ],
+  [
+    "missing radii.card",
+    { ...customTheme, radii: (({ card: _card, ...radii }) => radii)(customTheme.radii) },
+  ],
+  [
+    "missing shadows.popover",
+    {
+      ...customTheme,
+      shadows: (({ popover: _popover, ...shadows }) => shadows)(customTheme.shadows),
+    },
+  ],
+  [
+    "missing fontFamily.mono.stack",
+    {
+      ...customTheme,
+      fontFamily: (({ mono: _mono, ...fontFamily }) => fontFamily)(customTheme.fontFamily),
+    },
+  ],
+] as const;
+
 /** The product stylesheet a consumer imports after the core one. */
 const webEntry = (delta: string): string => `${WEB_ENTRY}\n${delta}`;
 const nativeEntry = (delta: string): string => `${NATIVE_ENTRY}\n${delta}`;
@@ -98,6 +137,13 @@ describe("extendTokens", () => {
         // @ts-expect-error -- each complete theme table is required
         extendTokens(core, { theme: broken }),
       ).toThrow(`missing theme.${table}`);
+    }
+
+    for (const [message, broken] of missingThemeKeys) {
+      expect(() =>
+        // @ts-expect-error -- every required key is present in both appearances
+        extendTokens(core, { theme: broken }),
+      ).toThrow(message);
     }
   });
 
