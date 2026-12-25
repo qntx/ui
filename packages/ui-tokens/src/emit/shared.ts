@@ -95,6 +95,17 @@ function validateBindings(theme: ThemeTokens): void {
     }
     owners.set(binding, key);
   }
+  for (const [cls] of radiusBindings("none")) {
+    claim("Tailwind", cls);
+  }
+  // The required full radius owns its logical variants. Tailwind also defines physical sides.
+  for (const side of ["l", "r", "tl", "tr", "bl", "br"]) {
+    claim("Tailwind", radiusClass("none", side));
+    claim("Tailwind", radiusClass("full", side));
+  }
+  for (const key of ["none", "inherit", "initial"]) {
+    claim("Tailwind", shadowStem(key));
+  }
   for (const key of Object.keys(theme.radii)) {
     for (const [cls] of radiusBindings(kebab(key))) {
       claim(key, cls);

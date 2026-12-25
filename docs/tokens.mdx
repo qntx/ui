@@ -206,6 +206,11 @@ and additions. A radius named `se.card` would apply `rounded-se-card` to all fou
 class already sets the start-end corner of `card`. Generation stops with the key and conflicting
 class. A name like `se.tile` works if there is no `tile` radius.
 
+Tailwind owns `rounded-none`, `rounded-full` and their side and corner variants, including physical
+corners. Keep the required `full` radius and avoid names like `none`, `se.none` and `br.full`.
+For shadows, Tailwind reserves `none`, `inherit` and `initial`. A distinct name like `product.none`
+works for either table.
+
 Use `ScopedTheme` for a subtree pinned to one appearance. Scopes do not write document metadata,
 and portals opened inside them follow the scope:
 

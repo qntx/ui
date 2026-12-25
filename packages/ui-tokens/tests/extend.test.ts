@@ -358,16 +358,69 @@ describe("final utility names", () => {
   }
 
   it("rejects ambiguous radius utilities", () => {
-    for (const side of ["t", "b", "s", "e", "ss", "se", "es", "ee"]) {
+    const logical = ["t", "b", "s", "e", "ss", "se", "es", "ee"];
+    const physical = ["l", "r", "tl", "tr", "bl", "br"];
+    const conflicts = new Map([["none", "Tailwind at rounded-none"]]);
+    for (const side of logical) {
       for (const key of spellings(side)) {
-        const radii = { [key]: 18 };
-        const error = `${key} conflicts with card at rounded-${side}-card`;
-        expect(() => extendTokens(core, { radii })).toThrow(error);
-        const additive = { ...core.theme, radii: { ...core.theme.radii, ...radii } };
-        rejectsBeforeOutput({ ...core, theme: additive, extension: { radii } }, error);
-        const theme = { ...customTheme, radii: { ...customTheme.radii, ...radii } };
-        expect(() => extendTokens(core, { theme })).toThrow(error);
-        rejectsBeforeOutput({ ...core, theme }, error);
+        conflicts.set(key, `card at rounded-${side}-card`);
+      }
+    }
+    for (const side of [...logical, ...physical]) {
+      for (const key of [`${side}.none`, `${side}None`, `${side}-none`]) {
+        conflicts.set(key, `Tailwind at rounded-${side}-none`);
+      }
+    }
+    for (const side of physical) {
+      conflicts.set(`${side}.full`, `Tailwind at rounded-${side}-full`);
+    }
+    for (const [key, conflict] of conflicts) {
+      const radii = { [key]: 18 };
+      const error = `${key} conflicts with ${conflict}`;
+      expect(() => extendTokens(core, { radii })).toThrow(error);
+      const additive = { ...core.theme, radii: { ...core.theme.radii, ...radii } };
+      rejectsBeforeOutput({ ...core, theme: additive, extension: { radii } }, error);
+      const theme = { ...customTheme, radii: { ...customTheme.radii, ...radii } };
+      expect(() => extendTokens(core, { theme })).toThrow(error);
+      rejectsBeforeOutput({ ...core, theme }, error);
+    }
+  });
+
+  it("rejects compiler-owned shadow utilities", () => {
+    for (const key of ["none", "inherit", "initial"]) {
+      const theme = {
+        ...core.theme,
+        shadows: { ...core.theme.shadows, [key]: core.theme.shadows.popover },
+      };
+      const error = `${key} conflicts with Tailwind at shadow-${key}`;
+      expect(() => extendTokens(core, { theme })).toThrow(error);
+      rejectsBeforeOutput({ ...core, theme }, error);
+    }
+  });
+
+  it("keeps compiler utilities intact alongside distinct names", async () => {
+    const theme = {
+      ...core.theme,
+      shadows: { ...core.theme.shadows, "product.none": core.theme.shadows.popover },
+    };
+    const tokens = extendTokens(core, { theme, radii: { "product.none": 18 } });
+    const expected = {
+      "rounded-none": "border-radius: 0;",
+      "rounded-se-none": "border-start-end-radius: 0;",
+      "rounded-l-full": "border-top-left-radius: calc(infinity * 1px);",
+      "rounded-product-none": "border-radius: 18px;",
+      "shadow-none": "--tw-shadow: 0 0 #0000;",
+      "shadow-inherit": "--tw-shadow-color: inherit;",
+      "shadow-initial": "--tw-shadow-color: initial;",
+      "shadow-product-none": "box-shadow:",
+    };
+    const classes = Object.keys(expected);
+    for (const [scope, web, native] of scopes) {
+      const webCss = await utilities(`${web}\n${emitTailwindCss(tokens, scope)}`, classes);
+      const nativeCss = await utilities(`${native}\n${emitUniwindCss(tokens, scope)}`, classes);
+      for (const [cls, declaration] of Object.entries(expected)) {
+        expect(declarations(webCss, cls)).toContain(declaration);
+        expect(declarations(nativeCss, cls)).toContain(declaration);
       }
     }
   });
