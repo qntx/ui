@@ -1,5 +1,5 @@
 import { controls } from "../components";
-import { resolveTable } from "../derive";
+import { resolveTable, withPrimary } from "../derive";
 import type { ClassRegistry, Tokens } from "../schema";
 import { HEADER, kebab, scales, colorStem, validate, THEMES } from "./shared";
 import type { Scope } from "./shared";
@@ -59,7 +59,7 @@ export function emitModule(tokens: Tokens, scope: Scope = "all"): string {
   };
   const entries: Array<[string, unknown]> = [
     ["colors", colors],
-    ["wide", t.wide],
+    ["wide", Object.fromEntries(THEMES.map((name) => [name, withPrimary(t.wide[name])]))],
     ["breakpoints", tokens.breakpoints],
     ["radii", t.radii],
     ["sizes", t.sizes],

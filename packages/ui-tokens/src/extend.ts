@@ -3,8 +3,8 @@ import {
   assertNoTextColorCollisions,
   colorStem,
   kebab,
-  reservedColorStems,
-  validateTheme,
+  validateThemeValues,
+  validateRequiredTables,
 } from "./emit/shared";
 import type {
   CoreTokens,
@@ -101,10 +101,8 @@ export function extendTokens(
       throw new Error(`unknown extension key ${name}`);
     }
   }
-  if (extension.theme !== undefined) {
-    validateTheme(extension.theme);
-  }
-  const selected = extension.theme ?? base.theme;
+  const { theme: selected = base.theme } = extension;
+  validateRequiredTables(selected);
   const registry = classRegistry(base);
   const text = new Set(registry.typography.map(kebab));
   for (const table of RECORD_TABLES) {
@@ -117,13 +115,9 @@ export function extendTokens(
               ? Object.keys(selected[table]).map(stem)
               : registry[table].map(stem),
           );
-    const reserved = table === "colors" ? reservedColorStems(selected) : undefined;
     for (const key of Object.keys(extension[table] ?? {})) {
       if (!/^[a-zA-Z0-9]+(?:[.-][a-zA-Z0-9]+)*$/.test(key)) {
         throw new Error(`invalid token name ${key}`);
-      }
-      if (reserved?.has(stem(key)) === true) {
-        throw new Error(`reserved colour utility ${key}`);
       }
       if (used.has(stem(key))) {
         const owner = table === "colors" || table === "radii" ? "theme" : "core";
@@ -149,6 +143,7 @@ export function extendTokens(
       dark: { ...selected.wide.dark, ...extension.wide?.dark },
     },
   };
+  validateThemeValues(theme);
   const merged = {
     ...base,
     theme,

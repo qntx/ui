@@ -4,6 +4,10 @@ import { white, black } from "../primitives";
 import type { FontFallback, ThemeTokens, Tokens } from "../schema";
 import {
   validate,
+  choiceStem,
+  themedStem,
+  textScaleStem,
+  shadowStem,
   baseThemeVars,
   block,
   breakpointVars,
@@ -26,15 +30,15 @@ import {
 import type { Scope } from "./shared";
 
 /** SET-FONT-SIZE: web sizes scale with `--qntx-text-scale`, set per `<html data-text-size>`. */
-const scaledRem = (n: number): string => `calc(${rem(n)} * var(--${PREFIX}-text-scale))`;
+const scaledRem = (n: number): string => `calc(${rem(n)} * var(--${PREFIX}-${textScaleStem}))`;
 
 function textScaleBlocks(tokens: Tokens): string[] {
   return [
-    ...block(":root", [`  --${PREFIX}-text-scale: ${tokens.textScales.default};`]),
+    ...block(":root", [`  --${PREFIX}-${textScaleStem}: ${tokens.textScales.default};`]),
     ...Object.entries(tokens.textScales)
       .filter(([name]) => name !== "default")
       .flatMap(([name, scale]) =>
-        block(`[data-text-size="${name}"]`, [`  --${PREFIX}-text-scale: ${scale};`]),
+        block(`[data-text-size="${name}"]`, [`  --${PREFIX}-${textScaleStem}: ${scale};`]),
       ),
   ];
 }
@@ -165,19 +169,19 @@ export function emitTailwindCss(tokens: Tokens, scope: Scope = "all"): string {
     for (const [key, value] of Object.entries(resolveTable(t.colors, theme, "web"))) {
       const color =
         key === "accent.solid"
-          ? `var(--qntx-choice-${theme}, var(--qntx-${theme}-primary))`
+          ? `var(--qntx-${choiceStem(theme)}, var(--qntx-${themedStem(theme, "primary")}))`
           : value;
-      rootLines.push(`--qntx-${theme}-${colorStem(key)}: ${color};`);
+      rootLines.push(`--qntx-${themedStem(theme, colorStem(key))}: ${color};`);
     }
     for (const [key, values] of Object.entries(t.shadows)) {
-      rootLines.push(`--qntx-${theme}-shadow-${key}: ${values[theme]};`);
+      rootLines.push(`--qntx-${themedStem(theme, shadowStem(key))}: ${values[theme]};`);
     }
     wide.push(
       ...block(
         ":root",
         indent(
           Object.entries(t.wide[theme]).map(
-            ([key, value]) => `--qntx-${theme}-${colorStem(key)}: ${value};`,
+            ([key, value]) => `--qntx-${themedStem(theme, colorStem(key))}: ${value};`,
           ),
           "    ",
         ),
@@ -186,7 +190,7 @@ export function emitTailwindCss(tokens: Tokens, scope: Scope = "all"): string {
     );
   }
   const bindings = THEMES.flatMap((theme) => {
-    const keys = [...colorKeys.map(colorStem), ...Object.keys(t.shadows).map((k) => `shadow-${k}`)];
+    const keys = [...colorKeys.map(colorStem), ...Object.keys(t.shadows).map(shadowStem)];
     if (keys.length === 0) {
       return [];
     }
@@ -194,7 +198,7 @@ export function emitTailwindCss(tokens: Tokens, scope: Scope = "all"): string {
       theme === "light" ? ':root:not([data-theme]), [data-theme="light"]' : '[data-theme="dark"]';
     return block(selector, [
       ...(all ? [`  color-scheme: ${theme};`] : []),
-      ...keys.map((key) => `  --qntx-${key}: var(--qntx-${theme}-${key});`),
+      ...keys.map((key) => `  --qntx-${key}: var(--qntx-${themedStem(theme, key)});`),
     ]);
   });
   // `font-family` inherits as a computed value: reapply it where the theme stylesheet swaps the
@@ -204,7 +208,7 @@ export function emitTailwindCss(tokens: Tokens, scope: Scope = "all"): string {
   const accents = Object.entries(t.accents).flatMap(([name, choice]) =>
     block(
       `[data-accent="${name}"]`,
-      THEMES.map((theme) => `  --qntx-choice-${theme}: ${choice[theme]};`),
+      THEMES.map((theme) => `  --qntx-${choiceStem(theme)}: ${choice[theme]};`),
     ),
   );
   const zs = zUtilities(t.zIndex);

@@ -219,8 +219,19 @@ describe("extendTokens", () => {
     ).toThrow("extension wide.light.missing is not an extension colour");
   });
 
-  it("reserves shadow and built-in colour stems in both emission scopes", () => {
-    for (const key of ["shadow.popover", "white", "black"] as const) {
+  it("rejects collisions with emitted bindings", () => {
+    for (const key of [
+      "shadow.popover",
+      "white",
+      "black",
+      "radius.card",
+      "squircle.card",
+      "text.scale",
+      "choice.light",
+      "light.primary",
+      "dark.card",
+      "light.shadow.float",
+    ] as const) {
       const colors = {
         ...customTheme.colors,
         [key]: { light: "#123456", dark: "#654321" },
@@ -232,7 +243,9 @@ describe("extendTokens", () => {
       ).toThrow(`reserved colour utility ${key}`);
       const tokens = { ...core, theme };
       for (const scope of ["all", "extension"] as const) {
-        expect(() => emitTailwindCss(tokens, scope)).toThrow(`reserved colour utility ${key}`);
+        for (const emit of [emitModule, emitTailwindCss, emitUniwindCss]) {
+          expect(() => emit(tokens, scope)).toThrow(`reserved colour utility ${key}`);
+        }
       }
     }
   });

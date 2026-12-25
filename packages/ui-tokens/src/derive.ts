@@ -28,21 +28,25 @@ export function srgbHex(l: number, c: number, h: number): string {
  * the background; a transparent background has no single measurable colour and is NaN.
  */
 export function contrastRatio(foreground: string, background: string): number {
-  try {
-    const backdrop = parse(background);
-    const source = parse(foreground);
-    if (backdrop === undefined || source === undefined || (backdrop.alpha ?? 1) < 1) {
-      return Number.NaN;
-    }
-    const composited = blend([background, foreground], "normal", "rgb");
-    return wcagContrast(composited, background);
-  } catch {
+  const backdrop = parse(background);
+  const source = parse(foreground);
+  if (backdrop === undefined || source === undefined || (backdrop.alpha ?? 1) < 1) {
     return Number.NaN;
   }
+  return wcagContrast(blend([backdrop, source], "normal", "rgb"), backdrop);
 }
 
 function pick(value: ColorValue, platform: Platform): string {
   return typeof value === "string" ? value : value[platform];
+}
+
+/** The active slot starts at the applicable primary, including in a sparse wide overlay. */
+export function withPrimary(
+  colors: Readonly<Record<string, string>>,
+): Readonly<Record<string, string>> {
+  return colors["primary"] === undefined
+    ? colors
+    : { ...colors, "accent.solid": colors["primary"] };
 }
 
 /** `table`'s roles resolved for one theme and platform, in table order. */
@@ -51,7 +55,9 @@ export function resolveTable(
   theme: ThemeName,
   platform: Platform,
 ): Record<string, string> {
-  return Object.fromEntries(
-    Object.entries(table).map(([key, value]) => [key, pick(value[theme], platform)]),
+  return withPrimary(
+    Object.fromEntries(
+      Object.entries(table).map(([key, value]) => [key, pick(value[theme], platform)]),
+    ),
   );
 }

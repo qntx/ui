@@ -1,3 +1,5 @@
+import { parse } from "culori/fn";
+
 import { controls } from "../components";
 import { contrastViolations } from "../contrast";
 import { stems } from "../roles";
@@ -28,7 +30,8 @@ export const rem = (n: number): string => `${n / 16}rem`;
 export const px = (n: number): string => `${n}px`;
 
 const aliases: Readonly<Record<string, string | undefined>> = stems;
-export const colorStem = (key: string): string => kebab(aliases[key] ?? key);
+export const colorStem = (key: string): string =>
+  kebab(Object.hasOwn(aliases, key) ? (aliases[key] ?? key) : key);
 
 export type ScopedTheme = Pick<ThemeTokens, "colors" | "wide" | "radii" | "accents"> & {
   shadows: Readonly<Record<string, ThemedString>>;
@@ -76,13 +79,42 @@ const REQUIRED_RADII = [
 
 const tokenName = (key: string): boolean => /^[a-zA-Z0-9]+(?:[.-][a-zA-Z0-9]+)*$/.test(key);
 
-/** Colour stems already owned by shadow utilities and Tailwind's built-in white/black. */
-export function reservedColorStems(theme: ThemeTokens): ReadonlySet<string> {
-  return new Set([
+export const textScaleStem = "text-scale";
+export const choiceStem = (theme: ThemeName): string => `choice-${theme}`;
+export const themedStem = (theme: ThemeName, key: string): string => `${theme}-${key}`;
+export const shadowStem = (key: string): string => `shadow-${key}`;
+const radiusStem = (key: string): string => `radius-${key}`;
+const squircleStem = (key: string): string => `squircle-${key}`;
+
+function validateBindings(theme: ThemeTokens): void {
+  const colors = Object.keys(theme.colors).map(colorStem);
+  const shadows = Object.keys(theme.shadows).map(shadowStem);
+  const reserved = new Set([
     "white",
     "black",
-    ...Object.keys(theme.shadows).flatMap((key) => [`shadow-${key}`, `shadow-${kebab(key)}`]),
+    textScaleStem,
+    ...shadows,
+    ...shadows.map(kebab),
+    ...[...dynamicRadii].flatMap((key) => [radiusStem(key), squircleStem(key)]),
+    ...THEMES.flatMap((name) => [
+      choiceStem(name),
+      ...[...colors, ...shadows].map((key) => themedStem(name, key)),
+    ]),
   ]);
+  for (const key of Object.keys(theme.colors)) {
+    if (reserved.has(colorStem(key))) {
+      throw new Error(`reserved colour utility ${key}`);
+    }
+  }
+  if (new Set(colors).size !== colors.length) {
+    throw new Error("duplicate colour utility");
+  }
+}
+
+function checkColor(key: string, value: string): void {
+  if (parse(value) === undefined) {
+    throw new Error(`invalid colour ${key}`);
+  }
 }
 
 function validateColor(key: string, color: ThemeTokens["colors"][string] | undefined): void {
@@ -105,11 +137,18 @@ function validateColor(key: string, color: ThemeTokens["colors"][string] | undef
     ) {
       throw new Error(`malformed platform split colors.${key}.${theme}`);
     }
+    const path = `colors.${key}.${theme}`;
+    if (typeof value === "string") {
+      checkColor(path, value);
+    } else {
+      checkColor(`${path}.web`, value.web);
+      checkColor(`${path}.native`, value.native);
+    }
   }
 }
 
 /** Validates the complete replaceable theme at the boundary where a product supplies it. */
-export function validateTheme(theme: ThemeTokens): void {
+export function validateRequiredTables(theme: ThemeTokens): void {
   for (const table of [
     "colors",
     "wide",
@@ -128,20 +167,30 @@ export function validateTheme(theme: ThemeTokens): void {
       throw new Error(`missing light role ${key}`);
     }
   }
-  const reserved = reservedColorStems(theme);
-  for (const [key, color] of Object.entries(theme.colors)) {
-    if (!tokenName(key)) {
-      throw new Error(`invalid token name ${key}`);
-    }
-    if (reserved.has(colorStem(key))) {
-      throw new Error(`reserved colour utility ${key}`);
-    }
-    validateColor(key, color);
-  }
   for (const name of REQUIRED_RADII) {
     if (theme.radii[name] === undefined) {
       throw new Error(`missing radii.${name}`);
     }
+  }
+  for (const name of THEMES) {
+    if (theme.wide[name] === undefined) {
+      throw new Error(`missing wide.${name}`);
+    }
+    for (const key of Object.keys(theme.wide[name])) {
+      if (!Object.hasOwn(theme.colors, key)) {
+        throw new Error(`unknown wide colour ${key} in ${name}`);
+      }
+    }
+  }
+}
+
+export function validateThemeValues(theme: ThemeTokens): void {
+  validateBindings(theme);
+  for (const [key, color] of Object.entries(theme.colors)) {
+    if (!tokenName(key)) {
+      throw new Error(`invalid token name ${key}`);
+    }
+    validateColor(key, color);
   }
   for (const [key, radius] of Object.entries(theme.radii)) {
     if (!tokenName(key)) {
@@ -153,19 +202,14 @@ export function validateTheme(theme: ThemeTokens): void {
   }
   for (const themeName of THEMES) {
     const wide = theme.wide[themeName];
-    if (wide === undefined) {
-      throw new Error(`missing wide.${themeName}`);
-    }
     for (const [key, value] of Object.entries(wide)) {
-      if (!Object.hasOwn(theme.colors, key)) {
-        throw new Error(`unknown wide colour ${key} in ${themeName}`);
-      }
       if (key === "accent.solid") {
         throw new Error(`wide ${themeName}.accent.solid is not static; override primary`);
       }
       if (typeof value !== "string" || value === "") {
         throw new Error(`missing wide.${themeName}.${key}`);
       }
+      checkColor(`wide.${themeName}.${key}`, value);
     }
   }
   for (const key of ["float", "popover"] as const) {
@@ -191,6 +235,7 @@ export function validateTheme(theme: ThemeTokens): void {
       if (typeof accent[themeName] !== "string" || accent[themeName] === "") {
         throw new Error(`missing accents.${key}.${themeName}`);
       }
+      checkColor(`accents.${key}.${themeName}`, accent[themeName]);
     }
   }
   for (const name of ["sans", "mono"] as const) {
@@ -240,16 +285,9 @@ export function validateTheme(theme: ThemeTokens): void {
 }
 
 export function validate(tokens: Tokens): void {
-  validateTheme(tokens.theme);
+  validateRequiredTables(tokens.theme);
+  validateThemeValues(tokens.theme);
   assertNoTextColorCollisions(tokens);
-  const roles = new Set([
-    ...Object.keys(tokens.theme.colors),
-    ...Object.keys(tokens.extension?.colors ?? {}),
-  ]);
-  const names = [...roles].map(colorStem);
-  if (new Set(names).size !== names.length) {
-    throw new Error("duplicate colour utility");
-  }
   for (const table of [
     tokens.sizes,
     tokens.zIndex,
@@ -345,7 +383,7 @@ export function radiusUtilities(
       return [];
     }
     const dynamic = dynamicRadii.has(name);
-    const value = dynamic ? `var(--qntx-radius-${name})` : px(radius);
+    const value = dynamic ? `var(--qntx-${radiusStem(name)})` : px(radius);
     return Object.entries(RADIUS_SIDES).map(([side, longhands]) => {
       const cls = `rounded-${side === "" ? "" : `${side}-`}${name}`;
       const decls = longhands.map((lh) => `${lh}: ${value};`).join("\n  ");
@@ -353,7 +391,7 @@ export function radiusUtilities(
         return `@utility ${cls} {\n  ${decls}\n}`;
       }
       const scaledValue = dynamic
-        ? `var(--qntx-squircle-${name})`
+        ? `var(--qntx-${squircleStem(name)})`
         : `${(radius * tokens.cornerRadiusFactor).toFixed(2)}px`;
       const scaled = longhands.map((lh) => `${lh}: ${scaledValue};`).join("\n      ");
       return `@utility ${cls} {\n  ${decls}\n  &.squircle {\n    @supports (corner-shape: superellipse(2)) {\n      ${scaled}\n      corner-shape: superellipse(${tokens.cornerShapeK});\n    }\n  }\n}`;
@@ -369,9 +407,9 @@ export function radiusVars(
   return Object.entries(table)
     .filter(([name]) => dynamicRadii.has(name))
     .flatMap(([name, r]) => {
-      const vars = [`--qntx-radius-${name}: ${px(r)};`];
+      const vars = [`--qntx-${radiusStem(name)}: ${px(r)};`];
       if (platform === "web") {
-        vars.push(`--qntx-squircle-${name}: ${(r * tokens.cornerRadiusFactor).toFixed(2)}px;`);
+        vars.push(`--qntx-${squircleStem(name)}: ${(r * tokens.cornerRadiusFactor).toFixed(2)}px;`);
       }
       return vars;
     });

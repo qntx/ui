@@ -245,6 +245,46 @@ describe("core contrast guarantees (WCAG 2.2)", () => {
     }
   });
 
+  it("checks every effective accent and fallback", () => {
+    const ink = core.theme.colors.primary;
+    const purple = { ...ink, light: "#5936B8" };
+    const colors = { ...core.theme.colors, highlight: { light: "#999999", dark: "#171717" } };
+    const contrast = [["accent.solid", "highlight", 4.5]] as const;
+    for (const [changes, failure] of [
+      [{ colors: { ...colors, primary: purple } }, "light web accent.solid/highlight 2.79"],
+      [
+        { wide: { light: { primary: purple.light }, dark: {} } },
+        "light wide accent.solid/highlight 2.79",
+      ],
+      [{ accents: { default: purple } }, "light native accent default accent.solid/highlight 2.79"],
+      [
+        { accents: { copper: purple }, wide: { light: { highlight: purple.light }, dark: {} } },
+        "light wide accent copper accent.solid/highlight 1.00",
+      ],
+      [
+        { colors: { ...colors, primary: { ...ink, light: "#FFFFFF" } }, accents: { default: ink } },
+        "light web accent fallback/bg.surface 1.00",
+      ],
+      [
+        { wide: { light: { primary: "#FFFFFF" }, dark: {} }, accents: { default: ink } },
+        "light wide accent fallback/bg.surface 1.00",
+      ],
+    ] as const) {
+      const theme = { ...core.theme, colors, ...changes };
+      const tokens = { ...core, theme, contrast };
+      for (const emit of [emitModule, emitTailwindCss, emitUniwindCss]) {
+        expect(() => emit(tokens)).toThrow(failure);
+      }
+    }
+  });
+
+  it("rejects invalid colours by key even outside a contrast pair", () => {
+    const colors = { ...core.theme.colors, other: { light: "#FFFFFF", dark: "not-a-color" } };
+    expect(() => emitModule({ ...core, theme: { ...core.theme, colors } })).toThrow(
+      "colors.other.dark",
+    );
+  });
+
   it("checks accent pairs against their wide web backings", () => {
     const theme = {
       ...core.theme,
