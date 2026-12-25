@@ -13,4 +13,4 @@ export {
 } from "../generated/values";
 export type ThemeName = (typeof themeNames)[number];
 export type ColorRole = keyof (typeof colors)["web"][ThemeName];
-export type * from "./schema";
+export type { AccentChoices, PlatformColors } from "./schema";

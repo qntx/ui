@@ -10,15 +10,6 @@ export type AccentChoices = Readonly<Record<string, ThemedString>>;
 // @public (undocumented)
 export const accents: {};
 
-// @public
-export type ClassRegistry = {
-    readonly typography: ReadonlyArray<string>;
-    readonly radii: ReadonlyArray<string>;
-    readonly sizes: ReadonlyArray<string>;
-    readonly zIndex: ReadonlyArray<string>;
-    readonly shadows: ReadonlyArray<string>;
-};
-
 // @public (undocumented)
 export type ColorRole = keyof (typeof colors)["web"][ThemeName];
 
@@ -238,92 +229,14 @@ export const colors: {
     };
 };
 
-// @public
-export type ColorValue = string | Readonly<Record<Platform, string>>;
-
-// @public
-export type ContrastPair = readonly [foreground: string, background: string, min: number];
-
-// @public (undocumented)
-export type CoreTokens = Foundation & TokenScales & {
-    readonly theme: ThemeTokens;
-};
-
 // @public (undocumented)
 export const cornerRadiusFactor: 1.274;
-
-// @public
-export type FontFallback = {
-    readonly family: string;
-    readonly local: ReadonlyArray<string>;
-    readonly sizeAdjust: string;
-    readonly ascentOverride: string;
-    readonly descentOverride: string;
-    readonly lineGapOverride: string;
-};
-
-// @public
-export type FontFamily = {
-    readonly stack: string;
-    readonly fallback: FontFallback | null;
-};
 
 // @public (undocumented)
 export const fontScale: {
     readonly content: 1.35;
     readonly chrome: 1.2;
     readonly display: 1;
-};
-
-// @public
-export type Foundation = {
-    readonly fontWeights: Readonly<Record<string, number>>;
-    readonly nativeFontFamily: {
-        readonly sans: {
-            readonly ios: string;
-            readonly android: string;
-        };
-        readonly mono: {
-            readonly ios: string;
-            readonly android: string;
-        };
-    };
-    readonly spacingUnit: number;
-    readonly tracking: Readonly<Record<string, string>>;
-    readonly aspect: Readonly<Record<string, string>>;
-    readonly cornerRadiusFactor: number;
-    readonly cornerShapeK: number;
-    readonly breakpoints: Readonly<Record<"sm" | "md" | "lg" | "xl", number>>;
-    readonly iconButton: {
-        readonly hitArea: number;
-        readonly sizes: Readonly<Record<string, IconButtonSize>>;
-    };
-    readonly fontScale: {
-        readonly content: number;
-        readonly chrome: number;
-        readonly display: number;
-    };
-    readonly textScales: Readonly<Record<string, number>> & {
-        readonly default: number;
-    };
-    readonly motion: {
-        readonly duration: Readonly<Record<"hover" | "fast" | "base" | "slow", number>>;
-        readonly easing: Readonly<Record<"standard" | "inOut", string>>;
-        readonly animate: Readonly<Record<string, string>>;
-        readonly spring: Readonly<Record<string, Readonly<Record<string, number>>>>;
-        readonly press: {
-            readonly scale: Readonly<Record<string, number>>;
-            readonly reducedMotionOpacity: number;
-            readonly retention: number;
-        };
-    };
-};
-
-// @public (undocumented)
-export type IconButtonSize = {
-    readonly diameter: number;
-    readonly glyph: number;
-    readonly stroke: number;
 };
 
 // @public (undocumented)
@@ -362,7 +275,7 @@ export const motion: {
 };
 
 // @public (undocumented)
-export type Platform = "web" | "native";
+type Platform = "web" | "native";
 
 // @public (undocumented)
 export type PlatformColors = Readonly<Record<Platform, Readonly<Record<ThemeName_2, RuntimeColorValues>>>>;
@@ -383,7 +296,7 @@ export const radii: {
 };
 
 // @public
-export type RuntimeColorValues = Readonly<Record<string, string>> & {
+type RuntimeColorValues = Readonly<Record<string, string>> & {
     readonly primary: string;
     readonly "bg.canvas": string;
 };
@@ -405,20 +318,8 @@ export const sizes: {
     };
 };
 
-// @public
-export type SizeValue = number | Readonly<Record<Platform, number>>;
-
 // @public (undocumented)
-export type TextStep = {
-    readonly size: number;
-    readonly lineHeight: number;
-};
-
-// @public
-export type ThemeColor = Readonly<Record<ThemeName_2, ColorValue>>;
-
-// @public (undocumented)
-export type ThemedString = Readonly<Record<ThemeName_2, string>>;
+type ThemedString = Readonly<Record<ThemeName_2, string>>;
 
 // @public (undocumented)
 export type ThemeName = (typeof themeNames)[number];
@@ -428,35 +329,6 @@ type ThemeName_2 = "light" | "dark";
 
 // @public (undocumented)
 export const themeNames: readonly ["light", "dark"];
-
-// @public
-export type ThemeTokens = {
-    readonly colors: Readonly<Record<string, ThemeColor>>;
-    readonly wide: Readonly<Record<ThemeName_2, Readonly<Record<string, string>>>>;
-    readonly accents: Readonly<Record<string, ThemedString>>;
-    readonly radii: Readonly<Record<string, number>>;
-    readonly shadows: Readonly<Record<string, ThemedString>>;
-    readonly fontFamily: Readonly<Record<"sans" | "mono", FontFamily>>;
-};
-
-// @public (undocumented)
-export type TokenExtension = Partial<TokenScales & Pick<ThemeTokens, "colors" | "wide" | "radii">> & {
-    readonly theme?: ThemeTokens;
-};
-
-// @public
-export type Tokens = CoreTokens & {
-    readonly extension?: TokenExtension;
-};
-
-// @public (undocumented)
-export type TokenScales = {
-    readonly typography: Readonly<Record<string, TextStep>>;
-    readonly nativeTypography: Readonly<Record<string, TextStep>>;
-    readonly sizes: Readonly<Record<string, SizeValue>>;
-    readonly zIndex: Readonly<Record<string, number>>;
-    readonly contrast: ReadonlyArray<ContrastPair>;
-};
 
 // @public (undocumented)
 export const typography: {
