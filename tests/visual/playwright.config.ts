@@ -14,7 +14,7 @@ if (wsEndpoint === undefined) {
 
 export default defineConfig({
   testDir: "./",
-  testMatch: "gallery.spec.ts",
+  testMatch: ["gallery.spec.ts", "direction.spec.ts"],
   // Baselines render in one fixed image only, so the names carry no platform suffix.
   snapshotPathTemplate: "{testDir}/__screenshots__/{testFilePath}/{arg}{ext}",
   expect: {
