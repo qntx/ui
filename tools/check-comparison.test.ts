@@ -30,6 +30,14 @@ it("validates comparator ledger metadata, license restrictions, exclusions and u
   Reflect.deleteProperty(first, "version");
   expect(validateComparatorLedger(missing).join("\n")).toMatch(/version/);
 
+  const wrongDate = COMPARATOR_LEDGER.map((entry) => ({ ...entry }));
+  const [dated] = wrongDate;
+  if (dated === undefined) {
+    throw new Error("comparator ledger is empty");
+  }
+  Reflect.set(dated, "date", "2026-12-24");
+  expect(validateComparatorLedger(wrongDate).join("\n")).toMatch(/2026-12-25/);
+
   const unreasoned = COMPARATOR_LEDGER.map((entry) => ({ ...entry }));
   const polaris = unreasoned.find((entry) => entry.id === "shopify-polaris");
   if (polaris === undefined) {

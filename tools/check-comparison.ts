@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
 
-import { COMPARATOR_LEDGER } from "./comparator-ledger";
+import { COMPARATOR_LEDGER, COMPARATOR_LEDGER_DATE } from "./comparator-ledger";
 
 const DIMENSIONS = new Set([
   "web-headless",
@@ -132,8 +132,8 @@ export function validateComparatorLedger(input: unknown): string[] {
     }
     stringField(value, "version", item, errors);
     const date = stringField(value, "date", item, errors);
-    if (date !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-      errors.push(`${item}: date must use YYYY-MM-DD`);
+    if (date !== undefined && date !== COMPARATOR_LEDGER_DATE) {
+      errors.push(`${item}: date must be ${COMPARATOR_LEDGER_DATE}`);
     }
     httpsField(value, "url", item, errors);
 
