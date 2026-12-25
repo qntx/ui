@@ -13,7 +13,7 @@ const COLOR_PROPS: Record<string, string> = {
   text: "color",
 };
 
-/** Light-theme extension colours, keyed like the module `emitModule` writes (`brandFill`). */
+/** Light-theme extension colours, keyed like the module `emitModule` writes (`productFill`). */
 export type UniwindMockThemeColors = Readonly<Record<string, string>>;
 
 export type UniwindMock = {

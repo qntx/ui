@@ -563,7 +563,7 @@ export type IconButtonSize = {
 };
 
 // @public
-export type NewKeysOnly<B extends CoreTokens, E extends TokenExtension> = { readonly [K in keyof E]: K extends "colors" | "radii" ? { readonly [N in keyof E[K]]: N extends keyof SelectedTheme<B, E>[K] ? never : E[K][N]; } : K extends "typography" | "nativeTypography" | "sizes" | "zIndex" ? { readonly [N in keyof E[K]]: N extends keyof B[K] ? never : E[K][N]; } : K extends keyof TokenExtension ? E[K] : never; };
+export type NewKeysOnly<B extends CoreTokens, E extends TokenExtension> = { readonly [K in keyof E]: K extends "colors" | "radii" ? RejectKnownCollisions<E[K], keyof SelectedTheme<B, E>[K]> : K extends "typography" | "nativeTypography" | "sizes" | "zIndex" ? RejectKnownCollisions<E[K], keyof B[K]> : K extends keyof TokenExtension ? E[K] : never; };
 
 // @public (undocumented)
 export type Platform = "web" | "native";
@@ -576,6 +576,9 @@ const platformSuffixes: {
     readonly web: readonly ["web"];
     readonly native: readonly ["native", "ios", "android"];
 };
+
+// @public
+type RejectKnownCollisions<Table, Keys> = string extends Keys ? Table : { readonly [N in keyof Table]: N extends Keys ? never : Table[N]; };
 
 // @public
 export type RuntimeColorValues = Readonly<Record<string, string>> & {

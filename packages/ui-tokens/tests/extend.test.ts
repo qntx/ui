@@ -7,6 +7,7 @@ import { classRegistry, emitModule } from "../src/emit/module";
 import { emitTailwindCss } from "../src/emit/tailwind";
 import { emitUniwindCss } from "../src/emit/uniwind";
 import { extendTokens } from "../src/extend";
+import type { ThemeTokens } from "../src/schema";
 import { customTheme } from "./custom-theme";
 import { NATIVE_ENTRY, utilities, WEB_ENTRY } from "./support";
 
@@ -94,6 +95,18 @@ describe("extendTokens", () => {
     expect(product.theme.wide.light).toStrictEqual({ marketFill: "#FFFFFF" });
     expect(product.contrast).toHaveLength(core.contrast.length + 1);
     expect(Object.keys(product.extension.colors)).toStrictEqual(["market", "marketFill"]);
+  });
+
+  it("accepts additive keys beside a theme typed as ThemeTokens", () => {
+    const extendAnnotated = (theme: ThemeTokens) =>
+      extendTokens(core, {
+        theme,
+        colors: { product: { light: "#5936B8", dark: "#C7B8FF" } },
+        radii: { pebble: 20 },
+      });
+    const annotated = extendAnnotated(core.theme);
+    expect(annotated.theme.colors.product).toStrictEqual({ light: "#5936B8", dark: "#C7B8FF" });
+    expect(annotated.theme.radii.pebble).toBe(20);
   });
 
   it("rejects incomplete themes and duplicate additions", () => {
