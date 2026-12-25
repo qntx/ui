@@ -31,8 +31,6 @@ const aliases: Readonly<Record<string, string | undefined>> = stems;
 export const colorStem = (key: string): string => kebab(aliases[key] ?? key);
 
 export type ScopedTheme = Pick<ThemeTokens, "colors" | "wide" | "radii" | "accents"> & {
-  /** Whether the output carries the complete selected theme rather than only additive keys. */
-  themed: boolean;
   shadows: Readonly<Record<string, ThemedString>>;
   fontFamily: ThemeTokens["fontFamily"] | undefined;
   nativeFontFamily: ThemeTokens["nativeFontFamily"] | undefined;
@@ -48,7 +46,6 @@ export function scales(tokens: Tokens, scope: Scope): Omit<TokenScales, "contras
   const all = scope === "all";
   const themed = all || e?.theme !== undefined;
   return {
-    themed,
     colors: themed ? tokens.theme.colors : (e?.colors ?? {}),
     wide: themed ? tokens.theme.wide : (e?.wide ?? { light: {}, dark: {} }),
     accents: themed ? tokens.theme.accents : {},
