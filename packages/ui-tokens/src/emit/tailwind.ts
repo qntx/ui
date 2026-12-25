@@ -109,8 +109,8 @@ export function emitTailwindCss(tokens: Tokens, scope: Scope = "all"): string {
     ? [
         ...THEME_RESETS,
         "",
-        `--font-sans: ${t.fontFamily?.sans.stack ?? ""};`,
-        `--font-mono: ${t.fontFamily?.mono.stack ?? ""};`,
+        `--font-sans: ${tokens.theme.fontFamily.sans.stack};`,
+        `--font-mono: ${tokens.theme.fontFamily.mono.stack};`,
         ...baseThemeVars(tokens, "web"),
         `--default-transition-duration: ${tokens.motion.duration.fast}ms;`,
         `--default-transition-timing-function: ${tokens.motion.easing.inOut};`,
