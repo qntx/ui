@@ -116,6 +116,13 @@
       "strongestResult": "the action name remains stable while Loading is described"
     },
     {
+      "id": "react-native-accessibility",
+      "cell": "announcements",
+      "evidence": "documented",
+      "finding": "accessibilityState.busy is the documented React Native channel for an element that is busy; Button does not pass it.",
+      "strongestResult": "native busy-state channel"
+    },
+    {
       "id": "carbon",
       "cell": "long-text",
       "evidence": "documented",
@@ -331,7 +338,7 @@
       "id": "native-busy-state-missing",
       "status": "confirmed",
       "current": "accessibilityState contains disabled, selected, checked and expanded but no busy state",
-      "reference": "react-native-paper",
+      "reference": "react-native-accessibility",
       "consequence": "native assistive technology cannot receive a designed busy state from Button",
       "evidence": ["packages/ui/src/primitives/pressable.native.tsx:80-85"]
     },

@@ -1333,20 +1333,20 @@ function checkCommitExists(root: string, study: unknown): string[] {
   }
 }
 
-function candidateArtifactTracked(root: string, artifactPath: string): boolean {
+function candidateArtifactTracked(root: string, artifactPath: string): boolean | undefined {
   const absolute = resolve(root, artifactPath);
   const inside = relative(root, absolute);
   if (inside.startsWith("..") || isAbsolute(inside)) {
     return false;
   }
   try {
-    execFileSync("git", ["ls-files", "--error-unmatch", "--", inside], {
+    const listing = execFileSync("git", ["ls-files", "-z", "--", inside], {
       cwd: root,
-      stdio: "ignore",
+      encoding: "utf8",
     });
-    return true;
+    return listing.split("\0").includes(inside);
   } catch {
-    return false;
+    return undefined;
   }
 }
 
@@ -1366,7 +1366,11 @@ export function checkCandidateArtifact(
   } catch {
     return [`[comparison/unreadable-git] trusted head ${trustedHead} is not readable`];
   }
-  if (candidateArtifactTracked(root, artifactPath)) {
+  const tracked = candidateArtifactTracked(root, artifactPath);
+  if (tracked === undefined) {
+    return ["[comparison/unreadable-git] candidate artifact tracking is not readable"];
+  }
+  if (tracked) {
     return [`[comparison/tracked-candidate] candidate artifact must be untracked: ${artifactPath}`];
   }
   const absolute = resolve(root, artifactPath);

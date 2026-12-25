@@ -40,6 +40,7 @@ The current baseline does not claim a win under this protocol. It maps the exist
 | Radix Themes 3.3.0, MUI 9.6.0, Ant Design 6.7.5, HeroUI 3.2.9 | documented | styled hierarchy, density, icons, loading and state feedback | visual-density and state-feedback references |
 | Tamagui 3.3.3 and React Native Paper 5.15.5 | documented | cross-platform sizing and Material native treatments | cross-platform API and geometry references |
 | Apple HIG and Material 3 | documented | 44 pt and 48 dp platform target guidance | native guidance, not runnable candidates |
+| React Native accessibility APIs 0.88 | documented | `accessibilityState.busy` is the documented native busy-state channel | native pending-state API reference |
 | APG, WCAG 2.5.8 and WCAG 2.4.11 | documented | keyboard, target-size and focus-visibility floors | mandatory floors, not competitive wins |
 
 The dated machine-readable ledger, including license restrictions and uncovered cells for Polaris, PrimeVue v5, Tailwind Plus and Geist, is [`tools/comparator-ledger.ts`](../../tools/comparator-ledger.ts).

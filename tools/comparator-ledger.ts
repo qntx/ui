@@ -432,6 +432,35 @@ export const COMPARATOR_LEDGER: ReadonlyArray<ComparatorEntry> = [
     ],
   },
   {
+    id: "react-native-accessibility",
+    name: "React Native accessibility APIs",
+    dimension: "native-guidance",
+    version: "react-native@0.88.1 documentation",
+    date: COMPARATOR_LEDGER_DATE,
+    url: "https://reactnative.dev/docs/0.88/accessibility",
+    license: {
+      status: "open",
+      text: "CC BY 4.0",
+      url: "https://github.com/react/react-native-website/blob/main/LICENSE-docs",
+      restriction:
+        "attribution applies to copied text; the guidance informs implementation without copying",
+    },
+    access: "documentation-only",
+    accessReason: "platform API guidance, not a competitive button implementation",
+    coverage: [
+      covered(
+        "announcements",
+        "accessibilityState.busy is the documented native channel for an element that is busy",
+      ),
+      uncovered(
+        "pending-focus",
+        "no pinned focus transition for a control that becomes disabled is documented",
+      ),
+      uncovered("ios-render", "API guidance is not a rendered button candidate"),
+      uncovered("android-render", "API guidance is not a rendered button candidate"),
+    ],
+  },
+  {
     id: "apg-button",
     name: "WAI-ARIA Authoring Practices Button Pattern",
     dimension: "accessibility-rule",
