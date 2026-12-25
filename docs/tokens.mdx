@@ -196,6 +196,10 @@ platform splits, wide keys outside the extension, duplicate additions and failin
 offending key and appearance, and writes no partial output. Use `contrastViolations` to read
 individual failures and `classPolicy` to check class names.
 
+Radius keys keep their original spelling in the generated JS table. Utilities and the class registry
+use kebab case, so `radii["product.card"]` supplies `rounded-product-card`. Adding `productCard`
+alongside `product.card` would produce the same class and is rejected.
+
 Use `ScopedTheme` for a subtree pinned to one appearance. Scopes do not write document metadata,
 and portals opened inside them follow the scope:
 

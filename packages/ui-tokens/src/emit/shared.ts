@@ -395,10 +395,11 @@ export function radiusUtilities(
     if (name === "full") {
       return [];
     }
+    const stem = kebab(name);
     const dynamic = dynamicRadii.has(name);
     const value = dynamic ? `var(--qntx-${radiusStem(name)})` : px(radius);
     return Object.entries(RADIUS_SIDES).map(([side, longhands]) => {
-      const cls = `rounded-${side === "" ? "" : `${side}-`}${name}`;
+      const cls = `rounded-${side === "" ? "" : `${side}-`}${stem}`;
       const decls = longhands.map((lh) => `${lh}: ${value};`).join("\n  ");
       if (platform === "native") {
         return `@utility ${cls} {\n  ${decls}\n}`;

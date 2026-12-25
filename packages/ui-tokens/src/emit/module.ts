@@ -26,7 +26,7 @@ export function classRegistry(tokens: Tokens, scope: Scope = "all"): ClassRegist
   const t = scales(tokens, scope);
   return {
     typography: [...Object.keys(t.typography), ...Object.keys(t.nativeTypography)],
-    radii: Object.keys(t.radii),
+    radii: Object.keys(t.radii).map(kebab),
     sizes: [
       ...Object.keys(t.sizes).map(kebab),
       ...(scope === "all"

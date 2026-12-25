@@ -9,7 +9,7 @@ import { emitUniwindCss } from "../src/emit/uniwind";
 import { extendTokens } from "../src/extend";
 import type { ThemeTokens } from "../src/schema";
 import { customTheme } from "./custom-theme";
-import { NATIVE_ENTRY, utilities, WEB_ENTRY } from "./support";
+import { declarations, NATIVE_ENTRY, utilities, WEB_ENTRY } from "./support";
 
 const product = extendTokens(core, {
   colors: {
@@ -312,6 +312,36 @@ describe("extendTokens", () => {
     });
     expect(Object.keys(themedProduct.extension.colors)).toStrictEqual(["product", "productFill"]);
   });
+});
+
+describe("radius utility names", () => {
+  const tokens = extendTokens(core, { radii: { "product.card": 18, productInset: 7 } });
+  const classes = ["rounded-product-card", "rounded-se-product-inset"];
+
+  it("registers the normalized names while preserving JS keys", () => {
+    for (const key of ["product.card", "productCard", "product-card"]) {
+      const extension = extendTokens(core, { radii: { [key]: 18 } });
+      expect(classRegistry(extension, "extension").radii).toEqual(["product-card"]);
+      const policy = classPolicy(extension);
+      for (const side of ["", "t-", "b-", "s-", "e-", "ss-", "se-", "es-", "ee-"]) {
+        expect(policy.exactClasses.has(`rounded-${side}product-card`)).toBe(true);
+      }
+      expect(emitModule(extension, "extension")).toContain(`"${key}": 18`);
+    }
+  });
+
+  for (const [platform, entry, emit] of [
+    ["web", webEntry, emitTailwindCss],
+    ["native", nativeEntry, emitUniwindCss],
+  ] as const) {
+    it(`compiles dotted and camel-case radii on ${platform}`, async () => {
+      const css = await utilities(entry(emit(tokens, "extension")), classes);
+      expect(declarations(css, "rounded-product-card")).toContain("border-radius: 18px;");
+      expect(declarations(css, "rounded-se-product-inset")).toContain(
+        "border-start-end-radius: 7px;",
+      );
+    });
+  }
 });
 
 describe("extension stylesheets", () => {
