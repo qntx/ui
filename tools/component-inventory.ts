@@ -519,7 +519,7 @@ export const componentInventory: ReadonlyArray<InventoryItem> = [
     family: "forms",
     classification: "control",
     disposition: "outgoing",
-    platforms: ["ios", "android"],
+    platforms: ALL,
     ownerIssue: 31,
     studyIssue: 66,
   },

@@ -54,7 +54,7 @@ The dated machine-readable ledger, including license restrictions and uncovered 
 | Cancellation and press feedback | Web `Pressable` wires click/contextmenu but no qntx press-start, press-end or cancellation state. In the committed Chromium captures, hover and press are exactly identical in both themes: 0 differing pixels of 38048 with `pixelmatch` threshold 0. | **loss:** no engaged or cancelled press feedback before dispatch. |
 | Announcements | `Button` has no `aria-busy` or explicit pending state. The spinner's localized `Loading` label is injected inside a button whose accessible label remains the action label, without coordination; native `accessibilityState` omits busy. | **loss:** no component-owned pending state or designed action-specific useful announcement; live nested-spinner speech is unverified. |
 | Long text | Existing wrapping specimens show long English and Chinese labels wrapping and growing the pill rather than clipping. | baseline fact; not a comparative win |
-| Bundle size | `bun run test:consumer -- vite` measures isolated `dist/button` at 100170 gzip bytes, matching the registry baseline. | reproducible baseline fact |
+| Bundle size | `bun run test:consumer vite` measures isolated `dist/button` at 100170 gzip bytes, matching the registry baseline. | reproducible baseline fact |
 
 The exact adverse findings are preserved in the evidence JSON. A loss in this study never clears the component.
 
@@ -103,8 +103,8 @@ Commands run from the repository root:
 
 | Command | Result |
 | --- | --- |
-| `bun run test:visual -- --grep Button` | exit 0; 56 Chromium tests passed in the pinned Playwright container |
-| `bun run test:consumer -- vite` | exit 0; `Button dist/button: 100170 gzip bytes (baseline 100170)` |
+| `bun run test:visual --grep Button` | exit 0; 56 Chromium tests passed in the pinned Playwright container |
+| `bun run test:consumer vite` | exit 0; `Button dist/button: 100170 gzip bytes (baseline 100170)` |
 
 Important raw captures:
 

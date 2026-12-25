@@ -16,6 +16,13 @@ it("partitions exports, planned, outgoing and deferred items and rejects omitted
     throw new Error("component inventory is empty");
   }
 
+  const wrongPlatforms = componentInventory.map((item) =>
+    item.name === "NumericKeypad" ? { ...item, platforms: ["ios", "android"] as const } : item,
+  );
+  expect(validateInventory(sources, wrongPlatforms).join("\n")).toMatch(
+    /NumericKeypad.*platforms do not match specimen/,
+  );
+
   const omitted = componentInventory.filter((item) => item.name !== "Button");
   expect(validateInventory(sources, omitted).join("\n")).toMatch(/Button.*omitted/);
 

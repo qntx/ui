@@ -62,7 +62,7 @@ export function parseRfc0005Catalogue(markdown: string): {
 export type InventorySources = {
   readonly exports: ReadonlySet<string>;
   readonly registry: ReadonlySet<string>;
-  readonly specimens: ReadonlySet<string>;
+  readonly specimens: ReadonlyArray<{ readonly component: string; readonly platforms: string[] }>;
   readonly exemptions: ReadonlySet<string>;
   readonly r6: ReadonlyArray<string>;
   readonly outgoing: ReadonlyArray<string>;
@@ -74,7 +74,7 @@ export function readInventorySources(root: string): InventorySources {
   return {
     exports: exportedComponents(join(root, barrel)),
     registry: new Set([...legacy, ...Object.keys(components)]),
-    specimens: new Set(collectSpecimens(root).map((specimen) => specimen.component)),
+    specimens: collectSpecimens(root),
     exemptions: new Set(Object.keys(GALLERY_EXEMPTIONS)),
     r6: catalogue.r6,
     outgoing: RFC0005_R4_OUTGOING,
@@ -192,9 +192,16 @@ export function validateInventory(
       errors.push(`${name}: component registry entry is not exported`);
     }
   }
-  for (const name of sources.specimens) {
-    if (!names.has(name)) {
-      errors.push(`${name}: specimen has no inventory entry`);
+  for (const specimen of sources.specimens) {
+    const item = items.find((entry) => entry.name === specimen.component);
+    if (item === undefined) {
+      errors.push(`${specimen.component}: specimen has no inventory entry`);
+    } else if (
+      JSON.stringify(item.platforms.toSorted()) !== JSON.stringify(specimen.platforms.toSorted())
+    ) {
+      errors.push(
+        `${item.name}: platforms do not match specimen platforms ${specimen.platforms.join(",")}`,
+      );
     }
   }
   for (const name of sources.exemptions) {
