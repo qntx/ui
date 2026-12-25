@@ -1,4 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -142,6 +144,58 @@ describe("ThemeSync (web)", () => {
     expect(document.querySelector('meta[name="theme-color"]')?.getAttribute("content")).toBe(
       "#101614",
     );
+  });
+
+  it("keeps a dark system first paint through delayed hydration", () => {
+    const system = fakeMatchMedia(true);
+    const width = fakeMatchMedia(false, `(min-width: ${breakpoints.sm}px)`);
+    vi.stubGlobal("matchMedia", (query: string) => (query === width.media ? width : system));
+    const element = <ThemeSync textSize="default" theme="system" />;
+    const html = renderToString(element);
+    const source = /<script>([\s\S]*)<\/script>/.exec(html)?.[1];
+    expect(source).toContain("prefers-color-scheme");
+    new Function(source ?? "")();
+    expect(document.documentElement.dataset["theme"]).toBe("dark");
+    expect(document.documentElement.style.colorScheme).toBe("dark");
+
+    const container = document.createElement("div");
+    container.innerHTML = html;
+    document.body.append(container);
+    let root: ReturnType<typeof hydrateRoot> | undefined;
+    act(() => {
+      root = hydrateRoot(container, element);
+    });
+    expect(document.documentElement.dataset["theme"]).toBe("dark");
+    expect(document.documentElement.style.colorScheme).toBe("dark");
+    act(() => {
+      root?.unmount();
+    });
+    container.remove();
+  });
+
+  it("keeps an explicit light pin on a dark OS through hydration", () => {
+    const system = fakeMatchMedia(true);
+    const width = fakeMatchMedia(false, `(min-width: ${breakpoints.sm}px)`);
+    vi.stubGlobal("matchMedia", (query: string) => (query === width.media ? width : system));
+    const element = <ThemeSync textSize="default" theme="light" />;
+    const html = renderToString(element);
+    const source = /<script>([\s\S]*)<\/script>/.exec(html)?.[1];
+    expect(source).toBeDefined();
+    new Function(source ?? "")();
+    expect(document.documentElement.dataset["theme"]).toBe("light");
+
+    const container = document.createElement("div");
+    container.innerHTML = html;
+    document.body.append(container);
+    let root: ReturnType<typeof hydrateRoot> | undefined;
+    act(() => {
+      root = hydrateRoot(container, element);
+    });
+    expect(document.documentElement.dataset["theme"]).toBe("light");
+    act(() => {
+      root?.unmount();
+    });
+    container.remove();
   });
 
   it("synchronizes theme-color across the wide breakpoint", () => {

@@ -8,10 +8,18 @@ import {
   wide as neutralWide,
 } from "@qntx/ui-tokens";
 
-import { useMediaQuery, useSystemDark } from "../hooks/use-system-dark";
+import { SYSTEM_DARK_QUERY, useMediaQuery, useSystemDark } from "../hooks/use-system-dark";
 import { resolveTheme } from "../theme";
 import type { ResolvedTheme } from "../theme";
 import type { TextSize, ThemeSyncProps, ThemeSyncTokens } from "./theme-sync.types";
+
+const FIRST_PAINT_THEME = {
+  light:
+    '(() => {document.documentElement.dataset.theme="light";document.documentElement.style.colorScheme="light"})()',
+  dark:
+    '(() => {document.documentElement.dataset.theme="dark";document.documentElement.style.colorScheme="dark"})()',
+  system: `(() => {const theme=matchMedia(${JSON.stringify(SYSTEM_DARK_QUERY)}).matches?"dark":"light";document.documentElement.dataset.theme=theme;document.documentElement.style.colorScheme=theme})()`,
+} as const;
 
 const neutralTokens: ThemeSyncTokens = {
   colors: neutralColors,
@@ -50,9 +58,9 @@ function applyTheme(
 
 /**
  * Syncs `<html data-theme>`, color-scheme, the theme-color meta tag, `data-accent` (SET-ACCENT) and
- * `data-text-size` (SET-FONT-SIZE) from one resolved input set. The write is a layout effect so the
- * first paint already carries the selected appearance; `onApplied` is still deferred to the next
- * task and a stale timer is cancelled when the inputs change.
+ * `data-text-size` (SET-FONT-SIZE) from one resolved input set. The static script writes the
+ * appearance before hydration; the layout effect keeps it synchronized afterward, while `onApplied`
+ * is deferred to the next task and a stale timer is cancelled when the inputs change.
  */
 export function ThemeSync({
   theme,
@@ -73,5 +81,5 @@ export function ThemeSync({
       clearTimeout(timer);
     };
   }, [theme, systemDark, wideWidth, accent, tokens, textSize]);
-  return null;
+  return <script dangerouslySetInnerHTML={{ __html: FIRST_PAINT_THEME[theme] }} />;
 }
