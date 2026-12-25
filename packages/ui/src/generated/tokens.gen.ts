@@ -56,20 +56,7 @@ export const iconButton = {
   },
 } as const;
 
-export const accents = {
-  "green": {
-    "light": "#008932",
-    "dark": "#30D158",
-  },
-  "blue": {
-    "light": "#0072EE",
-    "dark": "#0A84FF",
-  },
-  "graphite": {
-    "light": "#6E6E73",
-    "dark": "#98989D",
-  },
-} as const;
+export const accents = {} as const;
 
 export const colorRoles = {
   "base": "bg.canvas",

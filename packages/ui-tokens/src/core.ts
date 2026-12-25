@@ -1,11 +1,10 @@
-import { meowl } from "./brands/meowl";
-import { qntx } from "./brands/qntx";
 import { iconButton } from "./components";
 import { unit } from "./primitives";
 import type { CoreTokens } from "./schema";
+import { neutralTheme } from "./theme";
 
 export const core = {
-  brands: { meowl, qntx },
+  theme: neutralTheme,
   iconButton,
   typography: {
     "2xs": { size: 11, lineHeight: 13 },

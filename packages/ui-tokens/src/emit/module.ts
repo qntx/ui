@@ -51,23 +51,22 @@ function moduleSource(entries: Array<[string, unknown]>): string {
 export function emitModule(tokens: Tokens, scope: Scope = "all"): string {
   validate(tokens);
   const t = scales(tokens, scope);
-  const colors = Object.fromEntries(
-    t.brands.map((brand) => [
-      brand.name,
-      Object.fromEntries(THEMES.map((theme) => [theme, resolveTable(brand.colors, theme, "web")])),
-    ]),
-  );
-  const radii = Object.fromEntries(t.brands.map((brand) => [brand.name, brand.radii]));
+  const colors = {
+    web: Object.fromEntries(THEMES.map((theme) => [theme, resolveTable(t.colors, theme, "web")])),
+    native: Object.fromEntries(
+      THEMES.map((theme) => [theme, resolveTable(t.colors, theme, "native")]),
+    ),
+  };
   const entries: Array<[string, unknown]> = [
     ["colors", colors],
-    ["radii", radii],
+    ["radii", t.radii],
     ["sizes", t.sizes],
     ["typography", t.typography],
+    ["accents", t.accents],
   ];
   if (scope === "all") {
     entries.push(
       ["themeNames", THEMES],
-      ["brandNames", Object.keys(tokens.brands)],
       ["fontScale", tokens.fontScale],
       ["motion", tokens.motion],
       ["cornerRadiusFactor", tokens.cornerRadiusFactor],
@@ -83,15 +82,14 @@ export function emitModule(tokens: Tokens, scope: Scope = "all"): string {
 }
 
 export function emitMetadata(tokens: Tokens): string {
-  const brand = tokens.brands.meowl;
   const colorRoles = Object.fromEntries(
-    Object.keys(brand.colors).map((key) => [colorStem(key), key]),
+    Object.keys(tokens.theme.colors).map((key) => [colorStem(key), key]),
   );
   return `${moduleSource([
     ["classes", classRegistry(tokens)],
     ["breakpoints", tokens.breakpoints],
     ["iconButton", tokens.iconButton],
-    ["accents", brand.accents],
+    ["accents", tokens.theme.accents],
     ["colorRoles", colorRoles],
   ])}\nexport type ColorClass = \`\${"bg" | "text" | "border"}-\${keyof typeof colorRoles}\`;\n`;
 }

@@ -144,7 +144,7 @@ export function classPolicy(tokens: Tokens): ClassPolicy {
     platformSuffixRe: new RegExp(
       `\\.(${[...platformSuffixes.web, ...platformSuffixes.native].join("|")})\\.tsx?$`,
     ),
-    semanticColorNames: new Set(Object.keys(tokens.brands.meowl.colors).map(colorStem)),
+    semanticColorNames: new Set(Object.keys(tokens.theme.colors).map(colorStem)),
     builtinColorNames: new Set(["transparent", "current"]),
     colorUtilityPrefixes: ["bg", "text", "border"],
     allowedVariants: new Set([

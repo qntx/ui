@@ -35,7 +35,7 @@ const HAIRLINE_UTILITIES = [
 
 /**
  * The Uniwind stylesheet. Themeable colours register as `unset` placeholders so Tailwind emits
- * their utilities, and Uniwind resolves them from the per-theme `@variant` values at runtime. The
+ * their utilities, and Uniwind resolves them from the light/dark `@variant` values at runtime. The
  * consumer imports `tailwindcss` and `uniwind` itself, before this stylesheet.
  */
 export function emitUniwindCss(tokens: Tokens, scope: Scope = "all"): string {
@@ -44,25 +44,16 @@ export function emitUniwindCss(tokens: Tokens, scope: Scope = "all"): string {
   const all = scope === "all";
   const colorKeys = Object.keys(t.colors);
   const variants: string[] = [];
-  const custom: string[] = [];
-  for (const brand of t.brands) {
-    for (const theme of THEMES) {
-      const name = brand.name === "meowl" ? theme : `${brand.name}-${theme}`;
-      if (brand.full && name !== theme) {
-        custom.push(`@custom-variant ${name} (&:where(.${name}, .${name} *));`);
-      }
-      const lines = [
-        ...Object.entries(resolveTable(brand.colors, theme, "native")).map(
-          ([key, value]) => `--color-${colorStem(key)}: ${value};`,
-        ),
-        ...Object.entries(brand.shadows).map(
-          ([key, values]) => `--shadow-${key}: ${values[theme]};`,
-        ),
-        ...radiusVars(tokens, brand.radii, "native"),
-      ];
-      if (lines.length > 0) {
-        variants.push(`    @variant ${name} {`, ...indent(lines, "      "), "    }");
-      }
+  for (const theme of THEMES) {
+    const lines = [
+      ...Object.entries(resolveTable(t.colors, theme, "native")).map(
+        ([key, value]) => `--color-${colorStem(key)}: ${value};`,
+      ),
+      ...Object.entries(t.shadows).map(([key, values]) => `--shadow-${key}: ${values[theme]};`),
+      ...radiusVars(tokens, t.radii, "native"),
+    ];
+    if (lines.length > 0) {
+      variants.push(`    @variant ${theme} {`, ...indent(lines, "      "), "    }");
     }
   }
   if (all) {
@@ -104,7 +95,6 @@ export function emitUniwindCss(tokens: Tokens, scope: Scope = "all"): string {
   const radii = radiusUtilities(tokens, t.radii, "native");
   return [
     `/* ${HEADER} */`,
-    ...custom,
     ...block("@theme", indent(themeVars)),
     ...block("@theme", indent(placeholders)),
     ...(zs.length > 0 ? [...zs, ""] : []),

@@ -1,18 +1,21 @@
-import { resolveBrand } from "./brands/qntx";
 import { classRegistry } from "./emit/module";
-import { assertNoTextColorCollisions, colorStem, kebab } from "./emit/shared";
+import { assertNoTextColorCollisions, colorStem, kebab, validateTheme } from "./emit/shared";
 import type {
-  Brand,
-  BrandTokens,
   CoreTokens,
+  ThemeName,
+  ThemeTokens,
   TokenExtension,
   TokenScales,
   Tokens,
-  ThemeName,
 } from "./schema";
 
-type RecordTable = Exclude<keyof TokenExtension, "wide" | "contrast" | "brand">;
-type BaseTables<B extends CoreTokens> = B & B["brands"]["meowl"];
+type RecordTable = Exclude<keyof TokenExtension, "wide" | "contrast" | "theme">;
+
+type SelectedTheme<B extends CoreTokens, E extends TokenExtension> = E extends {
+  readonly theme: infer T extends ThemeTokens;
+}
+  ? T
+  : B["theme"];
 
 type WideTable<E extends TokenExtension, T extends ThemeName> = NonNullable<
   NonNullable<E["wide"]>[T]
@@ -29,17 +32,21 @@ export type WideColorsOnly<E extends TokenExtension> = {
   };
 };
 
-/** An extension whose record tables reuse no key of `B`: a reused key turns into `never`. */
+/** An extension whose record tables reuse no key of the selected theme or core scale. */
 export type NewKeysOnly<B extends CoreTokens, E extends TokenExtension> = {
-  readonly [K in keyof E]: K extends RecordTable
-    ? { readonly [N in keyof E[K]]: N extends keyof BaseTables<B>[K] ? never : E[K][N] }
-    : K extends keyof TokenExtension
-      ? E[K]
-      : never;
+  readonly [K in keyof E]: K extends "colors" | "radii"
+    ? {
+        readonly [N in keyof E[K]]: N extends keyof SelectedTheme<B, E>[K] ? never : E[K][N];
+      }
+    : K extends "typography" | "nativeTypography" | "sizes" | "zIndex"
+      ? { readonly [N in keyof E[K]]: N extends keyof B[K] ? never : E[K][N] }
+      : K extends keyof TokenExtension
+        ? E[K]
+        : never;
 };
 
 type ColorKey<B extends CoreTokens, E extends TokenExtension> =
-  | keyof B["brands"]["meowl"]["colors"]
+  | keyof SelectedTheme<B, E>["colors"]
   | keyof NonNullable<E["colors"]>;
 
 type Added<B, E> = { readonly [K in keyof B]: B[K] & (K extends keyof E ? E[K] : unknown) };
@@ -48,46 +55,22 @@ export type Extended<B extends CoreTokens, E extends TokenExtension> = Added<
   E
 > &
   Tokens & {
-    readonly brands: { readonly [K in keyof B["brands"]]: Added<B["brands"][K], E> };
+    readonly theme: Added<SelectedTheme<B, E>, E>;
     readonly extension: E;
   };
 
-const RECORD_TABLES = [
+const RECORD_TABLES: ReadonlyArray<RecordTable> = [
   "colors",
   "typography",
   "nativeTypography",
   "radii",
   "sizes",
   "zIndex",
-] as const;
-
-function checkBrand(brand: Brand, base: CoreTokens): void {
-  if (!/^[a-z][a-z0-9-]*$/.test(brand.name) || brand.name in base.brands) {
-    throw new Error(`invalid or duplicate brand ${brand.name}`);
-  }
-  if (
-    (brand.neutralHue !== "mono" && !Number.isFinite(brand.neutralHue)) ||
-    (brand.accentHue !== "ink" && !Number.isFinite(brand.accentHue))
-  ) {
-    throw new Error("invalid brand hue");
-  }
-  for (const key of ["card", "block", "nested"] as const) {
-    const radius = brand.radii[key];
-    if (!Number.isFinite(radius) || radius < 0) {
-      throw new Error(`invalid brand radius ${key}`);
-    }
-  }
-  const { glass, glassHighlight, shadows } = brand.materials;
-  for (const value of [glass, glassHighlight, shadows.float, shadows.popover]) {
-    if (!value.light || !value.dark) {
-      throw new Error("missing brand material");
-    }
-  }
-}
+];
 
 /**
- * `base` plus a product's roles. An extension adds keys and never overrides a core key; its wide
- * overlay may only name its own colours and its contrast pairs only known colours.
+ * `base` plus a product's theme and additive keys. A supplied theme replaces the complete theme;
+ * extension tables only add keys and never override the selected theme or a core scale.
  */
 export function extendTokens<const B extends CoreTokens, const E extends TokenExtension>(
   base: B,
@@ -101,12 +84,16 @@ export function extendTokens(
   base: CoreTokens,
   extension: TokenExtension,
 ): Tokens & { readonly extension: TokenExtension } {
-  const supported: ReadonlySet<string> = new Set([...RECORD_TABLES, "wide", "contrast", "brand"]);
+  const supported: ReadonlySet<string> = new Set([...RECORD_TABLES, "wide", "contrast", "theme"]);
   for (const name of Object.keys(extension)) {
     if (!supported.has(name)) {
       throw new Error(`unknown extension key ${name}`);
     }
   }
+  if (extension.theme !== undefined) {
+    validateTheme(extension.theme);
+  }
+  const selected = extension.theme ?? base.theme;
   const registry = classRegistry(base);
   const text = new Set(registry.typography.map(kebab));
   for (const table of RECORD_TABLES) {
@@ -115,8 +102,8 @@ export function extendTokens(
       table === "typography" || table === "nativeTypography"
         ? text
         : new Set(
-            table === "colors"
-              ? Object.keys(base.brands.meowl.colors).map(stem)
+            table === "colors" || table === "radii"
+              ? Object.keys(selected[table]).map(stem)
               : registry[table].map(stem),
           );
     for (const key of Object.keys(extension[table] ?? {})) {
@@ -124,7 +111,8 @@ export function extendTokens(
         throw new Error(`invalid token name ${key}`);
       }
       if (used.has(stem(key))) {
-        throw new Error(`extension redefines core ${table}.${key}`);
+        const owner = table === "colors" || table === "radii" ? "theme" : "core";
+        throw new Error(`extension redefines ${owner} ${table}.${key}`);
       }
       used.add(stem(key));
     }
@@ -137,32 +125,18 @@ export function extendTokens(
     }
   }
 
-  function extend(brand: BrandTokens): BrandTokens {
-    return {
-      ...brand,
-      colors: { ...brand.colors, ...extension.colors },
-      radii: { ...brand.radii, ...extension.radii },
-      wide: {
-        light: { ...brand.wide.light, ...extension.wide?.light },
-        dark: { ...brand.wide.dark, ...extension.wide?.dark },
-      },
-    };
-  }
-  const brands: Record<string, BrandTokens> & { meowl: BrandTokens } = {
-    meowl: extend(base.brands.meowl),
+  const theme = {
+    ...selected,
+    colors: { ...selected.colors, ...extension.colors },
+    radii: { ...selected.radii, ...extension.radii },
+    wide: {
+      light: { ...selected.wide.light, ...extension.wide?.light },
+      dark: { ...selected.wide.dark, ...extension.wide?.dark },
+    },
   };
-  for (const [name, brand] of Object.entries(base.brands)) {
-    if (name !== "meowl") {
-      brands[name] = extend(brand);
-    }
-  }
-  if (extension.brand) {
-    checkBrand(extension.brand, base);
-    brands[extension.brand.name] = extend(resolveBrand(extension.brand));
-  }
   const merged = {
     ...base,
-    brands,
+    theme,
     typography: { ...base.typography, ...extension.typography },
     nativeTypography: { ...base.nativeTypography, ...extension.nativeTypography },
     sizes: { ...base.sizes, ...extension.sizes },

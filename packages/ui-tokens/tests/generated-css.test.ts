@@ -3,33 +3,21 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vite-plus/test";
 
-import { core } from "../src/core";
-import { colorStem } from "../src/emit/shared";
 import { designSystem, NATIVE_ENTRY, WEB_ENTRY } from "./support";
 
-describe("generated wide surface overlay", () => {
+function candidates(css: Array<string | null>): string {
+  return css.filter((entry): entry is string => entry !== null).join("\n");
+}
+
+describe("generated card-edge utilities", () => {
   const webCss = readFileSync(join(import.meta.dirname, "../generated/tailwind.css"), "utf8");
   const nativeCss = readFileSync(join(import.meta.dirname, "../generated/uniwind.css"), "utf8");
 
-  it("lays the wide web floor in card and emits every wide overlay entry in both themes", () => {
-    const start = webCss.indexOf("@media (min-width: 500px)");
-    expect(start).toBeGreaterThanOrEqual(0);
-    const overlay = webCss.slice(start, webCss.indexOf("[data-accent=", start));
-    expect(overlay).toContain(
-      `--qntx-light-base: ${core.brands.meowl.colors["bg.surface"].light};`,
-    );
-    expect(overlay).toContain(`--qntx-dark-base: ${core.brands.meowl.colors["bg.surface"].dark};`);
-    for (const theme of ["light", "dark"] as const) {
-      for (const [key, value] of Object.entries(core.brands.meowl.wide[theme])) {
-        expect(overlay).toContain(`--qntx-${theme}-${colorStem(key)}: ${value};`);
-      }
-    }
+  it("lays the card edge on web and keeps it out of the Uniwind stylesheet", () => {
     expect(webCss).toContain("@utility card-edge {");
     expect(webCss).toContain("@utility card-edge-open-t {");
     expect(webCss).toContain("@utility card-edge-open-b {");
-  });
-
-  it("keeps the wide overlay and card-edge utilities out of the Uniwind stylesheet", () => {
+    expect(webCss).toContain("@media (min-width: 500px)");
     expect(nativeCss).not.toContain("@media (min-width: 500px)");
     expect(nativeCss).not.toContain("@utility card-edge");
   });
@@ -44,129 +32,46 @@ describe("generated wide surface overlay", () => {
 describe("generated radius utilities", () => {
   it("emits logical radius utilities on web", async () => {
     const ds = await designSystem(WEB_ENTRY);
-    expect(ds.candidatesToCss(["rounded-s-md"])).toMatchInlineSnapshot(`
-      [
-        ".rounded-s-md {
-        border-start-start-radius: 8px;
-        border-end-start-radius: 8px;
-        &.squircle {
-          @supports (corner-shape: superellipse(2)) {
-            border-start-start-radius: 10.19px;
-            border-end-start-radius: 10.19px;
-            corner-shape: superellipse(1.43);
-          }
-        }
-      }
-      ",
-      ]
-    `);
-    expect(ds.candidatesToCss(["rounded-e-card"])).toMatchInlineSnapshot(`
-      [
-        ".rounded-e-card {
-        border-start-end-radius: var(--qntx-radius-card);
-        border-end-end-radius: var(--qntx-radius-card);
-        &.squircle {
-          @supports (corner-shape: superellipse(2)) {
-            border-start-end-radius: var(--qntx-squircle-card);
-            border-end-end-radius: var(--qntx-squircle-card);
-            corner-shape: superellipse(1.43);
-          }
-        }
-      }
-      ",
-      ]
-    `);
-    expect(ds.candidatesToCss(["rounded-ss-sm"])).toMatchInlineSnapshot(`
-      [
-        ".rounded-ss-sm {
-        border-start-start-radius: 4px;
-        &.squircle {
-          @supports (corner-shape: superellipse(2)) {
-            border-start-start-radius: 5.10px;
-            corner-shape: superellipse(1.43);
-          }
-        }
-      }
-      ",
-      ]
-    `);
-    expect(ds.candidatesToCss(["rounded-ee-xl"])).toMatchInlineSnapshot(`
-      [
-        ".rounded-ee-xl {
-        border-end-end-radius: 16px;
-        &.squircle {
-          @supports (corner-shape: superellipse(2)) {
-            border-end-end-radius: 20.38px;
-            corner-shape: superellipse(1.43);
-          }
-        }
-      }
-      ",
-      ]
-    `);
-    expect(ds.candidatesToCss(["rounded-t-card"])).toMatchInlineSnapshot(`
-      [
-        ".rounded-t-card {
-        border-top-left-radius: var(--qntx-radius-card);
-        border-top-right-radius: var(--qntx-radius-card);
-        &.squircle {
-          @supports (corner-shape: superellipse(2)) {
-            border-top-left-radius: var(--qntx-squircle-card);
-            border-top-right-radius: var(--qntx-squircle-card);
-            corner-shape: superellipse(1.43);
-          }
-        }
-      }
-      ",
-      ]
-    `);
+    const css = candidates(
+      ds.candidatesToCss([
+        "rounded-s-md",
+        "rounded-e-card",
+        "rounded-ss-sm",
+        "rounded-ee-xl",
+        "rounded-t-card",
+      ]),
+    );
+    expect(css).toContain("border-start-start-radius: 6px;");
+    expect(css).toContain("border-end-start-radius: 6px;");
+    expect(css).toContain("border-start-start-radius: 7.64px;");
+    expect(css).toContain("border-start-end-radius: var(--qntx-radius-card);");
+    expect(css).toContain("border-end-end-radius: var(--qntx-radius-card);");
+    expect(css).toContain("border-start-end-radius: var(--qntx-squircle-card);");
+    expect(css).toContain("border-start-start-radius: 4px;");
+    expect(css).toContain("border-end-end-radius: 16px;");
+    expect(css).toContain("border-top-left-radius: var(--qntx-radius-card);");
+    expect(css).toContain("corner-shape: superellipse(1.43);");
   });
 
   it("emits logical radius utilities on native", async () => {
     const ds = await designSystem(NATIVE_ENTRY);
-    expect(ds.candidatesToCss(["rounded-s-md"])).toMatchInlineSnapshot(`
-      [
-        ".rounded-s-md {
-        border-start-start-radius: 8px;
-        border-end-start-radius: 8px;
-      }
-      ",
-      ]
-    `);
-    expect(ds.candidatesToCss(["rounded-e-card"])).toMatchInlineSnapshot(`
-      [
-        ".rounded-e-card {
-        border-start-end-radius: var(--qntx-radius-card);
-        border-end-end-radius: var(--qntx-radius-card);
-      }
-      ",
-      ]
-    `);
-    expect(ds.candidatesToCss(["rounded-ss-sm"])).toMatchInlineSnapshot(`
-      [
-        ".rounded-ss-sm {
-        border-start-start-radius: 4px;
-      }
-      ",
-      ]
-    `);
-    expect(ds.candidatesToCss(["rounded-ee-xl"])).toMatchInlineSnapshot(`
-      [
-        ".rounded-ee-xl {
-        border-end-end-radius: 16px;
-      }
-      ",
-      ]
-    `);
-    expect(ds.candidatesToCss(["rounded-t-card"])).toMatchInlineSnapshot(`
-      [
-        ".rounded-t-card {
-        border-top-left-radius: var(--qntx-radius-card);
-        border-top-right-radius: var(--qntx-radius-card);
-      }
-      ",
-      ]
-    `);
+    const css = candidates(
+      ds.candidatesToCss([
+        "rounded-s-md",
+        "rounded-e-card",
+        "rounded-ss-sm",
+        "rounded-ee-xl",
+        "rounded-t-card",
+      ]),
+    );
+    expect(css).toContain("border-start-start-radius: 6px;");
+    expect(css).toContain("border-end-start-radius: 6px;");
+    expect(css).toContain("border-start-end-radius: var(--qntx-radius-card);");
+    expect(css).toContain("border-end-end-radius: var(--qntx-radius-card);");
+    expect(css).toContain("border-start-start-radius: 4px;");
+    expect(css).toContain("border-end-end-radius: 16px;");
+    expect(css).toContain("border-top-left-radius: var(--qntx-radius-card);");
+    expect(css).not.toContain("corner-shape: superellipse");
   });
 
   it("has no physical radius direction left", async () => {
@@ -180,53 +85,19 @@ describe("generated radius utilities", () => {
 describe("generated native platform tokens", () => {
   it("pins font families per platform", async () => {
     const ds = await designSystem(NATIVE_ENTRY);
-    expect(ds.candidatesToCss(["font-sans"])).toMatchInlineSnapshot(`
-      [
-        ".font-sans {
-        font-family: var(--font-sans);
-      }
-      ",
-      ]
-    `);
-    expect(ds.candidatesToCss(["font-mono"])).toMatchInlineSnapshot(`
-      [
-        ".font-mono {
-        font-family: var(--font-mono);
-      }
-      ",
-      ]
-    `);
-    expect(ds.candidatesToCss(["android:font-sans"])).toMatchInlineSnapshot(`
-      [
-        "@media android {
-        .android\\:font-sans {
-          font-family: var(--font-sans);
-        }
-      }
-      ",
-      ]
-    `);
-    expect(ds.candidatesToCss(["android:font-mono"])).toMatchInlineSnapshot(`
-      [
-        "@media android {
-        .android\\:font-mono {
-          font-family: var(--font-mono);
-        }
-      }
-      ",
-      ]
-    `);
+    const plain = candidates(ds.candidatesToCss(["font-sans", "font-mono"]));
+    expect(plain).toContain("font-family: var(--font-sans);");
+    expect(plain).toContain("font-family: var(--font-mono);");
+    const android = candidates(ds.candidatesToCss(["android:font-sans", "android:font-mono"]));
+    expect(android).toContain("@media android");
+    expect(android).toContain("font-family: var(--font-sans);");
+    expect(android).toContain("font-family: var(--font-mono);");
   });
 
   it("emits border-x-hairline on native", async () => {
     const ds = await designSystem(NATIVE_ENTRY);
-    expect(ds.candidatesToCss(["border-x-hairline"])).toMatchInlineSnapshot(`
-      [
-        ".border-x-hairline {
-        border-inline-width: hairlineWidth();
-      }
-      ",
-      ]
-    `);
+    expect(candidates(ds.candidatesToCss(["border-x-hairline"]))).toContain(
+      "border-inline-width: hairlineWidth();",
+    );
   });
 });

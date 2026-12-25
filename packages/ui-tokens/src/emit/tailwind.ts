@@ -1,6 +1,6 @@
 import { resolveTable } from "../derive";
 import { white, black } from "../primitives";
-import type { FontFallback, Tokens } from "../schema";
+import type { FontFallback, ThemeTokens, Tokens } from "../schema";
 import {
   validate,
   baseThemeVars,
@@ -72,14 +72,11 @@ function cardEdgeUtilities(wideQuery: string): string[] {
   ];
 }
 
-function fontFallbackFaces(tokens: Tokens, scope: Scope): string[] {
+function fontFallbackFaces(fontFamily: ThemeTokens["fontFamily"] | undefined): string[] {
   const faces = new Map<string, FontFallback>();
-  for (const brand of scales(tokens, scope).brands) {
-    if (!brand.full) {
-      continue;
-    }
-    for (const fallback of Object.values(brand.fontFallback ?? {})) {
-      faces.set(fallback.family, fallback);
+  for (const family of Object.values(fontFamily ?? {})) {
+    if (family.fallback !== null) {
+      faces.set(family.fallback.family, family.fallback);
     }
   }
   return [...faces.values()].flatMap((fallback) => [
@@ -112,8 +109,8 @@ export function emitTailwindCss(tokens: Tokens, scope: Scope = "all"): string {
     ? [
         ...THEME_RESETS,
         "",
-        `--font-sans: ${tokens.brands.meowl.fontFamily.sans};`,
-        `--font-mono: ${tokens.brands.meowl.fontFamily.mono};`,
+        `--font-sans: ${t.fontFamily?.sans.stack ?? ""};`,
+        `--font-mono: ${t.fontFamily?.mono.stack ?? ""};`,
         ...baseThemeVars(tokens, "web"),
         `--default-transition-duration: ${tokens.motion.duration.fast}ms;`,
         `--default-transition-timing-function: ${tokens.motion.easing.inOut};`,
@@ -123,96 +120,83 @@ export function emitTailwindCss(tokens: Tokens, scope: Scope = "all"): string {
         ...motionVars(tokens),
         ...spacingVars(t.sizes, "web"),
       ]
-    : [...textSizeVars(t.typography, scaledRem), ...spacingVars(t.sizes, "web")];
+    : [
+        ...(t.fontFamily === undefined
+          ? []
+          : [
+              `--font-sans: ${t.fontFamily.sans.stack};`,
+              `--font-mono: ${t.fontFamily.mono.stack};`,
+            ]),
+        ...textSizeVars(t.typography, scaledRem),
+        ...spacingVars(t.sizes, "web"),
+      ];
   const inline = [
     ...colorKeys.map((key) => `--color-${colorStem(key)}: var(--${PREFIX}-${colorStem(key)});`),
     ...Object.keys(t.shadows).map((name) => `--shadow-${name}: var(--${PREFIX}-shadow-${name});`),
     ...(all ? [`--color-white: ${white};`, `--color-black: ${black};`] : []),
   ];
-  // Brand palettes inherit independently of the theme. Rebind on either boundary so a
-  // nested light/dark subtree retains the closest brand, including in the wide layout.
-  const themeBlocks: string[] = [];
+  const rootLines = [
+    ...(t.fontFamily === undefined
+      ? []
+      : [`--font-sans: ${t.fontFamily.sans.stack};`, `--font-mono: ${t.fontFamily.mono.stack};`]),
+    ...radiusVars(tokens, t.radii, "web"),
+  ];
   const wide: string[] = [];
-  for (const brand of t.brands) {
-    const selector = `[data-brand="${brand.name}"]`;
-    const root = brand.name === "meowl" ? `:root:not([data-brand]), ${selector}` : selector;
-    const lines = brand.full
-      ? [
-          `--font-sans: ${brand.fontFamily.sans};`,
-          `--font-mono: ${brand.fontFamily.mono};`,
-          ...radiusVars(tokens, brand.radii, "web"),
-        ]
-      : [];
-    for (const theme of THEMES) {
-      for (const [key, value] of Object.entries(resolveTable(brand.colors, theme, "web"))) {
-        const color =
-          key === "accent.solid" && brand.name === "meowl"
-            ? `var(--qntx-choice-${theme}, ${value})`
-            : value;
-        lines.push(`--qntx-${theme}-${colorStem(key)}: ${color};`);
-      }
-      for (const [key, values] of Object.entries(brand.shadows)) {
-        lines.push(`--qntx-${theme}-shadow-${key}: ${values[theme]};`);
-      }
-      wide.push(
-        ...block(
-          root,
-          indent(
-            Object.entries(brand.wide[theme]).map(
-              ([key, value]) => `--qntx-${theme}-${colorStem(key)}: ${value};`,
-            ),
-            "    ",
-          ),
-          "  ",
-        ),
-      );
+  for (const theme of THEMES) {
+    for (const [key, value] of Object.entries(resolveTable(t.colors, theme, "web"))) {
+      const color = key === "accent.solid" ? `var(--qntx-choice-${theme}, ${value})` : value;
+      rootLines.push(`--qntx-${theme}-${colorStem(key)}: ${color};`);
     }
-    themeBlocks.push(...block(root, indent(lines)));
+    for (const [key, values] of Object.entries(t.shadows)) {
+      rootLines.push(`--qntx-${theme}-shadow-${key}: ${values[theme]};`);
+    }
+    wide.push(
+      ...block(
+        ":root",
+        indent(
+          Object.entries(t.wide[theme]).map(
+            ([key, value]) => `--qntx-${theme}-${colorStem(key)}: ${value};`,
+          ),
+          "    ",
+        ),
+        "  ",
+      ),
+    );
   }
   const bindings = THEMES.flatMap((theme) => {
     const keys = [...colorKeys.map(colorStem), ...Object.keys(t.shadows).map((k) => `shadow-${k}`)];
     if (keys.length === 0) {
       return [];
     }
-    const roots =
+    const selector =
       theme === "light" ? ':root:not([data-theme]), [data-theme="light"]' : '[data-theme="dark"]';
-    return block(
-      `@scope (${roots}) to ([data-theme])`,
-      block(
-        ":scope, [data-brand]",
-        [
-          ...(all ? [`    color-scheme: ${theme};`] : []),
-          ...keys.map((key) => `    --qntx-${key}: var(--qntx-${theme}-${key});`),
-        ],
-        "  ",
-      ),
-    );
+    return block(selector, [
+      ...(all ? [`  color-scheme: ${theme};`] : []),
+      ...keys.map((key) => `  --qntx-${key}: var(--qntx-${theme}-${key});`),
+    ]);
   });
-  // `font-family` inherits as a computed value: without reapplying it where `--font-sans`
-  // changes, a subtree keeps the root face even when its brand boundary swaps the variable.
-  const fontBoundaries = block(":root:not([data-brand]), [data-brand]", [
-    "  font-family: var(--font-sans);",
-  ]);
-  const accents = all
-    ? Object.entries(tokens.brands.meowl.accents).flatMap(([name, choice]) =>
-        block(
-          `[data-accent="${name}"]`,
-          THEMES.map((theme) => `  --qntx-choice-${theme}: ${choice[theme]};`),
-        ),
-      )
-    : [];
+  // `font-family` inherits as a computed value: reapply it where the theme stylesheet swaps the
+  // variable so every descendant uses the selected stack.
+  const fontBoundary =
+    t.fontFamily === undefined ? [] : block(":root", ["  font-family: var(--font-sans);"]);
+  const accents = Object.entries(t.accents).flatMap(([name, choice]) =>
+    block(
+      `[data-accent="${name}"]`,
+      THEMES.map((theme) => `  --qntx-choice-${theme}: ${choice[theme]};`),
+    ),
+  );
   const zs = zUtilities(t.zIndex);
   const radii = radiusUtilities(tokens, t.radii, "web");
   return [
     `/* ${HEADER} */`,
-    ...fontFallbackFaces(tokens, scope),
+    ...fontFallbackFaces(t.fontFamily),
     ...block("@theme", indent(themeVars)),
     ...block("@theme inline", indent(inline)),
     ...(zs.length > 0 ? [...zs, ""] : []),
     ...(radii.length > 0 ? [...radii, ""] : []),
     ...(all ? [...cardEdgeUtilities(wideQuery), ""] : []),
-    ...themeBlocks,
-    ...(all ? fontBoundaries : []),
+    ...block(":root", indent(rootLines)),
+    ...fontBoundary,
     ...(wide.length > 0 ? [`@media ${wideQuery} {`, ...wide.filter((l) => l !== ""), "}", ""] : []),
     ...accents,
     ...bindings,

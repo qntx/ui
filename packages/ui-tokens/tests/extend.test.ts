@@ -7,6 +7,7 @@ import { classRegistry, emitModule } from "../src/emit/module";
 import { emitTailwindCss } from "../src/emit/tailwind";
 import { emitUniwindCss } from "../src/emit/uniwind";
 import { extendTokens } from "../src/extend";
+import { customTheme } from "./custom-theme";
 import { NATIVE_ENTRY, utilities, WEB_ENTRY } from "./support";
 
 const product = extendTokens(core, {
@@ -23,32 +24,70 @@ const product = extendTokens(core, {
   contrast: [["brand", "bg.surface", 4.5]],
 });
 
+const themedProduct = extendTokens(core, {
+  theme: customTheme,
+  colors: {
+    product: { light: "#5936B8", dark: "#C7B8FF" },
+    productFill: { light: "#F0EAFF", dark: "#241647" },
+  },
+  wide: { light: { productFill: "#FFFFFF" }, dark: { productFill: "#171717" } },
+  radii: { pebble: 20 },
+  contrast: [["product", "productFill", 4.5]],
+});
+
 /** The product stylesheet a consumer imports after the core one. */
 const webEntry = (delta: string): string => `${WEB_ENTRY}\n${delta}`;
 const nativeEntry = (delta: string): string => `${NATIVE_ENTRY}\n${delta}`;
 
 describe("extendTokens", () => {
-  it("merges the extension over core and keeps it apart for the emitters", () => {
-    expect(product.brands.meowl.colors.brand).toStrictEqual({ light: "#6B2DD1", dark: "#B28CFF" });
-    expect(product.brands.meowl.colors["fg.default"]).toBe(core.brands.meowl.colors["fg.default"]);
-    expect(product.brands.meowl.wide.light).toStrictEqual({
-      ...core.brands.meowl.wide.light,
-      brandFill: "#FFFFFF",
-    });
+  it("merges additive keys over the selected theme and keeps them apart for emitters", () => {
+    expect(product.theme.colors.brand).toStrictEqual({ light: "#6B2DD1", dark: "#B28CFF" });
+    expect(product.theme.colors["fg.default"]).toBe(core.theme.colors["fg.default"]);
+    expect(product.theme.wide.light).toStrictEqual({ brandFill: "#FFFFFF" });
     expect(product.contrast).toHaveLength(core.contrast.length + 1);
     expect(Object.keys(product.extension.colors)).toStrictEqual(["brand", "brandFill"]);
   });
 
-  it("refuses to redefine a core key", () => {
+  it("rejects incomplete themes and duplicate additions", () => {
+    // @ts-expect-error -- a theme is complete token data, not a partial patch
+    expect(() => extendTokens(core, { theme: { colors: {} } })).toThrow("missing");
     expect(() =>
-      // @ts-expect-error -- a core key is `never` in an extension
+      // @ts-expect-error -- a selected theme role cannot be re-added as a product colour
       extendTokens(core, { colors: { "fg.default": { light: "#000000", dark: "#FFFFFF" } } }),
-    ).toThrow("extension redefines core colors.fg.default");
+    ).toThrow("extension redefines theme colors.fg.default");
+    expect(() =>
+      // @ts-expect-error -- a selected theme radius cannot be re-added either
+      extendTokens(core, { radii: { card: 20 } }),
+    ).toThrow("extension redefines theme radii.card");
+
+    const missingFallback = {
+      ...customTheme,
+      fontFamily: {
+        ...customTheme.fontFamily,
+        sans: { stack: "system-ui, sans-serif" },
+      },
+    };
+    expect(() =>
+      // @ts-expect-error -- both fontFamily keys are required even when fallback is null
+      extendTokens(core, { theme: missingFallback }),
+    ).toThrow("missing fontFamily.sans.fallback");
+
+    const malformedSplit = {
+      ...customTheme,
+      colors: {
+        ...customTheme.colors,
+        "bg.canvas": { light: { web: "#FFFFFF" }, dark: "#111111" },
+      },
+    };
+    expect(() =>
+      // @ts-expect-error -- a platform split must supply web and native
+      extendTokens(core, { theme: malformedSplit }),
+    ).toThrow("malformed platform split colors.bg.canvas.light");
   });
 
   it("refuses a wide overlay entry that is not an extension colour", () => {
     expect(() =>
-      // @ts-expect-error -- a core colour is not one of the extension's own colours
+      // @ts-expect-error -- a theme colour is not one of the extension's own colours
       extendTokens(core, { wide: { light: { ink: "#000000" }, dark: {} } }),
     ).toThrow("extension wide.light.ink is not an extension colour");
     expect(() =>
@@ -72,19 +111,20 @@ describe("extendTokens", () => {
     ).toThrow('token name(s) "ink" exist in both');
   });
 
-  it("checks the extension's contrast pairs and accents with the core ones", () => {
+  it("checks the extension's contrast pairs and accents with the selected theme", () => {
     expect(contrastViolations(product)).toStrictEqual([]);
+    expect(contrastViolations(themedProduct)).toStrictEqual([]);
     const weak = extendTokens(core, {
       colors: { faint: { light: "#EEEEEE", dark: "#222222" } },
       contrast: [["faint", "bg.surface", 4.5]],
     });
-    expect(contrastViolations(weak)).toHaveLength(4);
+    expect(contrastViolations(weak)).toHaveLength(2);
     for (const emit of [emitModule, emitUniwindCss, emitTailwindCss]) {
       expect(() => emit(weak)).toThrow("faint/bg.surface");
     }
   });
 
-  it("extends the class policy and the class registry", () => {
+  it("extends the class policy and the additive class registry", () => {
     const policy = classPolicy(product);
     expect(policy.semanticColorNames.has("brand-fill")).toBe(true);
     expect(policy.textSizes.has("test-lg")).toBe(true);
@@ -99,13 +139,35 @@ describe("extendTokens", () => {
       shadows: [],
     });
   });
+
+  it("replaces the complete theme while product keys stay additive", () => {
+    expect(themedProduct.theme.colors["bg.canvas"].light).toStrictEqual({
+      web: "#F7F4EE",
+      native: "#F5F1EA",
+    });
+    expect(themedProduct.theme.radii.card).toBe(18);
+    expect(themedProduct.theme.fontFamily.sans).toStrictEqual({
+      stack: "system-ui, sans-serif",
+      fallback: null,
+    });
+    expect(themedProduct.theme.accents.copper).toStrictEqual({
+      light: "#8A4B16",
+      dark: "#F2A35E",
+    });
+    expect(themedProduct.theme.wide.light["bg.canvas"]).toBe("#FFFFFF");
+    expect(themedProduct.theme.colors.product).toStrictEqual({
+      light: "#5936B8",
+      dark: "#C7B8FF",
+    });
+    expect(Object.keys(themedProduct.extension.colors)).toStrictEqual(["product", "productFill"]);
+  });
 });
 
 describe("extension stylesheets", () => {
   const webDelta = emitTailwindCss(product, "extension");
   const nativeDelta = emitUniwindCss(product, "extension");
 
-  it("emit only the extension's entries", () => {
+  it("emit only additive entries when no theme is supplied", () => {
     expect(webDelta).toContain("--qntx-light-brand: #6B2DD1;");
     expect(webDelta).toContain("--color-brand-fill: var(--qntx-brand-fill);");
     expect(webDelta).not.toContain("--qntx-ink:");
@@ -164,50 +226,82 @@ describe("extension stylesheets", () => {
   });
 });
 
-const brand = {
-  name: "orchid",
-  neutralHue: 265,
-  accentHue: 290,
-  radii: { card: 18, block: 14, nested: 10 },
-  materials: {
-    glass: { light: "#FAFAFA", dark: "#222222" },
-    glassHighlight: { light: "#FFFFFF", dark: "#111111" },
-    shadows: {
-      float: { light: "0 4px 16px black", dark: "0 4px 16px white" },
-      popover: { light: "0 2px 8px black", dark: "0 2px 8px white" },
-    },
-  },
-} as const;
+describe("replacement theme outputs", () => {
+  const webDelta = emitTailwindCss(themedProduct, "extension");
+  const nativeDelta = emitUniwindCss(themedProduct, "extension");
+  const module = emitModule(themedProduct, "extension");
 
-it("emits a complete additional brand with its own accent, corners and materials", async () => {
-  const custom = extendTokens(core, { brand });
-  expect(contrastViolations(custom)).toStrictEqual([]);
-  const web = emitTailwindCss(custom, "extension");
-  const native = emitUniwindCss(custom, "extension");
-  expect(web).toContain('[data-brand="orchid"]');
-  expect(web).toContain("--qntx-light-shadow-float: 0 4px 16px black;");
-  expect(web).toContain("--qntx-radius-card: 18px;");
-  expect(web).not.toContain("[data-accent=");
-  expect(native).toContain("@variant orchid-dark");
-  expect(native).toContain("--color-glass: #222222;");
-  expect(native).toContain("--shadow-popover: 0 2px 8px white;");
-  expect(native).not.toContain("@variant qntx-dark");
-  expect(emitModule(custom, "extension")).toContain('"orchid"');
-  await expect(utilities(nativeEntry(native), ["bg-accent"])).resolves.toContain(".orchid-light");
-  await expect(utilities(webEntry(web), ["bg-accent"])).resolves.toContain("--qntx-light-accent:");
+  it("emit the complete replacement theme after core, plus the additive keys", () => {
+    expect(webDelta).toContain("--qntx-light-base: #F7F4EE;");
+    expect(webDelta).toContain("--qntx-dark-base: #101614;");
+    expect(webDelta).toContain("--font-sans: system-ui, sans-serif;");
+    expect(webDelta).toContain("--qntx-radius-card: 18px;");
+    expect(webDelta).toContain('[data-accent="copper"]');
+    expect(webDelta).toContain("--qntx-light-product: #5936B8;");
+    expect(webDelta).toMatch(/@media \(min-width: 500px\) \{[^@]*--qntx-light-base: #FFFFFF;/);
+    expect(webDelta).toMatch(
+      /@media \(min-width: 500px\) \{[^@]*--qntx-light-product-fill: #FFFFFF;/,
+    );
+
+    expect(nativeDelta).toContain("--color-base: #F5F1EA;");
+    expect(nativeDelta).toContain("--color-base: #0D120F;");
+    expect(nativeDelta).not.toContain("#F7F4EE");
+    expect(nativeDelta).toContain("--color-product: #C7B8FF;");
+    expect(nativeDelta).toContain("--qntx-radius-card: 18px;");
+
+    expect(module).toContain('"bg.canvas": "#F7F4EE"');
+    expect(module).toContain('"bg.canvas": "#F5F1EA"');
+    expect(module).toContain('"card": 18');
+    expect(module).toContain('"copper"');
+    expect(module).toContain("export const classes = {");
+  });
+
+  it("resolve the replacement and product utilities on both platforms", async () => {
+    const web = await utilities(webEntry(webDelta), [
+      "bg-base",
+      "bg-product-fill",
+      "text-product",
+      "rounded-card",
+      "rounded-pebble",
+    ]);
+    for (const cls of [
+      "bg-base",
+      "bg-product-fill",
+      "text-product",
+      "rounded-card",
+      "rounded-pebble",
+    ]) {
+      expect(web).toContain(`.${cls} `);
+    }
+    const native = await utilities(nativeEntry(nativeDelta), [
+      "bg-base",
+      "bg-product-fill",
+      "text-product",
+      "rounded-card",
+      "rounded-pebble",
+    ]);
+    for (const cls of [
+      "bg-base",
+      "bg-product-fill",
+      "text-product",
+      "rounded-card",
+      "rounded-pebble",
+    ]) {
+      expect(native).toContain(`.${cls} `);
+    }
+  });
 });
 
-it("rejects invalid brands, duplicate stems and unsupported settings", () => {
-  expect(() => extendTokens(core, { brand: { ...brand, name: "meowl" } })).toThrow(
-    "duplicate brand",
-  );
-  expect(() => extendTokens(core, { brand: { ...brand, accentHue: Number.NaN } })).toThrow("hue");
+it("rejects removed brand settings, invalid names and unsupported extension keys", () => {
   expect(() =>
-    extendTokens(core, { brand: { ...brand, radii: { ...brand.radii, block: -1 } } }),
-  ).toThrow("radius");
-  expect(() => extendTokens(core, { colors: { ink: brand.materials.glass } })).toThrow("redefines");
-  // @ts-expect-error -- accents belong to brands
+    // @ts-expect-error -- the brand registry and derivation entry point are removed
+    extendTokens(core, { brand: { name: "orchid" } }),
+  ).toThrow("unknown extension key brand");
+  // @ts-expect-error -- accents are part of the complete theme, not an additive table
   expect(() => extendTokens(core, { accents: {} })).toThrow("unknown extension key");
+  expect(() =>
+    extendTokens(core, { colors: { "bad key": { light: "#000000", dark: "#FFFFFF" } } }),
+  ).toThrow("invalid token name");
 });
 
 it("prevents product utilities from overwriting component spacing or shared text", () => {
@@ -215,7 +309,7 @@ it("prevents product utilities from overwriting component spacing or shared text
   expect(() =>
     extendTokens(core, { nativeTypography: { body: { size: 12, lineHeight: 16 } } }),
   ).toThrow("body");
-  // @ts-expect-error -- a pair must use core or product roles
+  // @ts-expect-error -- a pair must use theme or product roles
   const typo = extendTokens(core, { contrast: [["fg.defualt", "bg.canvas", 4.5]] });
   expect(() => emitModule(typo)).toThrow("unknown colour");
 });

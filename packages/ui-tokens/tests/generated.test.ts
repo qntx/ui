@@ -5,32 +5,25 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { OUTPUTS } from "../scripts/gen";
 import * as build from "../src/build";
+import type { FontFamily, FontFallback, ThemeTokens } from "../src/build";
 import { resolveTable } from "../src/derive";
 import { colorStem } from "../src/emit/shared";
 import * as values from "../src/index";
-import type { FontFallback } from "../src/schema";
 import { declarations, NATIVE_ENTRY, utilities, WEB_ENTRY } from "./support";
 
-const variantNames = {
-  meowl: { light: "light", dark: "dark" },
-  qntx: { light: "qntx-light", dark: "qntx-dark" },
-};
-function webValue(brand: string, theme: string, key: string, value: string): string {
-  return brand === "meowl" && key === "accent.solid"
-    ? `var(--qntx-choice-${theme}, ${value})`
-    : value;
+function metricFallback(family: FontFamily): FontFallback {
+  if (family.fallback === null) {
+    throw new Error("the neutral font fallback is missing");
+  }
+  return family.fallback;
 }
 
-function qntxFontFallbacks(): FontFallback[] {
-  const fallback = build.core.brands.qntx.fontFallback;
-  if (fallback === undefined) {
-    throw new Error("qntx font fallbacks are missing");
-  }
-  return Object.values(fallback);
+function themedWebValue(theme: string, key: string, value: string): string {
+  return key === "accent.solid" ? `var(--qntx-choice-${theme}, ${value})` : value;
 }
 
 describe("generated outputs", () => {
-  it("resolves four combinations and preserves Meowl", async () => {
+  it("resolves both appearances on web and native with the neutral defaults", async () => {
     const classes = [
       "rounded-control",
       "rounded-field",
@@ -69,15 +62,15 @@ describe("generated outputs", () => {
       expect(css).toContain(
         `--spacing-icon-button-md: ${build.core.iconButton.sizes.md.diameter}px;`,
       );
-      expect(declarations(css, "rounded-control")).toContain("border-radius: 9999px;");
-      expect(declarations(css, "rounded-field")).toContain("border-radius: 12px;");
+      expect(declarations(css, "rounded-control")).toContain("border-radius: 8px;");
+      expect(declarations(css, "rounded-field")).toContain("border-radius: 8px;");
       expect(declarations(css, "rounded-card")).toContain(
         "border-radius: var(--qntx-radius-card);",
       );
     }
-    const nativeSource = build.emitUniwindCss(build.core);
 
-    for (const fallback of qntxFontFallbacks()) {
+    for (const family of Object.values(build.core.theme.fontFamily)) {
+      const fallback = metricFallback(family);
       const sources = fallback.local.map((name) => `local("${name}")`).join(", ");
       expect(web).toContain(`font-family: "${fallback.family}";`);
       expect(web).toContain(`src: ${sources};`);
@@ -86,63 +79,90 @@ describe("generated outputs", () => {
       expect(web).toContain(`descent-override: ${fallback.descentOverride};`);
       expect(web).toContain(`line-gap-override: ${fallback.lineGapOverride};`);
     }
-    expect(web).toContain(
-      ":root:not([data-brand]), [data-brand] {\n  font-family: var(--font-sans);",
+    expect(build.emitTailwindCss(build.core)).toContain(
+      ":root {\n  font-family: var(--font-sans);",
     );
 
-    expect(values.brandNames).toStrictEqual(["meowl", "qntx"]);
     expect(values.themeNames).toStrictEqual(["light", "dark"]);
-    const { colors, radii } = values;
-    for (const brand of values.brandNames) {
-      for (const theme of values.themeNames) {
-        const roles = colors[brand][theme];
-        const model = build.core.brands[brand];
-        const selector = `[data-brand="${brand}"]`;
-        const palette = web.split(selector)[1]?.split("}")[0];
-        const variant = variantNames[brand][theme];
-        const block = nativeSource.split(`@variant ${variant} {`)[1]?.split("}")[0];
-        const resolved = resolveTable(model.colors, theme, "native");
-        expect(palette).toContain(`--qntx-radius-card: ${radii[brand].card}px;`);
-        expect(block).toContain(`--qntx-radius-card: ${radii[brand].card}px;`);
-        expect(block).toContain(`--shadow-popover: ${model.shadows.popover[theme]};`);
-        for (const [key, value] of Object.entries(roles)) {
-          const stem = colorStem(key);
-          const expected = webValue(brand, theme, key, value);
-          expect(palette).toContain(`--qntx-${theme}-${stem}: ${expected};`);
-          expect(web).toContain(`--qntx-${stem}: var(--qntx-${theme}-${stem});`);
-          expect(block).toContain(`--color-${stem}: ${resolved[key]};`);
-        }
-        expect(Object.keys(roles).toSorted()).toStrictEqual(
-          Object.keys(colors.meowl.light).toSorted(),
-        );
-        expect(roles["fg.default"]).toBe(roles.primary);
+    expect(Object.keys(values.colors).toSorted()).toStrictEqual(["native", "web"]);
+    const nativeSource = build.emitUniwindCss(build.core);
+    for (const theme of values.themeNames) {
+      const roles = values.colors.web[theme];
+      expect(values.colors.native[theme]).toStrictEqual(roles);
+      expect(Object.keys(roles).toSorted()).toStrictEqual(
+        Object.keys(resolveTable(build.core.theme.colors, theme, "web")).toSorted(),
+      );
+      const block = nativeSource.split(`@variant ${theme} {`)[1]?.split("}")[0];
+      expect(block).toContain("--qntx-radius-card: 12px;");
+      expect(block).toContain(`--shadow-popover: ${build.core.theme.shadows.popover[theme]};`);
+      for (const [key, value] of Object.entries(roles)) {
+        const stem = colorStem(key);
+        const themed = themedWebValue(theme, key, value);
+        expect(web).toContain(`--qntx-${theme}-${stem}: ${themed};`);
+        expect(web).toContain(`--qntx-${stem}: var(--qntx-${theme}-${stem});`);
+        expect(block).toContain(`--color-${stem}: ${value};`);
       }
     }
-    expect(colors.meowl.light).toMatchObject({
-      "bg.canvas": "#E7E7E7",
+    expect(values.colors.web.light).toMatchObject({
+      "bg.canvas": "#F7F7F7",
       "bg.surface": "#FFFFFF",
-      "bg.subtle": "#F5F5F5",
-      "border.subtle": "#EBEBEB",
-      "fg.default": "#0A0A0A",
+      "bg.subtle": "#F2F2F2",
+      "bg.raised": "#FFFFFF",
+      "bg.muted": "#EDEDED",
+      "border.default": "#737373",
+      "fg.default": "#171717",
+      "fg.secondary": "#404040",
+      "fg.muted": "#555555",
+      primary: "#171717",
+      primaryHover: "#303030",
+      onPrimary: "#FFFFFF",
+      danger: "#931C24",
+      gain: "#125729",
+      warning: "#684200",
+      "danger.solid": "#B4232B",
+      "danger.border": "#B4232B",
+      "focus.ring": "#404040",
     });
-    expect(colors.meowl.dark).toMatchObject({
-      "bg.canvas": "#000000",
-      "bg.surface": "#161616",
-      "bg.subtle": "#1A1A1A",
-      "border.subtle": "#2A2A2A",
-      "fg.default": "#F3F5F7",
+    expect(values.colors.web.dark).toMatchObject({
+      "bg.canvas": "#111111",
+      "bg.surface": "#171717",
+      "bg.subtle": "#262626",
+      "bg.raised": "#222222",
+      "bg.muted": "#2C2C2C",
+      "border.default": "#999999",
+      "fg.default": "#F5F5F5",
+      "fg.secondary": "#D6D6D6",
+      "fg.muted": "#BDBDBD",
+      primary: "#F5F5F5",
+      primaryHover: "#DEDEDE",
+      onPrimary: "#111111",
+      danger: "#FFBABC",
+      gain: "#9EE6AE",
+      warning: "#FFDA91",
+      "danger.solid": "#DE2F39",
+      "danger.border": "#EC5D5E",
+      "focus.ring": "#D6D6D6",
     });
-    expect(colors.qntx.light["accent.solid"]).toBe(colors.qntx.light["fg.default"]);
-    expect(colors.qntx.dark["accent.solid"]).toBe(colors.qntx.dark["fg.default"]);
-    expect(native).toContain("--color-line: #D9D9D9;");
-    expect(native).toContain("--color-line: #323233;");
-    expect(radii.meowl).toMatchObject({ card: 36, block: 24, nested: 12 });
-    expect(radii.qntx).toMatchObject({ card: 20, block: 12, nested: 8 });
+    expect(values.radii).toMatchObject({ card: 12, block: 12, nested: 6, control: 8, field: 8 });
+    expect(native).toContain("--color-line: rgba(0,0,0,0.06);");
+    expect(native).toContain("--color-line: rgba(255,255,255,0.08);");
   });
 
-  it("exports exactly the runtime and generator values from E.4", () => {
+  it("ships one neutral theme", () => {
+    expect("brands" in build.core).toBe(false);
+    expect(build.core.theme.wide).toStrictEqual({ light: {}, dark: {} });
+    expect(build.core.theme.accents).toStrictEqual({});
+    const exportedTheme: ThemeTokens = build.core.theme;
+    expect(exportedTheme).toBe(build.core.theme);
+    expect(values.themeNames).toStrictEqual(["light", "dark"]);
+    expect("brandNames" in values).toBe(false);
+    expect(build.emitTailwindCss(build.core)).not.toContain("data-brand");
+    expect(build.emitUniwindCss(build.core)).not.toContain("qntx-light");
+  });
+
+  it("exports exactly the runtime and generator values", () => {
     expect(Object.keys(values).toSorted()).toStrictEqual([
-      "brandNames",
+      "accents",
       "colors",
       "cornerRadiusFactor",
       "fontScale",
@@ -164,16 +184,18 @@ describe("generated outputs", () => {
   });
 
   it("rejects a missing role before emitting any format", () => {
-    const { meowl, qntx } = build.core.brands;
     const broken = {
       ...build.core,
-      brands: {
-        meowl,
-        qntx: { ...qntx, colors: { ...qntx.colors, glass: { light: "", dark: "#333333" } } },
+      theme: {
+        ...build.core.theme,
+        colors: {
+          ...build.core.theme.colors,
+          glass: { light: "", dark: "#333333" },
+        },
       },
     };
     for (const emit of [build.emitModule, build.emitUniwindCss, build.emitTailwindCss]) {
-      expect(() => emit(broken)).toThrow("missing qntx light role glass");
+      expect(() => emit(broken)).toThrow("missing light role glass");
     }
   });
 
@@ -181,7 +203,7 @@ describe("generated outputs", () => {
     const policy = build.classPolicy(build.core);
     // @ts-expect-error -- misspelled roles cannot reach a boot reader
     const typo: values.ColorRole = "bg.canavs";
-    expect(typo in values.colors.meowl.light).toBe(false);
+    expect(typo in values.colors.web.light).toBe(false);
     for (const name of ["mono-1", "red-9", "[red]", "canavs", "bg-canvas"]) {
       expect(policy.semanticColorNames.has(name)).toBe(false);
     }

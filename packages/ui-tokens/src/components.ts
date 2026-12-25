@@ -1,32 +1,10 @@
 import { unit } from "./primitives";
-import type { Brand } from "./schema";
 
 export const controls = {
   sm: { height: 8 * unit, padding: 3 * unit },
   md: { height: 9 * unit, padding: 4 * unit },
   lg: { height: 11 * unit, padding: 5 * unit },
 } as const;
-
-export function components(brand: Brand): {
-  radii: Brand["radii"] &
-    Record<"sm" | "md" | "lg" | "xl" | "sheet" | "full" | "control" | "field", number>;
-  shadows: Brand["materials"]["shadows"];
-} {
-  return {
-    radii: {
-      sm: unit,
-      md: 2 * unit,
-      lg: 3 * unit,
-      xl: 4 * unit,
-      ...brand.radii,
-      sheet: 44,
-      full: 9999,
-      control: 9999,
-      field: 3 * unit,
-    },
-    shadows: brand.materials.shadows,
-  };
-}
 
 export const iconButton = {
   hitArea: 44,
