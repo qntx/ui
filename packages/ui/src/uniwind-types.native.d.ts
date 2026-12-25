@@ -2,7 +2,7 @@
 
 declare module "uniwind" {
   export interface UniwindConfig {
-    themes: readonly ["light", "dark", "qntx-light", "qntx-dark"];
+    themes: readonly ["light", "dark"];
   }
 }
 

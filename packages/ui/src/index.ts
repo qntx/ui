@@ -325,4 +325,4 @@ export type { ScopedThemeProps } from "./primitives/scoped-theme.types";
 export { ThemeSync } from "./primitives/theme-sync";
 export type { ThemeSyncProps } from "./primitives/theme-sync.types";
 export { resolveTheme } from "./theme";
-export type { BrandName, ResolvedTheme, ThemePreference } from "./theme";
+export type { ResolvedTheme, ThemePreference } from "./theme";

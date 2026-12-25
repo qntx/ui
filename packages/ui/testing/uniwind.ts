@@ -33,15 +33,15 @@ export type UniwindMock = {
  *
  * ```ts
  * import { createUniwindMock } from "@qntx/ui/testing/uniwind";
- * import { colors } from "../generated/meowl.gen";
+ * import { colors } from "../generated/theme.gen";
  *
  * export const { useResolveClassNames, useUniwind, withUniwind, Uniwind, ScopedTheme } =
- *   createUniwindMock(colors.meowl.light);
+ *   createUniwindMock(colors.web.light);
  * ```
  */
 export function createUniwindMock(extensionLightColors: UniwindMockThemeColors = {}): UniwindMock {
   const lightColors: UniwindMockThemeColors = Object.fromEntries([
-    ...Object.entries(colorRoles).map(([stem, role]) => [stem, colors.meowl.light[role]] as const),
+    ...Object.entries(colorRoles).map(([stem, role]) => [stem, colors.web.light[role]] as const),
     ...Object.entries(extensionLightColors).map(
       ([role, value]) =>
         [
