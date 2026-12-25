@@ -1,18 +1,20 @@
 import { contrastRatio, resolveTable } from "./derive";
-import type { Tokens } from "./schema";
+import type { Platform, Tokens } from "./schema";
+
+const PLATFORMS: ReadonlyArray<Platform> = ["web", "native"];
 
 /** All WCAG failures for the selected theme, including product pairs and each accent choice. */
 export function contrastViolations(tokens: Tokens): string[] {
   const failures: string[] = [];
   for (const theme of ["light", "dark"] as const) {
-    const colors = resolveTable(tokens.theme.colors, theme, "web");
     const check = (
+      prefix: string,
       label: string,
       fg: string | undefined,
       bg: string | undefined,
       min: number,
     ): void => {
-      const pair = `${theme} ${label}`;
+      const pair = `${theme} ${prefix}${label}`;
       if (fg === undefined || bg === undefined) {
         failures.push(`${pair}: unknown colour`);
         return;
@@ -22,24 +24,58 @@ export function contrastViolations(tokens: Tokens): string[] {
         failures.push(`${pair} ${ratio.toFixed(2)} < ${min}`);
       }
     };
+    const checkPairs = (prefix: string, colors: Record<string, string>): void => {
+      for (const [fg, bg, min] of tokens.contrast) {
+        check(prefix, `${fg}/${bg}`, colors[fg], colors[bg], min);
+      }
+    };
+    const accentValues = (colors: Record<string, string>): Record<string, string | undefined> => {
+      const accents: Record<string, string | undefined> = { default: colors["primary"] };
+      for (const [key, value] of Object.entries(tokens.theme.accents)) {
+        accents[key] = value[theme];
+      }
+      return accents;
+    };
+    const checkAccents = (prefix: string, colors: Record<string, string>): void => {
+      for (const [key, value] of Object.entries(accentValues(colors))) {
+        for (const [bg, min] of [
+          ["bg.surface", 4.5],
+          ["bg.canvas", 3],
+          ["bg.subtle", 3],
+        ] as const) {
+          check(prefix, `accent ${key}/${bg}`, value, colors[bg], min);
+        }
+      }
+    };
+
+    const byPlatform = Object.fromEntries(
+      PLATFORMS.map((platform) => [
+        platform,
+        resolveTable(tokens.theme.colors, theme, platform),
+      ]),
+    ) as Record<Platform, Record<string, string>>;
+    for (const platform of PLATFORMS) {
+      const prefix = `${platform} `;
+      checkPairs(prefix, byPlatform[platform]);
+      checkAccents(prefix, byPlatform[platform]);
+    }
+
+    const wide = tokens.theme.wide[theme];
+    const wideColors = { ...byPlatform.web, ...wide };
     for (const [fg, bg, min] of tokens.contrast) {
-      check(`${fg}/${bg}`, colors[fg], colors[bg], min);
-      const wide = tokens.theme.wide[theme];
       if (fg in wide || bg in wide) {
-        check(`wide ${fg}/${bg}`, wide[fg] ?? colors[fg], wide[bg] ?? colors[bg], min);
+        check("wide ", `${fg}/${bg}`, wideColors[fg], wideColors[bg], min);
       }
     }
-    const accents: Record<string, string | undefined> = { default: colors["accent.solid"] };
-    for (const [key, value] of Object.entries(tokens.theme.accents)) {
-      accents[key] = value[theme];
-    }
-    for (const [key, value] of Object.entries(accents)) {
+    for (const [key, value] of Object.entries(accentValues(wideColors))) {
       for (const [bg, min] of [
         ["bg.surface", 4.5],
         ["bg.canvas", 3],
         ["bg.subtle", 3],
       ] as const) {
-        check(`accent ${key}/${bg}`, value, colors[bg], min);
+        if (bg in wide || (key === "default" && "primary" in wide)) {
+          check("wide ", `accent ${key}/${bg}`, value, wideColors[bg], min);
+        }
       }
     }
   }

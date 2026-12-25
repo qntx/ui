@@ -7,6 +7,8 @@ import {
   modeOklch,
   modeRgb,
   wcagContrast,
+  blend,
+  parse,
 } from "culori/fn";
 
 import type { ColorValue, Platform, ThemeColor, ThemeName } from "./schema";
@@ -21,9 +23,22 @@ export function srgbHex(l: number, c: number, h: number): string {
   return formatHex(clampChroma({ mode: "oklch", l, c, h }, "oklch")).toUpperCase();
 }
 
-/** The WCAG 2.2 contrast ratio of two CSS colours. */
+/**
+ * The WCAG 2.2 contrast ratio of two CSS colours. A transparent foreground is first composited
+ * over the background; a transparent background has no single measurable colour and is NaN.
+ */
 export function contrastRatio(foreground: string, background: string): number {
-  return wcagContrast(foreground, background);
+  try {
+    const backdrop = parse(background);
+    const source = parse(foreground);
+    if (backdrop === undefined || source === undefined || (backdrop.alpha ?? 1) < 1) {
+      return Number.NaN;
+    }
+    const composited = blend([background, foreground], "normal", "rgb");
+    return wcagContrast(composited, background);
+  } catch {
+    return Number.NaN;
+  }
 }
 
 function pick(value: ColorValue, platform: Platform): string {

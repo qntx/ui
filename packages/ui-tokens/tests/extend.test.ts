@@ -234,7 +234,7 @@ describe("extendTokens", () => {
       colors: { faint: { light: "#EEEEEE", dark: "#222222" } },
       contrast: [["faint", "bg.surface", 4.5]],
     });
-    expect(contrastViolations(weak)).toHaveLength(2);
+    expect(contrastViolations(weak)).toHaveLength(4);
     for (const emit of [emitModule, emitUniwindCss, emitTailwindCss]) {
       expect(() => emit(weak)).toThrow("faint/bg.surface");
     }

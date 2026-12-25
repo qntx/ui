@@ -4,6 +4,9 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { contrastViolations } from "../src/contrast";
 import { core } from "../src/core";
+import { emitModule } from "../src/emit/module";
+import { emitTailwindCss } from "../src/emit/tailwind";
+import { emitUniwindCss } from "../src/emit/uniwind";
 import { resolveTable } from "../src/derive";
 import type { ThemeName } from "../src/schema";
 
@@ -167,14 +170,65 @@ describe("core contrast guarantees (WCAG 2.2)", () => {
       contrast: [["fg.muted", "bg.subtle", 21]] as const,
     };
     expect(contrastViolations(broken)).toStrictEqual([
-      expect.stringMatching(/^light fg\.muted\/bg\.subtle \d+\.\d+ < 21$/),
-      expect.stringMatching(/^dark fg\.muted\/bg\.subtle \d+\.\d+ < 21$/),
+      expect.stringMatching(/^light web fg\.muted\/bg\.subtle \d+\.\d+ < 21$/),
+      expect.stringMatching(/^light native fg\.muted\/bg\.subtle \d+\.\d+ < 21$/),
+      expect.stringMatching(/^dark web fg\.muted\/bg\.subtle \d+\.\d+ < 21$/),
+      expect.stringMatching(/^dark native fg\.muted\/bg\.subtle \d+\.\d+ < 21$/),
     ]);
   });
 
   it("reports a pair naming an unknown colour", () => {
     const unknown = { ...core, contrast: [["fg.default", "nowhere", 4.5]] as const };
-    expect(contrastViolations(unknown)).toContain("light fg.default/nowhere: unknown colour");
+    expect(contrastViolations(unknown)).toContain("light web fg.default/nowhere: unknown colour");
+  });
+
+  it("checks the resolved platform branches of every pair", () => {
+    const theme = {
+      ...core.theme,
+      colors: {
+        ...core.theme.colors,
+        "fg.default": {
+          light: { web: "#171717", native: "#FFFFFF" },
+          dark: "#F5F5F5",
+        },
+      },
+    };
+    const broken = { ...core, theme };
+    expect(contrastViolations(broken)).toContain("light native fg.default/bg.surface 1.00 < 4.5");
+    for (const emit of [emitModule, emitUniwindCss, emitTailwindCss]) {
+      expect(() => emit(broken)).toThrow("light native fg.default/bg.surface");
+    }
+  });
+
+  it("composites a transparent foreground before measuring it", () => {
+    const theme = {
+      ...core.theme,
+      colors: {
+        ...core.theme.colors,
+        "fg.default": {
+          light: "rgba(0,0,0,0.1)",
+          dark: "#F5F5F5",
+        },
+      },
+    };
+    const broken = { ...core, theme };
+    for (const platform of ["web", "native"] as const) {
+      expect(contrastViolations(broken)).toContain(
+        `light ${platform} fg.default/bg.surface 1.25 < 4.5`,
+      );
+    }
+  });
+
+  it("checks accent pairs against their wide web backings", () => {
+    const theme = {
+      ...core.theme,
+      wide: { light: { "bg.surface": "#171717" }, dark: {} },
+      accents: { ink: { light: "#171717", dark: "#F5F5F5" } },
+    };
+    const broken = { ...core, contrast: [], theme };
+    expect(contrastViolations(broken)).toContain(
+      "light wide accent ink/bg.surface 1.00 < 4.5",
+    );
   });
 
   it("keeps white on danger-fill AA", () => {
