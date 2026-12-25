@@ -92,7 +92,7 @@
     "yet-another-react-lightbox": "3.33.1"
   },
   "devDependencies": {
-    "@babel/core": "7.29.7",
+    "@babel/core": "8.1.8",
     "@expo/ui": "58.1.0",
     "@jest/globals": "30.5.2",
     "@lodev09/react-native-true-sheet": "4.1.0",
