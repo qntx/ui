@@ -534,7 +534,7 @@ export const COMPARATOR_LEDGER: ReadonlyArray<ComparatorEntry> = [
     dimension: "styled",
     version: "@shopify/polaris@13.9.5",
     date: COMPARATOR_LEDGER_DATE,
-    url: "https://polaris.shopify.com/components/actions/button",
+    url: "https://github.com/Shopify/polaris-react-archive/blob/main/polaris.shopify.com/content/components/actions/button.mdx",
     license: {
       status: "restricted",
       text: "Shopify Polaris license",
@@ -548,7 +548,7 @@ export const COMPARATOR_LEDGER: ReadonlyArray<ComparatorEntry> = [
     coverage: [
       covered(
         "visual-density",
-        "public documentation shows hierarchy, tone, size, icon, loading and disclosure treatments",
+        "the archived documentation source shows hierarchy, tone, size, icon, loading and disclosure treatments",
       ),
       uncovered("pending-focus", "no license-clean runnable observation is available"),
       uncovered("announcements", "no license-clean runnable observation is available"),
