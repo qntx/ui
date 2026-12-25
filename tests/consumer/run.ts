@@ -158,6 +158,11 @@ const waitForRunServer = async (containerId: string, timeoutMs = 300_000): Promi
   throw new Error(`playwright run-server in ${PLAYWRIGHT_IMAGE} did not report "Listening on"`);
 };
 
+const canonicalHex = (color: string): string => {
+  const value = color.trim().toLowerCase();
+  return value.replace(/^#([\da-f])([\da-f])([\da-f])$/, "#$1$1$2$2$3$3");
+};
+
 const rgb = (hex: string): string => {
   const value = hex.trim().replace(/^#/, "");
   const channels = [0, 2, 4].map((offset) => Number.parseInt(value.slice(offset, offset + 2), 16));
@@ -306,6 +311,16 @@ const testVite = async (directory: string): Promise<void> => {
         accent: string | undefined;
         accentFill: string;
         meta: string | undefined;
+        bodySize: string;
+        bodyLine: string;
+        readingSize: string;
+        readingLine: string;
+        labelSmSize: string;
+        labelSmLine: string;
+        codeSize: string;
+        codeLine: string;
+        controlHeight: string;
+        controlPadding: string;
         js: Record<string, string> | undefined;
       }> =>
         page.evaluate(() => {
@@ -313,16 +328,31 @@ const testVite = async (directory: string): Promise<void> => {
           const product = document.querySelector('[data-testid="consumer-product-surface"]');
           const productText = document.querySelector('[data-testid="consumer-product-text"]');
           const accentProbe = document.querySelector('[data-testid="consumer-accent-probe"]');
+          const controlProbe = document.querySelector('[data-testid="consumer-control-probe"]');
+          const bodyProbe = document.querySelector('[data-testid="consumer-body-probe"]');
+          const readingProbe = document.querySelector('[data-testid="consumer-reading-probe"]');
+          const labelSmProbe = document.querySelector('[data-testid="consumer-label-sm-probe"]');
+          const codeProbe = document.querySelector('[data-testid="consumer-code-probe"]');
           if (
             !(button instanceof HTMLElement) ||
             !(product instanceof HTMLElement) ||
             !(productText instanceof HTMLElement) ||
-            !(accentProbe instanceof HTMLElement)
+            !(accentProbe instanceof HTMLElement) ||
+            !(controlProbe instanceof HTMLElement) ||
+            !(bodyProbe instanceof HTMLElement) ||
+            !(readingProbe instanceof HTMLElement) ||
+            !(labelSmProbe instanceof HTMLElement) ||
+            !(codeProbe instanceof HTMLElement)
           ) {
             throw new TypeError("missing consumer theme probe");
           }
           const root = getComputedStyle(document.documentElement);
           const productStyle = getComputedStyle(product);
+          const bodyStyle = getComputedStyle(bodyProbe);
+          const readingStyle = getComputedStyle(readingProbe);
+          const labelSmStyle = getComputedStyle(labelSmProbe);
+          const codeStyle = getComputedStyle(codeProbe);
+          const controlStyle = getComputedStyle(controlProbe);
           const proof = Reflect.get(globalThis, "consumerThemeProof") as
             | Record<string, string>
             | undefined;
@@ -340,6 +370,16 @@ const testVite = async (directory: string): Promise<void> => {
             meta:
               document.querySelector('meta[name="theme-color"]')?.getAttribute("content") ??
               undefined,
+            bodySize: bodyStyle.fontSize,
+            bodyLine: bodyStyle.lineHeight,
+            readingSize: readingStyle.fontSize,
+            readingLine: readingStyle.lineHeight,
+            labelSmSize: labelSmStyle.fontSize,
+            labelSmLine: labelSmStyle.lineHeight,
+            codeSize: codeStyle.fontSize,
+            codeLine: codeStyle.lineHeight,
+            controlHeight: controlStyle.minHeight,
+            controlPadding: controlStyle.paddingLeft,
             js: proof,
           };
         });
@@ -397,6 +437,21 @@ portal: ${JSON.stringify(portal)}`,
           const wide = width === 1440;
           const scale = wide ? "wide" : "narrow";
           const themeValues = expected[theme];
+          const metrics = wide
+            ? {
+                body: ["14px", "20px"],
+                reading: ["15px", "24px"],
+                labelSm: ["13px", "18px"],
+                code: ["13px", "20px"],
+                control: ["32px", "12px"],
+              }
+            : {
+                body: ["15px", "20px"],
+                reading: ["15px", "20px"],
+                labelSm: ["15px", "20px"],
+                code: ["14px", "20px"],
+                control: ["36px", "16px"],
+              };
           await page.setViewportSize({ width, height: 844 });
           await page.goto(`http://127.0.0.1:${PREVIEW_PORT}/?theme=${theme}`, {
             waitUntil: "networkidle",
@@ -404,11 +459,21 @@ portal: ${JSON.stringify(portal)}`,
           const state = await readColors();
           const jsPrefix = `${scale}${theme === "light" ? "Light" : "Dark"}`;
           report.assert(
-            state.base.toLowerCase() === themeValues.canvas[scale].toLowerCase() &&
-              state.surface.toLowerCase() === themeValues.surface.toLowerCase() &&
+            canonicalHex(state.base) === canonicalHex(themeValues.canvas[scale]) &&
+              canonicalHex(state.surface) === canonicalHex(themeValues.surface) &&
               state.button === rgb(state.surface) &&
               state.radius === "18px" &&
               state.font.includes("system-ui") &&
+              state.bodySize === metrics.body[0] &&
+              state.bodyLine === metrics.body[1] &&
+              state.readingSize === metrics.reading[0] &&
+              state.readingLine === metrics.reading[1] &&
+              state.labelSmSize === metrics.labelSm[0] &&
+              state.labelSmLine === metrics.labelSm[1] &&
+              state.codeSize === metrics.code[0] &&
+              state.codeLine === metrics.code[1] &&
+              state.controlHeight === metrics.control[0] &&
+              state.controlPadding === metrics.control[1] &&
               state.productFill === rgb(themeValues.productFill[scale]) &&
               state.productInk === rgb(themeValues.productInk) &&
               state.productRadius === "18px" &&
@@ -418,7 +483,7 @@ portal: ${JSON.stringify(portal)}`,
               state.js?.[`${jsPrefix}Canvas`] === themeValues.canvas[scale] &&
               state.js?.[`${jsPrefix}ProductFill`] === themeValues.productFill[scale] &&
               state.js?.[`${jsPrefix}Primary`] === themeValues.primary[scale],
-            `${theme} consumer theme at ${width}px reaches computed CSS, direct JS and meta`,
+            `${theme} consumer theme and RFC 0006 scales at ${width}px reach computed CSS, direct JS and meta`,
             JSON.stringify(state),
           );
 

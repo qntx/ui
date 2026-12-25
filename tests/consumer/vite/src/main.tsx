@@ -62,6 +62,23 @@ function App() {
           testID="consumer-clear-accent"
         />
         <View className="bg-accent h-2 w-2" testID="consumer-accent-probe" />
+        <View
+          className="min-h-control-md px-control-md flex-row gap-3"
+          testID="consumer-control-probe"
+        >
+          <Text className="text-body" testID="consumer-body-probe">
+            Body probe
+          </Text>
+          <Text className="text-reading" testID="consumer-reading-probe">
+            Reading probe
+          </Text>
+          <Text className="text-label-sm" testID="consumer-label-sm-probe">
+            Compact label probe
+          </Text>
+          <Text className="text-code font-mono" testID="consumer-code-probe">
+            Code probe
+          </Text>
+        </View>
         <Pressable
           feedback="control"
           accessibilityLabel="Consumer pressable"
