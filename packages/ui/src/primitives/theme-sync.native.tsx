@@ -37,7 +37,6 @@ export function ThemeSync({
   useLayoutEffect(() => {
     if (theme !== "system") {
       Uniwind.setTheme(theme);
-      Appearance.setColorScheme(theme);
       StatusBar.setBarStyle(theme === "light" ? "dark-content" : "light-content");
       const timer = setTimeout(applied);
       return () => {

@@ -182,7 +182,6 @@ describe("ThemeSync (native)", () => {
       expect(events).toStrictEqual([
         "uniwind:dark",
         "appearance:set:dark",
-        "appearance:set:dark",
         "statusbar:light-content",
       ]);
     });
@@ -195,7 +194,6 @@ describe("ThemeSync (native)", () => {
     await waitFor(() => {
       expect(events).toStrictEqual([
         "uniwind:light",
-        "appearance:set:light",
         "appearance:set:light",
         "statusbar:dark-content",
       ]);
@@ -239,7 +237,6 @@ describe("ThemeSync (native)", () => {
     });
     expect(events).toStrictEqual([
       "uniwind:light",
-      "appearance:set:light",
       "appearance:set:light",
       "statusbar:dark-content",
       "applied",
