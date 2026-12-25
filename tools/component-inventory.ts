@@ -34,66 +34,6 @@ const ALL = INVENTORY_PLATFORMS;
 const WEB = ["web"] as const;
 const ANDROID = ["android"] as const;
 
-// RFC 0005 R6 names component rows. Its materials, motion and provider words are cross-cutting
-// foundation capabilities, not components, so the concrete foundation exports carry those rows.
-export const RFC0005_R6_ITEMS = [
-  "View",
-  "Text",
-  "Pressable",
-  "ScrollView",
-  "SafeArea",
-  "Icon",
-  "Image",
-  "Button",
-  "IconButton",
-  "Toggle",
-  "ToggleGroup",
-  "Link",
-  "Card",
-  "List",
-  "ListItem",
-  "Avatar",
-  "AvatarGroup",
-  "Badge",
-  "Separator",
-  "Spinner",
-  "Skeleton",
-  "Progress",
-  "ProgressRing",
-  "EmptyState",
-  "Field",
-  "TextField",
-  "TextArea",
-  "SearchField",
-  "Checkbox",
-  "RadioGroup",
-  "Switch",
-  "SegmentedControl",
-  "Select",
-  "Slider",
-  "DatePicker",
-  "Dialog",
-  "AlertDialog",
-  "Sheet",
-  "ActionSheet",
-  "Menu",
-  "ContextMenu",
-  "Popover",
-  "Tooltip",
-  "PreviewCard",
-  "Toast",
-  "Tabs",
-  "Combobox",
-  "Emoji",
-  "EmojiPicker",
-  "Video",
-  "Audio",
-  "ImageViewer",
-  "RelativeTime",
-  "LineChart",
-  "ReorderList",
-] as const;
-
 export const RFC0005_R4_OUTGOING = [
   "AddressText",
   "Amount",
@@ -113,20 +53,6 @@ export const RFC0005_R4_OUTGOING = [
   "SheetHeader",
   "SheetTitle",
   "ChromeBlurTargetProvider",
-] as const;
-
-export const RFC0005_R6_DEFERRED = [
-  "DataTable",
-  "Calendar",
-  "DateRangePicker",
-  "NavigationMenu",
-  "Menubar",
-  "Breadcrumbs",
-  "Pagination",
-  "Toolbar",
-  "NumberField",
-  "OTPField",
-  "CommandMenu",
 ] as const;
 
 // ownerIssue is the issue accountable for the next disposition-changing action. Until post-1.0

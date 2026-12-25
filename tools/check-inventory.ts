@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { exportedComponents } from "./check-gallery";
@@ -5,8 +6,6 @@ import {
   componentInventory,
   INVENTORY_PLATFORMS,
   RFC0005_R4_OUTGOING,
-  RFC0005_R6_DEFERRED,
-  RFC0005_R6_ITEMS,
 } from "./component-inventory";
 import type { InventoryItem } from "./component-inventory";
 import { components, legacy } from "./component-registry";
@@ -14,6 +13,51 @@ import { GALLERY_EXEMPTIONS } from "./gallery-exemptions";
 import { collectSpecimens } from "./gen-gallery";
 
 const barrel = join("packages", "ui", "src", "index.ts");
+const rfc0005 = join("docs", "rfc", "0005-rebuild.md");
+
+function componentNames(cell: string): string[] {
+  const names: string[] = [];
+  for (const part of cell.split(",")) {
+    const name = part
+      .trim()
+      .replace(/\s+\([^)]*\)$/, "")
+      .replaceAll("`", "");
+    if (/^[A-Z][A-Za-z0-9]*$/.test(name)) {
+      names.push(name);
+    }
+  }
+  return names;
+}
+
+export function parseRfc0005Catalogue(markdown: string): {
+  readonly r6: string[];
+  readonly deferred: string[];
+} {
+  const section = /### R6\.[\s\S]*?(?=\n### |\n## |$)/.exec(markdown)?.[0];
+  if (section === undefined) {
+    throw new Error("RFC 0005 R6 section is missing");
+  }
+  const r6: string[] = [];
+  for (const line of section.split("\n")) {
+    if (!line.startsWith("|") || line.includes("---") || line.includes("Components")) {
+      continue;
+    }
+    const cells = line.split("|").map((cell) => cell.trim());
+    const components = cells.at(2);
+    if (components !== undefined) {
+      r6.push(...componentNames(components));
+    }
+  }
+  const deferredText = /catalogue is work for after `1\.0\.0`:([^.\n]+)/.exec(section)?.[1];
+  const deferred =
+    deferredText === undefined
+      ? []
+      : [...deferredText.matchAll(/\b[A-Z][A-Za-z0-9]*\b/g)].map((match) => match[0]);
+  if (r6.length === 0 || deferred.length === 0) {
+    throw new Error("RFC 0005 R6 catalogue or deferred list is malformed");
+  }
+  return { r6, deferred };
+}
 
 export type InventorySources = {
   readonly exports: ReadonlySet<string>;
@@ -26,14 +70,15 @@ export type InventorySources = {
 };
 
 export function readInventorySources(root: string): InventorySources {
+  const catalogue = parseRfc0005Catalogue(readFileSync(join(root, rfc0005), "utf8"));
   return {
     exports: exportedComponents(join(root, barrel)),
     registry: new Set([...legacy, ...Object.keys(components)]),
     specimens: new Set(collectSpecimens(root).map((specimen) => specimen.component)),
     exemptions: new Set(Object.keys(GALLERY_EXEMPTIONS)),
-    r6: RFC0005_R6_ITEMS,
+    r6: catalogue.r6,
     outgoing: RFC0005_R4_OUTGOING,
-    deferred: RFC0005_R6_DEFERRED,
+    deferred: catalogue.deferred,
   };
 }
 
