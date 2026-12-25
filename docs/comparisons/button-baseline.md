@@ -117,6 +117,18 @@ The complete artifact list is in the JSON evidence record. Spinner pixels are in
 
 The press-feedback comparison can be reproduced by decoding the hover and press PNGs with `pngjs` and comparing them with `pixelmatch` at threshold 0. Both light and dark pairs have the same dimensions (328 × 116, 38048 pixels) and zero differing pixels.
 
+## Comparison gate schema and candidate mode
+
+[`evidence/comparisons/candidate-gate-fixtures.json`](../../evidence/comparisons/candidate-gate-fixtures.json) is an idealized schema fixture, not component evidence and not a Button acceptance. It exists so the offline gate can prove one positive schema and every required fail-closed negative class without committing a real candidate SHA or claiming a real win. The positive fixture's raw paired observations are synthetic; the gate derives the result from those observations and never trusts a declared verdict.
+
+A real candidate proof is supplied later as a separate untracked artifact, with the trusted pull-request head supplied by the caller:
+
+```sh
+bun tools/check-comparison.ts --candidate <untracked-artifact> --trusted-head <full-sha>
+```
+
+Candidate mode rejects a missing or malformed artifact, a tracked artifact, a merge ref, a stale head, unreadable git history, a missing comparator, a lock/execution mismatch, a regression, a tie, incomplete or uncovered proof, unblinded or unswapped visual review, a missing independent repeat and an unreviewed state. A later unrelated merge of `main` does not invalidate this historical baseline because the baseline names its own pinned subject commit rather than the moving PR head.
+
 ## Explicitly uncovered
 
 - iOS rendered geometry, focus, VoiceOver and cancellation.

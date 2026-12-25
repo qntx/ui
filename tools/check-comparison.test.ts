@@ -1,13 +1,23 @@
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { expect, it } from "vite-plus/test";
 
 import {
+  checkCandidateArtifact,
   validateButtonBaselineStudy,
+  validateCandidateGateFixtures,
+  validateCandidateProof,
+  materializeCandidateFixture,
   validateComparatorLedger,
   validateCoverageOutcomes,
 } from "./check-comparison";
 import { COMPARATOR_LEDGER } from "./comparator-ledger";
+
+const isRecordValue = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
 it("validates comparator ledger metadata, license restrictions, exclusions and uncovered cells", () => {
   expect(validateComparatorLedger(COMPARATOR_LEDGER)).toStrictEqual([]);
@@ -81,4 +91,79 @@ it("validates Button baseline study and preserves adverse findings without claim
   const ios = platforms.find((value) => isRecord(value) && value["platform"] === "ios");
   requiredRecord(ios, "ios platform")["status"] = "measured";
   expect(validateButtonBaselineStudy(nativeMeasured).join("\n")).toMatch(/ios.*uncovered/);
+});
+
+it("passes valid candidate proof and fails closed across the named negative gate cases", () => {
+  const root = fileURLToPath(new URL("..", import.meta.url));
+  const parsed: unknown = JSON.parse(
+    readFileSync(
+      new URL("../evidence/comparisons/candidate-gate-fixtures.json", import.meta.url),
+      "utf8",
+    ),
+  );
+  if (!isRecordValue(parsed)) {
+    throw new Error("candidate gate fixtures are not an object");
+  }
+  const fixtures = structuredClone(parsed);
+  expect(validateCandidateGateFixtures(fixtures, root)).toStrictEqual([]);
+
+  const { positive } = fixtures;
+  const { trustedHead } = fixtures;
+  if (typeof trustedHead !== "string") {
+    throw new TypeError("fixture trustedHead is not a string");
+  }
+  expect(validateCandidateProof(positive, { trustedHead, root })).toStrictEqual([]);
+
+  const { negatives } = fixtures;
+  if (!isRecordValue(negatives)) {
+    throw new Error("negative fixtures are not an object");
+  }
+  const cases: ReadonlyArray<readonly [string, RegExp]> = [
+    ["absent-comparator", /absent-comparator/],
+    ["mismatched-scenario", /mismatch-scenario/],
+    ["mismatched-platform", /mismatch-platform/],
+    ["mismatched-viewport", /mismatch-viewport/],
+    ["mismatched-locale", /mismatch-locale/],
+    ["mismatched-motion", /mismatch-motion/],
+    ["stale-head", /stale-head/],
+    ["merge-ref-head", /merge-ref|full lowercase commit SHA/],
+    ["regression", /regression/],
+    ["tie", /tie/],
+    ["incomplete-proof", /incomplete-proof/],
+    ["uncovered-proof", /uncovered/],
+    ["unblinded-visual-review", /unblinded/],
+    ["unswapped-visual-review", /unswapped/],
+    ["missing-independent-repeat", /independent-repeat/],
+    ["unreviewed-state", /unreviewed/],
+  ];
+  for (const [name, pattern] of cases) {
+    const mutation = negatives[name];
+    if (mutation === undefined) {
+      throw new Error(`missing negative fixture ${name}`);
+    }
+    const candidate = materializeCandidateFixture(positive, mutation);
+    if (candidate === undefined) {
+      throw new Error(`invalid negative fixture ${name}`);
+    }
+    expect(validateCandidateProof(candidate, { trustedHead, root }).join("\n")).toMatch(pattern);
+  }
+
+  expect(checkCandidateArtifact(root, "missing-candidate.json", trustedHead).join("\n")).toMatch(
+    /missing-file/,
+  );
+  const temporary = mkdtempSync(join(tmpdir(), "ui-candidate-gate-"));
+  const malformed = join(temporary, "malformed.json");
+  writeFileSync(malformed, "{");
+  expect(checkCandidateArtifact(root, malformed, trustedHead).join("\n")).toMatch(/malformed-json/);
+  const artifact = join(temporary, "candidate.json");
+  writeFileSync(artifact, JSON.stringify(positive));
+  expect(checkCandidateArtifact(root, artifact, trustedHead)).toStrictEqual([]);
+  expect(
+    checkCandidateArtifact(root, artifact, "0000000000000000000000000000000000000000").join("\n"),
+  ).toMatch(/unreadable-git/);
+  expect(
+    checkCandidateArtifact(root, "evidence/comparisons/button-baseline.json", trustedHead).join(
+      "\n",
+    ),
+  ).toMatch(/tracked-candidate/);
 });
