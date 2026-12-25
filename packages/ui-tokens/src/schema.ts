@@ -10,6 +10,12 @@ export type ThemeColor = Readonly<Record<ThemeName, ColorValue>>;
 
 export type ThemedString = Readonly<Record<ThemeName, string>>;
 
+/** React Native's one installed family name per platform. */
+export type NativeFontFamily = {
+  readonly ios: string;
+  readonly android: string;
+};
+
 /** CSS font-metric overrides of a local fallback face, as percentages. */
 export type FontFallback = {
   readonly family: string;
@@ -35,6 +41,7 @@ export type ThemeTokens = {
   readonly radii: Readonly<Record<string, number>>;
   readonly shadows: Readonly<Record<string, ThemedString>>;
   readonly fontFamily: Readonly<Record<"sans" | "mono", FontFamily>>;
+  readonly nativeFontFamily: Readonly<Record<"sans" | "mono", NativeFontFamily>>;
 };
 
 /** The colour roles runtime code may rely on, resolved per platform and appearance. */
@@ -75,10 +82,6 @@ export type IconButtonSize = {
 /** The tokens only the org core defines. */
 export type Foundation = {
   readonly fontWeights: Readonly<Record<string, number>>;
-  readonly nativeFontFamily: {
-    readonly sans: { readonly ios: string; readonly android: string };
-    readonly mono: { readonly ios: string; readonly android: string };
-  };
   readonly spacingUnit: number;
   readonly tracking: Readonly<Record<string, string>>;
   readonly aspect: Readonly<Record<string, string>>;

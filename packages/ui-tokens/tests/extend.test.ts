@@ -43,6 +43,7 @@ const missingThemeTables = [
   ["radii", (({ radii: _radii, ...theme }) => theme)(customTheme)],
   ["shadows", (({ shadows: _shadows, ...theme }) => theme)(customTheme)],
   ["fontFamily", (({ fontFamily: _fontFamily, ...theme }) => theme)(customTheme)],
+  ["nativeFontFamily", (({ nativeFontFamily: _nativeFontFamily, ...theme }) => theme)(customTheme)],
 ] as const;
 
 const missingThemeKeys = [
@@ -384,6 +385,12 @@ describe("replacement theme outputs", () => {
     expect(nativeDelta).not.toContain("#F7F4EE");
     expect(nativeDelta).toContain("--color-product: #C7B8FF;");
     expect(nativeDelta).toContain("--qntx-radius-card: 18px;");
+    expect(nativeDelta).toContain("--font-sans: Helvetica Neue;");
+    expect(nativeDelta).toContain("--font-sans: sans-serif-medium;");
+    expect(nativeDelta).toContain("--font-mono: Courier;");
+    const nativeAll = emitUniwindCss(themedProduct, "all");
+    expect(nativeAll).toContain("--font-sans: Helvetica Neue;");
+    expect(nativeAll).toContain("--font-sans: sans-serif-medium;");
 
     expect(module).toContain('"bg.canvas": "#F7F4EE"');
     expect(module).toContain('"bg.canvas": "#F5F1EA"');

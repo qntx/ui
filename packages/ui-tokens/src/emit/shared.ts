@@ -35,6 +35,7 @@ export type ScopedTheme = Pick<ThemeTokens, "colors" | "wide" | "radii" | "accen
   themed: boolean;
   shadows: Readonly<Record<string, ThemedString>>;
   fontFamily: ThemeTokens["fontFamily"] | undefined;
+  nativeFontFamily: ThemeTokens["nativeFontFamily"] | undefined;
 };
 
 /**
@@ -54,6 +55,7 @@ export function scales(tokens: Tokens, scope: Scope): Omit<TokenScales, "contras
     radii: themed ? tokens.theme.radii : (e?.radii ?? {}),
     shadows: themed ? tokens.theme.shadows : {},
     fontFamily: themed ? tokens.theme.fontFamily : undefined,
+    nativeFontFamily: themed ? tokens.theme.nativeFontFamily : undefined,
     typography: all ? tokens.typography : (e?.typography ?? {}),
     nativeTypography: all ? tokens.nativeTypography : (e?.nativeTypography ?? {}),
     sizes: all ? tokens.sizes : (e?.sizes ?? {}),
@@ -111,7 +113,15 @@ function validateColor(key: string, color: ThemeTokens["colors"][string] | undef
 
 /** Validates the complete replaceable theme at the boundary where a product supplies it. */
 export function validateTheme(theme: ThemeTokens): void {
-  for (const table of ["colors", "wide", "accents", "radii", "shadows", "fontFamily"] as const) {
+  for (const table of [
+    "colors",
+    "wide",
+    "accents",
+    "radii",
+    "shadows",
+    "fontFamily",
+    "nativeFontFamily",
+  ] as const) {
     if (!Object.hasOwn(theme, table) || theme[table] === undefined || theme[table] === null) {
       throw new Error(`missing theme.${table}`);
     }
@@ -216,6 +226,14 @@ export function validateTheme(theme: ThemeTokens): void {
     ] as const) {
       if (typeof fallback[metric] !== "string" || fallback[metric] === "") {
         throw new Error(`malformed fontFamily.${name}.fallback.${metric}`);
+      }
+    }
+  }
+  for (const name of ["sans", "mono"] as const) {
+    for (const platform of ["ios", "android"] as const) {
+      const family = theme.nativeFontFamily[name]?.[platform];
+      if (typeof family !== "string" || family === "") {
+        throw new Error(`missing nativeFontFamily.${name}.${platform}`);
       }
     }
   }

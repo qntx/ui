@@ -124,4 +124,13 @@ export const neutralTheme = {
       fallback: monoFallback,
     },
   },
+  /**
+   * RN resolves `fontFamily` as a single name — a CSS fallback stack hits no family and silently
+   * renders the proportional system font. `ios` is also the `@theme` default so an unmatched
+   * platform still gets a real family.
+   */
+  nativeFontFamily: {
+    sans: { ios: "System", android: "sans-serif" },
+    mono: { ios: "Menlo", android: "monospace" },
+  },
 } as const satisfies ThemeTokens;

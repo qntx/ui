@@ -85,15 +85,6 @@ export const core = {
     bold: 700,
     extrabold: 800,
   },
-  /**
-   * RN resolves `fontFamily` as a single name — a CSS fallback stack hits no family and silently
-   * renders the proportional system font. The Uniwind stylesheet emits these as platform-scoped
-   * vars: `ios` is also the `@theme` default so an unmatched platform still gets a real family.
-   */
-  nativeFontFamily: {
-    sans: { ios: "System", android: "sans-serif" },
-    mono: { ios: "Menlo", android: "monospace" },
-  },
   /** Tailwind's default spacing base (0.25rem/4px) pinned as an explicit token. */
   spacingUnit: unit,
   tracking: {

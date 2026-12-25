@@ -56,23 +56,29 @@ export function emitUniwindCss(tokens: Tokens, scope: Scope = "all"): string {
       variants.push(`    @variant ${theme} {`, ...indent(lines, "      "), "    }");
     }
   }
-  if (all) {
+  if (t.nativeFontFamily !== undefined) {
     // Uniwind resolves platform @variants inside @layer theme — Android gets real families while
     // the @theme default (iOS) stands.
     variants.push(
       "    @variant android {",
-      `      --font-sans: ${tokens.nativeFontFamily.sans.android};`,
-      `      --font-mono: ${tokens.nativeFontFamily.mono.android};`,
+      `      --font-sans: ${t.nativeFontFamily.sans.android};`,
+      `      --font-mono: ${t.nativeFontFamily.mono.android};`,
       "    }",
     );
   }
+  // RN takes a single fontFamily — emit a real family, not the CSS fallback stack.
+  const fontVars =
+    t.nativeFontFamily === undefined
+      ? []
+      : [
+          `--font-sans: ${t.nativeFontFamily.sans.ios};`,
+          `--font-mono: ${t.nativeFontFamily.mono.ios};`,
+        ];
   const themeVars = all
     ? [
         ...THEME_RESETS,
         "",
-        // RN takes a single fontFamily — emit a real family, not the CSS fallback stack.
-        `--font-sans: ${tokens.nativeFontFamily.sans.ios};`,
-        `--font-mono: ${tokens.nativeFontFamily.mono.ios};`,
+        ...fontVars,
         ...baseThemeVars(tokens, "native"),
         ...textSizeVars(t.typography, px),
         ...textSizeVars(t.nativeTypography, px),
@@ -81,6 +87,7 @@ export function emitUniwindCss(tokens: Tokens, scope: Scope = "all"): string {
         ...spacingVars(t.sizes, "native"),
       ]
     : [
+        ...fontVars,
         ...textSizeVars(t.typography, px),
         ...textSizeVars(t.nativeTypography, px),
         ...spacingVars(t.sizes, "native"),

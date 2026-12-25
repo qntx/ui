@@ -33,6 +33,10 @@ const theme = {
     sans: { stack: "system-ui, sans-serif", fallback: null },
     mono: { stack: "ui-monospace, monospace", fallback: null },
   },
+  nativeFontFamily: {
+    sans: { ios: "Helvetica Neue", android: "sans-serif-medium" },
+    mono: { ios: "Courier", android: "monospace" },
+  },
 };
 if (broken) {
   delete theme.colors["bg.canvas"];
