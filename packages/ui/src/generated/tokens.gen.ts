@@ -56,8 +56,6 @@ export const iconButton = {
   },
 } as const;
 
-export const accents = {} as const;
-
 export const colorRoles = {
   "base": "bg.canvas",
   "card": "bg.surface",

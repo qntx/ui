@@ -47,7 +47,5 @@ export function scale(hue: number | "mono", neutral = false): (step: Step) => Th
   };
 }
 
-export const red = scale(27);
 export const grass = scale(145);
-export const amber = scale(75);
 export const blue = scale(255);

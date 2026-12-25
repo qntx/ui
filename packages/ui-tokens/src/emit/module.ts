@@ -91,7 +91,6 @@ export function emitMetadata(tokens: Tokens): string {
     ["classes", classRegistry(tokens)],
     ["breakpoints", tokens.breakpoints],
     ["iconButton", tokens.iconButton],
-    ["accents", tokens.theme.accents],
     ["colorRoles", colorRoles],
   ])}\nexport type ColorClass = \`\${"bg" | "text" | "border"}-\${keyof typeof colorRoles}\`;\n`;
 }
