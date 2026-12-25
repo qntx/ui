@@ -126,7 +126,8 @@ aside h3 {
 }
 #pier {
   display: grid;
-  width: 100%;
+  width: calc(100% + 16px);
+  margin-inline: -8px;
   text-align: start;
   grid-template-columns: 1fr auto;
   align-items: baseline;
@@ -153,12 +154,18 @@ article {
   border-block-start: 1px solid var(--line);
 }
 article h3 {
+  font-size: 0.875rem;
   color: light-dark(#404040, #d6d6d6);
   margin-block-end: 4px;
 }
 article p {
+  text-wrap: pretty;
   font-size: 0.9375rem;
   line-height: 1.5rem;
+}
+article p span:lang(zh) {
+  display: inline-block;
+  max-inline-size: 100%;
 }
 article p[dir] {
   white-space: pre-wrap;
@@ -252,10 +259,9 @@ body:has(#notes:not(:checked)) article [lang="zh"] {
 #reader:target .workspace {
   display: block;
 }
-#reader:target aside,
-#reader:target section {
+#reader:target aside {
   background: transparent;
-  padding: 0;
+  padding: 0 8px;
 }
 #reader:target:has(main:not([hidden])) aside {
   display: none;
@@ -272,6 +278,26 @@ body:has(#notes:not(:checked)) article [lang="zh"] {
 #reader:target article h3 {
   justify-content: start;
   margin-block-end: 8px;
+}
+#reader:target section {
+  background: transparent;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+#reader:target .tools {
+  display: contents;
+}
+#reader:target textarea {
+  grid-area: 2/1/3/3;
+}
+#reader:target #preferences {
+  grid-area: 1/2;
+}
+#reader:target #send {
+  grid-area: 3/2;
+  justify-self: end;
 }
 #reader:target dialog {
   margin-inline-end: 0;
@@ -325,11 +351,15 @@ body:has(#notes:not(:checked)) article [lang="zh"] {
   .tools {
     flex-wrap: wrap;
   }
+  #reader:target section {
+    grid-template-columns: minmax(30%, 1fr) minmax(0, auto);
+  }
   #reader:target dialog {
     margin: auto auto 0;
     padding: 24px;
     width: 100%;
-    height: auto;
+    height: fit-content;
+    max-width: 100%;
     border-radius: 16px 16px 0 0;
   }
 }
