@@ -163,6 +163,9 @@ export function validateTheme(theme: ThemeTokens): void {
       if (!Object.hasOwn(theme.colors, key)) {
         throw new Error(`unknown wide colour ${key} in ${themeName}`);
       }
+      if (key === "accent.solid") {
+        throw new Error(`wide ${themeName}.accent.solid is not static; override primary`);
+      }
       if (typeof value !== "string" || value === "") {
         throw new Error(`missing wide.${themeName}.${key}`);
       }

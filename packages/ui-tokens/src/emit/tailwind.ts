@@ -144,7 +144,10 @@ export function emitTailwindCss(tokens: Tokens, scope: Scope = "all"): string {
   const wide: string[] = [];
   for (const theme of THEMES) {
     for (const [key, value] of Object.entries(resolveTable(t.colors, theme, "web"))) {
-      const color = key === "accent.solid" ? `var(--qntx-choice-${theme}, ${value})` : value;
+      const color =
+        key === "accent.solid"
+          ? `var(--qntx-choice-${theme}, var(--qntx-${theme}-primary))`
+          : value;
       rootLines.push(`--qntx-${theme}-${colorStem(key)}: ${color};`);
     }
     for (const [key, values] of Object.entries(t.shadows)) {

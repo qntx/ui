@@ -363,6 +363,46 @@ describe("extension stylesheets", () => {
   });
 });
 
+describe("active accent output", () => {
+  it("falls back to the applicable primary instead of the static accent role", () => {
+    const theme = {
+      ...customTheme,
+      colors: {
+        ...customTheme.colors,
+        primary: { light: "#5936B8", dark: "#C7B8FF" },
+      },
+      wide: {
+        light: { ...customTheme.wide.light, primary: "#331F66" },
+        dark: { ...customTheme.wide.dark, primary: "#DCD2FF" },
+      },
+    };
+    const tokens = extendTokens(core, { theme });
+    for (const scope of ["all", "extension"] as const) {
+      const css = emitTailwindCss(tokens, scope);
+      expect(css).toContain(
+        "--qntx-light-accent: var(--qntx-choice-light, var(--qntx-light-primary));",
+      );
+      expect(css).toContain(
+        "--qntx-dark-accent: var(--qntx-choice-dark, var(--qntx-dark-primary));",
+      );
+      expect(css).toMatch(/@media \(min-width: 500px\) \{[^@]*--qntx-light-primary: #331F66;/);
+    }
+  });
+
+  it("rejects a wide override of the dynamic accent slot", () => {
+    const theme = {
+      ...customTheme,
+      wide: {
+        light: { ...customTheme.wide.light, "accent.solid": "#5936B8" },
+        dark: customTheme.wide.dark,
+      },
+    };
+    expect(() => extendTokens(core, { theme })).toThrow(
+      "wide light.accent.solid is not static; override primary",
+    );
+  });
+});
+
 describe("replacement theme outputs", () => {
   const webDelta = emitTailwindCss(themedProduct, "extension");
   const nativeDelta = emitUniwindCss(themedProduct, "extension");

@@ -19,7 +19,9 @@ function metricFallback(family: FontFamily): FontFallback {
 }
 
 function themedWebValue(theme: string, key: string, value: string): string {
-  return key === "accent.solid" ? `var(--qntx-choice-${theme}, ${value})` : value;
+  return key === "accent.solid"
+    ? `var(--qntx-choice-${theme}, var(--qntx-${theme}-primary))`
+    : value;
 }
 
 describe("generated outputs", () => {

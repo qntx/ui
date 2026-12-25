@@ -177,6 +177,9 @@ export function Root({ children }: { children: React.ReactNode }) {
 }
 ```
 
+`accent.solid` is the active accent slot: a missing or unknown choice falls back to `primary`, so a
+wide table overrides `primary` and never names `accent.solid`.
+
 Extensions may add `colors`, `wide` overrides of their own colours, `typography`, `nativeTypography`,
 `radii`, `sizes`, `zIndex` and `contrast` pairs. The generator rejects missing roles, malformed
 platform splits, wide keys outside the extension, duplicate additions and failing contrast with the

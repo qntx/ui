@@ -1152,7 +1152,7 @@
   --qntx-light-glass: #FFFFFF;
   --qntx-light-glass-highlight: rgba(0,0,0,0.06);
   --qntx-light-overlay: rgba(0,0,0,0.32);
-  --qntx-light-accent: var(--qntx-choice-light, #171717);
+  --qntx-light-accent: var(--qntx-choice-light, var(--qntx-light-primary));
   --qntx-light-accent-fg: #171717;
   --qntx-light-accent-soft: #EBEBEB;
   --qntx-light-accent-soft-hover: #E1E1E1;
@@ -1204,7 +1204,7 @@
   --qntx-dark-glass: #171717;
   --qntx-dark-glass-highlight: rgba(255,255,255,0.08);
   --qntx-dark-overlay: rgba(0,0,0,0.56);
-  --qntx-dark-accent: var(--qntx-choice-dark, #F5F5F5);
+  --qntx-dark-accent: var(--qntx-choice-dark, var(--qntx-dark-primary));
   --qntx-dark-accent-fg: #F5F5F5;
   --qntx-dark-accent-soft: #1D1D1D;
   --qntx-dark-accent-soft-hover: #252525;
