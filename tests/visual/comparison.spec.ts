@@ -205,10 +205,11 @@ test("button slow-validation dialog observations", async ({ page }) => {
   await page.mouse.move(center.x, center.y + 160, { steps: 5 });
   await page.mouse.up();
   metrics.dragOutsideActivations = (await activations(page)) - beforeDrag;
+  // The pointer is still over the control while it is held down, so a real pressed treatment is
+  // whatever the press adds beyond the already-hovering style. Resting is recorded only as
+  // diagnostics evidence.
   metrics.pressFeedbackDistinct = visualProperties.some(
-    (property) =>
-      pressedVisuals[property] !== hoverVisuals[property] ||
-      pressedVisuals[property] !== restVisuals[property],
+    (property) => pressedVisuals[property] !== hoverVisuals[property],
   );
 
   // Type user input, then drive the save flow by keyboard only.

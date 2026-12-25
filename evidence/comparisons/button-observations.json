@@ -2,7 +2,35 @@
   "schema": "qntx-ui-button-observations/v1",
   "component": "Button",
   "scenario": "slow-validation-dialog",
-  "capturedHead": "153407048abce4df0b2549b013ce7975644652f3",
+  "capturedHead": "d2960a3ac945c24a411095bb416a2381cc2dcd6e",
+  "diagnostics": {
+    "pressVisuals": {
+      "rest": {
+        "background-color": "rgb(10, 10, 10)",
+        "color": "rgb(0, 0, 0)",
+        "opacity": "1",
+        "transform": "none",
+        "box-shadow": "none",
+        "border-color": "rgb(0, 0, 0)"
+      },
+      "hover": {
+        "background-color": "rgb(10, 10, 10)",
+        "color": "rgb(0, 0, 0)",
+        "opacity": "0.9",
+        "transform": "none",
+        "box-shadow": "none",
+        "border-color": "rgb(0, 0, 0)"
+      },
+      "pressed": {
+        "background-color": "rgb(10, 10, 10)",
+        "color": "rgb(0, 0, 0)",
+        "opacity": "0.9",
+        "transform": "none",
+        "box-shadow": "none",
+        "border-color": "rgb(0, 0, 0)"
+      }
+    }
+  },
   "settings": {
     "viewport": "375x812",
     "locale": "de-DE",

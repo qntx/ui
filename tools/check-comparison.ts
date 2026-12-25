@@ -288,6 +288,48 @@ type ComparisonLock = {
   readonly criteria: ReadonlyArray<LockedCriterion>;
 };
 
+const BEHAVIOR_METRIC_RULES: Readonly<Record<string, Record<string, "boolean" | "number">>> = {
+  "pending-focus": {
+    pendingDisabled: "boolean",
+    focusLostDuringPending: "boolean",
+    recoveryActions: "number",
+    repeatedActivations: "number",
+  },
+  keyboard: { wrongActivations: "number", lostInputCount: "number" },
+  "target-size": { saveTargetWidthPx: "number", saveTargetHeightPx: "number" },
+  cancellation: { dragOutsideActivations: "number" },
+  announcements: { usefulAnnouncementCount: "number", nameContinuity: "boolean" },
+  "long-text": { labelFullyVisible: "boolean", adjacentMovementPx: "number" },
+  "press-feedback": { pressFeedbackDistinct: "boolean" },
+};
+
+function behaviorAdverse(cell: string, metrics: Record<string, unknown>): boolean {
+  const number = (key: string): number => (typeof metrics[key] === "number" ? metrics[key] : 0);
+  switch (cell) {
+    case "pending-focus":
+      return (
+        metrics["pendingDisabled"] === true ||
+        metrics["focusLostDuringPending"] === true ||
+        number("recoveryActions") > 0 ||
+        number("repeatedActivations") > 0
+      );
+    case "keyboard":
+      return number("wrongActivations") > 0 || number("lostInputCount") > 0;
+    case "target-size":
+      return number("saveTargetWidthPx") < 24 || number("saveTargetHeightPx") < 24;
+    case "cancellation":
+      return number("dragOutsideActivations") > 0;
+    case "announcements":
+      return number("usefulAnnouncementCount") === 0 || metrics["nameContinuity"] === false;
+    case "long-text":
+      return metrics["labelFullyVisible"] === false || number("adjacentMovementPx") > 0;
+    case "press-feedback":
+      return metrics["pressFeedbackDistinct"] === false;
+    default:
+      return false;
+  }
+}
+
 const COMPARATIVE_KINDS = new Set([
   "candidate-margin-lower",
   "candidate-not-above-reference",
@@ -786,12 +828,12 @@ export function validateButtonBaselineStudy(input: unknown): string[] {
         errors.push(`${prefix}: loss text requires outcome loss`);
       }
       const rule = cell === undefined ? undefined : BEHAVIOR_METRIC_RULES[cell];
-      if (rule !== undefined) {
+      if (rule !== undefined && cell !== undefined) {
         const metrics = value["metrics"];
         if (!isRecord(metrics)) {
           errors.push(`${prefix}: behavior must carry raw observation metrics`);
         } else {
-          for (const [key, type] of Object.entries(rule.keys)) {
+          for (const [key, type] of Object.entries(rule)) {
             if (typeof metrics[key] !== type) {
               errors.push(`${prefix}: metric ${key} must be a ${type}`);
             }
