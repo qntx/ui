@@ -303,10 +303,7 @@
       "coverage": "observed",
       "outcome": "none",
       "observation": "The reproducible isolated consumer build measures Button at 100170 gzip bytes, exactly matching the recorded baseline, with the 15 dependency modules listed in component-registry.",
-      "evidence": [
-        "tools/component-registry.ts:139-159",
-        "tests/consumer/vite/src/button.tsx"
-      ]
+      "evidence": ["tools/component-registry.ts:139-159", "tests/consumer/vite/src/button.tsx"]
     }
   ],
   "gaps": [
@@ -475,10 +472,7 @@
       "command": "bun run test:consumer vite",
       "head": "f7104affb500ca0fba86b86031eae81803ea345d",
       "result": "exit 0; Button dist/button measured 100170 gzip bytes, matching the 100170 byte registry baseline",
-      "artifacts": [
-        "tests/consumer/vite/src/button.tsx",
-        "tools/component-registry.ts"
-      ]
+      "artifacts": ["tests/consumer/vite/src/button.tsx", "tools/component-registry.ts"]
     },
     {
       "kind": "pixel-observation",

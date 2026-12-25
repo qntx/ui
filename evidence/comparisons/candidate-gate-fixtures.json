@@ -467,11 +467,7 @@
     "visualReview": {
       "blinded": true,
       "orderSwapped": true,
-      "labelsAfterReview": [
-        "old",
-        "new",
-        "reference"
-      ],
+      "labelsAfterReview": ["old", "new", "reference"],
       "artifacts": [
         "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Loading-375-light.png",
         "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Variants-375-light-meowl-ltr-default-press-1.png"
@@ -494,65 +490,42 @@
   "negatives": {
     "absent-comparator": {
       "op": "set",
-      "path": [
-        "comparators"
-      ],
+      "path": ["comparators"],
       "value": []
     },
     "mismatched-scenario": {
       "op": "set",
-      "path": [
-        "execution",
-        "scenario"
-      ],
+      "path": ["execution", "scenario"],
       "value": "other-dialog"
     },
     "mismatched-platform": {
       "op": "set",
-      "path": [
-        "execution",
-        "platform"
-      ],
+      "path": ["execution", "platform"],
       "value": "ios"
     },
     "mismatched-viewport": {
       "op": "set",
-      "path": [
-        "execution",
-        "viewport"
-      ],
+      "path": ["execution", "viewport"],
       "value": "1280x800"
     },
     "mismatched-locale": {
       "op": "set",
-      "path": [
-        "execution",
-        "locale"
-      ],
+      "path": ["execution", "locale"],
       "value": "en-US"
     },
     "mismatched-motion": {
       "op": "set",
-      "path": [
-        "execution",
-        "motion"
-      ],
+      "path": ["execution", "motion"],
       "value": "reduced"
     },
     "stale-head": {
       "op": "set",
-      "path": [
-        "subject",
-        "head"
-      ],
+      "path": ["subject", "head"],
       "value": "55d274a68dcd91fa77e299d7eda7600d85ad5e26"
     },
     "merge-ref-head": {
       "op": "set",
-      "path": [
-        "subject",
-        "head"
-      ],
+      "path": ["subject", "head"],
       "value": "refs/pull/66/merge"
     },
     "regression": {
@@ -578,32 +551,21 @@
     },
     "unblinded-visual-review": {
       "op": "set",
-      "path": [
-        "visualReview",
-        "blinded"
-      ],
+      "path": ["visualReview", "blinded"],
       "value": false
     },
     "unswapped-visual-review": {
       "op": "set",
-      "path": [
-        "visualReview",
-        "orderSwapped"
-      ],
+      "path": ["visualReview", "orderSwapped"],
       "value": false
     },
     "missing-independent-repeat": {
       "op": "delete",
-      "path": [
-        "independentRepeat"
-      ]
+      "path": ["independentRepeat"]
     },
     "unreviewed-state": {
       "op": "set",
-      "path": [
-        "review",
-        "state"
-      ],
+      "path": ["review", "state"],
       "value": "unreviewed"
     }
   }
