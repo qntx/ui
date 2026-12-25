@@ -157,6 +157,54 @@ describe("ThemeSync (web)", () => {
     );
   });
 
+  it("applies copper and larger text before hydration", () => {
+    const system = fakeMatchMedia(true);
+    const width = fakeMatchMedia(false, `(min-width: ${breakpoints.sm}px)`);
+    vi.stubGlobal("matchMedia", routeMatchMedia(system, width));
+    const tokens = {
+      ...customTokens,
+      wide: { light: { "bg.canvas": "#FFFFFF" }, dark: { "bg.canvas": "#171717" } },
+    };
+    for (const [accent, selected] of [
+      ["copper", "copper"],
+      ["missing", undefined],
+      [undefined, undefined],
+    ] as const) {
+      for (const [isWide, canvas] of [
+        [false, "#101614"],
+        [true, "#171717"],
+      ] as const) {
+        width.emit(isWide);
+        const html = renderToString(
+          <ThemeSync textSize="larger" theme="system" accent={accent} tokens={tokens} />,
+        );
+        // oxlint-disable-next-line eslint/no-new-func, typescript/no-implied-eval -- run the actual server script before mounting React.
+        new Function(firstPaintSource(html))();
+        const root = document.documentElement;
+        expect(root.dataset["theme"]).toBe("dark");
+        expect(root.style.colorScheme).toBe("dark");
+        expect(root.dataset["accent"]).toBe(selected);
+        expect(root.dataset["textSize"]).toBe("larger");
+        expect(document.querySelector('meta[name="theme-color"]')?.getAttribute("content")).toBe(
+          canvas,
+        );
+      }
+    }
+  });
+
+  it("keeps script delimiters out of first-paint data", () => {
+    const key = "</script><script>alert(1)</script>";
+    const tokens = { ...customTokens, accents: { [key]: { light: "#171717", dark: "#F5F5F5" } } };
+    const html = renderToString(
+      <ThemeSync theme="light" accent={key} textSize="large" tokens={tokens} />,
+    );
+    expect(firstPaintSource(html)).not.toContain("<");
+    vi.stubGlobal("matchMedia", () => fakeMatchMedia(false));
+    // oxlint-disable-next-line eslint/no-new-func, typescript/no-implied-eval -- exercise the encoded server output.
+    new Function(firstPaintSource(html))();
+    expect(document.documentElement.dataset["accent"]).toBe(key);
+  });
+
   it("keeps a dark system first paint through delayed hydration", () => {
     const system = fakeMatchMedia(true);
     const width = fakeMatchMedia(false, `(min-width: ${breakpoints.sm}px)`);

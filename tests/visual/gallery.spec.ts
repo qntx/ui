@@ -1,9 +1,11 @@
+import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
+import { serverTheme } from "../../apps/gallery/theme-hydration.ts";
 import { collectSpecimens, collectVisualShots } from "../../tools/gen-gallery.ts";
 import type { SpecimenDriver, VisualShot } from "../../tools/gen-gallery.ts";
 
@@ -510,6 +512,72 @@ test.describe("gallery theme runtime", () => {
     await page.goBack();
     await expect(page.getByTestId("gallery")).toBeVisible();
     expect(new URL(page.url()).search).toBe("?brand=legacy&theme=dark");
+  });
+
+  test("keeps first paint through hydration", async ({ page }) => {
+    const client = execFileSync(
+      "bun",
+      ["build", "apps/gallery/theme-hydration.ts", "--minify", "--target=browser"],
+      { cwd: ROOT, encoding: "utf8", timeout: 30000 },
+    );
+    const read = async () =>
+      page.evaluate(() => {
+        const root = document.documentElement;
+        const style = getComputedStyle(root);
+        return [
+          root.dataset["theme"],
+          root.style.colorScheme,
+          root.dataset["textSize"],
+          root.dataset["accent"] ?? "",
+          style.getPropertyValue("--qntx-accent").trim(),
+          style.getPropertyValue("--qntx-text-scale").trim(),
+          document.querySelector('meta[name="theme-color"]')?.getAttribute("content"),
+        ];
+      });
+    const index = await page.request.get("/");
+    const html = await index.text();
+    const css = html.match(/<link rel="stylesheet"[^>]*>/g)?.join("");
+    if (css === undefined) {
+      throw new Error("Missing compiled gallery stylesheet");
+    }
+    for (const colorScheme of ["light", "dark"] as const) {
+      const light = colorScheme === "light";
+      await page.emulateMedia({ colorScheme });
+      for (const width of [375, 600]) {
+        await page.setViewportSize({ width, height: HEIGHT });
+        const wide = width >= 500;
+        const primary = wide ? (light ? "#262626" : "#E5E5E5") : light ? "#171717" : "#F5F5F5";
+        const canvas = wide ? (light ? "#FFFFFF" : "#171717") : light ? "#F7F4EE" : "#101614";
+        for (const choice of ["copper", "missing", undefined]) {
+          const known = choice === "copper";
+          const body = `<!doctype html><head>${css}</head><body>${serverTheme(choice)}</body>`;
+          await page.route(
+            "**/theme-test",
+            async (route) => route.fulfill({ contentType: "text/html", body }),
+            { times: 1 },
+          );
+          await page.goto("/theme-test");
+          const before = await read();
+          expect(before).toEqual([
+            colorScheme,
+            colorScheme,
+            "larger",
+            known ? choice : "",
+            known ? (light ? "#8A4B16" : "#F2A35E") : primary,
+            "1.25",
+            canvas,
+          ]);
+          await page.evaluate((value) => {
+            if (value !== undefined) {
+              document.body.dataset["choice"] = value;
+            }
+          }, choice);
+          await page.addScriptTag({ content: client, type: "module" });
+          await expect(page.locator("body")).toHaveId("hydrated");
+          expect(await read()).toEqual(before);
+        }
+      }
+    }
   });
 
   test("switches the complete type ramp at 640", async ({ page }) => {

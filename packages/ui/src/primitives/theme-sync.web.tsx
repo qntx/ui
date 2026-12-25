@@ -13,19 +13,43 @@ import { resolveTheme } from "../theme";
 import type { ResolvedTheme } from "../theme";
 import type { TextSize, ThemeSyncProps, ThemeSyncTokens } from "./theme-sync.types";
 
-const FIRST_PAINT_THEME = {
-  light:
-    '(() => {document.documentElement.dataset.theme="light";document.documentElement.style.colorScheme="light"})()',
-  dark: '(() => {document.documentElement.dataset.theme="dark";document.documentElement.style.colorScheme="dark"})()',
-  system: `(() => {const theme=matchMedia(${JSON.stringify(SYSTEM_DARK_QUERY)}).matches?"dark":"light";document.documentElement.dataset.theme=theme;document.documentElement.style.colorScheme=theme})()`,
-} as const;
-
 const neutralTokens: ThemeSyncTokens = {
   colors: neutralColors,
   wide: neutralWide,
   breakpoints: neutralBreakpoints,
   accents: neutralAccents,
 };
+
+function canvas(tokens: ThemeSyncTokens, name: ResolvedTheme, wide: boolean): string {
+  const base = tokens.colors.web[name]["bg.canvas"];
+  return wide ? (tokens.wide[name]["bg.canvas"] ?? base) : base;
+}
+
+function firstPaint(
+  theme: ThemeSyncProps["theme"],
+  accent: string | undefined,
+  textSize: TextSize,
+  tokens: ThemeSyncTokens,
+  width: string,
+): string {
+  const data = JSON.stringify({
+    theme,
+    accent,
+    textSize,
+    width,
+    light: [canvas(tokens, "light", false), canvas(tokens, "light", true)],
+    dark: [canvas(tokens, "dark", false), canvas(tokens, "dark", true)],
+  }).replaceAll("<", String.raw`\u003c`);
+  return `(()=>{const p=${data},root=document.documentElement;
+const name=p.theme==="system"?(matchMedia("${SYSTEM_DARK_QUERY}").matches?"dark":"light"):p.theme;
+document.documentElement.dataset.theme=name;
+root.style.colorScheme=name;
+root.dataset.textSize=p.textSize;
+if(p.accent===undefined)delete root.dataset.accent;else root.dataset.accent=p.accent;
+let meta=document.querySelector('meta[name="theme-color"]');
+if(!meta){meta=document.createElement("meta");meta.name="theme-color";document.head.append(meta)}
+meta.content=p[name][Number(matchMedia(p.width).matches)]})()`;
+}
 
 function applyTheme(
   resolved: ResolvedTheme,
@@ -36,10 +60,10 @@ function applyTheme(
 ): void {
   const root = document.documentElement;
   root.dataset["theme"] = resolved;
-  if (accent !== undefined && Object.hasOwn(tokens.accents, accent)) {
-    root.dataset["accent"] = accent;
-  } else {
+  if (accent === undefined) {
     delete root.dataset["accent"];
+  } else {
+    root.dataset["accent"] = accent;
   }
   root.dataset["textSize"] = textSize;
   root.style.colorScheme = resolved;
@@ -49,17 +73,14 @@ function applyTheme(
     meta.setAttribute("name", "theme-color");
     document.head.append(meta);
   }
-  const colorValues = wideWidth
-    ? { ...tokens.colors.web[resolved], ...tokens.wide[resolved] }
-    : tokens.colors.web[resolved];
-  meta.setAttribute("content", colorValues["bg.canvas"]);
+  meta.setAttribute("content", canvas(tokens, resolved, wideWidth));
 }
 
 /**
  * Syncs `<html data-theme>`, color-scheme, the theme-color meta tag, `data-accent` (SET-ACCENT) and
- * `data-text-size` (SET-FONT-SIZE) from one resolved input set. The static script writes the
- * appearance before hydration; the layout effect keeps it synchronized afterward, while `onApplied`
- * is deferred to the next task and a stale timer is cancelled when the inputs change.
+ * `data-text-size` (SET-FONT-SIZE) from one resolved input set. The server script sets all root
+ * values before hydration; the layout effect keeps it synchronized afterward, while `onApplied` is
+ * deferred to the next task and a stale timer is cancelled when the inputs change.
  */
 export function ThemeSync({
   theme,
@@ -69,17 +90,20 @@ export function ThemeSync({
   onApplied,
 }: ThemeSyncProps): ReactNode {
   const systemDark = useSystemDark();
-  const wideWidth = useMediaQuery(`(min-width: ${tokens.breakpoints.sm}px)`);
+  const width = `(min-width: ${tokens.breakpoints.sm}px)`;
+  const wideWidth = useMediaQuery(width);
+  const choice = accent !== undefined && Object.hasOwn(tokens.accents, accent) ? accent : undefined;
   const applied = useEffectEvent((): void => {
     onApplied?.();
   });
   useLayoutEffect(() => {
-    applyTheme(resolveTheme(theme, systemDark), accent, tokens, textSize, wideWidth);
+    applyTheme(resolveTheme(theme, systemDark), choice, tokens, textSize, wideWidth);
     const timer = setTimeout(applied);
     return () => {
       clearTimeout(timer);
     };
-  }, [theme, systemDark, wideWidth, accent, tokens, textSize]);
-  // oxlint-disable-next-line react/no-danger -- the script bodies are fixed enum values, never input
-  return <script dangerouslySetInnerHTML={{ __html: FIRST_PAINT_THEME[theme] }} />;
+  }, [theme, systemDark, wideWidth, choice, tokens, textSize]);
+  const source = firstPaint(theme, choice, textSize, tokens, width);
+  // oxlint-disable-next-line react/no-danger -- JSON data escapes every HTML script delimiter.
+  return <script dangerouslySetInnerHTML={{ __html: source }} />;
 }

@@ -32,10 +32,11 @@ participate in class merging; without `spinner` the neutral qntx arc is used.
 
 ## Theme
 
-The application owns the stored preferences. Render one `ThemeSync` at the root with those values;
-it returns no element. `theme` is `system`, `light` or `dark`; `accent` is a key of the one built
-theme's `accents` table, with an unknown or missing value falling back to the theme primary; and
-`textSize` is the web text scale (native text follows the operating system):
+The application owns the stored preferences. Render one `ThemeSync` before the root content.
+On web it renders an inline script so the server response applies those preferences before
+hydration. On native it renders no element. Choose `system`, `light` or `dark` for `theme`.
+Use a key of the built theme's `accents` table for `accent`. Missing and unknown choices use the
+current primary. Set `textSize` for web. Native text follows the operating system.
 
 ```tsx
 import { ThemeSync, UiProvider } from "@qntx/ui";
