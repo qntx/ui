@@ -447,6 +447,9 @@ export function List<ItemT>({
   const list = (
     <LegendList
       ref={ref}
+      // Chrome gives keyboard users no way to scroll a region that never takes focus; the
+      // window-scrolling list has no scroll container of its own to receive it.
+      {...(windowScroll === true ? {} : { tabIndex: 0 })}
       data={data}
       renderItem={(info: ListRenderItemInfo<ItemT>) => (
         <VisibilityItem info={info} renderItem={renderItem} />

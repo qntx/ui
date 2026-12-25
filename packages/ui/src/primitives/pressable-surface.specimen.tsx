@@ -27,7 +27,6 @@ export const specimens = defineSpecimens({
           <Pressable
             feedback="control"
             className="bg-surface mt-2 h-20 items-center justify-center rounded-lg"
-            accessibilityLabel="Media"
             testID="surface-media"
             onPress={noop}
           >

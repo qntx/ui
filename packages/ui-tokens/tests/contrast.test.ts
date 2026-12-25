@@ -126,22 +126,34 @@ describe("C.8 APCA pair rules", () => {
 });
 
 describe("money colors", () => {
-  it.each(THEMES)("derives gain and loss against surface in %s", (theme) => {
-    const sources = { light: ["#008932", "#E12E2A"], dark: ["#30D158", "#FF453A"] }[theme];
-    expect([color(theme, "gain"), color(theme, "loss")]).toStrictEqual(
-      sources.map((source) => deriveContrast(source, color(theme, "bg.subtle"), 4.5)),
+  it.each(THEMES)("derives danger, gain and loss against the darkest floor in %s", (theme) => {
+    const sources = {
+      light: ["#E12E2A", "#008932", "#E12E2A"],
+      dark: ["#FF453A", "#30D158", "#FF453A"],
+    }[theme];
+    const targets = { light: "bg.canvas", dark: "bg.subtle" } as const;
+    const target = color(theme, targets[theme]);
+    expect([color(theme, "danger"), color(theme, "gain"), color(theme, "loss")]).toStrictEqual(
+      sources.map((source) => deriveContrast(source, target, 4.5)),
     );
   });
 
-  it.each(THEMES)("keeps gain and loss AA on card, surface and the wide floor in %s", (theme) => {
-    const { "bg.canvas": base } = core.brands.meowl.wide[theme];
-    const ratios = [color(theme, "gain"), color(theme, "loss")].flatMap((fg) =>
-      [color(theme, "bg.surface"), color(theme, "bg.subtle"), base].map((bg) =>
-        wcagContrast(fg, bg),
-      ),
-    );
-    expect(Math.min(...ratios)).toBeGreaterThanOrEqual(4.5);
-  });
+  it.each(THEMES)(
+    "keeps danger, gain and loss AA on card, surface and both floors in %s",
+    (theme) => {
+      const { "bg.canvas": base } = core.brands.meowl.wide[theme];
+      const ratios = [color(theme, "danger"), color(theme, "gain"), color(theme, "loss")].flatMap(
+        (fg) =>
+          [
+            color(theme, "bg.surface"),
+            color(theme, "bg.subtle"),
+            color(theme, "bg.canvas"),
+            base,
+          ].map((bg) => wcagContrast(fg, bg)),
+      );
+      expect(Math.min(...ratios)).toBeGreaterThanOrEqual(4.5);
+    },
+  );
 });
 
 describe("deriveContrast", () => {

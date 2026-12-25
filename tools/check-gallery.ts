@@ -9,14 +9,11 @@ import { basename, join } from "node:path";
 
 import { parseSync } from "oxc-parser";
 
-import { SPECIMEN_GROUPS } from "../packages/ui/src/gallery/define-specimens";
 import { GALLERY_EXEMPTIONS } from "./gallery-exemptions";
-import { collectSpecimens, statesOnPlatform } from "./gen-gallery";
+import { collectSpecimens, collectVisualShots } from "./gen-gallery";
 import type { SpecimenRecord } from "./gen-gallery";
 
 const COMPONENT_NAME = /^[A-Z][A-Za-z0-9]*$/;
-const BASELINE_NAME =
-  /^gallery-([a-z]+)-([A-Z][A-Za-z0-9]*)-([A-Z][A-Za-z0-9]*)-(375|1280)-(?:(meowl|qntx)-)?(light|dark)\.png$/;
 
 export function exportedComponents(path: string, source = readFileSync(path, "utf8")): Set<string> {
   const { program, errors } = parseSync(path, source);
@@ -86,26 +83,16 @@ function checkOrphanBaselines(root: string, specimens: SpecimenRecord[], errors:
   if (!existsSync(base)) {
     return;
   }
-  const groups = new Set<string>(SPECIMEN_GROUPS);
+  const expected = new Set(collectVisualShots(specimens).map((shot) => shot.filename));
+  // The spec's brand-runtime block captures the qntx Button Variants pair by hand — outside the
+  // specimen matrix, which covers meowl only.
+  for (const theme of ["light", "dark"]) {
+    expected.add(`gallery-actions-Button-Variants-375-qntx-${theme}.png`);
+  }
   for (const path of walkPngs(base)) {
     const png = basename(path);
-    const match = BASELINE_NAME.exec(png);
-    if (match === null) {
-      errors.push(`${path}: not a gallery baseline name`);
-      continue;
-    }
-    const [, group = "", component = "", state = "", width = ""] = match;
-    const specimen = specimens.find(
-      (entry) => entry.group === group && entry.component === component && groups.has(entry.group),
-    );
-    if (specimen === undefined) {
-      errors.push(`${path}: no specimen ${component} in group ${group}`);
-    } else if (!specimen.states.includes(state)) {
-      errors.push(`${path}: ${component} has no ${state} state`);
-    } else if (!statesOnPlatform(specimen, "web").includes(state)) {
-      errors.push(`${path}: ${component} does not render ${state} on web`);
-    } else if (width === "1280" && !specimen.responsive) {
-      errors.push(`${path}: ${component} is not responsive`);
+    if (!expected.has(png)) {
+      errors.push(`${path}: no visual case produces ${png}`);
     }
   }
 }

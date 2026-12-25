@@ -287,7 +287,7 @@ it("requires named parts, behaviour metadata and contrast pairs covered by token
   const errors = await checkConformance(
     root,
     [],
-    { TestControl: { ...control, contrast: [["danger", "bg.subtle"]] } },
+    { TestControl: { ...control, contrast: [["danger", "panel"]] } },
     new Set(),
   );
   expect(errors.join("\n")).toContain("absent from recipe or token checks");

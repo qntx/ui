@@ -57,10 +57,18 @@ describe("ActionSheet (native)", () => {
     const items: MenuItem[] = [
       { key: "one", label: "First", testID: "act-one", onSelect: jest.fn() },
       { key: "two", label: "Second", testID: "act-two", onSelect: jest.fn(), selected: true },
+      {
+        key: "three",
+        label: "Third",
+        subtitle: "With detail",
+        testID: "act-three",
+        onSelect: jest.fn(),
+      },
     ];
     await renderSheet(true, items);
     // Native collapses menuitemradio to the menuitem accessibility role and reports the
-    // selected flag through accessibilityState.checked.
+    // selected flag through accessibilityState.checked. The accessible name derives from the
+    // row content, so a subtitle joins the label in the name assistive tech announces.
     expect(screen.getByTestId("act-one")).toHaveProp("accessibilityRole", "menuitem");
     expect(screen.getByTestId("act-two")).toHaveProp("accessibilityRole", "menuitem");
     expect(screen.getByTestId("act-two")).toHaveProp("accessibilityState", {
@@ -69,7 +77,8 @@ describe("ActionSheet (native)", () => {
       checked: true,
       expanded: undefined,
     });
-    expect(screen.getByLabelText("First")).toBeOnTheScreen();
+    expect(screen.getByRole("menuitem", { name: "First" })).toBeOnTheScreen();
+    expect(screen.getByRole("menuitem", { name: "Third With detail" })).toBeOnTheScreen();
   });
 
   it("flattens a submenu into a heading above its children", async () => {
@@ -83,8 +92,8 @@ describe("ActionSheet (native)", () => {
     ];
     await renderSheet(true, items);
     expect(screen.getByTestId("act-share")).toBeOnTheScreen();
-    expect(screen.getByText("Share")).toBeOnTheScreen();
-    expect(screen.getByText("Copy link")).toBeOnTheScreen();
+    expect(screen.getByRole("heading", { name: "Share" })).toBeOnTheScreen();
+    expect(screen.getByRole("menuitem", { name: "Copy link" })).toBeOnTheScreen();
   });
 
   it("renders the custom header above the rows", async () => {

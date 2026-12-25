@@ -81,7 +81,7 @@ export function roles(brand: Brand, p: Palette): RoleColors {
   const neutral = scale(brand.neutralHue, true);
   const accent = brand.accentHue === "ink" ? neutral : scale(brand.accentHue);
   const text = (source: ThemedString) => ({
-    light: deriveContrast(source.light, p.subtle.light, 4.5),
+    light: deriveContrast(source.light, p.canvas.light, 4.5),
     dark: deriveContrast(source.dark, p.subtle.dark, 4.5),
   });
   const gain = text(p.gain);
@@ -104,7 +104,7 @@ export function roles(brand: Brand, p: Palette): RoleColors {
     primary: p.ink,
     primaryHover: p.primaryHover,
     onPrimary: p.onPrimary,
-    danger: p.danger,
+    danger: text(p.danger),
     "danger.solid": both(deriveContrast(p.red, white, 4.5)),
     "danger.soft": tint(p.danger),
     "danger.contrast": both(white),

@@ -14,13 +14,26 @@ export const specimens = defineSpecimens({
       const [on, setOn] = useState(true);
       return (
         <View className="gap-3">
-          <Switch value={on} onValueChange={setOn} label="Notifications" />
+          <Switch
+            value={on}
+            onValueChange={setOn}
+            label="Notifications"
+            testID="switch-notifications"
+          />
           <Switch value={false} onValueChange={setOn} label="Reposts" />
         </View>
       );
     },
     Disabled: () => {
-      return <Switch value disabled onValueChange={noop} label="Notifications" />;
+      return (
+        <Switch
+          value
+          disabled
+          onValueChange={noop}
+          label="Notifications"
+          testID="switch-disabled"
+        />
+      );
     },
   },
 });

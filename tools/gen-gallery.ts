@@ -28,6 +28,20 @@ type SpecimenPackage = (typeof SPECIMEN_PACKAGES)[number]["name"];
 
 const PLATFORMS = new Set(["web", "ios", "android"]);
 const PASCAL = /^[A-Z][A-Za-z0-9]*$/;
+const DRIVER_ACTIONS = new Set(["hover", "press", "focus", "click", "contextmenu", "open"]);
+
+export type SpecimenDriverAction = "hover" | "press" | "focus" | "click" | "contextmenu" | "open";
+
+/** One interaction the visual suite performs before an independent screenshot. */
+export type SpecimenDriver = {
+  readonly action: SpecimenDriverAction;
+  /** Test ID inside the state frame, except `open`, whose target is already-visible content. */
+  readonly target: string;
+  /** Selector of the portal content expected after the action. */
+  readonly popup?: string;
+  /** Portal test ID clicked a second time on desktop widths. */
+  readonly thenClick?: string;
+};
 
 export type SpecimenRecord = {
   /** Repo-relative specimen file path. */
@@ -41,6 +55,8 @@ export type SpecimenRecord = {
   statePlatforms: Record<string, string[]>;
   responsive: boolean;
   states: string[];
+  /** Visual interaction metadata keyed by web state; parser-only, never shipped in types. */
+  drivers: Record<string, SpecimenDriver[]>;
 };
 
 type AstNode = {
@@ -119,6 +135,109 @@ function findSpecimensObject(program: AstNode, file: string): AstNode {
   return object;
 }
 
+function driverString(file: string, field: string, node: AstNode | undefined): string {
+  if (
+    node === undefined ||
+    node.type !== "Literal" ||
+    typeof node.value !== "string" ||
+    node.value === ""
+  ) {
+    fail(file, `driver ${field} must be a non-empty string literal`);
+  }
+  return node.value;
+}
+
+function parseDriver(file: string, node: AstNode | undefined): SpecimenDriver {
+  if (node === undefined || node.type !== "ObjectExpression") {
+    fail(file, "each driver must be an object literal");
+  }
+  const fields = new Map<string, AstNode>();
+  for (const prop of (node["properties"] as AstNode[] | undefined) ?? []) {
+    if (prop.type !== "Property") {
+      fail(file, "spread elements are not allowed in drivers");
+    }
+    const name = propKey(prop);
+    if (name === undefined) {
+      fail(file, "computed keys are not allowed in drivers");
+    }
+    if (!["action", "target", "popup", "thenClick"].includes(name)) {
+      fail(file, `unknown driver field ${name}`);
+    }
+    if (fields.has(name)) {
+      fail(file, `duplicate driver field ${name}`);
+    }
+    fields.set(name, prop.value as AstNode);
+  }
+
+  const actionNode = fields.get("action");
+  if (actionNode === undefined || actionNode.type !== "Literal") {
+    fail(file, "driver action must be a string literal");
+  }
+  const action = actionNode.value;
+  if (typeof action !== "string" || !DRIVER_ACTIONS.has(action)) {
+    fail(file, `unknown driver action ${JSON.stringify(action)}`);
+  }
+  const target = driverString(file, "target", fields.get("target"));
+  const popupNode = fields.get("popup");
+  const thenClickNode = fields.get("thenClick");
+  if (thenClickNode !== undefined && action !== "click") {
+    fail(file, "driver thenClick requires the click action");
+  }
+  if (thenClickNode !== undefined && popupNode === undefined) {
+    fail(file, "driver thenClick requires popup");
+  }
+  return {
+    action: action as SpecimenDriverAction,
+    target,
+    ...(popupNode === undefined ? {} : { popup: driverString(file, "popup", popupNode) }),
+    ...(thenClickNode === undefined
+      ? {}
+      : { thenClick: driverString(file, "thenClick", thenClickNode) }),
+  };
+}
+
+function parseDrivers(file: string, node: AstNode | undefined): Record<string, SpecimenDriver[]> {
+  const drivers: Record<string, SpecimenDriver[]> = {};
+  if (node === undefined) {
+    return drivers;
+  }
+  if (node.type !== "ObjectExpression") {
+    fail(file, "drivers must be an object literal");
+  }
+  for (const prop of (node["properties"] as AstNode[] | undefined) ?? []) {
+    if (prop.type !== "Property") {
+      fail(file, "spread elements are not allowed in drivers");
+    }
+    const state = propKey(prop);
+    if (state === undefined || !PASCAL.test(state)) {
+      fail(file, "drivers keys must be PascalCase state names");
+    }
+    if (drivers[state] !== undefined) {
+      fail(file, `duplicate drivers state ${state}`);
+    }
+    const value = prop.value as AstNode | undefined;
+    if (value === undefined || value.type !== "ArrayExpression") {
+      fail(file, `drivers.${state} must be an array literal`);
+    }
+    const entries = ((value["elements"] as AstNode[] | undefined) ?? []).map((entry) =>
+      parseDriver(file, entry),
+    );
+    if (entries.length === 0) {
+      fail(file, `drivers.${state} must not be empty`);
+    }
+    const shots = new Set<string>();
+    for (const entry of entries) {
+      const key = JSON.stringify(entry);
+      if (shots.has(key)) {
+        fail(file, `drivers.${state} declares a duplicate shot`);
+      }
+      shots.add(key);
+    }
+    drivers[state] = entries;
+  }
+  return drivers;
+}
+
 function parseSpecimen(file: string, pkg: SpecimenPackage, source: string): SpecimenRecord {
   const { program } = parseSync(file, source);
   const object = findSpecimensObject(program as unknown as AstNode, file);
@@ -145,7 +264,15 @@ function parseSpecimen(file: string, pkg: SpecimenPackage, source: string): Spec
   }
   for (const name of fields.keys()) {
     if (
-      !["group", "component", "platforms", "statePlatforms", "responsive", "states"].includes(name)
+      ![
+        "group",
+        "component",
+        "platforms",
+        "statePlatforms",
+        "responsive",
+        "states",
+        "drivers",
+      ].includes(name)
     ) {
       fail(file, `unknown field ${name}`);
     }
@@ -246,6 +373,19 @@ function parseSpecimen(file: string, pkg: SpecimenPackage, source: string): Spec
     }
   }
 
+  const drivers = parseDrivers(file, fields.get("drivers"));
+  for (const [stateName, entries] of Object.entries(drivers)) {
+    if (!states.includes(stateName)) {
+      fail(file, `drivers names unknown state ${stateName}`);
+    }
+    if (!(statePlatforms[stateName] ?? platforms).includes("web")) {
+      fail(file, `drivers names ${stateName}, which does not render on web`);
+    }
+    if (entries.some((entry) => entry.action === "open") && entries.length > 1) {
+      fail(file, `drivers.${stateName} must not combine open with another shot`);
+    }
+  }
+
   return {
     file,
     package: pkg,
@@ -255,6 +395,7 @@ function parseSpecimen(file: string, pkg: SpecimenPackage, source: string): Spec
     statePlatforms,
     responsive: responsiveNode !== undefined,
     states,
+    drivers,
   };
 }
 
@@ -298,6 +439,207 @@ export function statesOnPlatform(specimen: SpecimenRecord, platform: string): st
   return specimen.states.filter((state) =>
     (specimen.statePlatforms[state] ?? specimen.platforms).includes(platform),
   );
+}
+
+export const VISUAL_THEMES = ["light", "dark"] as const;
+export const VISUAL_WIDTHS = [375, 1280] as const;
+
+export type VisualTheme = (typeof VISUAL_THEMES)[number];
+export type VisualWidth = (typeof VISUAL_WIDTHS)[number];
+export type VisualDirection = "ltr" | "rtl";
+export type VisualScale = "default" | "largest";
+export type VisualShotAction = "static" | SpecimenDriverAction;
+
+/** The extra filename facts of a non-default visual case. */
+export type VisualShotVariant = {
+  readonly brand: "meowl";
+  readonly direction: VisualDirection;
+  readonly scale: VisualScale;
+  readonly action: VisualShotAction;
+  /** Index of the driver inside its state array; static additional cases use zero. */
+  readonly index: number;
+};
+
+/** One screenshot case: state, driver or static, theme, width, direction and text scale. */
+export type VisualShot = {
+  readonly specimen: SpecimenRecord;
+  readonly state: string;
+  readonly theme: VisualTheme;
+  readonly width: VisualWidth;
+  readonly direction: VisualDirection;
+  readonly scale: VisualScale;
+  readonly action: VisualShotAction;
+  readonly driver?: SpecimenDriver | undefined;
+  readonly driverIndex?: number | undefined;
+  readonly overlay: boolean;
+  readonly filename: string;
+};
+
+/** The baseline filename shared by the visual suite and the orphan-baseline gate. */
+export function galleryShotName(
+  specimen: SpecimenRecord,
+  state: string,
+  width: VisualWidth,
+  theme: VisualTheme,
+  variant?: VisualShotVariant,
+): string {
+  const base = `gallery-${specimen.group}-${specimen.component}-${state}-${width}-${theme}`;
+  if (variant === undefined) {
+    return `${base}.png`;
+  }
+  return `${base}-${variant.brand}-${variant.direction}-${variant.scale}-${variant.action}-${variant.index}.png`;
+}
+
+function visualShot(
+  specimen: SpecimenRecord,
+  state: string,
+  theme: VisualTheme,
+  width: VisualWidth,
+  direction: VisualDirection,
+  scale: VisualScale,
+  action: VisualShotAction,
+  driver: SpecimenDriver | undefined,
+  driverIndex: number | undefined,
+  additional: boolean,
+): VisualShot {
+  const variant = additional
+    ? {
+        brand: "meowl" as const,
+        direction,
+        scale,
+        action,
+        index: driverIndex ?? 0,
+      }
+    : undefined;
+  return {
+    specimen,
+    state,
+    theme,
+    width,
+    direction,
+    scale,
+    action,
+    driver,
+    driverIndex,
+    overlay: driver?.popup !== undefined,
+    filename: galleryShotName(specimen, state, width, theme, variant),
+  };
+}
+
+/**
+ * Every visual case named by the specimen registry. The default left-to-right/default-scale static
+ * or already-open case keeps the historical unsuffixed filename; every additional driver,
+ * right-to-left and largest-text case carries the full suffix.
+ */
+export function collectVisualShots(records: SpecimenRecord[]): VisualShot[] {
+  const shots: VisualShot[] = [];
+  for (const specimen of records) {
+    const states = statesOnPlatform(specimen, "web");
+    if (states.length === 0) {
+      continue;
+    }
+    for (const state of states) {
+      const drivers = specimen.drivers[state] ?? [];
+      const openIndex = drivers.findIndex((driver) => driver.action === "open");
+      for (const theme of VISUAL_THEMES) {
+        for (const width of specimen.responsive ? VISUAL_WIDTHS : ([375] as const)) {
+          if (openIndex !== -1) {
+            shots.push(
+              visualShot(
+                specimen,
+                state,
+                theme,
+                width,
+                "ltr",
+                "default",
+                "open",
+                drivers[openIndex],
+                openIndex,
+                false,
+              ),
+            );
+            continue;
+          }
+          shots.push(
+            visualShot(
+              specimen,
+              state,
+              theme,
+              width,
+              "ltr",
+              "default",
+              "static",
+              undefined,
+              undefined,
+              false,
+            ),
+          );
+          for (const [driverIndex, driver] of drivers.entries()) {
+            shots.push(
+              visualShot(
+                specimen,
+                state,
+                theme,
+                width,
+                "ltr",
+                "default",
+                driver.action,
+                driver,
+                driverIndex,
+                true,
+              ),
+            );
+          }
+        }
+      }
+    }
+
+    // Direction and largest text are one extra image each per component: its first web state,
+    // light theme, 375px. An already-open first state shows the open overlay there too.
+    const [first] = states;
+    if (first === undefined) {
+      continue;
+    }
+    const firstDrivers = specimen.drivers[first] ?? [];
+    const firstOpen = firstDrivers.findIndex((driver) => driver.action === "open");
+    for (const [direction, scale] of [
+      ["rtl", "default"],
+      ["ltr", "largest"],
+    ] as const) {
+      if (firstOpen === -1) {
+        shots.push(
+          visualShot(
+            specimen,
+            first,
+            "light",
+            375,
+            direction,
+            scale,
+            "static",
+            undefined,
+            undefined,
+            true,
+          ),
+        );
+      } else {
+        shots.push(
+          visualShot(
+            specimen,
+            first,
+            "light",
+            375,
+            direction,
+            scale,
+            "open",
+            firstDrivers[firstOpen],
+            firstOpen,
+            true,
+          ),
+        );
+      }
+    }
+  }
+  return shots;
 }
 
 const sortRecords = (records: SpecimenRecord[]): SpecimenRecord[] =>

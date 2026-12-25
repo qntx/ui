@@ -2,6 +2,7 @@ import type { ReactElement, ReactNode } from "react";
 import { use } from "react";
 
 import { useCn, useUiStrings } from "../provider/ui-hooks";
+import { ActionSheetHeading } from "./action-sheet-heading";
 import { Icon } from "./icon";
 import type { MenuItem } from "./menu.types";
 import { Pressable } from "./pressable";
@@ -89,81 +90,87 @@ export function ActionSheet({
     <Sheet open={open} onOpenChange={onOpenChange} title={title} titleHidden>
       {header}
       {/* Rows bleed over the Sheet's px-4 so pressed/hover states and the
-          Cancel separator span the full width. */}
-      {rows.map((row) =>
-        row.kind === "divider" ? (
-          <View
-            key={row.key}
-            className="border-line native:border-t-hairline web:border-t -mx-4 my-1"
-          />
-        ) : row.kind === "heading" ? (
-          <View key={row.item.key} role="heading" testID={row.item.testID} className="pt-2 pb-1">
-            <Text className="text-muted text-xs font-bold">{row.item.label}</Text>
-          </View>
-        ) : (
-          <Pressable
-            feedback="row"
-            key={row.item.key}
-            className={cn(
-              "active:bg-pressed -mx-4 min-h-13 flex-row items-center gap-3 self-stretch px-4 py-3",
-              centered && "justify-center",
-            )}
-            role={row.item.selected === undefined ? "menuitem" : "menuitemradio"}
-            disabled={row.item.disabled}
-            checked={row.item.selected}
-            accessibilityLabel={row.item.label}
-            testID={row.item.testID}
-            onPress={() => {
-              close();
-              runAfterDismiss(row.item.onSelect);
-            }}
-          >
-            {row.item.icon === undefined ? (
-              hasIcons ? (
-                <View className="w-5.5" aria-hidden />
-              ) : undefined
-            ) : (
-              <Icon
-                name={row.item.icon}
-                size="row"
-                className={row.item.destructive === true ? "text-danger" : "text-ink"}
+          Cancel separator span the full width. menu/group is the parent chain
+          menuitem/menuitemradio require; flex-col keeps the row layout exact. */}
+      <View role="menu" className="flex flex-col">
+        <View role="group" className="flex flex-col">
+          {rows.map((row) =>
+            row.kind === "divider" ? (
+              <View
+                key={row.key}
+                className="border-line native:border-t-hairline web:border-t -mx-4 my-1"
               />
-            )}
-            {row.item.subtitle === undefined ? (
-              <Text
-                className={cn(
-                  "min-w-0 flex-1 text-lg",
-                  centered && "text-center",
-                  row.item.destructive === true ? "text-danger" : "text-ink",
-                )}
-              >
-                {row.item.label}
-              </Text>
+            ) : row.kind === "heading" ? (
+              <ActionSheetHeading
+                key={row.item.key}
+                label={row.item.label}
+                testID={row.item.testID}
+              />
             ) : (
-              <View className="min-w-0 flex-1">
-                <Text
-                  className={cn(
-                    "text-lg",
-                    centered && "text-center",
-                    row.item.destructive === true ? "text-danger" : "text-ink",
-                  )}
-                >
-                  {row.item.label}
-                </Text>
-                <Text
-                  numberOfLines={1}
-                  className={cn("text-muted text-xs", centered && "text-center")}
-                >
-                  {row.item.subtitle}
-                </Text>
-              </View>
-            )}
-            {row.item.selected === true ? (
-              <Icon name="check" size="row" className="text-accent ms-auto" />
-            ) : undefined}
-          </Pressable>
-        ),
-      )}
+              <Pressable
+                feedback="row"
+                key={row.item.key}
+                className={cn(
+                  "active:bg-pressed -mx-4 min-h-13 flex-row items-center gap-3 self-stretch px-4 py-3",
+                  centered && "justify-center",
+                )}
+                role={row.item.selected === undefined ? "menuitem" : "menuitemradio"}
+                disabled={row.item.disabled}
+                checked={row.item.selected}
+                testID={row.item.testID}
+                onPress={() => {
+                  close();
+                  runAfterDismiss(row.item.onSelect);
+                }}
+              >
+                {row.item.icon === undefined ? (
+                  hasIcons ? (
+                    <View className="w-5.5" aria-hidden />
+                  ) : undefined
+                ) : (
+                  <Icon
+                    name={row.item.icon}
+                    size="row"
+                    className={row.item.destructive === true ? "text-danger" : "text-ink"}
+                  />
+                )}
+                {row.item.subtitle === undefined ? (
+                  <Text
+                    className={cn(
+                      "min-w-0 flex-1 text-lg",
+                      centered && "text-center",
+                      row.item.destructive === true ? "text-danger" : "text-ink",
+                    )}
+                  >
+                    {row.item.label}
+                  </Text>
+                ) : (
+                  <View className="min-w-0 flex-1">
+                    <Text
+                      className={cn(
+                        "text-lg",
+                        centered && "text-center",
+                        row.item.destructive === true ? "text-danger" : "text-ink",
+                      )}
+                    >
+                      {row.item.label}
+                    </Text>
+                    <Text
+                      numberOfLines={1}
+                      className={cn("text-muted text-xs", centered && "text-center")}
+                    >
+                      {row.item.subtitle}
+                    </Text>
+                  </View>
+                )}
+                {row.item.selected === true ? (
+                  <Icon name="check" size="row" className="text-accent ms-auto" />
+                ) : undefined}
+              </Pressable>
+            ),
+          )}
+        </View>
+      </View>
       <Pressable
         feedback="row"
         className="border-line native:border-t-hairline web:border-t -mx-4 mt-2 min-h-13 items-center justify-center self-stretch"

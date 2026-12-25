@@ -2161,6 +2161,7 @@ export function Tooltip(input: TooltipProps): ReactNode;
 export type TooltipProps = {
     label: string;
     children?: ReactNode;
+    testID?: string | undefined;
 };
 
 // @public (undocumented)

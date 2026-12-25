@@ -9,6 +9,9 @@ export const specimens = defineSpecimens({
   group: "overlays",
   component: "ConfirmDialog",
   platforms: ["web", "ios", "android"],
+  drivers: {
+    Default: [{ action: "click", target: "open-confirm-dialog", popup: "[role=dialog]" }],
+  },
   states: {
     Default: () => {
       const [open, setOpen] = useState(false);

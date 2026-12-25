@@ -10,6 +10,9 @@ export const specimens = defineSpecimens({
   group: "overlays",
   component: "ActionSheet",
   platforms: ["web", "ios", "android"],
+  drivers: {
+    Default: [{ action: "click", target: "open-actions", popup: "[role=dialog]" }],
+  },
   states: {
     Default: () => {
       const [open, setOpen] = useState(false);

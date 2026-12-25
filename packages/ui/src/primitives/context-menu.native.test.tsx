@@ -116,7 +116,7 @@ describe("ContextMenu (android)", () => {
     );
     const trigger = screen.getByLabelText("Identity");
     await fireEvent(trigger, "longPress", { nativeEvent: { pageX: 10, pageY: 10 } });
-    const item = await screen.findByLabelText("Copy NIP-05");
+    const item = await screen.findByText("Copy NIP-05");
     await fireEvent.press(item);
     expect(ITEMS[0]?.onSelect).toHaveBeenCalledTimes(1);
   });
@@ -137,7 +137,7 @@ describe("ContextMenu (android)", () => {
     );
     await fireEvent.press(screen.getByLabelText("Identity"));
     expect(onPress).toHaveBeenCalledTimes(1);
-    expect(screen.queryByLabelText("Copy NIP-05")).toBeNull();
+    expect(screen.queryByText("Copy NIP-05")).toBeNull();
   });
 
   it("flattens a sheet submenu into a heading row above its children", async () => {
@@ -166,7 +166,7 @@ describe("ContextMenu (android)", () => {
     });
     const heading = await screen.findByTestId("menu-report");
     expect(heading.props["role"]).toBe("heading");
-    await fireEvent.press(screen.getByLabelText("Spam"));
+    await fireEvent.press(screen.getByText("Spam"));
     expect(onChild).toHaveBeenCalledTimes(1);
   });
 });

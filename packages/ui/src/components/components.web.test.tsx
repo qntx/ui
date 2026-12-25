@@ -338,7 +338,7 @@ describe("SettingsSection / SettingsRow (web)", () => {
 
   it("lays out the href variant as a single horizontal row", () => {
     renderUI(<SettingsRow title="Linked" value="Lights out" href="/settings" testID="row" />);
-    const link = screen.getByRole("link", { name: "Linked" });
+    const link = screen.getByRole("link", { name: "Linked Lights out" });
     // `mv` gives the anchor the same flex base as View/Pressable; without it the
     // row classes set flex-direction on a non-flex inline element and the
     // title, value and chevron stack vertically.
