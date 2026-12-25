@@ -20,7 +20,9 @@ export function contrastViolations(tokens: Tokens): string[] {
         return;
       }
       const ratio = contrastRatio(fg, bg);
-      if (!Number.isFinite(ratio) || ratio < min) {
+      if (!Number.isFinite(ratio)) {
+        failures.push(`${pair}: unmeasurable contrast`);
+      } else if (ratio < min) {
         failures.push(`${pair} ${ratio.toFixed(2)} < ${min}`);
       }
     };

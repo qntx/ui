@@ -223,6 +223,28 @@ describe("core contrast guarantees (WCAG 2.2)", () => {
     }
   });
 
+  it("rejects a pair whose colours cannot be measured", () => {
+    for (const colors of [
+      {
+        ...core.theme.colors,
+        "bg.surface": { light: "rgba(255,255,255,0.5)", dark: "#171717" },
+      },
+      {
+        ...core.theme.colors,
+        "fg.default": { light: "not-a-color", dark: "#F5F5F5" },
+      },
+    ]) {
+      const broken = {
+        ...core,
+        contrast: [["fg.default", "bg.surface", 4.5]] as const,
+        theme: { ...core.theme, colors },
+      };
+      expect(contrastViolations(broken)).toContain(
+        "light web fg.default/bg.surface: unmeasurable contrast",
+      );
+    }
+  });
+
   it("checks accent pairs against their wide web backings", () => {
     const theme = {
       ...core.theme,
