@@ -24,7 +24,7 @@ export const specimens = defineSpecimens({
       return (
         <View className="w-72">
           <InfoRow label="Client">
-            <Text className="text-ink text-body">meowl-web</Text>
+            <Text className="text-ink text-body">ui-web</Text>
           </InfoRow>
         </View>
       );

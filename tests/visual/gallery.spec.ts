@@ -256,7 +256,7 @@ async function assertOverlay(page: Page, frame: Locator, shot: VisualShot): Prom
   await expect(popup).toBeVisible({ timeout: 10_000 });
   await page.waitForFunction(() => [...document.images].every((img) => img.complete));
 
-  if (driver.thenClick !== undefined && shot.width === 1280) {
+  if (driver.thenClick !== undefined && shot.width === 1440) {
     await page.getByTestId(driver.thenClick).click();
     popup = popupLocator(page, driver.popup);
     await expect(popup).toBeVisible();
@@ -411,8 +411,8 @@ test.describe("gallery specimens", () => {
   }
 });
 
-test.describe("gallery brand runtime", () => {
-  test("missing parameters select Meowl light and every combination reaches html", async ({
+test.describe("gallery theme runtime", () => {
+  test("missing parameters select neutral light and both appearances reach html", async ({
     page,
   }) => {
     await page.goto("/");
@@ -423,15 +423,10 @@ test.describe("gallery brand runtime", () => {
           document.documentElement.dataset["theme"],
         ]),
       )
-      .toEqual(["meowl", "light"]);
+      .toEqual([undefined, "light"]);
 
-    for (const [brand, theme] of [
-      ["meowl", "light"],
-      ["meowl", "dark"],
-      ["qntx", "light"],
-      ["qntx", "dark"],
-    ] as const) {
-      await page.goto(`/?brand=${brand}&theme=${theme}`);
+    for (const theme of ["light", "dark"] as const) {
+      await page.goto(`/?theme=${theme}`);
       await expect
         .poll(async () =>
           page.evaluate(() => [
@@ -439,11 +434,11 @@ test.describe("gallery brand runtime", () => {
             document.documentElement.dataset["theme"],
           ]),
         )
-        .toEqual([brand, theme]);
+        .toEqual([undefined, theme]);
     }
   });
 
-  test("applies the validated brand before the app module executes", async ({ page }) => {
+  test("applies the neutral theme before the app module executes", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 844 });
     let releaseModule: (() => void) | undefined;
     const moduleGate = new Promise<void>((resolve) => {
@@ -454,7 +449,7 @@ test.describe("gallery brand runtime", () => {
       await route.continue();
     });
 
-    await page.goto("/?brand=qntx&theme=light", { waitUntil: "commit" });
+    await page.goto("/?theme=light", { waitUntil: "commit" });
     await page.waitForFunction(() => document.documentElement.dataset["theme"] === "light");
     try {
       const painted = await page.evaluate(
@@ -470,21 +465,16 @@ test.describe("gallery brand runtime", () => {
             });
           }),
       );
-      expect(painted).toStrictEqual({ brand: "qntx", background: "rgb(243, 243, 243)" });
+      expect(painted).toStrictEqual({ brand: undefined, background: "rgb(247, 247, 247)" });
     } finally {
       releaseModule?.();
     }
     await expect(page.getByTestId("gallery")).toBeVisible();
   });
 
-  test("rejects an unknown explicit brand", async ({ page }) => {
-    await page.goto("/?brand=acme");
-    await expect(page.getByText("Unknown brand")).toBeVisible();
-  });
-
-  test("keeps a root-owned action sheet at the root pair", async ({ page }) => {
+  test("keeps a root-owned action sheet at the root theme", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 844 });
-    await page.goto("/overlays/ActionSheet?brand=qntx&theme=light");
+    await page.goto("/overlays/ActionSheet?theme=light");
     await expect(page.getByTestId("gallery")).toBeVisible();
     await page.getByTestId("gallery-theme-Default").getByText("Dark", { exact: true }).click();
     await page.getByTestId("open-actions").click();
@@ -502,49 +492,66 @@ test.describe("gallery brand runtime", () => {
     });
     expect(sheet).toStrictEqual({
       atRoot: true,
-      brand: "qntx",
+      brand: undefined,
       theme: "light",
       card: "rgb(255, 255, 255)",
     });
   });
 
-  test("preserves the query across links and history", async ({ page }) => {
-    await page.goto("/?brand=qntx&theme=dark");
+  test("drops brand from links and preserves the query across history", async ({ page }) => {
+    await page.goto("/?brand=legacy&theme=dark");
     await expect(page.getByTestId("gallery")).toBeVisible();
     const first = page.locator('a[href^="/"]').first();
-    await expect(first).toHaveAttribute("href", /brand=qntx/);
+    await expect(first).not.toHaveAttribute("href", /brand=/);
     await expect(first).toHaveAttribute("href", /theme=dark/);
     await first.click();
     await expect(page.getByTestId("gallery")).toBeVisible();
-    expect(new URL(page.url()).search).toBe("?brand=qntx&theme=dark");
+    expect(new URL(page.url()).search).toBe("?theme=dark");
     await page.goBack();
     await expect(page.getByTestId("gallery")).toBeVisible();
-    expect(new URL(page.url()).search).toBe("?brand=qntx&theme=dark");
+    expect(new URL(page.url()).search).toBe("?brand=legacy&theme=dark");
   });
 
-  for (const theme of ["light", "dark"] as const) {
-    test(`QNTX ${theme} renders a branded specimen`, async ({ page }) => {
-      await page.setViewportSize({ width: 375, height: 844 });
-      await page.emulateMedia({ reducedMotion: "reduce" });
-      await page.clock.setFixedTime(FIXED_TIME);
-      await page.goto(`/actions/Button?brand=qntx&theme=${theme}`);
-      await expect(page.getByTestId("gallery")).toBeVisible({ timeout: 30_000 });
-      await page.waitForLoadState("networkidle");
-      await page.evaluate(async () => document.fonts.ready);
-      const frame = page.getByTestId("gallery-preview-Variants");
-      await frame.scrollIntoViewIfNeeded();
-      await expect(frame).toHaveScreenshot(
-        `gallery-actions-Button-Variants-375-qntx-${theme}.png`,
-        { maxDiffPixels: 0 },
-      );
-    });
-  }
+  test("renders the neutral default", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.clock.setFixedTime(FIXED_TIME);
+    for (const width of [375, 1440] as const) {
+      for (const theme of ["light", "dark"] as const) {
+        await page.setViewportSize({ width, height: HEIGHT });
+        await page.goto(`/?theme=${theme}`);
+        await expect(page.getByTestId("gallery")).toBeVisible({ timeout: 30_000 });
+        await page.waitForLoadState("networkidle");
+        await page.evaluate(async () => document.fonts.ready);
+        const paint = await page.evaluate(() => ({
+          background: getComputedStyle(document.body).backgroundColor,
+          ink: getComputedStyle(document.querySelector("main h1")!).color,
+          meta: document.querySelector('meta[name="theme-color"]')?.getAttribute("content"),
+        }));
+        expect(paint).toStrictEqual(
+          theme === "light"
+            ? { background: "rgb(247, 247, 247)", ink: "rgb(23, 23, 23)", meta: "#F7F7F7" }
+            : { background: "rgb(17, 17, 17)", ink: "rgb(245, 245, 245)", meta: "#111111" },
+        );
+        const results = await new AxeBuilder({ page })
+          .exclude("[data-base-ui-focus-guard]")
+          .analyze();
+        expect(
+          results.violations.filter(
+            (violation) => violation.impact === "serious" || violation.impact === "critical",
+          ),
+        ).toEqual([]);
+        await expect(page).toHaveScreenshot(`gallery-neutral-default-${width}-${theme}.png`, {
+          maxDiffPixels: 0,
+        });
+      }
+    }
+  });
 });
 
 test.describe("gallery web fonts", () => {
   const FONT_FIXTURE = `0123456789, theofPpl'sRubicCnadywBrzGjT.Lkm]JFvgAN-HDMIE"S()xWQYqVáKU=[Oé$:|/%Z;X`;
 
-  test("Meowl makes zero font fetches and QNTX fetches only the Latin pair", async ({ page }) => {
+  test("the neutral theme fetches only the Latin pair", async ({ page }) => {
     const fonts: string[] = [];
     page.on("request", (request) => {
       if (request.url().endsWith(".woff2")) {
@@ -552,13 +559,7 @@ test.describe("gallery web fonts", () => {
       }
     });
 
-    await page.goto("/?brand=meowl");
-    await expect(page.getByTestId("gallery")).toBeVisible();
-    await page.waitForLoadState("networkidle");
-    await page.evaluate(async () => document.fonts.ready);
-    expect(fonts).toEqual([]);
-
-    await page.goto("/?brand=qntx");
+    await page.goto("/");
     await expect(page.getByTestId("gallery")).toBeVisible();
     await page.evaluate(() => {
       const probe = document.createElement("span");
@@ -578,38 +579,8 @@ test.describe("gallery web fonts", () => {
     ]);
   });
 
-  test("brand boundaries recompute inherited fonts in both directions", async ({ page }) => {
-    await page.goto("/?brand=meowl&theme=light");
-    await expect(page.getByTestId("gallery")).toBeVisible();
-    const fonts = await page.evaluate(() => {
-      const fonts: Record<string, string> = {};
-      for (const [key, rootBrand, scopedBrand] of [
-        ["meowlToQntx", "meowl", "qntx"],
-        ["qntxToMeowl", "qntx", "meowl"],
-      ] as const) {
-        document.documentElement.dataset["brand"] = rootBrand;
-        const boundary = document.createElement("div");
-        boundary.dataset["brand"] = scopedBrand;
-        boundary.dataset["theme"] = "light";
-        boundary.style.display = "contents";
-        const text = document.createElement("span");
-        text.textContent = "Brand font probe";
-        boundary.append(text);
-        document.body.append(boundary);
-        fonts[key] = getComputedStyle(text).fontFamily;
-        boundary.remove();
-      }
-      document.documentElement.dataset["brand"] = "meowl";
-      return fonts;
-    });
-    expect(fonts["meowlToQntx"]).toContain("Inter");
-    expect(fonts["meowlToQntx"]).not.toContain("-apple-system");
-    expect(fonts["qntxToMeowl"]).toContain("-apple-system");
-    expect(fonts["qntxToMeowl"]).not.toContain("Inter");
-  });
-
   test("metric-adjusted fallbacks match the measured fixture widths", async ({ page }) => {
-    await page.goto("/?brand=qntx");
+    await page.goto("/");
     await expect(page.getByTestId("gallery")).toBeVisible();
     const widths = await page.evaluate(async (sample) => {
       const fixture = (family: string): HTMLSpanElement => {

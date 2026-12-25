@@ -84,10 +84,12 @@ function checkOrphanBaselines(root: string, specimens: SpecimenRecord[], errors:
     return;
   }
   const expected = new Set(collectVisualShots(specimens).map((shot) => shot.filename));
-  // The spec's brand-runtime block captures the qntx Button Variants pair by hand — outside the
-  // specimen matrix, which covers meowl only.
-  for (const theme of ["light", "dark"]) {
-    expected.add(`gallery-actions-Button-Variants-375-qntx-${theme}.png`);
+  // The neutral-default acceptance test captures the gallery home at both widths and appearances
+  // outside the specimen matrix.
+  for (const width of [375, 1440]) {
+    for (const theme of ["light", "dark"]) {
+      expected.add(`gallery-neutral-default-${width}-${theme}.png`);
+    }
   }
   for (const path of walkPngs(base)) {
     const png = basename(path);

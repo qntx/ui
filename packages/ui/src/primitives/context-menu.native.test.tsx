@@ -33,7 +33,7 @@ describe("ContextMenu (ios)", () => {
     const onPress = jest.fn();
     await render(
       <ContextMenu feedback="control" accessibilityLabel="Identity" items={ITEMS} onPress={onPress}>
-        <Text>dev@meowl.test</Text>
+        <Text>dev@example.test</Text>
       </ContextMenu>,
     );
     expect(screen.getByTestId("swift-context-menu")).toBeOnTheScreen();
@@ -53,7 +53,7 @@ describe("ContextMenu (ios)", () => {
           { key: "gone", label: "Hidden", disabled: true, onSelect: jest.fn() },
         ]}
       >
-        <Text>dev@meowl.test</Text>
+        <Text>dev@example.test</Text>
       </ContextMenu>,
     );
     expect(screen.queryByTestId("ios-item-Copy NIP-05")).toBeNull();
@@ -88,7 +88,7 @@ describe("ContextMenu (ios)", () => {
           },
         ]}
       >
-        <Text>dev@meowl.test</Text>
+        <Text>dev@example.test</Text>
       </ContextMenu>,
     );
     await fireEvent(screen.getByLabelText("More"), "longPress", {
@@ -110,7 +110,7 @@ describe("ContextMenu (android)", () => {
     await render(
       <UiProvider>
         <AndroidContextMenu feedback="control" accessibilityLabel="Identity" items={ITEMS}>
-          <Text>dev@meowl.test</Text>
+          <Text>dev@example.test</Text>
         </AndroidContextMenu>
       </UiProvider>,
     );
@@ -131,7 +131,7 @@ describe("ContextMenu (android)", () => {
           items={ITEMS}
           onPress={onPress}
         >
-          <Text>dev@meowl.test</Text>
+          <Text>dev@example.test</Text>
         </AndroidContextMenu>
       </UiProvider>,
     );
@@ -157,7 +157,7 @@ describe("ContextMenu (android)", () => {
             },
           ]}
         >
-          <Text>dev@meowl.test</Text>
+          <Text>dev@example.test</Text>
         </AndroidContextMenu>
       </UiProvider>,
     );

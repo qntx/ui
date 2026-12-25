@@ -7,7 +7,7 @@ import { UiProvider } from "../provider/ui-provider";
 import type { SpinnerGlyphProps } from "./spinner.types";
 import { Spinner } from "./spinner.web";
 
-/** A product glyph: what Meowl passes to draw its mouth loader. */
+/** A product glyph: a product passes to draw its own loader. */
 function TestGlyph({ size, accessibilityLabel, testID }: SpinnerGlyphProps): ReactElement {
   return (
     <span

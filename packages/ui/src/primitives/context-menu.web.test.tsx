@@ -50,7 +50,7 @@ function renderMenu(onPress?: () => void): ReactElement {
           items={ITEMS}
           onPress={onPress}
         >
-          <span>dev@meowl.test</span>
+          <span>dev@example.test</span>
         </ContextMenu>
       </NavigationContext>
     </UiProvider>

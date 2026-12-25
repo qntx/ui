@@ -31,7 +31,7 @@ export type Specimens = {
   readonly platforms: ReadonlyArray<SpecimenPlatform>;
   /** Per-state platform narrowing; a state absent here uses the specimen's `platforms`. */
   readonly statePlatforms?: Readonly<Record<string, ReadonlyArray<SpecimenPlatform>>>;
-  /** The visual matrix also shoots this specimen at 1280px. */
+  /** The visual matrix also shoots this specimen at 1440px. */
   readonly responsive?: true;
   readonly states: Readonly<Record<string, ComponentType>>;
 };

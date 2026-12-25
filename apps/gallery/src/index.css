@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @import "../../../packages/ui/css/web.css";
 
-/* QNTX web faces: Latin variable fonts from the pinned Fontsource packages. Other scripts use
+/* The gallery supplies the neutral theme's Latin variable faces. Other scripts use
 the system fallback because these unicode ranges do not claim them. */
 @font-face {
   font-family: "Inter";

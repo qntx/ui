@@ -15,7 +15,11 @@ export const specimens = defineSpecimens({
           <Link feedback="row" href="/dev/gallery" className="text-ink text-body font-semibold">
             <Text className="text-ink text-body font-semibold">In-app link</Text>
           </Link>
-          <Link feedback="row" href={testHttp("https://meowl.xyz")} className="text-ink text-body">
+          <Link
+            feedback="row"
+            href={testHttp("https://example.com")}
+            className="text-ink text-body"
+          >
             <Text className="text-ink text-body underline">External link</Text>
           </Link>
         </View>
