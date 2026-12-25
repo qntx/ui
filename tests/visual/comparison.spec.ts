@@ -187,6 +187,9 @@ test("button slow-validation dialog observations", async ({ page }) => {
   const restVisuals = await computedVisuals(page, "comparison-save");
   const cancelRest = await box(page, "comparison-cancel");
   await page.getByTestId("comparison-save").hover();
+  // Hover and press measurements read settled styles only — a transition still in flight is
+  // timing noise, not a visual treatment difference.
+  await page.waitForTimeout(400);
   const hoverVisuals = await computedVisuals(page, "comparison-save");
 
   // Cancellation: press inside, drag well outside, release — a normalized press must not fire.
@@ -197,6 +200,7 @@ test("button slow-validation dialog observations", async ({ page }) => {
   };
   await page.mouse.move(center.x, center.y);
   await page.mouse.down();
+  await page.waitForTimeout(400);
   const pressedVisuals = await computedVisuals(page, "comparison-save");
   await page.mouse.move(center.x, center.y + 160, { steps: 5 });
   await page.mouse.up();
