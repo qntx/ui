@@ -321,7 +321,7 @@ describe("radius utility names", () => {
   it("registers the normalized names while preserving JS keys", () => {
     for (const key of ["product.card", "productCard", "product-card"]) {
       const extension = extendTokens(core, { radii: { [key]: 18 } });
-      expect(classRegistry(extension, "extension").radii).toEqual(["product-card"]);
+      expect(classRegistry(extension, "extension").radii).toStrictEqual(["product-card"]);
       const policy = classPolicy(extension);
       for (const side of ["", "t-", "b-", "s-", "e-", "ss-", "se-", "es-", "ee-"]) {
         expect(policy.exactClasses.has(`rounded-${side}product-card`)).toBe(true);
@@ -330,18 +330,16 @@ describe("radius utility names", () => {
     }
   });
 
-  for (const [platform, entry, emit] of [
-    ["web", webEntry, emitTailwindCss],
-    ["native", nativeEntry, emitUniwindCss],
-  ] as const) {
-    it(`compiles dotted and camel-case radii on ${platform}`, async () => {
-      const css = await utilities(entry(emit(tokens, "extension")), classes);
-      expect(declarations(css, "rounded-product-card")).toContain("border-radius: 18px;");
-      expect(declarations(css, "rounded-se-product-inset")).toContain(
-        "border-start-end-radius: 7px;",
-      );
-    });
-  }
+  it.each([
+    { platform: "web", entry: webEntry, emit: emitTailwindCss },
+    { platform: "native", entry: nativeEntry, emit: emitUniwindCss },
+  ])("compiles dotted and camel-case radii on $platform", async ({ entry, emit }) => {
+    const css = await utilities(entry(emit(tokens, "extension")), classes);
+    expect(declarations(css, "rounded-product-card")).toContain("border-radius: 18px;");
+    expect(declarations(css, "rounded-se-product-inset")).toContain(
+      "border-start-end-radius: 7px;",
+    );
+  });
 });
 
 describe("extension stylesheets", () => {
