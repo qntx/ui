@@ -1,0 +1,127 @@
+# Button baseline study — slow-validation dialog
+
+Date: 2026-12-25  
+Subject: `Button` at `f7104affb500ca0fba86b86031eae81803ea345d` (`origin/main` when the study was pinned)  
+Evidence record: [`evidence/comparisons/button-baseline.json](../../evidence/comparisons/button-baseline.json)
+
+This is a baseline and decision study only. It does **not** approve, clear or accept `Button`; every component acceptance remains deferred to #48 and the family studies. Native iOS and Android renders are explicitly `uncovered` until #34 and #48. Restricted and commercial references are documentation-only.
+
+## Locked task and outcome
+
+The task is the pilot protocol in [#66 comment 8058919297](https://github.com/qntx/ui/issues/66#issuecomment-8058919297): save a long localized settings label in a compact dialog while validation is slow and the first attempt fails.
+
+Locked measurement values for the future candidate proof:
+
+| Field | Locked value |
+| --- | --- |
+| Scenario | `slow-validation-dialog` |
+| Locale | `de-DE` |
+| Viewport | `375x812` |
+| Motion | `default` |
+| Save label | `Einstellungen für Benachrichtigungen auf diesem Gerät speichern` |
+| Cancel label | `Abbrechen` |
+| Fake service | 1200 ms; first save rejects; retry accepts |
+| Implementation choice | each library's documented recommended pending/loading implementation |
+| Primary outcome | fewer focus-recovery actions after rejection |
+| Repeat count | 5 paired repetitions, with implementation order reversed |
+| Meaningful margin | at least one fewer focus-recovery action in every paired run, with zero wrong or repeated actions, zero lost input, useful status announcement, visible text, and no added navigation, adjacent-action movement, layout, latency or accessibility cost |
+
+The current baseline does not claim a win under this protocol. It maps the existing implementation's observed behavior onto the cells the task must measure. The complete task harness, rendered comparator implementations, independent repeat and blind visual review are future candidate evidence, not evidence in this study.
+
+## Comparator positions measured from primary sources
+
+| Comparator or rule | Evidence | Strongest relevant result | Use in this study |
+| --- | --- | --- | --- |
+| React Aria Components Button 1.23.0 | documented | pending buttons remain focusable, block repeat activation and announce pending state | strongest web behavior reference |
+| Base UI Button 1.9.0 | documented | `focusableWhenDisabled` plus explicit `aria-labelledby`; descendant text changes alone are unreliable | pending-focus and name-continuity reference |
+| Ariakit Button 0.4.45 | documented | `accessibleWhenDisabled` preserves focus order with `aria-disabled` | alternative pending-focus design |
+| Primer React 38.50.0, Radix Themes 3.3.0, MUI 9.6.0, Ant Design 6.7.5, HeroUI 3.2.9 | documented | styled hierarchy, density, icons, loading and state feedback | visual-density and state-feedback references |
+| Tamagui 3.3.3 and React Native Paper 5.15.5 | documented | cross-platform sizing and Material native treatments | cross-platform API and geometry references |
+| Apple HIG and Material 3 | documented | 44 pt and 48 dp platform target guidance | native guidance, not runnable candidates |
+| APG, WCAG 2.5.8 and WCAG 2.4.11 | documented | keyboard, target-size and focus-visibility floors | mandatory floors, not competitive wins |
+
+The dated machine-readable ledger, including license restrictions and uncovered cells for Polaris, PrimeVue v5, Tailwind Plus and Geist, is [`tools/comparator-ledger.ts`](../../tools/comparator-ledger.ts).
+
+## Observed current behavior and losses
+
+| Cell | Current observation | Result |
+| --- | --- | --- |
+| Pending focus | `loading` makes `inactive` true and passes `disabled` to `Pressable`; web renders the native `disabled` attribute. Chromium asserts the loading specimen is disabled. | **loss:** the pending action is not focusable, so keyboard users need recovery navigation after failure. |
+| Keyboard | Enabled web `Button` is a native `type="button"` element, so Enter and Space use browser button semantics. | baseline fact; no extra qntx behavior claimed |
+| Target size | `sm`/`md`/`lg` minimum heights are 32/36/44 units and `Button` passes no `hitSlop`. | **loss:** compact native controls do not independently meet 44 pt / 48 dp geometry. |
+| Cancellation and press feedback | Web `Pressable` wires click/contextmenu but no qntx press-start, press-end or cancellation state. In the committed Chromium captures, hover and press are exactly identical in both themes: 0 differing pixels of 38048 with `pixelmatch` threshold 0. | **loss:** no engaged or cancelled press feedback before dispatch. |
+| Announcements | `Button` has no `aria-busy` or explicit pending state. The spinner's localized `Loading` label is injected inside a button whose accessible label remains the action label; native `accessibilityState` omits busy. | **loss:** no designed action-specific useful announcement or reliable name continuity. |
+| Long text | Existing wrapping specimens show long English and Chinese labels wrapping and growing the pill rather than clipping. | baseline fact; not a comparative win |
+| Bundle size | `bun run test:consumer vite` measures isolated `dist/button` at 100170 gzip bytes, matching the registry baseline. | reproducible baseline fact |
+
+The exact adverse findings are preserved in the evidence JSON. A loss in this study never clears the component.
+
+## Rechecked gaps from the pinned revision
+
+| Gap | Status | Evidence |
+| --- | --- | --- |
+| Web loading uses native `disabled` and cannot retain focus | confirmed | [`button.tsx`](../../packages/ui/src/components/button.tsx), [`pressable.web.tsx`](../../packages/ui/src/primitives/pressable.web.tsx), Chromium loading assertion |
+| Web pending state is not exposed as `aria-busy` or a coordinated action-preserving name | confirmed | [`button.tsx`](../../packages/ui/src/components/button.tsx), [`spinner.web.tsx`](../../packages/ui/src/primitives/spinner.web.tsx) |
+| Native focus transition during loading | uncovered | implementation passes `disabled`, but no device render exists before #34/#48 |
+| Native `accessibilityState.busy` is absent | confirmed | [`pressable.native.tsx`](../../packages/ui/src/primitives/pressable.native.tsx) |
+| Web focus-ring offset hardcodes `ring-offset-card` | confirmed | [`pressable.web.tsx`](../../packages/ui/src/primitives/pressable.web.tsx) |
+| Compact native sizes lack hit slop for 44 pt / 48 dp targets | confirmed | [`button.tsx`](../../packages/ui/src/components/button.tsx), [`pressable.native.tsx`](../../packages/ui/src/primitives/pressable.native.tsx) |
+| Web press feedback/cancellation is missing | confirmed | identical hover/press captures listed below |
+| Reported gzip size needed reproduction | resolved | consumer build measures exactly 100170 gzip bytes |
+
+## Alternatives and selected change
+
+Rejected alternatives:
+
+1. Keep native `disabled` during loading. It blocks repeat activation but causes the observed focus-recovery loss.
+2. Replace the action label with only a spinner. It risks name discontinuity, ambiguous announcement and layout movement.
+3. Add only native `hitSlop`. It fixes geometry but leaves focus, cancellation and announcement losses intact.
+
+Selected direction for #48: implement a focusable pending state that blocks repeat activation in the component, exposes busy state and an action-preserving accessible name, reserves label layout, normalizes web press feedback/cancellation, and supplies platform-correct target geometry without enlarging visual bounds.
+
+Tradeoffs:
+
+- Aria-disabled style focusable pending controls require explicit activation guards on every input path.
+- Reserving the label preserves layout but requires a clear pending indicator and state treatment.
+- Hit-target expansion must not change visual density or overlap neighboring actions.
+
+Failure cases the #48 tests must cover:
+
+- rapid keyboard repeat during the 1200 ms pending interval;
+- pointer down, drag outside and release before the service resolves;
+- first validation rejection followed by a successful retry;
+- long German label at 375 px width in light and dark themes;
+- screen-reader announcement when pending starts, fails and resolves.
+
+Required future tests are: web pending focus/repeat/name behavior; web drag-out cancellation and visible press feedback; native busy state and hit geometry; long-label/adjacent-action stability; and visual pending/rejection/retry states in both themes and RTL.
+
+## Evidence and reproduction
+
+Commands run from the repository root:
+
+| Command | Result |
+| --- | --- |
+| `bun run test:visual --grep Button` | exit 0; 56 Chromium tests passed in the pinned Playwright container |
+| `bun run test:consumer vite` | exit 0; `Button dist/button: 100170 gzip bytes (baseline 100170)` |
+
+Important raw captures:
+
+- [Loading, light](../../tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Loading-375-light.png) and [dark](../../tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Loading-375-dark.png)
+- [Sizes, light](../../tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Sizes-375-light.png) and [dark](../../tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Sizes-375-dark.png)
+- [Wrapping, light](../../tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Wrapping-375-light.png) and [dark](../../tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Wrapping-375-dark.png)
+- [Hover, light](../../tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Variants-375-light-meowl-ltr-default-hover-0.png), [press, light](../../tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Variants-375-light-meowl-ltr-default-press-1.png), [hover, dark](../../tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Variants-375-dark-meowl-ltr-default-hover-0.png), [press, dark](../../tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Variants-375-dark-meowl-ltr-default-press-1.png)
+- [Focus, light](../../tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Variants-375-light-meowl-ltr-default-focus-2.png) and [dark](../../tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Variants-375-dark-meowl-ltr-default-focus-2.png)
+- [RTL static](../../tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Variants-375-light-meowl-rtl-default-static-0.png), [largest text static](../../tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Variants-375-light-meowl-ltr-largest-static-0.png), [qntx light](../../tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Variants-375-qntx-light.png), [qntx dark](../../tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Variants-375-qntx-dark.png)
+
+The complete artifact list is in the JSON evidence record. Spinner pixels are intentionally masked in these captures because SMIL animation is nondeterministic; they therefore prove layout and disabled state, not spinner color or animation.
+
+The press-feedback comparison can be reproduced by decoding the hover and press PNGs with `pngjs` and comparing them with `pixelmatch` at threshold 0. Both light and dark pairs have the same dimensions (328 × 116, 38048 pixels) and zero differing pixels.
+
+## Explicitly uncovered
+
+- iOS rendered geometry, focus, VoiceOver and cancellation.
+- Android rendered geometry, focus, TalkBack and cancellation.
+- Live screen-reader speech on web.
+- Spinner color and animation pixels, because visual screenshots mask the animated spinner.
+- The full slow-validation dialog harness and rendered comparator implementations.
+- Independent repeat, blind visual comparison and every component acceptance decision.

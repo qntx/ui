@@ -1,0 +1,478 @@
+{
+  "schema": "qntx-ui-button-baseline/v1",
+  "date": "2026-12-25",
+  "component": "Button",
+  "subject": {
+    "head": "f7104affb500ca0fba86b86031eae81803ea345d",
+    "implementation": "packages/ui/src/components/button.tsx",
+    "revisionNote": "Pinned origin/main baseline; this study does not approve or clear Button."
+  },
+  "task": {
+    "id": "slow-validation-dialog",
+    "source": "https://github.com/qntx/ui/issues/66#issuecomment-8058919297",
+    "summary": "Save a long localized settings label in a compact dialog while validation is slow and the first attempt fails.",
+    "locale": "de-DE",
+    "viewport": "375x812",
+    "motion": "default",
+    "saveLabel": "Einstellungen für Benachrichtigungen auf diesem Gerät speichern",
+    "cancelLabel": "Abbrechen",
+    "service": {
+      "latencyMs": 1200,
+      "firstResult": "reject",
+      "retryResult": "accept"
+    },
+    "implementationChoice": "Use each library's documented recommended pending or loading button implementation, with no deliberately incomplete sample.",
+    "primaryOutcome": "fewer focus-recovery actions after rejection",
+    "repeatCount": 5,
+    "meaningfulMargin": "At least one fewer focus-recovery action in every paired run, with zero wrong or repeated actions, zero lost input, useful status announcement, visible text, and no additional navigation, adjacent-action movement, layout, latency or accessibility cost.",
+    "requiredCells": [
+      "pending-focus",
+      "keyboard",
+      "target-size",
+      "cancellation",
+      "announcements",
+      "long-text",
+      "press-feedback",
+      "bundle-size"
+    ]
+  },
+  "platforms": [
+    {
+      "platform": "web",
+      "status": "measured",
+      "viewport": "375x812",
+      "locale": "en-US",
+      "motion": "default",
+      "evidence": [
+        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Loading-375-light.png",
+        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Loading-375-dark.png"
+      ]
+    },
+    {
+      "platform": "ios",
+      "status": "uncovered",
+      "reason": "No native renderer exists in this repository before #34; #48 owns the native pilot proof."
+    },
+    {
+      "platform": "android",
+      "status": "uncovered",
+      "reason": "No native renderer exists in this repository before #34; #48 owns the native pilot proof."
+    }
+  ],
+  "comparatorFindings": [
+    {
+      "id": "react-aria-components",
+      "cell": "pending-focus",
+      "evidence": "documented",
+      "finding": "A pending button remains focusable, blocks further activation and announces the pending state when its progress indicator stays in the accessibility tree.",
+      "strongestResult": "focus is retained with no repeat activation"
+    },
+    {
+      "id": "base-ui",
+      "cell": "pending-focus",
+      "evidence": "documented",
+      "finding": "focusableWhenDisabled can retain focus while loading; the documentation warns that descendant text changes are unreliable and recommends aria-labelledby.",
+      "strongestResult": "focus retention is explicit and the accessible name is controlled"
+    },
+    {
+      "id": "ariakit",
+      "cell": "pending-focus",
+      "evidence": "documented",
+      "finding": "accessibleWhenDisabled keeps a disabled button focusable and uses aria-disabled rather than removing it from the focus order.",
+      "strongestResult": "focus order survives the disabled state"
+    },
+    {
+      "id": "primer-react",
+      "cell": "press-feedback",
+      "evidence": "documented",
+      "finding": "Primer documents loading, inactive, focus, hover and pressed visual state guidance.",
+      "strongestResult": "distinct state feedback"
+    },
+    {
+      "id": "radix-themes",
+      "cell": "visual-density",
+      "evidence": "documented",
+      "finding": "Radix Themes documents variants, radius, sizes, icons and loading treatment.",
+      "strongestResult": "compact styled hierarchy"
+    },
+    {
+      "id": "mui-material",
+      "cell": "target-size",
+      "evidence": "documented",
+      "finding": "Material documents density, touch targets, loading placement and state feedback.",
+      "strongestResult": "platform-aligned touch geometry"
+    },
+    {
+      "id": "ant-design",
+      "cell": "visual-density",
+      "evidence": "documented",
+      "finding": "Ant Design documents block, danger, icon, loading and size treatments.",
+      "strongestResult": "dense application control variants"
+    },
+    {
+      "id": "heroui",
+      "cell": "visual-density",
+      "evidence": "documented",
+      "finding": "HeroUI documents variant, color, radius, size, icon and loading treatments.",
+      "strongestResult": "compact state and icon composition"
+    },
+    {
+      "id": "tamagui",
+      "cell": "target-size",
+      "evidence": "documented",
+      "finding": "Tamagui exposes size tokens in a cross-platform button API.",
+      "strongestResult": "shared cross-platform sizing model"
+    },
+    {
+      "id": "react-native-paper",
+      "cell": "target-size",
+      "evidence": "documented",
+      "finding": "React Native Paper applies Material button modes, density and loading treatment on native platforms.",
+      "strongestResult": "Material native geometry"
+    },
+    {
+      "id": "apple-hig-buttons",
+      "cell": "target-size",
+      "evidence": "documented",
+      "finding": "Apple guidance uses comfortable touch geometry; the project platform floor is 44 pt.",
+      "strongestResult": "iOS platform geometry and role clarity"
+    },
+    {
+      "id": "material-3-buttons",
+      "cell": "target-size",
+      "evidence": "documented",
+      "finding": "Material guidance uses 48 dp touch targets.",
+      "strongestResult": "Android platform geometry and emphasis"
+    },
+    {
+      "id": "apg-button",
+      "cell": "keyboard",
+      "evidence": "documented",
+      "finding": "Space and Enter activation and an accessible name are mandatory interaction floors.",
+      "strongestResult": "normative keyboard floor"
+    },
+    {
+      "id": "wcag-target-size",
+      "cell": "target-size",
+      "evidence": "documented",
+      "finding": "WCAG 2.5.8 sets a 24 by 24 CSS pixel minimum with exceptions; it is a floor rather than a win.",
+      "strongestResult": "web target-size floor"
+    },
+    {
+      "id": "wcag-focus-not-obscured",
+      "cell": "pending-focus",
+      "evidence": "documented",
+      "finding": "A focused control must not be fully hidden by author-created content.",
+      "strongestResult": "focus visibility floor"
+    }
+  ],
+  "currentBehavior": [
+    {
+      "cell": "pending-focus",
+      "coverage": "observed",
+      "outcome": "loss",
+      "observation": "loading makes inactive true and passes disabled to Pressable; web renders the native disabled attribute, so the pending control is not focusable. The Chromium gallery probe asserts that the loading specimen is disabled.",
+      "loss": "A keyboard user cannot keep or regain focus on the pending save action during slow validation and needs recovery navigation after failure.",
+      "evidence": [
+        "packages/ui/src/components/button.tsx:116,135-143",
+        "packages/ui/src/primitives/pressable.web.tsx:82",
+        "tests/visual/gallery.spec.ts:187-189"
+      ]
+    },
+    {
+      "cell": "keyboard",
+      "coverage": "observed",
+      "outcome": "none",
+      "observation": "The enabled web control is a native type=button element, so browser Enter and Space activation are the baseline. No qntx-specific keyboard behavior is added.",
+      "evidence": [
+        "packages/ui/src/primitives/pressable.web.tsx:71-82",
+        "tests/visual/gallery.spec.ts:173-182"
+      ]
+    },
+    {
+      "cell": "target-size",
+      "coverage": "observed",
+      "outcome": "loss",
+      "observation": "sm, md and lg use minimum heights of 32, 36 and 44 units. Button passes no hitSlop to the native Pressable.",
+      "loss": "The compact native sizes are below the 44 pt iOS floor, and sm/md/lg are below the 48 dp Android floor unless layout supplies larger targets.",
+      "evidence": [
+        "packages/ui/src/components/button.tsx:41-47,135-143",
+        "packages/ui/src/primitives/pressable.native.tsx:79-152",
+        "tools/comparator-ledger.ts"
+      ]
+    },
+    {
+      "cell": "cancellation",
+      "coverage": "observed",
+      "outcome": "loss",
+      "observation": "Web Pressable only wires click and context menu; Button supplies no qntx press-start, press-end or cancellation state. In the committed Chromium captures, the pressed capture is byte-for-pixel identical to the hover capture in both themes (0 differing pixels of 38048 with pixelmatch threshold 0).",
+      "loss": "The web control gives no engaged/cancelled press feedback, so a dragged release cannot be distinguished before dispatch and cancellation behavior is not normalized.",
+      "evidence": [
+        "packages/ui/src/primitives/pressable.web.tsx:71-94",
+        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Variants-375-light-meowl-ltr-default-hover-0.png",
+        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Variants-375-light-meowl-ltr-default-press-1.png",
+        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Variants-375-dark-meowl-ltr-default-hover-0.png",
+        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Variants-375-dark-meowl-ltr-default-press-1.png"
+      ]
+    },
+    {
+      "cell": "announcements",
+      "coverage": "observed",
+      "outcome": "loss",
+      "observation": "Button has no aria-busy or explicit pending accessible state. It injects Spinner, whose default localized label is Loading, inside a button whose own aria-label remains the action label; native accessibilityState omits busy.",
+      "loss": "A slow validation transition has no designed action-specific useful announcement or reliable name continuity.",
+      "evidence": [
+        "packages/ui/src/components/button.tsx:135-147",
+        "packages/ui/src/primitives/spinner.web.tsx:20-28,48-55",
+        "packages/ui/src/primitives/pressable.native.tsx:80-85"
+      ]
+    },
+    {
+      "cell": "long-text",
+      "coverage": "observed",
+      "outcome": "none",
+      "observation": "The wrapping specimen shows long English and Chinese labels wrapping and growing the pill instead of clipping, including icon compositions.",
+      "evidence": [
+        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Wrapping-375-light.png",
+        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Wrapping-375-dark.png",
+        "packages/ui/src/components/button.native.test.tsx"
+      ]
+    },
+    {
+      "cell": "press-feedback",
+      "coverage": "observed",
+      "outcome": "loss",
+      "observation": "The web pressed capture is identical to hover in light and dark themes; the control has no distinct pressed treatment. Native control feedback exists, but it is platform-specific rather than shared behavior.",
+      "loss": "Web users do not receive confirmation that activation is engaged before release.",
+      "evidence": [
+        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Variants-375-light-meowl-ltr-default-press-1.png",
+        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Variants-375-dark-meowl-ltr-default-press-1.png",
+        "packages/ui/src/primitives/pressable.native.tsx:121-133"
+      ]
+    },
+    {
+      "cell": "bundle-size",
+      "coverage": "observed",
+      "outcome": "none",
+      "observation": "The reproducible isolated consumer build measures Button at 100170 gzip bytes, exactly matching the recorded baseline, with the 15 dependency modules listed in component-registry.",
+      "evidence": [
+        "tools/component-registry.ts:139-159",
+        "tests/consumer/vite/src/button.tsx"
+      ]
+    }
+  ],
+  "gaps": [
+    {
+      "id": "web-pending-focus-disabled",
+      "status": "confirmed",
+      "current": "loading disables the native web button",
+      "reference": "react-aria-components",
+      "consequence": "focus cannot remain on the pending action",
+      "evidence": ["packages/ui/src/components/button.tsx:116,135-143"]
+    },
+    {
+      "id": "web-pending-state-not-exposed",
+      "status": "confirmed",
+      "current": "the button has no aria-busy or explicit pending state and the action label is visually hidden rather than semantically coordinated",
+      "reference": "base-ui",
+      "consequence": "assistive technology gets no reliable action-specific pending name or announcement",
+      "evidence": ["packages/ui/src/components/button.tsx:135-147"]
+    },
+    {
+      "id": "native-pending-focus",
+      "status": "uncovered",
+      "current": "Button passes disabled while loading, but no device render verifies the focus transition",
+      "reference": "react-aria-components",
+      "consequence": "the device focus loss is expected from the implementation but remains unverified until #34/#48",
+      "evidence": ["packages/ui/src/components/button.tsx:116,135-143"]
+    },
+    {
+      "id": "native-busy-state-missing",
+      "status": "confirmed",
+      "current": "accessibilityState contains disabled, selected, checked and expanded but no busy state",
+      "reference": "react-native-paper",
+      "consequence": "native assistive technology cannot receive a designed busy state from Button",
+      "evidence": ["packages/ui/src/primitives/pressable.native.tsx:80-85"]
+    },
+    {
+      "id": "focus-ring-offset-hardcoded",
+      "status": "confirmed",
+      "current": "the web focus ring always uses ring-offset-card",
+      "reference": "wcag-focus-not-obscured",
+      "consequence": "the offset color can diverge from the actual backing surface outside a card",
+      "evidence": ["packages/ui/src/primitives/pressable.web.tsx:76"]
+    },
+    {
+      "id": "native-hit-slop-missing",
+      "status": "confirmed",
+      "current": "sm/md/lg heights are 32/36/44 and Button passes no hitSlop",
+      "reference": "material-3-buttons",
+      "consequence": "compact native controls do not independently meet 44 pt or 48 dp target geometry",
+      "evidence": ["packages/ui/src/components/button.tsx:41-47,135-143"]
+    },
+    {
+      "id": "web-press-feedback-and-cancellation",
+      "status": "confirmed",
+      "current": "pressed and hover captures are identical; Pressable exposes no cancellation-normalizing press state on web",
+      "reference": "react-aria-components",
+      "consequence": "users get no engaged or cancelled press feedback before dispatch",
+      "evidence": [
+        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Variants-375-light-meowl-ltr-default-hover-0.png",
+        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Variants-375-light-meowl-ltr-default-press-1.png"
+      ]
+    },
+    {
+      "id": "gzip-size-reproducibility",
+      "status": "resolved",
+      "current": "isolated consumer build measures 100170 gzip bytes",
+      "reference": "tools/component-registry.ts",
+      "consequence": "the recorded registry baseline is reproducible rather than assumed",
+      "evidence": ["tools/component-registry.ts:139-159", "tests/consumer/vite/src/button.tsx"]
+    }
+  ],
+  "alternatives": [
+    {
+      "id": "keep-native-disable",
+      "decision": "rejected",
+      "summary": "Keep using the native disabled attribute for loading.",
+      "reason": "It blocks repeat activation but removes the control from the focus order and creates the observed recovery loss."
+    },
+    {
+      "id": "focusable-pending-guard",
+      "decision": "selected",
+      "summary": "Keep the activation element focusable while pending, expose an explicit busy/pending state, block repeat activation in the component, preserve the action name and keep the label layout reserved.",
+      "reason": "This matches the strongest documented React Aria/Base UI/Ariakit behavior while preserving qntx's cross-platform API."
+    },
+    {
+      "id": "spinner-only-label",
+      "decision": "rejected",
+      "summary": "Replace the action label with only a spinner while loading.",
+      "reason": "It risks name discontinuity, ambiguous announcement and adjacent layout movement."
+    },
+    {
+      "id": "hit-slop-only",
+      "decision": "rejected",
+      "summary": "Add native hitSlop without changing pending semantics.",
+      "reason": "It addresses target geometry but leaves the focus, cancellation and announcement losses intact."
+    }
+  ],
+  "selectedChange": {
+    "summary": "For #48, implement a focusable pending Button state that blocks repeat activation, exposes busy state and an action-preserving accessible name, keeps layout stable, normalizes press feedback and cancellation on web, and supplies platform-correct target geometry without enlarging visual bounds.",
+    "ownerIssue": 48,
+    "tradeoffs": [
+      "aria-disabled style focusable pending controls need explicit activation guards on every input path.",
+      "Keeping the label reserved preserves layout but can make the visible control look less changed unless the pending indicator and state treatment are clear.",
+      "Platform hit target expansion must not change visual density or overlap neighboring actions."
+    ],
+    "failureCases": [
+      "rapid keyboard repeat during the 1200 ms pending interval",
+      "pointer down, drag outside and release before the fake service resolves",
+      "first validation rejection followed by a successful retry",
+      "long German label at 375 px width in light and dark themes",
+      "screen-reader announcement when pending starts, fails and resolves"
+    ],
+    "tests": [
+      "web pending keeps focus, blocks repeated activation and exposes aria-busy without losing the action name",
+      "web pointer drag-out does not dispatch and pressed feedback differs from hover",
+      "native loading exposes busy state and hit target geometry meets platform floors",
+      "long localized label wraps without moving the adjacent cancel action",
+      "visual pending, rejection and retry states in both themes and RTL"
+    ],
+    "evidencePaths": [
+      "docs/comparisons/button-baseline.md",
+      "evidence/comparisons/button-baseline.json",
+      "packages/ui/src/components/button.tsx",
+      "packages/ui/src/primitives/pressable.web.tsx",
+      "packages/ui/src/primitives/pressable.native.tsx",
+      "packages/ui/src/primitives/spinner.web.tsx",
+      "tools/component-registry.ts"
+    ]
+  },
+  "evidence": [
+    {
+      "kind": "visual-command",
+      "command": "bun run test:visual --grep Button",
+      "head": "f7104affb500ca0fba86b86031eae81803ea345d",
+      "result": "exit 0; 56 Chromium tests passed in the pinned Playwright container",
+      "artifacts": [
+        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Disabled-375-dark.png",
+        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Disabled-375-light.png",
+        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-FullWidth-375-dark.png",
+        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-FullWidth-375-light.png",
+        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Loading-375-dark.png",
+        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Loading-375-light.png",
+        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Sizes-375-dark.png",
+        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Sizes-375-light.png",
+        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Variants-375-dark-meowl-ltr-default-focus-2.png",
+        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Variants-375-dark-meowl-ltr-default-hover-0.png",
+        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Variants-375-dark-meowl-ltr-default-press-1.png",
+        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Variants-375-dark.png",
+        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Variants-375-light-meowl-ltr-default-focus-2.png",
+        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Variants-375-light-meowl-ltr-default-hover-0.png",
+        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Variants-375-light-meowl-ltr-default-press-1.png",
+        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Variants-375-light-meowl-ltr-largest-static-0.png",
+        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Variants-375-light-meowl-rtl-default-static-0.png",
+        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Variants-375-light.png",
+        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Variants-375-qntx-dark.png",
+        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Variants-375-qntx-light.png",
+        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-WithIcon-375-dark.png",
+        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-WithIcon-375-light.png",
+        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Wrapping-375-dark.png",
+        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Wrapping-375-light.png"
+      ],
+      "limitation": "Spinner pixels are intentionally masked in these screenshots, so they prove layout and disabled state but not spinner color or animation."
+    },
+    {
+      "kind": "consumer-command",
+      "command": "bun run test:consumer vite",
+      "head": "f7104affb500ca0fba86b86031eae81803ea345d",
+      "result": "exit 0; Button dist/button measured 100170 gzip bytes, matching the 100170 byte registry baseline",
+      "artifacts": [
+        "tests/consumer/vite/src/button.tsx",
+        "tools/component-registry.ts"
+      ]
+    },
+    {
+      "kind": "pixel-observation",
+      "command": "pixelmatch threshold 0 over committed same-size Chromium captures",
+      "head": "f7104affb500ca0fba86b86031eae81803ea345d",
+      "result": "hover versus press differs by 0 of 38048 pixels in both light and dark themes",
+      "artifacts": [
+        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Variants-375-light-meowl-ltr-default-hover-0.png",
+        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Variants-375-light-meowl-ltr-default-press-1.png",
+        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Variants-375-dark-meowl-ltr-default-hover-0.png",
+        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Variants-375-dark-meowl-ltr-default-press-1.png"
+      ]
+    },
+    {
+      "kind": "source-review",
+      "command": "git show f7104affb500ca0fba86b86031eae81803ea345d:<path>",
+      "head": "f7104affb500ca0fba86b86031eae81803ea345d",
+      "result": "source facts reviewed at the pinned baseline",
+      "artifacts": [
+        "packages/ui/src/components/button.tsx",
+        "packages/ui/src/primitives/pressable.web.tsx",
+        "packages/ui/src/primitives/pressable.native.tsx",
+        "packages/ui/src/primitives/spinner.web.tsx"
+      ]
+    }
+  ],
+  "uncovered": [
+    "ios rendered geometry, focus, VoiceOver and cancellation",
+    "android rendered geometry, focus, TalkBack and cancellation",
+    "live screen-reader speech on web",
+    "spinner color and animation pixels, because visual screenshots mask the animated spinner",
+    "rendered comparator implementations on the slow-validation dialog"
+  ],
+  "verdict": {
+    "candidatePass": false,
+    "summary": "Baseline study only: Button has reproducible losses and is not cleared, approved or accepted.",
+    "blockers": [
+      "pending focus loss on web",
+      "missing explicit pending/busy announcement semantics",
+      "missing web press feedback and normalized cancellation",
+      "native target geometry and busy state unimplemented or unverified",
+      "native renders and live assistive-technology output uncovered"
+    ]
+  }
+}
