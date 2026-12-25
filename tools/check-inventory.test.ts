@@ -50,6 +50,32 @@ it("partitions exports, planned, outgoing and deferred items and rejects omitted
     /AddressText.*outgoing/,
   );
 
+  const omitShellHook = componentInventory.filter((item) => item.name !== "useLeaveGuard");
+  expect(validateInventory(sources, omitShellHook).join("\n")).toMatch(/useLeaveGuard.*omitted/);
+
+  const omitShellContext = componentInventory.filter(
+    (item) => item.name !== "TabBarAccessoryContext",
+  );
+  expect(validateInventory(sources, omitShellContext).join("\n")).toMatch(
+    /TabBarAccessoryContext.*omitted/,
+  );
+
+  const omitModuleConstant = componentInventory.filter(
+    (item) => item.name !== "FLOATING_TAB_BAR",
+  );
+  expect(validateInventory(sources, omitModuleConstant).join("\n")).toMatch(
+    /FLOATING_TAB_BAR.*omitted/,
+  );
+
+  const hookAsControl = componentInventory.map((item) =>
+    item.name === "useLeaveGuard"
+      ? { ...item, classification: "control" as const }
+      : item,
+  );
+  expect(validateInventory(sources, hookAsControl).join("\n")).toMatch(
+    /useLeaveGuard.*infrastructure/,
+  );
+
   const withoutDeferred = {
     ...sources,
     deferred: sources.deferred.filter((name) => name !== "DataTable"),

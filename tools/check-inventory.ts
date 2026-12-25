@@ -1,12 +1,10 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { parseSync } from "oxc-parser";
+
 import { exportedComponents } from "./check-gallery";
-import {
-  componentInventory,
-  INVENTORY_PLATFORMS,
-  RFC0005_R4_OUTGOING,
-} from "./component-inventory";
+import { componentInventory, INVENTORY_PLATFORMS } from "./component-inventory";
 import type { InventoryItem } from "./component-inventory";
 import { components, legacy } from "./component-registry";
 import { GALLERY_EXEMPTIONS } from "./gallery-exemptions";
@@ -14,6 +12,93 @@ import { collectSpecimens } from "./gen-gallery";
 
 const barrel = join("packages", "ui", "src", "index.ts");
 const rfc0005 = join("docs", "rfc", "0005-rebuild.md");
+
+function barrelRuntimeModules(path: string, source = readFileSync(path, "utf8")): Map<string, string[]> {
+  const { program, errors } = parseSync(path, source);
+  const [error] = errors;
+  if (error) {
+    throw new Error(`${path}: ${error.message}`);
+  }
+  const modules = new Map<string, string[]>();
+  for (const node of program.body) {
+    if (node.type !== "ExportNamedDeclaration" || node.exportKind === "type" || !node.source) {
+      continue;
+    }
+    const moduleName = String(node.source.value);
+    for (const specifier of node.specifiers) {
+      if (specifier.exportKind === "type") {
+        continue;
+      }
+      const name =
+        specifier.exported.type === "Identifier" ? specifier.exported.name : specifier.exported.value;
+      const list = modules.get(moduleName) ?? [];
+      list.push(name);
+      modules.set(moduleName, list);
+    }
+  }
+  return modules;
+}
+
+// RFC 0005 R4 names the wallet and shell steps partly in prose. These phrases resolve to the
+// barrel modules that implement them: "the coin logos", "the tab bar accessory", "and suppression"
+// and "the scroll chrome" (both live in scroll-chrome), "the shell gestures" and "the leave guard".
+// Every other outgoing name is backticked in the R4 steps and resolved to its own module instead.
+const RFC0005_R4_PROSE_MODULES = [
+  "./generated/asset-logos.gen",
+  "./platform/tab-bar-accessory",
+  "./platform/leave-guard",
+  "./scroll/scroll-chrome",
+  "./gestures/shell-gesture-blocker",
+  "./gestures/shell-gesture-context",
+  "./gestures/use-shell-gesture-blocker",
+] as const;
+
+function parseRfc0005Outgoing(markdown: string, modules: Map<string, string[]>): string[] {
+  const section = /### R4\.[\s\S]*?(?=\n### |\n## |$)/.exec(markdown)?.[0];
+  if (section === undefined) {
+    throw new Error("RFC 0005 R4 section is missing");
+  }
+  const named = new Set<string>();
+  for (const stepPattern of [/^1\. /m, /^2\. /m]) {
+    const line = section.split("\n").find((candidate) => stepPattern.test(candidate));
+    if (line === undefined) {
+      throw new Error("RFC 0005 R4 outgoing step is missing");
+    }
+    const firstSentenceEnd = line.indexOf(".", line.indexOf("**"));
+    if (firstSentenceEnd === -1) {
+      throw new Error("RFC 0005 R4 outgoing step is malformed");
+    }
+    const sentence = line.slice(0, firstSentenceEnd);
+    for (const match of sentence.matchAll(/`([^`]+)`/g)) {
+      const name = match[1];
+      if (name !== undefined) {
+        named.add(name);
+      }
+    }
+  }
+  if (named.size === 0) {
+    throw new Error("RFC 0005 R4 outgoing names are missing");
+  }
+  const outgoingModules = new Set<string>(RFC0005_R4_PROSE_MODULES);
+  for (const name of named) {
+    const moduleName = [...modules.entries()].find(([, names]) => names.includes(name))?.[0];
+    if (moduleName === undefined) {
+      throw new Error(`RFC 0005 R4 outgoing name ${name} is not a barrel export`);
+    }
+    outgoingModules.add(moduleName);
+  }
+  const outgoing = new Set<string>();
+  for (const moduleName of outgoingModules) {
+    const names = modules.get(moduleName);
+    if (names === undefined) {
+      throw new Error(`RFC 0005 R4 outgoing module ${moduleName} is not exported by the barrel`);
+    }
+    for (const name of names) {
+      outgoing.add(name);
+    }
+  }
+  return [...outgoing].toSorted();
+}
 
 function componentNames(cell: string): string[] {
   const names: string[] = [];
@@ -61,6 +146,7 @@ function parseRfc0005Catalogue(markdown: string): {
 
 export type InventorySources = {
   readonly exports: ReadonlySet<string>;
+  readonly runtimeExports: ReadonlySet<string>;
   readonly registry: ReadonlySet<string>;
   readonly specimens: ReadonlyArray<{ readonly component: string; readonly platforms: string[] }>;
   readonly exemptions: ReadonlySet<string>;
@@ -70,14 +156,17 @@ export type InventorySources = {
 };
 
 export function readInventorySources(root: string): InventorySources {
-  const catalogue = parseRfc0005Catalogue(readFileSync(join(root, rfc0005), "utf8"));
+  const markdown = readFileSync(join(root, rfc0005), "utf8");
+  const catalogue = parseRfc0005Catalogue(markdown);
+  const modules = barrelRuntimeModules(join(root, barrel));
   return {
     exports: exportedComponents(join(root, barrel)),
+    runtimeExports: new Set([...modules.values()].flat()),
     registry: new Set([...legacy, ...Object.keys(components)]),
     specimens: collectSpecimens(root),
     exemptions: new Set(Object.keys(GALLERY_EXEMPTIONS)),
     r6: catalogue.r6,
-    outgoing: RFC0005_R4_OUTGOING,
+    outgoing: parseRfc0005Outgoing(markdown, modules),
     deferred: catalogue.deferred,
   };
 }
@@ -147,8 +236,12 @@ export function validateInventory(
     if (inR6 && inExport && item.disposition !== "rebuild" && item.disposition !== "foundation") {
       errors.push(`${item.name}: exported RFC 0005 R6 source must rebuild or remain foundation`);
     }
-    if (!inR6 && item.disposition === "planned") {
-      errors.push(`${item.name}: planned disposition without an RFC 0005 R6 source`);
+    if (
+      sources.runtimeExports.has(item.name) &&
+      !sources.exports.has(item.name) &&
+      item.classification !== "infrastructure"
+    ) {
+      errors.push(`${item.name}: non-component export must be classified as infrastructure`);
     }
     if (
       inExport &&

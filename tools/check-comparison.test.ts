@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -6,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { expect, it } from "vite-plus/test";
 
 import {
+  NEGATIVE_FIXTURE_CASES,
   checkCandidateArtifact,
   validateButtonBaselineStudy,
   validateCandidateGateFixtures,
@@ -53,7 +55,23 @@ it("validates comparator ledger metadata, license restrictions, exclusions and u
     throw new Error("ledger is missing primevue");
   }
   Reflect.set(primevue, "license", { ...primevue.license, status: "open" });
-  expect(validateComparatorLedger(openLicensed).join("\n")).toMatch(/license restriction/);
+  expect(validateComparatorLedger(openLicensed).join("\n")).toMatch(
+    /license restriction/,
+  );
+
+  for (const status of ["restricted", "commercial", "unverified"] as const) {
+    const elevated = COMPARATOR_LEDGER.map((entry) => ({ ...entry }));
+    const target = elevated.find((entry) => entry.id === "primevue");
+    if (target === undefined) {
+      throw new Error("ledger is missing primevue");
+    }
+    Reflect.set(target, "license", { ...target.license, status });
+    Reflect.set(target, "access", "runnable");
+    Reflect.deleteProperty(target, "accessReason");
+    expect(validateComparatorLedger(elevated).join("\n")).toMatch(
+      new RegExp(`${status} license cannot be a runnable comparator`),
+    );
+  }
 
   expect(
     validateCoverageOutcomes([
@@ -68,7 +86,10 @@ it("validates Button baseline study and preserves adverse findings without claim
   const readStudy = (): Record<string, unknown> => {
     const parsed: unknown = JSON.parse(
       readFileSync(
-        new URL("../evidence/comparisons/button-baseline.json", import.meta.url),
+        new URL(
+          "../evidence/comparisons/button-baseline.json",
+          import.meta.url,
+        ),
         "utf8",
       ),
     );
@@ -77,7 +98,10 @@ it("validates Button baseline study and preserves adverse findings without claim
     }
     return structuredClone(parsed);
   };
-  const requiredRecord = (value: unknown, name: string): Record<string, unknown> => {
+  const requiredRecord = (
+    value: unknown,
+    name: string,
+  ): Record<string, unknown> => {
     if (!isRecord(value)) {
       throw new Error(`${name} is not an object`);
     }
@@ -88,16 +112,22 @@ it("validates Button baseline study and preserves adverse findings without claim
 
   const passing = readStudy();
   requiredRecord(passing["verdict"], "verdict")["candidatePass"] = true;
-  expect(validateButtonBaselineStudy(passing).join("\n")).toMatch(/candidate pass/);
+  expect(validateButtonBaselineStudy(passing).join("\n")).toMatch(
+    /candidate pass/,
+  );
 
   const unrecordedLoss = readStudy();
   const behavior = unrecordedLoss["currentBehavior"];
   if (!Array.isArray(behavior)) {
     throw new TypeError("currentBehavior is not an array");
   }
-  const loss = behavior.find((value) => isRecord(value) && value["outcome"] === "loss");
+  const loss = behavior.find(
+    (value) => isRecord(value) && value["outcome"] === "loss",
+  );
   requiredRecord(loss, "loss row")["loss"] = "";
-  expect(validateButtonBaselineStudy(unrecordedLoss).join("\n")).toMatch(/loss/);
+  expect(validateButtonBaselineStudy(unrecordedLoss).join("\n")).toMatch(
+    /loss/,
+  );
 
   const missingComparator = readStudy();
   const { comparatorFindings } = missingComparator;
@@ -116,16 +146,82 @@ it("validates Button baseline study and preserves adverse findings without claim
   if (!Array.isArray(platforms)) {
     throw new TypeError("platforms is not an array");
   }
-  const ios = platforms.find((value) => isRecord(value) && value["platform"] === "ios");
+  const ios = platforms.find(
+    (value) => isRecord(value) && value["platform"] === "ios",
+  );
   requiredRecord(ios, "ios platform")["status"] = "measured";
-  expect(validateButtonBaselineStudy(nativeMeasured).join("\n")).toMatch(/ios.*uncovered/);
+  expect(validateButtonBaselineStudy(nativeMeasured).join("\n")).toMatch(
+    /ios.*uncovered/,
+  );
+
+  const lockCriteria = (study: Record<string, unknown>): unknown[] => {
+    const lock = requiredRecord(study["lock"], "lock");
+    const { criteria } = lock;
+    if (!Array.isArray(criteria)) {
+      throw new TypeError("lock criteria are not an array");
+    }
+    return criteria;
+  };
+  const criterionById = (
+    study: Record<string, unknown>,
+    id: string,
+  ): Record<string, unknown> => {
+    const criterion = lockCriteria(study).find(
+      (value) => isRecord(value) && value["id"] === id,
+    );
+    return requiredRecord(criterion, `criterion ${id}`);
+  };
+
+  const booleanFloor = readStudy();
+  criterionById(booleanFloor, "target-width-floor")["value"] = true;
+  expect(validateButtonBaselineStudy(booleanFloor).join("\n")).toMatch(
+    /numeric floor/,
+  );
+
+  const unboundComparative = readStudy();
+  Reflect.deleteProperty(
+    criterionById(unboundComparative, "no-added-navigation-cost"),
+    "comparator",
+  );
+  expect(validateButtonBaselineStudy(unboundComparative).join("\n")).toMatch(
+    /comparative criterion must bind/,
+  );
+
+  const absoluteBound = readStudy();
+  criterionById(absoluteBound, "target-width-floor")["comparator"] =
+    "react-aria-components";
+  expect(validateButtonBaselineStudy(absoluteBound).join("\n")).toMatch(
+    /absolute criterion cannot bind/,
+  );
+
+  const uncoveredBinding = readStudy();
+  criterionById(uncoveredBinding, "no-added-navigation-cost")["comparator"] =
+    "daisyui";
+  expect(validateButtonBaselineStudy(uncoveredBinding).join("\n")).toMatch(
+    /daisyui/,
+  );
+
+  const noWin = readStudy();
+  criterionById(noWin, "meaningful-recovery-win")["predeclaredWin"] = false;
+  expect(validateButtonBaselineStudy(noWin).join("\n")).toMatch(
+    /exactly one predeclared meaningful win/,
+  );
+
+  const wrongWinMargin = readStudy();
+  criterionById(wrongWinMargin, "meaningful-recovery-win")["margin"] = 2;
+  expect(validateButtonBaselineStudy(wrongWinMargin).join("\n")).toMatch(
+    /locked primary metric at the locked meaningful margin/,
+  );
 });
 
 it("passes valid candidate proof and fails closed across the named negative gate cases", () => {
   const root = fileURLToPath(new URL("..", import.meta.url));
   const parsed: unknown = JSON.parse(
     readFileSync(
-      new URL("../evidence/comparisons/candidate-gate-fixtures.json", import.meta.url),
+      new URL(
+        "../evidence/comparisons/candidate-gate-fixtures.json",
+        import.meta.url,
+      ),
       "utf8",
     ),
   );
@@ -140,30 +236,15 @@ it("passes valid candidate proof and fails closed across the named negative gate
   if (typeof trustedHead !== "string") {
     throw new TypeError("fixture trustedHead is not a string");
   }
-  expect(validateCandidateProof(positive, { trustedHead, root })).toStrictEqual([]);
+  expect(validateCandidateProof(positive, { trustedHead, root })).toStrictEqual(
+    [],
+  );
 
   const { negatives } = fixtures;
   if (!isRecordValue(negatives)) {
     throw new Error("negative fixtures are not an object");
   }
-  const cases: ReadonlyArray<readonly [string, RegExp]> = [
-    ["absent-comparator", /absent-comparator/],
-    ["mismatched-scenario", /mismatch-scenario/],
-    ["mismatched-platform", /mismatch-platform/],
-    ["mismatched-viewport", /mismatch-viewport/],
-    ["mismatched-locale", /mismatch-locale/],
-    ["mismatched-motion", /mismatch-motion/],
-    ["stale-head", /stale-head/],
-    ["merge-ref-head", /merge-ref|full lowercase commit SHA/],
-    ["regression", /regression/],
-    ["tie", /tie/],
-    ["incomplete-proof", /incomplete-proof/],
-    ["uncovered-proof", /uncovered/],
-    ["unblinded-visual-review", /unblinded/],
-    ["unswapped-visual-review", /unswapped/],
-    ["missing-independent-repeat", /independent-repeat/],
-    ["unreviewed-state", /unreviewed/],
-  ];
+  const cases = NEGATIVE_FIXTURE_CASES;
   for (const [name, pattern] of cases) {
     const mutation = negatives[name];
     if (mutation === undefined) {
@@ -173,25 +254,66 @@ it("passes valid candidate proof and fails closed across the named negative gate
     if (candidate === undefined) {
       throw new Error(`invalid negative fixture ${name}`);
     }
-    expect(validateCandidateProof(candidate, { trustedHead, root }).join("\n")).toMatch(pattern);
+    expect(
+      validateCandidateProof(candidate, { trustedHead, root }).join("\n"),
+    ).toMatch(pattern);
   }
 
-  expect(checkCandidateArtifact(root, "missing-candidate.json", trustedHead).join("\n")).toMatch(
-    /missing-file/,
-  );
+  const checkoutHead = execFileSync("git", ["rev-parse", "HEAD"], {
+    cwd: root,
+    encoding: "utf8",
+  }).trim();
+  expect(
+    checkCandidateArtifact(root, "missing-candidate.json", checkoutHead).join(
+      "\n",
+    ),
+  ).toMatch(/missing-file/);
+  expect(
+    checkCandidateArtifact(root, "missing-candidate.json", trustedHead).join(
+      "\n",
+    ),
+  ).toMatch(/stale-head/);
   const temporary = mkdtempSync(join(tmpdir(), "ui-candidate-gate-"));
   const malformed = join(temporary, "malformed.json");
   writeFileSync(malformed, "{");
-  expect(checkCandidateArtifact(root, malformed, trustedHead).join("\n")).toMatch(/malformed-json/);
-  const artifact = join(temporary, "candidate.json");
-  writeFileSync(artifact, JSON.stringify(positive));
-  expect(checkCandidateArtifact(root, artifact, trustedHead)).toStrictEqual([]);
   expect(
-    checkCandidateArtifact(root, artifact, "0000000000000000000000000000000000000000").join("\n"),
+    checkCandidateArtifact(root, malformed, checkoutHead).join("\n"),
+  ).toMatch(/malformed-json/);
+  const artifact = join(temporary, "candidate.json");
+  const checkoutCandidate = materializeCandidateFixture(positive, {
+    op: "set",
+    path: ["subject", "head"],
+    value: checkoutHead,
+  });
+  if (!isRecordValue(checkoutCandidate)) {
+    throw new Error("checkout candidate mutation failed");
+  }
+  for (const mutation of [
+    { op: "set", path: ["visualReview", "reviewedHead"], value: checkoutHead },
+    { op: "set", path: ["independentRepeat", "head"], value: checkoutHead },
+  ]) {
+    const mutated = materializeCandidateFixture(checkoutCandidate, mutation);
+    if (!isRecordValue(mutated)) {
+      throw new Error("checkout candidate mutation failed");
+    }
+    Object.assign(checkoutCandidate, mutated);
+  }
+  writeFileSync(artifact, JSON.stringify(checkoutCandidate));
+  expect(checkCandidateArtifact(root, artifact, checkoutHead)).toStrictEqual(
+    [],
+  );
+  expect(
+    checkCandidateArtifact(
+      root,
+      artifact,
+      "0000000000000000000000000000000000000000",
+    ).join("\n"),
   ).toMatch(/unreadable-git/);
   expect(
-    checkCandidateArtifact(root, "evidence/comparisons/button-baseline.json", trustedHead).join(
-      "\n",
-    ),
+    checkCandidateArtifact(
+      root,
+      "evidence/comparisons/button-baseline.json",
+      checkoutHead,
+    ).join("\n"),
   ).toMatch(/tracked-candidate/);
 });

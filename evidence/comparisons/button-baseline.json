@@ -14,7 +14,7 @@
     "locale": "de-DE",
     "viewport": "375x812",
     "motion": "default",
-    "saveLabel": "Einstellungen für Benachrichtigungen auf diesem Gerät speichern",
+    "saveLabel": "Einstellungen f\u00fcr Benachrichtigungen auf diesem Ger\u00e4t speichern",
     "cancelLabel": "Abbrechen",
     "service": {
       "latencyMs": 1200,
@@ -303,7 +303,10 @@
       "coverage": "observed",
       "outcome": "none",
       "observation": "The reproducible isolated consumer build measures Button at 100170 gzip bytes, exactly matching the recorded baseline, with the 15 dependency modules listed in component-registry.",
-      "evidence": ["tools/component-registry.ts:139-159", "tests/consumer/vite/src/button.tsx"]
+      "evidence": [
+        "tools/component-registry.ts:139-159",
+        "tests/consumer/vite/src/button.tsx"
+      ]
     }
   ],
   "gaps": [
@@ -372,7 +375,10 @@
       "current": "isolated consumer build measures 100170 gzip bytes",
       "reference": "tools/component-registry.ts",
       "consequence": "the recorded registry baseline is reproducible rather than assumed",
-      "evidence": ["tools/component-registry.ts:139-159", "tests/consumer/vite/src/button.tsx"]
+      "evidence": [
+        "tools/component-registry.ts:139-159",
+        "tests/consumer/vite/src/button.tsx"
+      ]
     }
   ],
   "alternatives": [
@@ -472,7 +478,10 @@
       "command": "bun run test:consumer vite",
       "head": "f7104affb500ca0fba86b86031eae81803ea345d",
       "result": "exit 0; Button dist/button measured 100170 gzip bytes, matching the 100170 byte registry baseline",
-      "artifacts": ["tests/consumer/vite/src/button.tsx", "tools/component-registry.ts"]
+      "artifacts": [
+        "tests/consumer/vite/src/button.tsx",
+        "tools/component-registry.ts"
+      ]
     },
     {
       "kind": "pixel-observation",
@@ -515,6 +524,108 @@
       "missing web press feedback and normalized cancellation",
       "native target geometry and busy state unimplemented or unverified",
       "native renders and live assistive-technology output uncovered"
+    ]
+  },
+  "lock": {
+    "platform": "web",
+    "primaryMetric": "recoveryActions",
+    "meaningfulMargin": 1,
+    "criteria": [
+      {
+        "id": "meaningful-recovery-win",
+        "cell": "pending-focus",
+        "metric": "recoveryActions",
+        "kind": "candidate-margin-lower",
+        "margin": 1,
+        "comparator": "react-aria-components",
+        "predeclaredWin": true
+      },
+      {
+        "id": "zero-repeated-activations",
+        "cell": "pending-focus",
+        "metric": "repeatedActivations",
+        "kind": "candidate-equals",
+        "value": 0
+      },
+      {
+        "id": "zero-wrong-activations",
+        "cell": "keyboard",
+        "metric": "wrongActivations",
+        "kind": "candidate-equals",
+        "value": 0
+      },
+      {
+        "id": "zero-lost-input",
+        "cell": "keyboard",
+        "metric": "lostInputCount",
+        "kind": "candidate-equals",
+        "value": 0
+      },
+      {
+        "id": "useful-announcements",
+        "cell": "announcements",
+        "metric": "usefulAnnouncementCount",
+        "kind": "candidate-at-least",
+        "value": 1
+      },
+      {
+        "id": "action-name-continuity",
+        "cell": "announcements",
+        "metric": "nameContinuity",
+        "kind": "candidate-equals",
+        "value": true
+      },
+      {
+        "id": "visible-label-text",
+        "cell": "long-text",
+        "metric": "labelFullyVisible",
+        "kind": "candidate-equals",
+        "value": true
+      },
+      {
+        "id": "no-adjacent-movement",
+        "cell": "long-text",
+        "metric": "adjacentMovementPx",
+        "kind": "candidate-equals",
+        "value": 0
+      },
+      {
+        "id": "no-added-navigation-cost",
+        "cell": "keyboard",
+        "metric": "addedNavigationActions",
+        "kind": "candidate-not-above-reference",
+        "tolerance": 0,
+        "comparator": "react-aria-components"
+      },
+      {
+        "id": "target-width-floor",
+        "cell": "target-size",
+        "metric": "saveTargetWidthPx",
+        "kind": "candidate-at-least",
+        "value": 24
+      },
+      {
+        "id": "target-height-floor",
+        "cell": "target-size",
+        "metric": "saveTargetHeightPx",
+        "kind": "candidate-at-least",
+        "value": 24
+      },
+      {
+        "id": "cancellation-normalized",
+        "cell": "cancellation",
+        "metric": "dragOutsideActivations",
+        "kind": "candidate-not-above-reference",
+        "tolerance": 0,
+        "comparator": "react-aria-components"
+      },
+      {
+        "id": "press-feedback-present",
+        "cell": "press-feedback",
+        "metric": "pressFeedbackDistinct",
+        "kind": "candidate-equals",
+        "value": true
+      }
     ]
   }
 }

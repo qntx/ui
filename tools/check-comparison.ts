@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
 
 import { COMPARATOR_LEDGER, COMPARATOR_LEDGER_DATE } from "./comparator-ledger";
@@ -12,33 +12,65 @@ const DIMENSIONS = new Set([
   "accessibility-rule",
 ]);
 const ACCESS = new Set(["runnable", "documentation-only", "excluded"]);
-const LICENSE_STATUS = new Set(["open", "restricted", "commercial", "unverified"]);
+const LICENSE_STATUS = new Set([
+  "open",
+  "restricted",
+  "commercial",
+  "unverified",
+]);
 const EVIDENCE = new Set(["observed", "documented", "uncovered"]);
-const REQUIRED_DIMENSIONS = ["web-headless", "styled", "cross-platform", "native-guidance"];
-const REQUIRED_DISCOVERED = ["ariakit", "kobalte", "reka-ui", "bits-ui", "daisyui"];
-const REQUIRED_LICENSE_CHECKS = ["shopify-polaris", "primevue", "tailwind-plus", "vercel-geist"];
+const REQUIRED_DIMENSIONS = [
+  "web-headless",
+  "styled",
+  "cross-platform",
+  "native-guidance",
+];
+const REQUIRED_DISCOVERED = [
+  "ariakit",
+  "kobalte",
+  "reka-ui",
+  "bits-ui",
+  "daisyui",
+];
+const REQUIRED_LICENSE_CHECKS = [
+  "shopify-polaris",
+  "primevue",
+  "tailwind-plus",
+  "vercel-geist",
+];
 const OUTCOMES = new Set(["win", "loss", "tie", "none"]);
 const GAP_STATUSES = new Set(["confirmed", "resolved", "uncovered"]);
 const BASELINE_RELATIVE_PATH = "evidence/comparisons/button-baseline.json";
-const CANDIDATE_FIXTURES_RELATIVE_PATH = "evidence/comparisons/candidate-gate-fixtures.json";
-const REQUIRED_NEGATIVE_FIXTURES = [
-  "absent-comparator",
-  "mismatched-scenario",
-  "mismatched-platform",
-  "mismatched-viewport",
-  "mismatched-locale",
-  "mismatched-motion",
-  "stale-head",
-  "merge-ref-head",
-  "regression",
-  "tie",
-  "incomplete-proof",
-  "uncovered-proof",
-  "unblinded-visual-review",
-  "unswapped-visual-review",
-  "missing-independent-repeat",
-  "unreviewed-state",
-];
+const CANDIDATE_FIXTURES_RELATIVE_PATH =
+  "evidence/comparisons/candidate-gate-fixtures.json";
+export const NEGATIVE_FIXTURE_CASES: ReadonlyArray<readonly [string, RegExp]> =
+  [
+    ["absent-comparator", /absent-comparator/],
+    ["substituted-comparator", /absent-comparator/],
+    ["mismatched-scenario", /mismatch-scenario/],
+    ["mismatched-platform", /mismatch-platform/],
+    ["mismatched-viewport", /mismatch-viewport/],
+    ["mismatched-locale", /mismatch-locale/],
+    ["mismatched-motion", /mismatch-motion/],
+    ["stale-head", /stale-head/],
+    ["merge-ref-head", /merge-ref|full lowercase commit SHA/],
+    ["regression", /regression/],
+    ["tie", /tie/],
+    ["incomplete-proof", /incomplete-proof/],
+    ["uncovered-proof", /uncovered/],
+    ["missing-locked-metric", /incomplete-proof/],
+    ["null-reference-metric", /must be a finite number/],
+    ["wrong-type-boolean", /must be boolean on both sides/],
+    ["directory-artifact", /not a nonempty file/],
+    ["unblinded-visual-review", /unblinded/],
+    ["unswapped-visual-review", /unswapped/],
+    ["visual-review-no-comparisons", /no comparison records/],
+    ["visual-review-wrong-head", /stale-head/],
+    ["missing-independent-repeat", /independent-repeat/],
+    ["repeat-no-runs", /no raw runs/],
+    ["self-declared-lock", /self-declared-lock/],
+    ["unreviewed-state", /unreviewed/],
+  ];
 const CRITERION_KINDS = new Set([
   "candidate-margin-lower",
   "candidate-equals",
@@ -157,6 +189,17 @@ export function validateComparatorLedger(input: unknown): string[] {
     if (access !== undefined && !ACCESS.has(access)) {
       errors.push(`${item}: unknown access ${access}`);
     }
+    const licenseStatus = isRecord(license) ? license["status"] : undefined;
+    if (
+      access === "runnable" &&
+      (licenseStatus === "restricted" ||
+        licenseStatus === "commercial" ||
+        licenseStatus === "unverified")
+    ) {
+      errors.push(
+        `${item}: ${licenseStatus} license cannot be a runnable comparator; restricted, commercial and unverified systems stay documentation-only`,
+      );
+    }
     const { accessReason } = value;
     if (
       (access === "documentation-only" || access === "excluded") &&
@@ -171,7 +214,9 @@ export function validateComparatorLedger(input: unknown): string[] {
       errors.push(`${item}: empty exclusion or scope reason`);
     }
     if (access === "runnable" && accessReason !== undefined) {
-      errors.push(`${item}: runnable comparator cannot carry an exclusion reason`);
+      errors.push(
+        `${item}: runnable comparator cannot carry an exclusion reason`,
+      );
     }
 
     const { coverage } = value;
@@ -212,17 +257,221 @@ export function validateComparatorLedger(input: unknown): string[] {
   }
   for (const id of REQUIRED_LICENSE_CHECKS) {
     if (!ids.has(id)) {
-      errors.push(`comparator ledger: missing license-restricted reference ${id}`);
+      errors.push(
+        `comparator ledger: missing license-restricted reference ${id}`,
+      );
     }
   }
   return errors;
 }
 
-export type CoverageOutcome = {
+type LockedCriterion = {
+  readonly id: string;
   readonly cell: string;
-  readonly coverage: "observed" | "documented" | "uncovered";
-  readonly outcome: "win" | "loss" | "tie" | "none";
+  readonly metric: string;
+  readonly kind: string;
+  readonly margin: number | undefined;
+  readonly value: unknown;
+  readonly tolerance: number | undefined;
+  readonly comparator: string | undefined;
+  readonly predeclaredWin: boolean;
 };
+
+type ComparisonLock = {
+  readonly platform: string;
+  readonly primaryMetric: string;
+  readonly meaningfulMargin: number;
+  readonly repeatCount: number;
+  readonly taskId: string;
+  readonly task: Record<string, unknown>;
+  readonly requiredCells: ReadonlySet<string>;
+  readonly criteria: ReadonlyArray<LockedCriterion>;
+};
+
+const COMPARATIVE_KINDS = new Set([
+  "candidate-margin-lower",
+  "candidate-not-above-reference",
+]);
+
+function parseLockedCriteria(
+  input: unknown,
+  prefix: string,
+  errors: string[],
+): LockedCriterion[] {
+  const criteria: LockedCriterion[] = [];
+  if (!Array.isArray(input) || input.length === 0) {
+    errors.push(`${prefix}: missing locked criteria`);
+    return criteria;
+  }
+  const ids = new Set<string>();
+  const metrics = new Set<string>();
+  for (const [index, value] of input.entries()) {
+    const row = `${prefix}[${index}]`;
+    if (!isRecord(value)) {
+      errors.push(`${row}: expected an object`);
+      continue;
+    }
+    const id = stringField(value, "id", row, errors) ?? `#${index}`;
+    if (ids.has(id)) {
+      errors.push(`${row}: duplicate criterion ${id}`);
+    }
+    ids.add(id);
+    const cell = stringField(value, "cell", row, errors) ?? "";
+    const metric = stringField(value, "metric", row, errors) ?? "";
+    if (metric !== "" && metrics.has(metric)) {
+      errors.push(`${row}: duplicate locked metric ${metric}`);
+    }
+    metrics.add(metric);
+    const kind = stringField(value, "kind", row, errors) ?? "unknown";
+    if (!CRITERION_KINDS.has(kind)) {
+      errors.push(`${row}: unknown criterion kind ${kind}`);
+    }
+    const margin = numericValue(value["margin"]);
+    const tolerance = numericValue(value["tolerance"]);
+    const criterionValue = value["value"];
+    if (
+      kind === "candidate-margin-lower" &&
+      (margin === undefined || margin <= 0)
+    ) {
+      errors.push(`${row}: margin must be a positive finite number`);
+    }
+    if (
+      kind === "candidate-not-above-reference" &&
+      (tolerance === undefined || tolerance < 0)
+    ) {
+      errors.push(`${row}: tolerance must be a nonnegative finite number`);
+    }
+    if (kind === "candidate-at-least") {
+      if (
+        typeof criterionValue !== "number" ||
+        !Number.isFinite(criterionValue)
+      ) {
+        errors.push(
+          `${row}: candidate-at-least value must be a finite numeric floor`,
+        );
+      }
+    }
+    if (kind === "candidate-equals") {
+      if (
+        typeof criterionValue !== "number" &&
+        typeof criterionValue !== "boolean"
+      ) {
+        errors.push(
+          `${row}: candidate-equals value must be a number or boolean`,
+        );
+      }
+      if (
+        typeof criterionValue === "number" &&
+        !Number.isFinite(criterionValue)
+      ) {
+        errors.push(`${row}: candidate-equals value must be finite`);
+      }
+    }
+    const comparator =
+      typeof value["comparator"] === "string" &&
+      value["comparator"].trim() !== ""
+        ? value["comparator"]
+        : undefined;
+    if (COMPARATIVE_KINDS.has(kind) && comparator === undefined) {
+      errors.push(
+        `${row}: comparative criterion must bind a preselected comparator`,
+      );
+    }
+    if (!COMPARATIVE_KINDS.has(kind) && comparator !== undefined) {
+      errors.push(`${row}: absolute criterion cannot bind a comparator`);
+    }
+    criteria.push({
+      id,
+      cell,
+      metric,
+      kind,
+      margin,
+      value: criterionValue,
+      tolerance,
+      comparator,
+      predeclaredWin: value["predeclaredWin"] === true,
+    });
+  }
+  return criteria;
+}
+
+function parseComparisonLock(
+  study: unknown,
+  errors: string[],
+): ComparisonLock | undefined {
+  if (!isRecord(study)) {
+    errors.push("[comparison/missing-lock] baseline study is not an object");
+    return undefined;
+  }
+  const task = isRecord(study["task"]) ? study["task"] : undefined;
+  const lock = isRecord(study["lock"]) ? study["lock"] : undefined;
+  if (task === undefined || lock === undefined) {
+    errors.push(
+      "[comparison/missing-lock] baseline study has no predeclared task and lock",
+    );
+    return undefined;
+  }
+  const taskId = typeof task["id"] === "string" ? task["id"] : "";
+  const platform = stringField(lock, "platform", "baseline.lock", errors) ?? "";
+  const primaryMetric =
+    stringField(lock, "primaryMetric", "baseline.lock", errors) ?? "";
+  const margin = lock["meaningfulMargin"];
+  const meaningfulMargin =
+    typeof margin === "number" && margin > 0 ? margin : 0;
+  if (meaningfulMargin === 0) {
+    errors.push("baseline.lock: meaningfulMargin must be a positive number");
+  }
+  const repeatCount =
+    typeof task["repeatCount"] === "number" ? task["repeatCount"] : 0;
+  const requiredCells = new Set<string>();
+  if (Array.isArray(task["requiredCells"])) {
+    for (const cell of task["requiredCells"]) {
+      if (typeof cell === "string") {
+        requiredCells.add(cell);
+      }
+    }
+  }
+  const criteria = parseLockedCriteria(
+    lock["criteria"],
+    "baseline.lock.criteria",
+    errors,
+  );
+  for (const criterion of criteria) {
+    if (!requiredCells.has(criterion.cell)) {
+      errors.push(
+        `baseline.lock.criteria: criterion cell ${criterion.cell} is not a required cell`,
+      );
+    }
+  }
+  const wins = criteria.filter((criterion) => criterion.predeclaredWin);
+  if (wins.length !== 1) {
+    errors.push(
+      "baseline.lock: exactly one predeclared meaningful win is required",
+    );
+  } else {
+    const [win] = wins;
+    if (
+      win !== undefined &&
+      (win.kind !== "candidate-margin-lower" ||
+        win.metric !== primaryMetric ||
+        win.margin !== meaningfulMargin)
+    ) {
+      errors.push(
+        "baseline.lock: predeclared win must be the locked primary metric at the locked meaningful margin",
+      );
+    }
+  }
+  return {
+    platform,
+    primaryMetric,
+    meaningfulMargin,
+    repeatCount,
+    taskId,
+    task,
+    requiredCells,
+    criteria,
+  };
+}
 
 export function validateCoverageOutcomes(input: unknown): string[] {
   if (!Array.isArray(input)) {
@@ -320,15 +569,28 @@ export function validateButtonBaselineStudy(input: unknown): string[] {
   if (!isRecord(input)) {
     return ["[comparison/schema] Button baseline study: expected an object"];
   }
-  exactField(input, "schema", "qntx-ui-button-baseline/v1", "button baseline", errors);
+  exactField(
+    input,
+    "schema",
+    "qntx-ui-button-baseline/v1",
+    "button baseline",
+    errors,
+  );
   exactField(input, "date", "2026-12-25", "button baseline", errors);
   exactField(input, "component", "Button", "button baseline", errors);
 
   const subject = recordField(input, "subject", "button baseline", errors);
   if (subject !== undefined) {
-    const head = stringField(subject, "head", "button baseline.subject", errors);
+    const head = stringField(
+      subject,
+      "head",
+      "button baseline.subject",
+      errors,
+    );
     if (head !== undefined && !COMMIT_SHA.test(head)) {
-      errors.push("button baseline.subject: head must be a full lowercase commit SHA");
+      errors.push(
+        "button baseline.subject: head must be a full lowercase commit SHA",
+      );
     }
     exactField(
       subject,
@@ -343,7 +605,13 @@ export function validateButtonBaselineStudy(input: unknown): string[] {
   const task = recordField(input, "task", "button baseline", errors);
   const requiredCells = new Set<string>();
   if (task !== undefined) {
-    exactField(task, "id", "slow-validation-dialog", "button baseline.task", errors);
+    exactField(
+      task,
+      "id",
+      "slow-validation-dialog",
+      "button baseline.task",
+      errors,
+    );
     exactField(
       task,
       "source",
@@ -365,13 +633,38 @@ export function validateButtonBaselineStudy(input: unknown): string[] {
       stringField(task, field, "button baseline.task", errors);
     }
     positiveIntegerField(task, "repeatCount", "button baseline.task", errors);
-    const service = recordField(task, "service", "button baseline.task", errors);
+    const service = recordField(
+      task,
+      "service",
+      "button baseline.task",
+      errors,
+    );
     if (service !== undefined) {
-      positiveIntegerField(service, "latencyMs", "button baseline.task.service", errors);
-      stringField(service, "firstResult", "button baseline.task.service", errors);
-      stringField(service, "retryResult", "button baseline.task.service", errors);
+      positiveIntegerField(
+        service,
+        "latencyMs",
+        "button baseline.task.service",
+        errors,
+      );
+      stringField(
+        service,
+        "firstResult",
+        "button baseline.task.service",
+        errors,
+      );
+      stringField(
+        service,
+        "retryResult",
+        "button baseline.task.service",
+        errors,
+      );
     }
-    for (const cell of stringArrayField(task, "requiredCells", "button baseline.task", errors)) {
+    for (const cell of stringArrayField(
+      task,
+      "requiredCells",
+      "button baseline.task",
+      errors,
+    )) {
       requiredCells.add(cell);
     }
   }
@@ -392,9 +685,15 @@ export function validateButtonBaselineStudy(input: unknown): string[] {
         errors.push(`${prefix}: expected an object`);
         continue;
       }
-      const platform = stringField(value, "platform", prefix, errors) ?? `#${index}`;
+      const platform =
+        stringField(value, "platform", prefix, errors) ?? `#${index}`;
       seen.add(platform);
-      const status = stringField(value, "status", `${prefix}(${platform})`, errors);
+      const status = stringField(
+        value,
+        "status",
+        `${prefix}(${platform})`,
+        errors,
+      );
       if (platform === "web") {
         if (status !== "measured") {
           errors.push(`${prefix}: web baseline must be measured`);
@@ -405,7 +704,9 @@ export function validateButtonBaselineStudy(input: unknown): string[] {
         stringArrayField(value, "evidence", `${prefix}(${platform})`, errors);
       } else if (platform === "ios" || platform === "android") {
         if (status !== "uncovered") {
-          errors.push(`${prefix}: ${platform} must remain uncovered until #34/#48`);
+          errors.push(
+            `${prefix}: ${platform} must remain uncovered until #34/#48`,
+          );
         }
         stringField(value, "reason", `${prefix}(${platform})`, errors);
       } else {
@@ -440,8 +741,14 @@ export function validateButtonBaselineStudy(input: unknown): string[] {
         findingCells.add(cell);
       }
       const evidence = stringField(value, "evidence", prefix, errors);
-      if (evidence !== undefined && evidence !== "observed" && evidence !== "documented") {
-        errors.push(`${prefix}: comparator findings must be observed or documented, not uncovered`);
+      if (
+        evidence !== undefined &&
+        evidence !== "observed" &&
+        evidence !== "documented"
+      ) {
+        errors.push(
+          `${prefix}: comparator findings must be observed or documented, not uncovered`,
+        );
       }
       stringField(value, "finding", prefix, errors);
       stringField(value, "strongestResult", prefix, errors);
@@ -546,16 +853,46 @@ export function validateButtonBaselineStudy(input: unknown): string[] {
     }
   }
 
-  const selectedChange = recordField(input, "selectedChange", "button baseline", errors);
+  const selectedChange = recordField(
+    input,
+    "selectedChange",
+    "button baseline",
+    errors,
+  );
   if (selectedChange !== undefined) {
-    stringField(selectedChange, "summary", "button baseline.selectedChange", errors);
+    stringField(
+      selectedChange,
+      "summary",
+      "button baseline.selectedChange",
+      errors,
+    );
     if (selectedChange["ownerIssue"] !== 48) {
       errors.push("button baseline.selectedChange: ownerIssue must be 48");
     }
-    stringArrayField(selectedChange, "tradeoffs", "button baseline.selectedChange", errors);
-    stringArrayField(selectedChange, "failureCases", "button baseline.selectedChange", errors);
-    stringArrayField(selectedChange, "tests", "button baseline.selectedChange", errors);
-    stringArrayField(selectedChange, "evidencePaths", "button baseline.selectedChange", errors);
+    stringArrayField(
+      selectedChange,
+      "tradeoffs",
+      "button baseline.selectedChange",
+      errors,
+    );
+    stringArrayField(
+      selectedChange,
+      "failureCases",
+      "button baseline.selectedChange",
+      errors,
+    );
+    stringArrayField(
+      selectedChange,
+      "tests",
+      "button baseline.selectedChange",
+      errors,
+    );
+    stringArrayField(
+      selectedChange,
+      "evidencePaths",
+      "button baseline.selectedChange",
+      errors,
+    );
   }
 
   const { evidence } = input;
@@ -587,9 +924,51 @@ export function validateButtonBaselineStudy(input: unknown): string[] {
     errors.push("button baseline: uncovered must be nonempty strings");
   } else {
     const text = uncovered.join("\n").toLowerCase();
-    for (const required of ["ios", "android", "screen-reader", "rendered comparator"]) {
+    for (const required of [
+      "ios",
+      "android",
+      "screen-reader",
+      "rendered comparator",
+    ]) {
       if (!text.includes(required)) {
         errors.push(`button baseline.uncovered: missing ${required}`);
+      }
+    }
+  }
+
+  const lock = parseComparisonLock(input, errors);
+  if (lock !== undefined && lock.criteria.length > 0) {
+    if (lock.taskId === "" || lock.repeatCount === 0) {
+      errors.push(
+        "baseline.lock: locked task id and repeatCount must come from the predeclared task",
+      );
+    }
+    const ledgerById = new Map(
+      COMPARATOR_LEDGER.map((entry) => [entry.id, entry]),
+    );
+    for (const criterion of lock.criteria) {
+      if (criterion.comparator === undefined) {
+        continue;
+      }
+      const entry = ledgerById.get(criterion.comparator);
+      if (entry === undefined) {
+        errors.push(
+          `baseline.lock: bound comparator ${criterion.comparator} is not in the ledger`,
+        );
+        continue;
+      }
+      if (entry.access !== "runnable") {
+        errors.push(
+          `baseline.lock: bound comparator ${criterion.comparator} is ${entry.access}, not runnable`,
+        );
+      }
+      const coverage = entry.coverage.find(
+        (row) => row.cell === criterion.cell,
+      );
+      if (coverage === undefined || coverage.evidence === "uncovered") {
+        errors.push(
+          `baseline.lock: comparator ${criterion.comparator} is uncovered for locked cell ${criterion.cell}`,
+        );
       }
     }
   }
@@ -597,7 +976,9 @@ export function validateButtonBaselineStudy(input: unknown): string[] {
   const verdict = recordField(input, "verdict", "button baseline", errors);
   if (verdict !== undefined) {
     if (verdict["candidatePass"] !== false) {
-      errors.push("button baseline.verdict: candidate pass must be false for a baseline study");
+      errors.push(
+        "button baseline.verdict: candidate pass must be false for a baseline study",
+      );
     }
     stringField(verdict, "summary", "button baseline.verdict", errors);
     stringArrayField(verdict, "blockers", "button baseline.verdict", errors);
@@ -617,12 +998,23 @@ function checkEvidenceReference(
   errors: string[],
 ): void {
   const path = evidencePath(reference);
-  if (path === undefined || isAbsolute(path) || path.split("/").includes("..")) {
+  if (
+    path === undefined ||
+    isAbsolute(path) ||
+    path.split("/").includes("..")
+  ) {
     errors.push(`${prefix}: unsafe evidence path ${reference}`);
     return;
   }
-  if (!existsSync(join(root, path))) {
+  let stats;
+  try {
+    stats = statSync(join(root, path));
+  } catch {
     errors.push(`${prefix}: missing evidence path ${path}`);
+    return;
+  }
+  if (!stats.isFile() || stats.size === 0) {
+    errors.push(`${prefix}: evidence path ${path} is not a nonempty file`);
   }
 }
 
@@ -659,7 +1051,10 @@ function checkEvidenceReferences(root: string, study: unknown): string[] {
     }
     for (const [rowIndex, row] of rows.entries()) {
       if (isRecord(row)) {
-        checkArray(row[arrayName], `button baseline.${field}[${rowIndex}].${arrayName}`);
+        checkArray(
+          row[arrayName],
+          `button baseline.${field}[${rowIndex}].${arrayName}`,
+        );
       }
     }
   }
@@ -668,55 +1063,217 @@ function checkEvidenceReferences(root: string, study: unknown): string[] {
 
 export type CandidateValidationOptions = {
   readonly trustedHead: string;
-  readonly root?: string | undefined;
-};
-
-type CriterionRow = {
-  readonly id: string;
-  readonly cell: string;
-  readonly metric: string;
-  readonly kind: string;
-  readonly margin: number | undefined;
-  readonly value: unknown;
-  readonly tolerance: number | undefined;
-  readonly predeclaredWin: boolean;
+  readonly root: string;
 };
 
 function numericValue(value: unknown): number | undefined {
-  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+  return typeof value === "number" && Number.isFinite(value)
+    ? value
+    : undefined;
 }
 
 function compareLockedExecution(
-  task: Record<string, unknown>,
+  lock: ComparisonLock,
   execution: Record<string, unknown>,
   errors: string[],
 ): void {
-  const comparisons = [
-    ["id", "scenario", "scenario"],
-    ["platform", "platform", "platform"],
-    ["viewport", "viewport", "viewport"],
-    ["locale", "locale", "locale"],
-    ["motion", "motion", "motion"],
-  ] as const;
-  for (const [lockedField, observedField, name] of comparisons) {
-    if (task[lockedField] !== execution[observedField]) {
-      errors.push(`[comparison/mismatch-${name}] observed ${name} does not match the locked task`);
+  const task = lock.task;
+  const comparisons: ReadonlyArray<readonly [unknown, unknown, string]> = [
+    [lock.taskId, execution["scenario"], "scenario"],
+    [lock.platform, execution["platform"], "platform"],
+    [task["viewport"], execution["viewport"], "viewport"],
+    [task["locale"], execution["locale"], "locale"],
+    [task["motion"], execution["motion"], "motion"],
+  ];
+  for (const [locked, observed, name] of comparisons) {
+    if (locked === undefined || locked !== observed) {
+      errors.push(
+        `[comparison/mismatch-${name}] observed ${name} does not match the locked task`,
+      );
     }
   }
   const lockedService = task["service"];
   const observedService = execution["service"];
-  if (isRecord(lockedService) && isRecord(observedService)) {
-    for (const field of ["latencyMs", "firstResult", "retryResult"]) {
-      if (lockedService[field] !== observedService[field]) {
+  if (!isRecord(lockedService) || !isRecord(observedService)) {
+    errors.push(
+      "[comparison/mismatch-scenario] observed service does not match the locked task",
+    );
+    return;
+  }
+  for (const field of ["latencyMs", "firstResult", "retryResult"]) {
+    if (lockedService[field] !== observedService[field]) {
+      errors.push(
+        `[comparison/mismatch-scenario] observed service ${field} does not match the lock`,
+      );
+    }
+  }
+}
+
+function lockBaselinePath(component: string): string {
+  return `evidence/comparisons/${component.toLowerCase()}-baseline.json`;
+}
+
+function loadComparisonLock(
+  root: string,
+  component: string,
+  errors: string[],
+): ComparisonLock | undefined {
+  const lockErrors: string[] = [];
+  const path = lockBaselinePath(component);
+  const loaded = readJsonAt(join(root, path), path);
+  if (loaded.errors.length > 0) {
+    errors.push(
+      `[comparison/missing-lock] no readable trusted baseline lock for ${component} at ${path}`,
+    );
+    return undefined;
+  }
+  const study = loaded.value;
+  const lock = parseComparisonLock(study, lockErrors);
+  if (
+    lockErrors.length > 0 ||
+    lock === undefined ||
+    lock.criteria.length === 0
+  ) {
+    errors.push(
+      `[comparison/malformed-lock] trusted baseline lock is incomplete: ${path}`,
+    );
+    return undefined;
+  }
+  return lock;
+}
+
+function validateRunMetrics(
+  run: Record<string, unknown>,
+  criteria: ReadonlyArray<LockedCriterion>,
+  prefix: string,
+  errors: string[],
+): void {
+  const candidateSide = run["candidate"];
+  const referenceSide = run["reference"];
+  if (!isRecord(candidateSide) || !isRecord(referenceSide)) {
+    errors.push(`${prefix}: missing candidate or reference raw observations`);
+    return;
+  }
+  for (const criterion of criteria) {
+    const candidateMetric = candidateSide[criterion.metric];
+    const referenceMetric = referenceSide[criterion.metric];
+    if (candidateMetric === undefined || referenceMetric === undefined) {
+      errors.push(
+        `[comparison/incomplete-proof] ${prefix} is missing locked metric ${criterion.metric}`,
+      );
+      continue;
+    }
+    const booleanMetric = typeof criterion.value === "boolean";
+    if (booleanMetric) {
+      if (
+        typeof candidateMetric !== "boolean" ||
+        typeof referenceMetric !== "boolean"
+      ) {
         errors.push(
-          `[comparison/mismatch-scenario] observed service ${field} does not match the lock`,
+          `${prefix}: ${criterion.metric} must be boolean on both sides`,
+        );
+        continue;
+      }
+    } else {
+      if (
+        numericValue(candidateMetric) === undefined ||
+        numericValue(referenceMetric) === undefined
+      ) {
+        errors.push(
+          `${prefix}: ${criterion.metric} must be a finite number on both sides`,
+        );
+        continue;
+      }
+    }
+    if (criterion.kind === "candidate-equals") {
+      if (candidateMetric !== criterion.value) {
+        errors.push(`[comparison/blocker] ${criterion.id} fails in ${prefix}`);
+      }
+      continue;
+    }
+    const candidateNumber = numericValue(candidateMetric) ?? 0;
+    const referenceNumber = numericValue(referenceMetric) ?? 0;
+    if (criterion.kind === "candidate-at-least") {
+      const floor = numericValue(criterion.value);
+      if (floor !== undefined && candidateNumber < floor) {
+        errors.push(`[comparison/blocker] ${criterion.id} fails in ${prefix}`);
+      }
+    } else if (criterion.kind === "candidate-not-above-reference") {
+      const tolerance = criterion.tolerance ?? 0;
+      if (candidateNumber > referenceNumber + tolerance) {
+        errors.push(
+          `[comparison/regression] ${criterion.id} regresses in ${prefix}`,
+        );
+      }
+    } else if (criterion.kind === "candidate-margin-lower") {
+      const margin = criterion.margin ?? 0;
+      if (candidateNumber > referenceNumber - margin) {
+        errors.push(
+          `[comparison/tie] ${criterion.id} has no predeclared meaningful win in ${prefix}`,
         );
       }
     }
   }
 }
 
-function validateCandidateArtifacts(
+function validateRunList(
+  runs: unknown,
+  lock: ComparisonLock,
+  repeatCount: number,
+  prefix: string,
+  errors: string[],
+): void {
+  if (!Array.isArray(runs)) {
+    errors.push(
+      `[comparison/incomplete-proof] missing raw paired runs in ${prefix}`,
+    );
+    return;
+  }
+  if (repeatCount > 0 && runs.length !== repeatCount) {
+    errors.push(
+      `[comparison/incomplete-proof] raw run count in ${prefix} does not match the locked repeat count`,
+    );
+  }
+  const repeats = new Set<number>();
+  const orders = new Set<string>();
+  for (const [runIndex, runValue] of runs.entries()) {
+    const row = `${prefix}[${runIndex}]`;
+    if (!isRecord(runValue)) {
+      errors.push(`${row}: expected an object`);
+      continue;
+    }
+    if (
+      typeof runValue["repeat"] === "number" &&
+      Number.isInteger(runValue["repeat"])
+    ) {
+      repeats.add(runValue["repeat"]);
+    } else {
+      errors.push(`${row}: repeat must be an integer`);
+    }
+    const { order } = runValue;
+    if (typeof order !== "string" || !RUN_ORDERS.has(order)) {
+      errors.push(`${row}: unknown order`);
+    } else {
+      orders.add(order);
+    }
+    stringArrayField(runValue, "artifacts", row, errors);
+    validateRunMetrics(runValue, lock.criteria, row, errors);
+  }
+  for (const order of RUN_ORDERS) {
+    if (!orders.has(order)) {
+      errors.push(
+        `[comparison/unswapped-visual-review] raw runs in ${prefix} do not reverse implementation order`,
+      );
+    }
+  }
+  if (repeatCount > 0 && repeats.size !== repeatCount) {
+    errors.push(
+      `[comparison/incomplete-proof] repeat numbers in ${prefix} are missing or duplicated`,
+    );
+  }
+}
+
+function validateCandidateArtifactPaths(
   candidate: Record<string, unknown>,
   root: string,
   errors: string[],
@@ -741,16 +1298,26 @@ function validateCandidateArtifacts(
       }
     }
   };
-  checkRows(candidate["comparators"], "comparators");
+  checkRows(candidate["references"], "references");
   checkRows(candidate["cellProofs"], "cellProofs");
-  for (const field of ["visualReview", "independentRepeat"] as const) {
-    const row = candidate[field];
-    if (!isRecord(row) || !Array.isArray(row["artifacts"])) {
-      continue;
-    }
-    for (const [index, artifact] of row["artifacts"].entries()) {
-      if (typeof artifact === "string") {
-        checkEvidenceReference(root, artifact, `candidate.${field}.artifacts[${index}]`, errors);
+  checkRows(candidate["runs"], "runs");
+  const visualReview = candidate["visualReview"];
+  if (isRecord(visualReview)) {
+    checkRows(visualReview["comparisons"], "visualReview.comparisons");
+  }
+  const repeat = candidate["independentRepeat"];
+  if (isRecord(repeat)) {
+    checkRows(repeat["runs"], "independentRepeat.runs");
+    if (Array.isArray(repeat["artifacts"])) {
+      for (const [index, artifact] of repeat["artifacts"].entries()) {
+        if (typeof artifact === "string") {
+          checkEvidenceReference(
+            root,
+            artifact,
+            `candidate.independentRepeat.artifacts[${index}]`,
+            errors,
+          );
+        }
       }
     }
   }
@@ -762,18 +1329,37 @@ export function validateCandidateProof(
 ): string[] {
   const errors: string[] = [];
   if (!isRecord(input)) {
-    return ["[comparison/malformed-record] candidate proof: expected an object"];
+    return [
+      "[comparison/malformed-record] candidate proof: expected an object",
+    ];
   }
   if (!COMMIT_SHA.test(options.trustedHead)) {
-    errors.push("[comparison/merge-ref] trusted head must be a full commit SHA, not a ref");
+    errors.push(
+      "[comparison/merge-ref] trusted head must be a full commit SHA, not a ref",
+    );
   }
   if (input["outcome"] !== undefined || input["verdict"] !== undefined) {
     errors.push(
       "[comparison/self-reported-verdict] candidate verdict must be derived, not declared",
     );
   }
-  exactField(input, "schema", "qntx-ui-comparison-proof/v1", "candidate", errors);
-  stringField(input, "component", "candidate", errors);
+  exactField(
+    input,
+    "schema",
+    "qntx-ui-comparison-proof/v2",
+    "candidate",
+    errors,
+  );
+  if (input["task"] !== undefined || input["criteria"] !== undefined) {
+    errors.push(
+      "[comparison/self-declared-lock] task and criteria come from the trusted baseline lock, not the artifact",
+    );
+  }
+  const component = stringField(input, "component", "candidate", errors);
+  const lock =
+    component === undefined
+      ? undefined
+      : loadComparisonLock(options.root, component, errors);
 
   const subject = recordField(input, "subject", "candidate", errors);
   let subjectHead: string | undefined;
@@ -786,125 +1372,134 @@ export function validateCandidateProof(
         );
       } else if (COMMIT_SHA.test(head)) {
         subjectHead = head;
-        if (COMMIT_SHA.test(options.trustedHead) && head !== options.trustedHead) {
-          errors.push("[comparison/stale-head] subject head does not match the trusted PR head");
+        if (
+          COMMIT_SHA.test(options.trustedHead) &&
+          head !== options.trustedHead
+        ) {
+          errors.push(
+            "[comparison/stale-head] subject head does not match the trusted PR head",
+          );
         }
       } else {
-        errors.push("candidate.subject: head must be a full lowercase commit SHA");
+        errors.push(
+          "candidate.subject: head must be a full lowercase commit SHA",
+        );
       }
     }
     stringField(subject, "implementation", "candidate.subject", errors);
   }
 
-  const task = recordField(input, "task", "candidate", errors);
-  let repeatCount = 0;
-  let primaryMetric: string | undefined;
-  let meaningfulMargin: number | undefined;
-  const requiredCells = new Set<string>();
-  if (task !== undefined) {
+  const execution = recordField(input, "execution", "candidate", errors);
+  if (execution !== undefined) {
     for (const field of [
-      "id",
-      "source",
+      "scenario",
       "platform",
       "viewport",
       "locale",
       "motion",
-      "saveLabel",
-      "cancelLabel",
-      "implementationChoice",
-      "primaryMetric",
     ]) {
-      stringField(task, field, "candidate.task", errors);
-    }
-    positiveIntegerField(task, "repeatCount", "candidate.task", errors);
-    positiveIntegerField(task, "meaningfulMargin", "candidate.task", errors);
-    const {
-      repeatCount: lockedRepeatCount,
-      primaryMetric: lockedPrimaryMetric,
-      meaningfulMargin: lockedMargin,
-    } = task;
-    if (typeof lockedRepeatCount === "number") {
-      repeatCount = lockedRepeatCount;
-    }
-    if (typeof lockedPrimaryMetric === "string") {
-      primaryMetric = lockedPrimaryMetric;
-    }
-    if (typeof lockedMargin === "number") {
-      meaningfulMargin = lockedMargin;
-    }
-    const service = recordField(task, "service", "candidate.task", errors);
-    if (service !== undefined) {
-      positiveIntegerField(service, "latencyMs", "candidate.task.service", errors);
-      stringField(service, "firstResult", "candidate.task.service", errors);
-      stringField(service, "retryResult", "candidate.task.service", errors);
-    }
-    for (const cell of stringArrayField(task, "requiredCells", "candidate.task", errors)) {
-      requiredCells.add(cell);
-    }
-  }
-
-  const execution = recordField(input, "execution", "candidate", errors);
-  if (execution !== undefined) {
-    for (const field of ["scenario", "platform", "viewport", "locale", "motion"]) {
       stringField(execution, field, "candidate.execution", errors);
     }
-    const service = recordField(execution, "service", "candidate.execution", errors);
+    const service = recordField(
+      execution,
+      "service",
+      "candidate.execution",
+      errors,
+    );
     if (service !== undefined) {
-      positiveIntegerField(service, "latencyMs", "candidate.execution.service", errors);
-      stringField(service, "firstResult", "candidate.execution.service", errors);
-      stringField(service, "retryResult", "candidate.execution.service", errors);
+      positiveIntegerField(
+        service,
+        "latencyMs",
+        "candidate.execution.service",
+        errors,
+      );
+      stringField(
+        service,
+        "firstResult",
+        "candidate.execution.service",
+        errors,
+      );
+      stringField(
+        service,
+        "retryResult",
+        "candidate.execution.service",
+        errors,
+      );
     }
-    if (task !== undefined) {
-      compareLockedExecution(task, execution, errors);
+    if (lock !== undefined) {
+      compareLockedExecution(lock, execution, errors);
     }
   }
 
-  const { comparators } = input;
-  if (!Array.isArray(comparators) || comparators.length === 0) {
-    errors.push("[comparison/absent-comparator] candidate proof has no comparator");
+  const lockedComparators = new Set<string>();
+  if (lock !== undefined) {
+    for (const criterion of lock.criteria) {
+      if (criterion.comparator !== undefined) {
+        lockedComparators.add(criterion.comparator);
+      }
+    }
+  }
+  const { references } = input;
+  if (!Array.isArray(references) || references.length === 0) {
+    errors.push(
+      "[comparison/absent-comparator] candidate proof has no reference implementation",
+    );
   } else {
-    let strongest = 0;
-    for (const [index, value] of comparators.entries()) {
-      const prefix = `candidate.comparators[${index}]`;
+    const seen = new Set<string>();
+    for (const [index, value] of references.entries()) {
+      const prefix = `candidate.references[${index}]`;
       if (!isRecord(value)) {
         errors.push(`${prefix}: expected an object`);
         continue;
       }
-      const id = stringField(value, "id", prefix, errors);
+      const id = stringField(value, "comparator", prefix, errors);
       const ledger = COMPARATOR_LEDGER.find((entry) => entry.id === id);
-      if (id !== undefined && ledger === undefined) {
-        errors.push(`[comparison/absent-comparator] unknown comparator ${id}`);
+      if (id !== undefined) {
+        if (ledger === undefined) {
+          errors.push(
+            `[comparison/absent-comparator] unknown comparator ${id}`,
+          );
+        } else {
+          if (!lockedComparators.has(id)) {
+            errors.push(
+              `[comparison/absent-comparator] ${id} is not the preselected locked comparator`,
+            );
+          }
+          if (ledger.access !== "runnable") {
+            errors.push(
+              `[comparison/absent-comparator] ${id} is ${ledger.access}, not runnable`,
+            );
+          }
+        }
+        seen.add(id);
       }
       const version = stringField(value, "version", prefix, errors);
-      if (ledger !== undefined && version !== undefined && version !== ledger.version) {
+      if (
+        ledger !== undefined &&
+        version !== undefined &&
+        version !== ledger.version
+      ) {
         errors.push(`${prefix}: version must be pinned to ${ledger.version}`);
       }
-      const coverage = stringField(value, "coverage", prefix, errors);
-      if (coverage !== undefined && coverage !== "observed") {
-        errors.push(`[comparison/uncovered-proof] comparator ${id ?? index} is not observed`);
-      }
-      if (task !== undefined && value["platform"] !== task["platform"]) {
-        errors.push(`[comparison/mismatch-platform] comparator platform does not match the task`);
-      }
-      stringArrayField(value, "artifacts", prefix, errors);
-      if (value["role"] === "strongest-applicable") {
-        strongest += 1;
-        if (ledger?.access !== "runnable") {
-          errors.push(
-            `[comparison/absent-comparator] strongest comparator ${id ?? index} is not runnable`,
-          );
-        }
+      stringField(value, "implementation", prefix, errors);
+      const artifacts = stringArrayField(value, "artifacts", prefix, errors);
+      if (artifacts.length === 0) {
+        errors.push(
+          `${prefix}: reference implementation needs observation artifacts`,
+        );
       }
     }
-    if (strongest !== 1) {
-      errors.push(
-        "[comparison/absent-comparator] exactly one strongest applicable comparator is required",
-      );
+    for (const locked of lockedComparators) {
+      if (!seen.has(locked)) {
+        errors.push(
+          `[comparison/absent-comparator] locked comparator ${locked} was not run as a reference`,
+        );
+      }
     }
   }
 
   const { cellProofs } = input;
-  const proofCells = new Map<string, Record<string, unknown>>();
+  const proofCells = new Set<string>();
   if (!Array.isArray(cellProofs) || cellProofs.length === 0) {
     errors.push("[comparison/incomplete-proof] missing cell proof list");
   } else {
@@ -919,243 +1514,165 @@ export function validateCandidateProof(
         if (proofCells.has(cell)) {
           errors.push(`${prefix}: duplicate proof cell ${cell}`);
         }
-        proofCells.set(cell, value);
+        proofCells.add(cell);
       }
       const coverage = stringField(value, "coverage", prefix, errors);
       if (coverage === "uncovered") {
-        errors.push(`[comparison/uncovered-proof] ${cell ?? index} is uncovered`);
-      } else if (coverage !== undefined && coverage !== "observed") {
-        errors.push(`[comparison/incomplete-proof] ${cell ?? index} proof is not observed`);
-      }
-      if (task !== undefined && value["platform"] !== task["platform"]) {
-        errors.push(`[comparison/mismatch-platform] proof platform does not match the task`);
-      }
-      stringArrayField(value, "artifacts", prefix, errors);
-    }
-  }
-
-  const criteriaInput = input["criteria"];
-  const criteria: CriterionRow[] = [];
-  let predeclaredWins = 0;
-  if (!Array.isArray(criteriaInput) || criteriaInput.length === 0) {
-    errors.push("[comparison/incomplete-proof] missing locked criteria");
-  } else {
-    const ids = new Set<string>();
-    for (const [index, value] of criteriaInput.entries()) {
-      const prefix = `candidate.criteria[${index}]`;
-      if (!isRecord(value)) {
-        errors.push(`${prefix}: expected an object`);
-        continue;
-      }
-      const id = stringField(value, "id", prefix, errors) ?? `#${index}`;
-      if (ids.has(id)) {
-        errors.push(`${prefix}: duplicate criterion ${id}`);
-      }
-      ids.add(id);
-      const cell = stringField(value, "cell", prefix, errors) ?? `#${index}`;
-      const metric = stringField(value, "metric", prefix, errors) ?? `#${index}`;
-      const kind = stringField(value, "kind", prefix, errors) ?? "unknown";
-      if (!CRITERION_KINDS.has(kind)) {
-        errors.push(`${prefix}: unknown criterion kind ${kind}`);
-      }
-      const margin = numericValue(value["margin"]);
-      const tolerance = numericValue(value["tolerance"]);
-      const criterionValue = value["value"];
-      if (kind === "candidate-margin-lower" && (margin === undefined || margin <= 0)) {
-        errors.push(`${prefix}: margin must be a positive number`);
-      }
-      if (
-        (kind === "candidate-equals" || kind === "candidate-at-least") &&
-        typeof criterionValue !== "number" &&
-        typeof criterionValue !== "boolean"
-      ) {
-        errors.push(`${prefix}: value must be a number or boolean`);
-      }
-      if (kind === "candidate-not-above-reference" && (tolerance === undefined || tolerance < 0)) {
-        errors.push(`${prefix}: tolerance must be a nonnegative number`);
-      }
-      const predeclaredWin = value["predeclaredWin"] === true;
-      if (predeclaredWin) {
-        predeclaredWins += 1;
-        if (
-          kind !== "candidate-margin-lower" ||
-          metric !== primaryMetric ||
-          margin !== meaningfulMargin
-        ) {
-          errors.push(
-            `${prefix}: predeclared win does not match the locked primary metric and margin`,
-          );
-        }
-      }
-      criteria.push({
-        id,
-        cell,
-        metric,
-        kind,
-        margin,
-        value: criterionValue,
-        tolerance,
-        predeclaredWin,
-      });
-    }
-  }
-  if (predeclaredWins !== 1) {
-    errors.push("[comparison/incomplete-proof] exactly one predeclared meaningful win is required");
-  }
-  for (const criterion of criteria) {
-    if (!requiredCells.has(criterion.cell)) {
-      errors.push(`[comparison/incomplete-proof] criterion cell ${criterion.cell} is not locked`);
-    }
-    if (!proofCells.has(criterion.cell)) {
-      errors.push(`[comparison/incomplete-proof] missing proof for ${criterion.cell}`);
-    }
-  }
-  for (const cell of requiredCells) {
-    if (!proofCells.has(cell)) {
-      errors.push(`[comparison/incomplete-proof] missing proof for ${cell}`);
-    }
-  }
-
-  const { runs } = input;
-  if (Array.isArray(runs)) {
-    if (repeatCount > 0 && runs.length !== repeatCount) {
-      errors.push(
-        "[comparison/incomplete-proof] raw run count does not match the locked repeat count",
-      );
-    }
-    const repeats = new Set<number>();
-    const orders = new Set<string>();
-    for (const [runIndex, runValue] of runs.entries()) {
-      const prefix = `candidate.runs[${runIndex}]`;
-      if (!isRecord(runValue)) {
-        errors.push(`${prefix}: expected an object`);
-        continue;
-      }
-      if (typeof runValue["repeat"] === "number" && Number.isInteger(runValue["repeat"])) {
-        repeats.add(runValue["repeat"]);
-      } else {
-        errors.push(`${prefix}: repeat must be an integer`);
-      }
-      const { order } = runValue;
-      if (typeof order !== "string" || !RUN_ORDERS.has(order)) {
-        errors.push(`${prefix}: unknown order`);
-      } else {
-        orders.add(order);
-      }
-      const candidateSide = runValue["candidate"];
-      const referenceSide = runValue["reference"];
-      if (!isRecord(candidateSide) || !isRecord(referenceSide)) {
-        errors.push(`${prefix}: missing candidate or reference raw observations`);
-        continue;
-      }
-      for (const criterion of criteria) {
-        const candidateMetric = candidateSide[criterion.metric];
-        const referenceMetric = referenceSide[criterion.metric];
-        if (candidateMetric === undefined || referenceMetric === undefined) {
-          errors.push(
-            `[comparison/incomplete-proof] run ${runIndex + 1} is missing ${criterion.metric}`,
-          );
-          continue;
-        }
-        if (criterion.kind === "candidate-equals") {
-          if (typeof candidateMetric !== typeof criterion.value) {
-            errors.push(`${prefix}: ${criterion.metric} has the wrong type`);
-            continue;
-          }
-          if (candidateMetric !== criterion.value) {
-            errors.push(`[comparison/blocker] ${criterion.id} fails in run ${runIndex + 1}`);
-          }
-          continue;
-        }
-        const candidateNumber = numericValue(candidateMetric);
-        const referenceNumber = numericValue(referenceMetric);
-        if (candidateNumber === undefined || referenceNumber === undefined) {
-          errors.push(`${prefix}: ${criterion.metric} must be numeric`);
-          continue;
-        }
-        if (criterion.kind === "candidate-at-least") {
-          const floor = numericValue(criterion.value);
-          if (floor !== undefined && candidateNumber < floor) {
-            errors.push(`[comparison/blocker] ${criterion.id} fails in run ${runIndex + 1}`);
-          }
-        } else if (criterion.kind === "candidate-not-above-reference") {
-          const tolerance = criterion.tolerance ?? 0;
-          if (candidateNumber > referenceNumber + tolerance) {
-            errors.push(`[comparison/regression] ${criterion.id} regresses in run ${runIndex + 1}`);
-          }
-        } else if (criterion.kind === "candidate-margin-lower") {
-          const margin = criterion.margin ?? 0;
-          if (candidateNumber > referenceNumber - margin) {
-            errors.push(
-              `[comparison/tie] ${criterion.id} has no predeclared meaningful win in run ${runIndex + 1}`,
-            );
-          }
-        }
-      }
-    }
-    for (const order of RUN_ORDERS) {
-      if (!orders.has(order)) {
         errors.push(
-          "[comparison/unswapped-visual-review] raw runs do not reverse implementation order",
+          `[comparison/uncovered-proof] ${cell ?? index} is uncovered`,
+        );
+      } else if (coverage !== undefined && coverage !== "observed") {
+        errors.push(
+          `[comparison/incomplete-proof] ${cell ?? index} proof is not observed`,
+        );
+      }
+      if (lock !== undefined && value["platform"] !== lock.platform) {
+        errors.push(
+          `[comparison/mismatch-platform] proof platform does not match the lock`,
+        );
+      }
+      const artifacts = stringArrayField(value, "artifacts", prefix, errors);
+      if (artifacts.length === 0) {
+        errors.push(
+          `[comparison/incomplete-proof] ${cell ?? index} proof has no artifacts`,
         );
       }
     }
-    if (repeatCount > 0 && repeats.size !== repeatCount) {
-      errors.push("[comparison/incomplete-proof] repeat numbers are missing or duplicated");
+  }
+  if (lock !== undefined) {
+    for (const cell of lock.requiredCells) {
+      if (!proofCells.has(cell)) {
+        errors.push(
+          `[comparison/incomplete-proof] missing proof for locked cell ${cell}`,
+        );
+      }
     }
-  } else {
-    errors.push("[comparison/incomplete-proof] missing raw paired runs");
+  }
+
+  if (lock !== undefined) {
+    validateRunList(
+      input["runs"],
+      lock,
+      lock.repeatCount,
+      "candidate.runs",
+      errors,
+    );
   }
 
   const visualReview = recordField(input, "visualReview", "candidate", errors);
   if (visualReview !== undefined) {
     if (visualReview["blinded"] !== true) {
-      errors.push("[comparison/unblinded-visual-review] visual review is not blinded");
+      errors.push(
+        "[comparison/unblinded-visual-review] visual review is not blinded",
+      );
     }
     if (visualReview["orderSwapped"] !== true) {
-      errors.push("[comparison/unswapped-visual-review] visual review order is not swapped");
+      errors.push(
+        "[comparison/unswapped-visual-review] visual review order is not swapped",
+      );
+    }
+    if (visualReview["reviewedHead"] !== subjectHead) {
+      errors.push(
+        "[comparison/stale-head] visual review did not review the trusted candidate head",
+      );
+    }
+    const { comparisons } = visualReview;
+    if (!Array.isArray(comparisons) || comparisons.length === 0) {
+      errors.push(
+        "[comparison/unblinded-visual-review] visual review has no comparison records",
+      );
+    } else {
+      const orders = new Set<string>();
+      for (const [index, value] of comparisons.entries()) {
+        const prefix = `candidate.visualReview.comparisons[${index}]`;
+        if (!isRecord(value)) {
+          errors.push(`${prefix}: expected an object`);
+          continue;
+        }
+        const { order } = value;
+        if (typeof order !== "string" || !RUN_ORDERS.has(order)) {
+          errors.push(`${prefix}: unknown comparison order`);
+        } else {
+          orders.add(order);
+        }
+        const artifacts = stringArrayField(value, "artifacts", prefix, errors);
+        if (artifacts.length === 0) {
+          errors.push(`${prefix}: comparison record has no artifacts`);
+        }
+      }
+      for (const order of RUN_ORDERS) {
+        if (!orders.has(order)) {
+          errors.push(
+            `[comparison/unswapped-visual-review] visual review is missing the ${order} comparison`,
+          );
+        }
+      }
     }
     const labels = new Set(
-      stringArrayField(visualReview, "labelsAfterReview", "candidate.visualReview", errors),
+      stringArrayField(
+        visualReview,
+        "labelsAfterReview",
+        "candidate.visualReview",
+        errors,
+      ),
     );
     for (const label of ["old", "new", "reference"]) {
       if (!labels.has(label)) {
         errors.push(`candidate.visualReview: missing ${label} label`);
       }
     }
-    stringArrayField(visualReview, "artifacts", "candidate.visualReview", errors);
   }
 
   const { independentRepeat } = input;
-  if (isRecord(independentRepeat)) {
+  if (!isRecord(independentRepeat)) {
+    errors.push("[comparison/independent-repeat] missing independent repeat");
+  } else {
     if (
       independentRepeat["performed"] !== true ||
       independentRepeat["result"] !== "reproduced" ||
-      independentRepeat["runs"] !== repeatCount ||
       independentRepeat["head"] !== subjectHead
     ) {
       errors.push(
         "[comparison/independent-repeat] independent repeat is missing or not reproduced",
       );
     }
-    stringArrayField(independentRepeat, "artifacts", "candidate.independentRepeat", errors);
-  } else {
-    errors.push("[comparison/independent-repeat] missing independent repeat");
+    if (
+      !Array.isArray(independentRepeat["runs"]) ||
+      independentRepeat["runs"].length === 0
+    ) {
+      errors.push(
+        "[comparison/independent-repeat] independent repeat has no raw runs",
+      );
+    } else if (lock !== undefined) {
+      validateRunList(
+        independentRepeat["runs"],
+        lock,
+        lock.repeatCount,
+        "candidate.independentRepeat.runs",
+        errors,
+      );
+    }
+    stringArrayField(
+      independentRepeat,
+      "artifacts",
+      "candidate.independentRepeat",
+      errors,
+    );
   }
 
   const review = recordField(input, "review", "candidate", errors);
   if (review !== undefined) {
     if (review["state"] !== "reviewed") {
-      errors.push("[comparison/unreviewed-state] candidate proof is unreviewed");
+      errors.push(
+        "[comparison/unreviewed-state] candidate proof is unreviewed",
+      );
     }
     if (review["blockingFindings"] !== 0) {
       errors.push("[comparison/blocker] review has blocking findings");
     }
   }
 
-  if (options.root !== undefined) {
-    validateCandidateArtifacts(input, options.root, errors);
-  }
+  validateCandidateArtifactPaths(input, options.root, errors);
   return errors;
 }
 
@@ -1177,19 +1694,28 @@ function mutationPath(mutation: Record<string, unknown>): string[] | undefined {
 function parentAt(
   root: Record<string, unknown>,
   path: string[],
-): Record<string, unknown> | undefined {
-  let current = root;
+): Record<string, unknown> | unknown[] | undefined {
+  let current: unknown = root;
   for (const part of path.slice(0, -1)) {
-    const next = current[part];
-    if (!isRecord(next)) {
+    if (Array.isArray(current)) {
+      const index = Number(part);
+      if (!Number.isInteger(index) || index < 0 || index >= current.length) {
+        return undefined;
+      }
+      current = current[index];
+    } else if (isRecord(current)) {
+      current = current[part];
+    } else {
       return undefined;
     }
-    current = next;
   }
-  return current;
+  return current as Record<string, unknown> | unknown[] | undefined;
 }
 
-export function materializeCandidateFixture(positive: unknown, mutation: unknown): unknown {
+export function materializeCandidateFixture(
+  positive: unknown,
+  mutation: unknown,
+): unknown {
   const materialized: unknown = structuredClone(positive);
   if (!isRecord(materialized) || !isRecord(mutation)) {
     return undefined;
@@ -1203,6 +1729,21 @@ export function materializeCandidateFixture(positive: unknown, mutation: unknown
     const parent = parentAt(materialized, path);
     const leaf = path.at(-1);
     if (parent === undefined || leaf === undefined) {
+      return undefined;
+    }
+    if (Array.isArray(parent)) {
+      const index = Number(leaf);
+      if (!Number.isInteger(index) || index < 0 || index >= parent.length) {
+        return undefined;
+      }
+      if (op === "set") {
+        parent[index] = structuredClone(mutation["value"]);
+      } else {
+        parent.splice(index, 1);
+      }
+      return materialized;
+    }
+    if (!isRecord(parent)) {
       return undefined;
     }
     if (op === "set") {
@@ -1237,14 +1778,20 @@ export function materializeCandidateFixture(positive: unknown, mutation: unknown
     if (typeof cell !== "string" || !Array.isArray(rows)) {
       return undefined;
     }
-    materialized["cellProofs"] = rows.filter((row) => !isRecord(row) || row["cell"] !== cell);
+    materialized["cellProofs"] = rows.filter(
+      (row) => !isRecord(row) || row["cell"] !== cell,
+    );
     return materialized;
   }
   if (op === "set-cell-proof-coverage") {
     const { cell } = mutation;
     const { coverage } = mutation;
     const rows = materialized["cellProofs"];
-    if (typeof cell !== "string" || typeof coverage !== "string" || !Array.isArray(rows)) {
+    if (
+      typeof cell !== "string" ||
+      typeof coverage !== "string" ||
+      !Array.isArray(rows)
+    ) {
       return undefined;
     }
     let changed = false;
@@ -1259,20 +1806,41 @@ export function materializeCandidateFixture(positive: unknown, mutation: unknown
   return undefined;
 }
 
-export function validateCandidateGateFixtures(input: unknown, root?: string): string[] {
+export function validateCandidateGateFixtures(
+  input: unknown,
+  root: string,
+): string[] {
   const errors: string[] = [];
   if (!isRecord(input)) {
-    return ["[comparison/malformed-record] candidate gate fixtures: expected an object"];
+    return [
+      "[comparison/malformed-record] candidate gate fixtures: expected an object",
+    ];
   }
-  exactField(input, "schema", "qntx-ui-candidate-gate-fixtures/v1", "candidate fixtures", errors);
+  exactField(
+    input,
+    "schema",
+    "qntx-ui-candidate-gate-fixtures/v2",
+    "candidate fixtures",
+    errors,
+  );
   exactField(input, "date", "2026-12-25", "candidate fixtures", errors);
-  const trustedHead = stringField(input, "trustedHead", "candidate fixtures", errors);
+  const trustedHead = stringField(
+    input,
+    "trustedHead",
+    "candidate fixtures",
+    errors,
+  );
   if (trustedHead === undefined || !COMMIT_SHA.test(trustedHead)) {
-    errors.push("candidate fixtures: trustedHead must be a full lowercase commit SHA");
+    errors.push(
+      "candidate fixtures: trustedHead must be a full lowercase commit SHA",
+    );
     return errors;
   }
   const { positive } = input;
-  const positiveErrors = validateCandidateProof(positive, { trustedHead, root });
+  const positiveErrors = validateCandidateProof(positive, {
+    trustedHead,
+    root,
+  });
   for (const error of positiveErrors) {
     errors.push(`positive fixture: ${error}`);
   }
@@ -1281,7 +1849,7 @@ export function validateCandidateGateFixtures(input: unknown, root?: string): st
     errors.push("candidate fixtures: missing negatives");
     return errors;
   }
-  for (const name of REQUIRED_NEGATIVE_FIXTURES) {
+  for (const [name, pattern] of NEGATIVE_FIXTURE_CASES) {
     const mutation = negatives[name];
     if (mutation === undefined) {
       errors.push(`candidate fixtures: missing negative ${name}`);
@@ -1292,29 +1860,41 @@ export function validateCandidateGateFixtures(input: unknown, root?: string): st
       errors.push(`candidate fixtures: invalid mutation ${name}`);
       continue;
     }
-    if (validateCandidateProof(candidate, { trustedHead, root }).length === 0) {
+    const failures = validateCandidateProof(candidate, { trustedHead, root });
+    if (failures.length === 0) {
       errors.push(`candidate fixtures: negative ${name} passed`);
+    } else if (!pattern.test(failures.join("\n"))) {
+      errors.push(
+        `candidate fixtures: negative ${name} failed without the expected reason`,
+      );
     }
   }
   return errors;
+}
+
+function readJsonAt(
+  absolute: string,
+  label: string,
+): { readonly value?: unknown; readonly errors: string[] } {
+  let text: string;
+  try {
+    text = readFileSync(absolute, "utf8");
+  } catch {
+    return { errors: [`[comparison/missing-file] ${label}`] };
+  }
+  try {
+    const value: unknown = JSON.parse(text);
+    return { value, errors: [] };
+  } catch {
+    return { errors: [`[comparison/malformed-json] ${label}`] };
+  }
 }
 
 function readJsonFile(
   root: string,
   relativePath: string,
 ): { readonly value?: unknown; readonly errors: string[] } {
-  let text: string;
-  try {
-    text = readFileSync(join(root, relativePath), "utf8");
-  } catch {
-    return { errors: [`[comparison/missing-file] ${relativePath}`] };
-  }
-  try {
-    const value: unknown = JSON.parse(text);
-    return { value, errors: [] };
-  } catch {
-    return { errors: [`[comparison/malformed-json] ${relativePath}`] };
-  }
+  return readJsonAt(join(root, relativePath), relativePath);
 }
 
 function checkCommitExists(root: string, study: unknown): string[] {
@@ -1326,14 +1906,22 @@ function checkCommitExists(root: string, study: unknown): string[] {
     return [];
   }
   try {
-    execFileSync("git", ["cat-file", "-e", `${head}^{commit}`], { cwd: root, stdio: "ignore" });
+    execFileSync("git", ["cat-file", "-e", `${head}^{commit}`], {
+      cwd: root,
+      stdio: "ignore",
+    });
     return [];
   } catch {
-    return [`[comparison/unreadable-git] baseline commit ${head} is not readable`];
+    return [
+      `[comparison/unreadable-git] baseline commit ${head} is not readable`,
+    ];
   }
 }
 
-function candidateArtifactTracked(root: string, artifactPath: string): boolean | undefined {
+function candidateArtifactTracked(
+  root: string,
+  artifactPath: string,
+): boolean | undefined {
   const absolute = resolve(root, artifactPath);
   const inside = relative(root, absolute);
   if (inside.startsWith("..") || isAbsolute(inside)) {
@@ -1356,7 +1944,9 @@ export function checkCandidateArtifact(
   trustedHead: string,
 ): string[] {
   if (!COMMIT_SHA.test(trustedHead)) {
-    return ["[comparison/merge-ref] trusted head must be a full commit SHA, not a merge ref"];
+    return [
+      "[comparison/merge-ref] trusted head must be a full commit SHA, not a merge ref",
+    ];
   }
   try {
     execFileSync("git", ["cat-file", "-e", `${trustedHead}^{commit}`], {
@@ -1364,29 +1954,43 @@ export function checkCandidateArtifact(
       stdio: "ignore",
     });
   } catch {
-    return [`[comparison/unreadable-git] trusted head ${trustedHead} is not readable`];
+    return [
+      `[comparison/unreadable-git] trusted head ${trustedHead} is not readable`,
+    ];
+  }
+  let currentHead: string;
+  try {
+    currentHead = execFileSync("git", ["rev-parse", "HEAD"], {
+      cwd: root,
+      encoding: "utf8",
+    }).trim();
+  } catch {
+    return [
+      "[comparison/unreadable-git] current checkout head is not readable",
+    ];
+  }
+  if (currentHead !== trustedHead) {
+    return [
+      `[comparison/stale-head] trusted head ${trustedHead} is not the current checkout head ${currentHead}`,
+    ];
   }
   const tracked = candidateArtifactTracked(root, artifactPath);
   if (tracked === undefined) {
-    return ["[comparison/unreadable-git] candidate artifact tracking is not readable"];
+    return [
+      "[comparison/unreadable-git] candidate artifact tracking is not readable",
+    ];
   }
   if (tracked) {
-    return [`[comparison/tracked-candidate] candidate artifact must be untracked: ${artifactPath}`];
+    return [
+      `[comparison/tracked-candidate] candidate artifact must be untracked: ${artifactPath}`,
+    ];
   }
   const absolute = resolve(root, artifactPath);
-  let text: string;
-  try {
-    text = readFileSync(absolute, "utf8");
-  } catch {
-    return [`[comparison/missing-file] candidate artifact ${artifactPath}`];
+  const artifact = readJsonAt(absolute, `candidate artifact ${artifactPath}`);
+  if (artifact.errors.length > 0) {
+    return [...artifact.errors];
   }
-  let value: unknown;
-  try {
-    value = JSON.parse(text);
-  } catch {
-    return [`[comparison/malformed-json] candidate artifact ${artifactPath}`];
-  }
-  return validateCandidateProof(value, { trustedHead, root });
+  return validateCandidateProof(artifact.value, { trustedHead, root });
 }
 
 export function checkComparison(root: string): string[] {
@@ -1423,7 +2027,9 @@ if (import.meta.main) {
   ) {
     errors = checkCandidateArtifact(root, args[1], args[3]);
   } else {
-    errors = ["[comparison/usage] use --candidate <untracked-artifact> --trusted-head <full-sha>"];
+    errors = [
+      "[comparison/usage] use --candidate <untracked-artifact> --trusted-head <full-sha>",
+    ];
   }
   for (const error of errors) {
     console.error(error);
@@ -1431,5 +2037,7 @@ if (import.meta.main) {
   if (errors.length > 0) {
     process.exit(1);
   }
-  console.log(`Comparison evidence passed for ${COMPARATOR_LEDGER.length} comparator entries`);
+  console.log(
+    `Comparison evidence passed for ${COMPARATOR_LEDGER.length} comparator entries`,
+  );
 }
