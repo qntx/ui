@@ -26,7 +26,7 @@ Locked measurement values for the future candidate proof:
 | Repeat count          | 5 paired repetitions, with implementation order reversed                                                                                                                                                                                               |
 | Meaningful margin     | at least one fewer focus-recovery action in every paired run, with zero wrong or repeated actions, zero lost input, useful status announcement, visible text, and no added navigation, adjacent-action movement, layout, latency or accessibility cost |
 
-The current baseline does not claim a win under this protocol. It maps the existing implementation's observed behavior onto the cells the task must measure. The complete task harness, rendered comparator implementations, independent repeat and blind visual review are future candidate evidence, not evidence in this study.
+The current baseline does not claim a win under this protocol. The task harness at `apps/gallery/src/comparison.tsx` renders the locked dialog with the current `Button`, and `tests/visual/comparison.spec.ts` drives it in the pinned Playwright container at the locked settings (`375x812`, `de-DE`, default motion), recording raw focus, keyboard, target, cancellation, announcement, long-text and press-feedback measurements into [`evidence/comparisons/button-observations.json`](../../evidence/comparisons/button-observations.json). Every observation below is measured by that harness, which asserts the recorded facts on every run; a behavior change fails the suite until the evidence is regenerated. Rendered comparator implementations, independent repeat and blind visual review are future candidate evidence, not evidence in this study.
 
 ## Comparator positions measured from primary sources
 
@@ -47,15 +47,15 @@ The dated machine-readable ledger, including license restrictions and uncovered 
 
 ## Observed current behavior and losses
 
-| Cell                            | Current observation                                                                                                                                                                                                                                    | Result                                                                                                                                |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Pending focus                   | `loading` makes `inactive` true and passes `disabled` to `Pressable`; web renders the native `disabled` attribute. Chromium asserts the loading specimen is disabled.                                                                                  | **loss:** the pending action is not focusable, so keyboard users need recovery navigation after failure.                              |
-| Keyboard                        | Enabled web `Button` is a native `type="button"` element, so Enter and Space use browser button semantics.                                                                                                                                             | baseline fact; no extra qntx behavior claimed                                                                                         |
-| Target size                     | `sm`/`md`/`lg` minimum heights are 32/36/44 units and `Button` passes no `hitSlop`.                                                                                                                                                                    | **loss:** compact native controls do not independently meet 44 pt / 48 dp geometry.                                                   |
-| Cancellation and press feedback | Web `Pressable` wires click/contextmenu but no qntx press-start, press-end or cancellation state. In the committed Chromium captures, hover and press are exactly identical in both themes: 0 differing pixels of 38048 with `pixelmatch` threshold 0. | **loss:** no engaged or cancelled press feedback before dispatch.                                                                     |
-| Announcements                   | `Button` has no `aria-busy` or explicit pending state. The spinner's localized `Loading` label is injected inside a button whose accessible label remains the action label, without coordination; native `accessibilityState` omits busy.              | **loss:** no component-owned pending state or designed action-specific useful announcement; live nested-spinner speech is unverified. |
-| Long text                       | Existing wrapping specimens show long English and Chinese labels wrapping and growing the pill rather than clipping.                                                                                                                                   | baseline fact; not a comparative win                                                                                                  |
-| Bundle size                     | `bun run test:consumer vite` measures isolated `dist/button` at 100170 gzip bytes, matching the registry baseline.                                                                                                                                     | reproducible baseline fact                                                                                                            |
+| Cell                            | Current observation                                                                                                                                                                                                                                          | Result                                                                                                   |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| Pending focus                   | Measured in the harness: `loading` disables the native web button, focus drops off the control when it disables, and a keyboard user needs 4 Tab presses to return to the save action after the rejection. Re-pressing Enter while pending does not re-fire. | **loss:** the pending action is not focusable, so keyboard users need recovery navigation after failure. |
+| Keyboard                        | Measured in the harness: Enter activates the native `type="button"` element, no wrong control fired during the keyboard-only flow, and the typed input survived the rejected save intact.                                                                    | baseline fact; no extra qntx behavior claimed                                                            |
+| Target size                     | Measured in the harness: the web save target is 286×72 px because the long German label wraps and grows the pill. The loss is native-only: `sm`/`md`/`lg` minimum heights are 32/36/44 units and `Button` passes no `hitSlop`.                               | **loss:** compact native controls do not independently meet 44 pt / 48 dp geometry.                      |
+| Cancellation and press feedback | Measured in the harness: a press dragged outside does not activate, but the held-down pressed style is identical to the hover style in every computed visual property — nothing on web ever sets `data-pressed` for a control feedback press.                | **loss:** no engaged or cancelled press feedback before dispatch.                                        |
+| Announcements                   | Measured in the harness: zero live-region announcements fire across the whole pending, rejection and retry flow. The accessible name stays constant, but nothing tells an assistive user that validation is running or failed.                               | **loss:** no component-owned pending state or designed action-specific useful announcement.              |
+| Long text                       | Measured in the harness: the full German save label wraps inside the pill without clipping, and the cancel control does not move when the pending spinner appears.                                                                                           | baseline fact; not a comparative win                                                                     |
+| Bundle size                     | `bun run test:consumer vite` measures isolated `dist/button` at 100170 gzip bytes, matching the registry baseline.                                                                                                                                           | reproducible baseline fact                                                                               |
 
 The exact adverse findings are preserved in the evidence JSON. A loss in this study never clears the component.
 
@@ -102,10 +102,11 @@ Required future tests are: web pending focus/repeat/name behavior; web drag-out 
 
 Commands run from the repository root:
 
-| Command                             | Result                                                              |
-| ----------------------------------- | ------------------------------------------------------------------- |
-| `bun run test:visual --grep Button` | exit 0; 56 Chromium tests passed in the pinned Playwright container |
-| `bun run test:consumer vite`        | exit 0; `Button dist/button: 100170 gzip bytes (baseline 100170)`   |
+| Command                                         | Result                                                                          |
+| ----------------------------------------------- | ------------------------------------------------------------------------------- |
+| `bun run test:visual -- --grep slow-validation` | exit 0; task harness observations measured and asserted in the pinned container |
+| `bun run test:visual --grep Button`             | exit 0; 56 Chromium tests passed in the pinned Playwright container             |
+| `bun run test:consumer vite`                    | exit 0; `Button dist/button: 100170 gzip bytes (baseline 100170)`               |
 
 Important raw captures:
 
@@ -138,5 +139,5 @@ Candidate mode rejects a missing or malformed artifact, a tracked artifact, a me
 - Android rendered geometry, focus, TalkBack and cancellation.
 - Live screen-reader speech on web.
 - Spinner color and animation pixels, because visual screenshots mask the animated spinner.
-- The full slow-validation dialog harness and rendered comparator implementations.
+- Rendered comparator implementations inside the harness; the current-implementation harness itself is measured above.
 - Independent repeat, blind visual comparison and every component acceptance decision.

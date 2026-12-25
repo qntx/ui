@@ -1,14 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
 
-import {
-  appHref,
-  EmptyState,
-  NavigationContext,
-  ThemeSync,
-  ToastHost,
-  UiProvider,
-} from "@qntx/ui";
+import { appHref, EmptyState, NavigationContext, ThemeSync, ToastHost, UiProvider } from "@qntx/ui";
 import type { AppHref, BrandName, Navigation, ResolvedTheme } from "@qntx/ui";
 
 import { ComparisonScreen } from "./comparison";
@@ -42,10 +35,7 @@ function brandFrom(search: string): { brand: BrandName; known: boolean } {
 }
 
 const routeFrom = (pathname: string, search: string): Route => {
-  const [group, component, state] = pathname
-    .split("/")
-    .slice(1)
-    .map(decodeURIComponent);
+  const [group, component, state] = pathname.split("/").slice(1).map(decodeURIComponent);
   const brand = brandFrom(search);
   return {
     group: group === "" ? undefined : group,
@@ -56,17 +46,12 @@ const routeFrom = (pathname: string, search: string): Route => {
     unknownBrand: !brand.known,
     search,
     direction: new URLSearchParams(search).get("dir") === "rtl" ? "rtl" : "ltr",
-    scale:
-      new URLSearchParams(search).get("scale") === "largest"
-        ? "largest"
-        : "default",
+    scale: new URLSearchParams(search).get("scale") === "largest" ? "largest" : "default",
   };
 };
 
 const locationHref = (): AppHref => {
-  const href = appHref(
-    `${globalThis.location.pathname}${globalThis.location.search}`,
-  );
+  const href = appHref(`${globalThis.location.pathname}${globalThis.location.search}`);
   if (href === undefined) {
     throw new Error("gallery location is not an app path");
   }
@@ -106,9 +91,7 @@ export function App(): ReactElement {
       pushOverlay: (onBack) => {
         overlays.current.push(onBack);
         return () => {
-          overlays.current = overlays.current.filter(
-            (entry) => entry !== onBack,
-          );
+          overlays.current = overlays.current.filter((entry) => entry !== onBack);
         };
       },
     };
@@ -168,26 +151,15 @@ export function App(): ReactElement {
       <UiProvider>
         {route.unknownBrand ? (
           <div className="bg-base min-h-screen">
-            <EmptyState
-              title="Unknown brand"
-              description="Use ?brand=meowl or ?brand=qntx."
-            />
+            <EmptyState title="Unknown brand" description="Use ?brand=meowl or ?brand=qntx." />
           </div>
         ) : (
           <>
-            <ThemeSync
-              theme={route.theme}
-              brand={route.brand}
-              accent="green"
-              textSize="default"
-            />
+            <ThemeSync theme={route.theme} brand={route.brand} accent="green" textSize="default" />
             {route.group === "comparison" &&
             route.component !== undefined &&
             route.state !== undefined ? (
-              <ComparisonScreen
-                component={route.component}
-                state={route.state}
-              />
+              <ComparisonScreen component={route.component} state={route.state} />
             ) : (
               <GalleryScreen
                 group={route.group}

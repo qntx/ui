@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReactElement } from "react";
 
 import { Button, EmptyState, Text, View } from "@qntx/ui";
@@ -6,19 +6,20 @@ import { Button, EmptyState, Text, View } from "@qntx/ui";
 // The locked task for the Button baseline comparison: qntx/ui#66 pins the German
 // slow-validation dialog — compact width, long save label, 1200 ms validation latency,
 // first attempt rejects and the retry accepts.
-export const COMPARISON_SAVE_LABEL =
-  "Einstellungen für Benachrichtigungen auf diesem Gerät speichern";
-export const COMPARISON_CANCEL_LABEL = "Abbrechen";
-export const COMPARISON_LATENCY_MS = 1200;
-export const COMPARISON_ERROR =
-  "Validierung fehlgeschlagen. Bitte erneut versuchen.";
+const COMPARISON_SAVE_LABEL = "Einstellungen für Benachrichtigungen auf diesem Gerät speichern";
+const COMPARISON_CANCEL_LABEL = "Abbrechen";
+const COMPARISON_LATENCY_MS = 1200;
+const COMPARISON_ERROR = "Validierung fehlgeschlagen. Bitte erneut versuchen.";
 
-type ComparisonGlobals = {
-  __comparisonActivations?: number | undefined;
-  __comparisonCancelActivations?: number | undefined;
+const cancelActivation = (): void => {
+  globalThis.__comparisonCancelActivations = (globalThis.__comparisonCancelActivations ?? 0) + 1;
 };
 
-const globals = (): ComparisonGlobals => globalThis as ComparisonGlobals;
+declare global {
+  // Harness instrumentation counters read back by the comparison spec.
+  var __comparisonActivations: number | undefined;
+  var __comparisonCancelActivations: number | undefined;
+}
 
 function SlowValidationDialog(): ReactElement {
   const [value, setValue] = useState("Tägliche Zusammenfassung");
@@ -28,13 +29,12 @@ function SlowValidationDialog(): ReactElement {
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
-    globals().__comparisonActivations = 0;
-    globals().__comparisonCancelActivations = 0;
+    globalThis.__comparisonActivations = 0;
+    globalThis.__comparisonCancelActivations = 0;
   }, []);
 
-  const activate = useCallback((): void => {
-    globals().__comparisonActivations =
-      (globals().__comparisonActivations ?? 0) + 1;
+  const activate = (): void => {
+    globalThis.__comparisonActivations = (globalThis.__comparisonActivations ?? 0) + 1;
     setPending(true);
     setError(undefined);
     const attempt = attempts + 1;
@@ -47,12 +47,7 @@ function SlowValidationDialog(): ReactElement {
         setSaved(true);
       }
     }, COMPARISON_LATENCY_MS);
-  }, [attempts]);
-
-  const cancel = useCallback((): void => {
-    globals().__comparisonCancelActivations =
-      (globals().__comparisonCancelActivations ?? 0) + 1;
-  }, []);
+  };
 
   return (
     <View className="bg-base min-h-screen items-start p-4">
@@ -63,10 +58,7 @@ function SlowValidationDialog(): ReactElement {
         <Text className="text-ink text-lg font-bold" testID="comparison-title">
           Benachrichtigungen
         </Text>
-        <label
-          className="text-ink flex flex-col gap-1 text-sm"
-          htmlFor="comparison-input"
-        >
+        <label className="text-ink flex flex-col gap-1 text-sm" htmlFor="comparison-input">
           Label
           <input
             id="comparison-input"
@@ -84,22 +76,16 @@ function SlowValidationDialog(): ReactElement {
           </Text>
         )}
         {saved ? (
-          <Text
-            className="text-ink-secondary text-sm"
-            testID="comparison-saved"
-          >
+          <Text className="text-ink-secondary text-sm" testID="comparison-saved">
             Gespeichert
           </Text>
         ) : undefined}
-        <View
-          className="flex-row flex-wrap justify-end gap-2"
-          testID="comparison-actions"
-        >
+        <View className="flex-row flex-wrap justify-end gap-2" testID="comparison-actions">
           <Button
             label={COMPARISON_CANCEL_LABEL}
             variant="outline"
             size="md"
-            onPress={cancel}
+            onPress={cancelActivation}
             testID="comparison-cancel"
           />
           <Button
@@ -126,10 +112,5 @@ export function ComparisonScreen({
   if (component === "Button" && state === "slow-validation-dialog") {
     return <SlowValidationDialog />;
   }
-  return (
-    <EmptyState
-      title="Unknown comparison"
-      description="No such comparison harness."
-    />
-  );
+  return <EmptyState title="Unknown comparison" description="No such comparison harness." />;
 }

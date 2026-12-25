@@ -9,6 +9,8 @@ import { expect, it } from "vite-plus/test";
 import {
   NEGATIVE_FIXTURE_CASES,
   checkCandidateArtifact,
+  checkEvidenceHeads,
+  checkObservationsBinding,
   validateButtonBaselineStudy,
   validateCandidateGateFixtures,
   validateCandidateProof,
@@ -55,9 +57,7 @@ it("validates comparator ledger metadata, license restrictions, exclusions and u
     throw new Error("ledger is missing primevue");
   }
   Reflect.set(primevue, "license", { ...primevue.license, status: "open" });
-  expect(validateComparatorLedger(openLicensed).join("\n")).toMatch(
-    /license restriction/,
-  );
+  expect(validateComparatorLedger(openLicensed).join("\n")).toMatch(/license restriction/);
 
   for (const status of ["restricted", "commercial", "unverified"] as const) {
     const elevated = COMPARATOR_LEDGER.map((entry) => ({ ...entry }));
@@ -86,10 +86,7 @@ it("validates Button baseline study and preserves adverse findings without claim
   const readStudy = (): Record<string, unknown> => {
     const parsed: unknown = JSON.parse(
       readFileSync(
-        new URL(
-          "../evidence/comparisons/button-baseline.json",
-          import.meta.url,
-        ),
+        new URL("../evidence/comparisons/button-baseline.json", import.meta.url),
         "utf8",
       ),
     );
@@ -98,10 +95,7 @@ it("validates Button baseline study and preserves adverse findings without claim
     }
     return structuredClone(parsed);
   };
-  const requiredRecord = (
-    value: unknown,
-    name: string,
-  ): Record<string, unknown> => {
+  const requiredRecord = (value: unknown, name: string): Record<string, unknown> => {
     if (!isRecord(value)) {
       throw new Error(`${name} is not an object`);
     }
@@ -112,22 +106,16 @@ it("validates Button baseline study and preserves adverse findings without claim
 
   const passing = readStudy();
   requiredRecord(passing["verdict"], "verdict")["candidatePass"] = true;
-  expect(validateButtonBaselineStudy(passing).join("\n")).toMatch(
-    /candidate pass/,
-  );
+  expect(validateButtonBaselineStudy(passing).join("\n")).toMatch(/candidate pass/);
 
   const unrecordedLoss = readStudy();
   const behavior = unrecordedLoss["currentBehavior"];
   if (!Array.isArray(behavior)) {
     throw new TypeError("currentBehavior is not an array");
   }
-  const loss = behavior.find(
-    (value) => isRecord(value) && value["outcome"] === "loss",
-  );
+  const loss = behavior.find((value) => isRecord(value) && value["outcome"] === "loss");
   requiredRecord(loss, "loss row")["loss"] = "";
-  expect(validateButtonBaselineStudy(unrecordedLoss).join("\n")).toMatch(
-    /loss/,
-  );
+  expect(validateButtonBaselineStudy(unrecordedLoss).join("\n")).toMatch(/loss/);
 
   const missingComparator = readStudy();
   const { comparatorFindings } = missingComparator;
@@ -146,13 +134,9 @@ it("validates Button baseline study and preserves adverse findings without claim
   if (!Array.isArray(platforms)) {
     throw new TypeError("platforms is not an array");
   }
-  const ios = platforms.find(
-    (value) => isRecord(value) && value["platform"] === "ios",
-  );
+  const ios = platforms.find((value) => isRecord(value) && value["platform"] === "ios");
   requiredRecord(ios, "ios platform")["status"] = "measured";
-  expect(validateButtonBaselineStudy(nativeMeasured).join("\n")).toMatch(
-    /ios.*uncovered/,
-  );
+  expect(validateButtonBaselineStudy(nativeMeasured).join("\n")).toMatch(/ios.*uncovered/);
 
   const lockCriteria = (study: Record<string, unknown>): unknown[] => {
     const lock = requiredRecord(study["lock"], "lock");
@@ -162,21 +146,14 @@ it("validates Button baseline study and preserves adverse findings without claim
     }
     return criteria;
   };
-  const criterionById = (
-    study: Record<string, unknown>,
-    id: string,
-  ): Record<string, unknown> => {
-    const criterion = lockCriteria(study).find(
-      (value) => isRecord(value) && value["id"] === id,
-    );
+  const criterionById = (study: Record<string, unknown>, id: string): Record<string, unknown> => {
+    const criterion = lockCriteria(study).find((value) => isRecord(value) && value["id"] === id);
     return requiredRecord(criterion, `criterion ${id}`);
   };
 
   const booleanFloor = readStudy();
   criterionById(booleanFloor, "target-width-floor")["value"] = true;
-  expect(validateButtonBaselineStudy(booleanFloor).join("\n")).toMatch(
-    /numeric floor/,
-  );
+  expect(validateButtonBaselineStudy(booleanFloor).join("\n")).toMatch(/numeric floor/);
 
   const unboundComparative = readStudy();
   Reflect.deleteProperty(
@@ -188,18 +165,14 @@ it("validates Button baseline study and preserves adverse findings without claim
   );
 
   const absoluteBound = readStudy();
-  criterionById(absoluteBound, "target-width-floor")["comparator"] =
-    "react-aria-components";
+  criterionById(absoluteBound, "target-width-floor")["comparator"] = "react-aria-components";
   expect(validateButtonBaselineStudy(absoluteBound).join("\n")).toMatch(
     /absolute criterion cannot bind/,
   );
 
   const uncoveredBinding = readStudy();
-  criterionById(uncoveredBinding, "no-added-navigation-cost")["comparator"] =
-    "daisyui";
-  expect(validateButtonBaselineStudy(uncoveredBinding).join("\n")).toMatch(
-    /daisyui/,
-  );
+  criterionById(uncoveredBinding, "no-added-navigation-cost")["comparator"] = "daisyui";
+  expect(validateButtonBaselineStudy(uncoveredBinding).join("\n")).toMatch(/daisyui/);
 
   const noWin = readStudy();
   criterionById(noWin, "meaningful-recovery-win")["predeclaredWin"] = false;
@@ -214,14 +187,74 @@ it("validates Button baseline study and preserves adverse findings without claim
   );
 });
 
+it("binds baseline evidence and observations to the pinned implementation", () => {
+  const root = fileURLToPath(new URL("..", import.meta.url));
+  const readStudy = (): Record<string, unknown> => {
+    const parsed: unknown = JSON.parse(
+      readFileSync(
+        new URL("../evidence/comparisons/button-baseline.json", import.meta.url),
+        "utf8",
+      ),
+    );
+    if (!isRecordValue(parsed)) {
+      throw new Error("button baseline evidence is not an object");
+    }
+    return structuredClone(parsed);
+  };
+  const rows = (study: Record<string, unknown>): unknown[] => {
+    const behavior = study["currentBehavior"];
+    if (!Array.isArray(behavior)) {
+      throw new TypeError("currentBehavior is not an array");
+    }
+    return behavior;
+  };
+  const evidenceRows = (study: Record<string, unknown>): unknown[] => {
+    const { evidence } = study;
+    if (!Array.isArray(evidence)) {
+      throw new TypeError("evidence is not an array");
+    }
+    return evidence;
+  };
+
+  const study = readStudy();
+  expect(checkEvidenceHeads(root, study)).toStrictEqual([]);
+  expect(checkObservationsBinding(root, study)).toStrictEqual([]);
+
+  // Substituting unrelated evidence: a readable commit that does not observe the pinned implementation.
+  const unrelated = readStudy();
+  const [first] = evidenceRows(unrelated);
+  if (!isRecordValue(first)) {
+    throw new Error("evidence row is not an object");
+  }
+  first["head"] = "b83d16e99c2bbafe0f642a0fdf101374badbe60c";
+  expect(checkEvidenceHeads(root, unrelated).join("\n")).toMatch(/unrelated-evidence/);
+
+  // Forty zeros pass the SHA shape but are not a readable commit.
+  const zeros = readStudy();
+  const [zerosFirst] = evidenceRows(zeros);
+  if (!isRecordValue(zerosFirst)) {
+    throw new Error("evidence row is not an object");
+  }
+  zerosFirst["head"] = "0000000000000000000000000000000000000000";
+  expect(checkEvidenceHeads(root, zeros).join("\n")).toMatch(/not a readable commit/);
+
+  // A behavior row whose metrics do not match the recorded observations is not derived evidence.
+  const tampered = readStudy();
+  const pendingRow = rows(tampered).find(
+    (row) => isRecordValue(row) && row["cell"] === "pending-focus",
+  );
+  if (!isRecordValue(pendingRow) || !isRecordValue(pendingRow["metrics"])) {
+    throw new Error("pending-focus row has no metrics");
+  }
+  pendingRow["metrics"]["recoveryActions"] = 0;
+  expect(checkObservationsBinding(root, tampered).join("\n")).toMatch(/derived-conclusion/);
+});
+
 it("passes valid candidate proof and fails closed across the named negative gate cases", () => {
   const root = fileURLToPath(new URL("..", import.meta.url));
   const parsed: unknown = JSON.parse(
     readFileSync(
-      new URL(
-        "../evidence/comparisons/candidate-gate-fixtures.json",
-        import.meta.url,
-      ),
+      new URL("../evidence/comparisons/candidate-gate-fixtures.json", import.meta.url),
       "utf8",
     ),
   );
@@ -236,9 +269,7 @@ it("passes valid candidate proof and fails closed across the named negative gate
   if (typeof trustedHead !== "string") {
     throw new TypeError("fixture trustedHead is not a string");
   }
-  expect(validateCandidateProof(positive, { trustedHead, root })).toStrictEqual(
-    [],
-  );
+  expect(validateCandidateProof(positive, { trustedHead, root })).toStrictEqual([]);
 
   const { negatives } = fixtures;
   if (!isRecordValue(negatives)) {
@@ -254,31 +285,25 @@ it("passes valid candidate proof and fails closed across the named negative gate
     if (candidate === undefined) {
       throw new Error(`invalid negative fixture ${name}`);
     }
-    expect(
-      validateCandidateProof(candidate, { trustedHead, root }).join("\n"),
-    ).toMatch(pattern);
+    expect(validateCandidateProof(candidate, { trustedHead, root }).join("\n")).toMatch(pattern);
   }
 
   const checkoutHead = execFileSync("git", ["rev-parse", "HEAD"], {
     cwd: root,
     encoding: "utf8",
   }).trim();
-  expect(
-    checkCandidateArtifact(root, "missing-candidate.json", checkoutHead).join(
-      "\n",
-    ),
-  ).toMatch(/missing-file/);
-  expect(
-    checkCandidateArtifact(root, "missing-candidate.json", trustedHead).join(
-      "\n",
-    ),
-  ).toMatch(/stale-head/);
+  expect(checkCandidateArtifact(root, "missing-candidate.json", checkoutHead).join("\n")).toMatch(
+    /missing-file/,
+  );
+  expect(checkCandidateArtifact(root, "missing-candidate.json", trustedHead).join("\n")).toMatch(
+    /stale-head/,
+  );
   const temporary = mkdtempSync(join(tmpdir(), "ui-candidate-gate-"));
   const malformed = join(temporary, "malformed.json");
   writeFileSync(malformed, "{");
-  expect(
-    checkCandidateArtifact(root, malformed, checkoutHead).join("\n"),
-  ).toMatch(/malformed-json/);
+  expect(checkCandidateArtifact(root, malformed, checkoutHead).join("\n")).toMatch(
+    /malformed-json/,
+  );
   const artifact = join(temporary, "candidate.json");
   const checkoutCandidate = materializeCandidateFixture(positive, {
     op: "set",
@@ -299,21 +324,13 @@ it("passes valid candidate proof and fails closed across the named negative gate
     Object.assign(checkoutCandidate, mutated);
   }
   writeFileSync(artifact, JSON.stringify(checkoutCandidate));
-  expect(checkCandidateArtifact(root, artifact, checkoutHead)).toStrictEqual(
-    [],
-  );
+  expect(checkCandidateArtifact(root, artifact, checkoutHead)).toStrictEqual([]);
   expect(
-    checkCandidateArtifact(
-      root,
-      artifact,
-      "0000000000000000000000000000000000000000",
-    ).join("\n"),
+    checkCandidateArtifact(root, artifact, "0000000000000000000000000000000000000000").join("\n"),
   ).toMatch(/unreadable-git/);
   expect(
-    checkCandidateArtifact(
-      root,
-      "evidence/comparisons/button-baseline.json",
-      checkoutHead,
-    ).join("\n"),
+    checkCandidateArtifact(root, "evidence/comparisons/button-baseline.json", checkoutHead).join(
+      "\n",
+    ),
   ).toMatch(/tracked-candidate/);
 });

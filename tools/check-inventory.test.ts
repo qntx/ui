@@ -60,17 +60,13 @@ it("partitions exports, planned, outgoing and deferred items and rejects omitted
     /TabBarAccessoryContext.*omitted/,
   );
 
-  const omitModuleConstant = componentInventory.filter(
-    (item) => item.name !== "FLOATING_TAB_BAR",
-  );
+  const omitModuleConstant = componentInventory.filter((item) => item.name !== "FLOATING_TAB_BAR");
   expect(validateInventory(sources, omitModuleConstant).join("\n")).toMatch(
     /FLOATING_TAB_BAR.*omitted/,
   );
 
   const hookAsControl = componentInventory.map((item) =>
-    item.name === "useLeaveGuard"
-      ? { ...item, classification: "control" as const }
-      : item,
+    item.name === "useLeaveGuard" ? { ...item, classification: "control" as const } : item,
   );
   expect(validateInventory(sources, hookAsControl).join("\n")).toMatch(
     /useLeaveGuard.*infrastructure/,

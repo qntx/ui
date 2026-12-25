@@ -13,7 +13,10 @@ import { collectSpecimens } from "./gen-gallery";
 const barrel = join("packages", "ui", "src", "index.ts");
 const rfc0005 = join("docs", "rfc", "0005-rebuild.md");
 
-function barrelRuntimeModules(path: string, source = readFileSync(path, "utf8")): Map<string, string[]> {
+function barrelRuntimeModules(
+  path: string,
+  source = readFileSync(path, "utf8"),
+): Map<string, string[]> {
   const { program, errors } = parseSync(path, source);
   const [error] = errors;
   if (error) {
@@ -24,13 +27,15 @@ function barrelRuntimeModules(path: string, source = readFileSync(path, "utf8"))
     if (node.type !== "ExportNamedDeclaration" || node.exportKind === "type" || !node.source) {
       continue;
     }
-    const moduleName = String(node.source.value);
+    const moduleName = node.source.value;
     for (const specifier of node.specifiers) {
       if (specifier.exportKind === "type") {
         continue;
       }
       const name =
-        specifier.exported.type === "Identifier" ? specifier.exported.name : specifier.exported.value;
+        specifier.exported.type === "Identifier"
+          ? specifier.exported.name
+          : specifier.exported.value;
       const list = modules.get(moduleName) ?? [];
       list.push(name);
       modules.set(moduleName, list);
@@ -70,7 +75,7 @@ function parseRfc0005Outgoing(markdown: string, modules: Map<string, string[]>):
     }
     const sentence = line.slice(0, firstSentenceEnd);
     for (const match of sentence.matchAll(/`([^`]+)`/g)) {
-      const name = match[1];
+      const [, name] = match;
       if (name !== undefined) {
         named.add(name);
       }

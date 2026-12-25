@@ -40,11 +40,11 @@
       "platform": "web",
       "status": "measured",
       "viewport": "375x812",
-      "locale": "en-US",
+      "locale": "de-DE",
       "motion": "default",
       "evidence": [
-        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Loading-375-light.png",
-        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Loading-375-dark.png"
+        "evidence/comparisons/button-observations.json",
+        "tests/visual/comparison.spec.ts"
       ]
     },
     {
@@ -219,41 +219,57 @@
       "cell": "pending-focus",
       "coverage": "observed",
       "outcome": "loss",
-      "observation": "loading makes inactive true and passes disabled to Pressable; web renders the native disabled attribute, so the pending control is not focusable. The Chromium gallery probe asserts that the loading specimen is disabled.",
+      "observation": "Measured in the pinned slow-validation dialog: loading passes disabled to the native web button, focus drops off the control when it disables, and a keyboard user needs 4 Tab presses to return to the save action after the rejection. Pressing Enter again while pending does not re-fire the action.",
       "loss": "A keyboard user cannot keep or regain focus on the pending save action during slow validation and needs recovery navigation after failure.",
       "evidence": [
+        "evidence/comparisons/button-observations.json",
+        "tests/visual/comparison.spec.ts",
         "packages/ui/src/components/button.tsx:116,135-143",
-        "packages/ui/src/primitives/pressable.web.tsx:82",
-        "tests/visual/gallery.spec.ts:187-189"
-      ]
+        "packages/ui/src/primitives/pressable.web.tsx:82"
+      ],
+      "metrics": {
+        "pendingDisabled": true,
+        "focusLostDuringPending": true,
+        "recoveryActions": 4,
+        "repeatedActivations": 0
+      }
     },
     {
       "cell": "keyboard",
       "coverage": "observed",
       "outcome": "none",
-      "observation": "The enabled web control is a native type=button element, so browser Enter and Space activation are the baseline. No qntx-specific keyboard behavior is added.",
+      "observation": "Measured in the pinned slow-validation dialog: the native type=button element activates with Enter, no wrong control fired during the keyboard-only flow, and the typed input survived the rejected save intact.",
       "evidence": [
-        "packages/ui/src/primitives/pressable.web.tsx:71-82",
-        "tests/visual/gallery.spec.ts:173-182"
-      ]
+        "evidence/comparisons/button-observations.json",
+        "tests/visual/comparison.spec.ts",
+        "packages/ui/src/primitives/pressable.web.tsx:71-82"
+      ],
+      "metrics": {
+        "wrongActivations": 0,
+        "lostInputCount": 0
+      }
     },
     {
       "cell": "target-size",
       "coverage": "observed",
       "outcome": "loss",
-      "observation": "sm, md and lg use minimum heights of 32, 36 and 44 units. Button passes no hitSlop to the native Pressable.",
+      "observation": "Measured in the pinned slow-validation dialog: the web save target is 286x72 px because the long German label wraps and grows the pill. The loss is native-only: sm, md and lg use minimum heights of 32, 36 and 44 units and Button passes no hitSlop to the native Pressable.",
       "loss": "The compact native sizes are below the 44 pt iOS floor, and sm/md/lg are below the 48 dp Android floor unless layout supplies larger targets.",
       "evidence": [
         "packages/ui/src/components/button.tsx:41-47,135-143",
         "packages/ui/src/primitives/pressable.native.tsx:79-152",
         "tools/comparator-ledger.ts"
-      ]
+      ],
+      "metrics": {
+        "saveTargetWidthPx": 286,
+        "saveTargetHeightPx": 72
+      }
     },
     {
       "cell": "cancellation",
       "coverage": "observed",
       "outcome": "loss",
-      "observation": "Web Pressable only wires click and context menu; Button supplies no qntx press-start, press-end or cancellation state. In the committed Chromium captures, the pressed capture is byte-for-pixel identical to the hover capture in both themes (0 differing pixels of 38048 with pixelmatch threshold 0).",
+      "observation": "Measured in the pinned slow-validation dialog: a press dragged outside does not activate the native web button, but the control gives no engaged or cancelled press feedback \u2014 the pressed style is byte-identical to hover \u2014 so a dragged release cannot be distinguished before dispatch and cancellation behavior is not normalized.",
       "loss": "The web control gives no engaged/cancelled press feedback, so a dragged release cannot be distinguished before dispatch and cancellation behavior is not normalized.",
       "evidence": [
         "packages/ui/src/primitives/pressable.web.tsx:71-94",
@@ -261,52 +277,63 @@
         "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Variants-375-light-meowl-ltr-default-press-1.png",
         "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Variants-375-dark-meowl-ltr-default-hover-0.png",
         "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Variants-375-dark-meowl-ltr-default-press-1.png"
-      ]
+      ],
+      "metrics": {
+        "dragOutsideActivations": 0
+      }
     },
     {
       "cell": "announcements",
       "coverage": "observed",
       "outcome": "loss",
-      "observation": "Button has no aria-busy or explicit pending accessible state. It injects Spinner, whose default localized label is Loading, inside a button whose own aria-label remains the action label; native accessibilityState omits busy.",
+      "observation": "Measured in the pinned slow-validation dialog: zero live-region announcements fire across the whole pending, rejection and retry flow. The accessible name stays constant, but nothing tells an assistive user that validation is running or failed.",
       "loss": "A slow validation transition has no component-owned pending state or designed action-specific useful announcement; whether the nested spinner produces any speech remains unverified.",
       "evidence": [
         "packages/ui/src/components/button.tsx:135-147",
         "packages/ui/src/primitives/spinner.web.tsx:20-28,48-55",
         "packages/ui/src/primitives/pressable.native.tsx:80-85"
-      ]
+      ],
+      "metrics": {
+        "usefulAnnouncementCount": 0,
+        "nameContinuity": true
+      }
     },
     {
       "cell": "long-text",
       "coverage": "observed",
       "outcome": "none",
-      "observation": "The wrapping specimen shows long English and Chinese labels wrapping and growing the pill instead of clipping, including icon compositions.",
+      "observation": "Measured in the pinned slow-validation dialog: the full German save label wraps inside the pill without clipping, and the cancel control does not move when the pending spinner appears.",
       "evidence": [
         "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Wrapping-375-light.png",
         "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Wrapping-375-dark.png",
         "packages/ui/src/components/button.native.test.tsx"
-      ]
+      ],
+      "metrics": {
+        "labelFullyVisible": true,
+        "adjacentMovementPx": 0
+      }
     },
     {
       "cell": "press-feedback",
       "coverage": "observed",
       "outcome": "loss",
-      "observation": "The web pressed capture is identical to hover in light and dark themes; the control has no distinct pressed treatment. Native control feedback exists, but it is platform-specific rather than shared behavior.",
+      "observation": "Measured in the pinned slow-validation dialog: the held-down pressed style is identical to the hover style in every computed visual property \u2014 background, color, opacity, transform, box-shadow and border-color. Nothing on web ever sets data-pressed for a control feedback press, so the control has no distinct pressed treatment.",
       "loss": "Web users do not receive confirmation that activation is engaged before release.",
       "evidence": [
-        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Variants-375-light-meowl-ltr-default-press-1.png",
-        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Variants-375-dark-meowl-ltr-default-press-1.png",
-        "packages/ui/src/primitives/pressable.native.tsx:121-133"
-      ]
+        "evidence/comparisons/button-observations.json",
+        "tests/visual/comparison.spec.ts",
+        "packages/ui/src/primitives/pressable.web.tsx"
+      ],
+      "metrics": {
+        "pressFeedbackDistinct": false
+      }
     },
     {
       "cell": "bundle-size",
       "coverage": "observed",
       "outcome": "none",
       "observation": "The reproducible isolated consumer build measures Button at 100170 gzip bytes, exactly matching the recorded baseline, with the 15 dependency modules listed in component-registry.",
-      "evidence": [
-        "tools/component-registry.ts:139-159",
-        "tests/consumer/vite/src/button.tsx"
-      ]
+      "evidence": ["tools/component-registry.ts:139-159", "tests/consumer/vite/src/button.tsx"]
     }
   ],
   "gaps": [
@@ -375,10 +402,7 @@
       "current": "isolated consumer build measures 100170 gzip bytes",
       "reference": "tools/component-registry.ts",
       "consequence": "the recorded registry baseline is reproducible rather than assumed",
-      "evidence": [
-        "tools/component-registry.ts:139-159",
-        "tests/consumer/vite/src/button.tsx"
-      ]
+      "evidence": ["tools/component-registry.ts:139-159", "tests/consumer/vite/src/button.tsx"]
     }
   ],
   "alternatives": [
@@ -441,6 +465,13 @@
   },
   "evidence": [
     {
+      "kind": "comparison-harness",
+      "command": "COMPARISON_WRITE_OBSERVATIONS=1 bun run test:visual -- --grep slow-validation",
+      "head": "8c222b21947a647340b15eaa4b357090c5cb6278",
+      "result": "exit 0; slow-validation dialog observations captured in the pinned Playwright container and asserted in tests/visual/comparison.spec.ts",
+      "artifacts": ["evidence/comparisons/button-observations.json"]
+    },
+    {
       "kind": "visual-command",
       "command": "bun run test:visual --grep Button",
       "head": "f7104affb500ca0fba86b86031eae81803ea345d",
@@ -478,10 +509,7 @@
       "command": "bun run test:consumer vite",
       "head": "f7104affb500ca0fba86b86031eae81803ea345d",
       "result": "exit 0; Button dist/button measured 100170 gzip bytes, matching the 100170 byte registry baseline",
-      "artifacts": [
-        "tests/consumer/vite/src/button.tsx",
-        "tools/component-registry.ts"
-      ]
+      "artifacts": ["tests/consumer/vite/src/button.tsx", "tools/component-registry.ts"]
     },
     {
       "kind": "pixel-observation",
