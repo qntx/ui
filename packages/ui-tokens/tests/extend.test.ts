@@ -436,6 +436,9 @@ describe("replacement theme outputs", () => {
     expect(module).toContain('"bg.canvas": "#F5F1EA"');
     expect(module).toContain('"card": 18');
     expect(module).toContain('"copper"');
+    expect(module).toContain('"bg.canvas": "#FFFFFF"');
+    expect(module).toContain('"productFill": "#171717"');
+    expect(module).toContain('"sm": 500');
     expect(module).toContain("export const classes = {");
   });
 

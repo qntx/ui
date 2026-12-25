@@ -1,10 +1,12 @@
-import type { AccentChoices, PlatformColors } from "@qntx/ui-tokens";
+import type { AccentChoices, Breakpoints, PlatformColors, WideColors } from "@qntx/ui-tokens";
 
 import type { ThemePreference } from "../theme";
 
 /** The generated runtime values of the one built theme. */
 export type ThemeSyncTokens = {
   readonly colors: PlatformColors;
+  readonly wide: WideColors;
+  readonly breakpoints: Breakpoints;
   readonly accents: AccentChoices;
 };
 

@@ -215,6 +215,18 @@ export const colors = {
   },
 } as const;
 
+export const wide = {
+  "light": {},
+  "dark": {},
+} as const;
+
+export const breakpoints = {
+  "sm": 500,
+  "md": 1005,
+  "lg": 1095,
+  "xl": 1282,
+} as const;
+
 export const radii = {
   "sm": 4,
   "md": 6,

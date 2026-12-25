@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { colors } from "@qntx/ui-tokens";
+import { breakpoints, colors, wide } from "@qntx/ui-tokens";
 
 import { HoverCard } from "./hover-card.web";
 import { ScopedTheme } from "./scoped-theme.web";
@@ -11,10 +11,10 @@ import { ThemeSync } from "./theme-sync.web";
 
 type Mql = MediaQueryList & { emit: (matches: boolean) => void };
 
-function fakeMatchMedia(initial: boolean): Mql {
+function fakeMatchMedia(initial: boolean, media = "(prefers-color-scheme: dark)"): Mql {
   const listeners = new Set<EventListener>();
   const mql = {
-    media: "(prefers-color-scheme: dark)",
+    media,
     addEventListener: (_type: string, cb: EventListener) => {
       listeners.add(cb);
     },
@@ -49,6 +49,8 @@ const customTokens: ThemeSyncTokens = {
       dark: { ...colors.web.dark, "bg.canvas": "#101614", primary: "#C7B8FF" },
     },
   },
+  wide,
+  breakpoints,
   accents: {
     copper: { light: "#8A4B16", dark: "#F2A35E" },
   },
@@ -140,6 +142,30 @@ describe("ThemeSync (web)", () => {
     expect(document.querySelector('meta[name="theme-color"]')?.getAttribute("content")).toBe(
       "#101614",
     );
+  });
+
+  it("synchronizes theme-color across the wide breakpoint", () => {
+    const system = fakeMatchMedia(false);
+    const width = fakeMatchMedia(false, `(min-width: ${breakpoints.sm}px)`);
+    vi.stubGlobal("matchMedia", (query: string) => (query === width.media ? width : system));
+    const wideTokens: ThemeSyncTokens = {
+      ...customTokens,
+      wide: {
+        light: { "bg.canvas": "#FFFFFF" },
+        dark: { "bg.canvas": "#171717" },
+      },
+    };
+    render(<ThemeSync textSize="default" theme="light" tokens={wideTokens} />);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    expect(meta?.getAttribute("content")).toBe("#F7F4EE");
+    act(() => {
+      width.emit(true);
+    });
+    expect(meta?.getAttribute("content")).toBe("#FFFFFF");
+    act(() => {
+      width.emit(false);
+    });
+    expect(meta?.getAttribute("content")).toBe("#F7F4EE");
   });
 
   // @spec TOKENS-V2

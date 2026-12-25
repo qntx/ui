@@ -59,6 +59,8 @@ export function emitModule(tokens: Tokens, scope: Scope = "all"): string {
   };
   const entries: Array<[string, unknown]> = [
     ["colors", colors],
+    ["wide", t.wide],
+    ["breakpoints", tokens.breakpoints],
     ["radii", t.radii],
     ["sizes", t.sizes],
     ["typography", t.typography],

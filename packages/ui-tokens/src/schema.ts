@@ -10,6 +10,12 @@ export type ThemeColor = Readonly<Record<ThemeName, ColorValue>>;
 
 export type ThemedString = Readonly<Record<ThemeName, string>>;
 
+/** Wide web overrides of colour roles, per appearance. */
+export type WideColors = Readonly<Record<ThemeName, Readonly<Record<string, string>>>>;
+
+/** The responsive width steps in pixels. */
+export type Breakpoints = Readonly<Record<"sm" | "md" | "lg" | "xl", number>>;
+
 /** React Native's one installed family name per platform. */
 export type NativeFontFamily = {
   readonly ios: string;
@@ -36,7 +42,7 @@ export type FontFamily = {
 /** The complete, replaceable theme of a product. */
 export type ThemeTokens = {
   readonly colors: Readonly<Record<string, ThemeColor>>;
-  readonly wide: Readonly<Record<ThemeName, Readonly<Record<string, string>>>>;
+  readonly wide: WideColors;
   readonly accents: Readonly<Record<string, ThemedString>>;
   readonly radii: Readonly<Record<string, number>>;
   readonly shadows: Readonly<Record<string, ThemedString>>;
@@ -87,7 +93,7 @@ export type Foundation = {
   readonly aspect: Readonly<Record<string, string>>;
   readonly cornerRadiusFactor: number;
   readonly cornerShapeK: number;
-  readonly breakpoints: Readonly<Record<"sm" | "md" | "lg" | "xl", number>>;
+  readonly breakpoints: Breakpoints;
   readonly iconButton: {
     readonly hitArea: number;
     readonly sizes: Readonly<Record<string, IconButtonSize>>;

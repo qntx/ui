@@ -6,7 +6,7 @@ import type * as ReactModule from "react";
 import { Appearance, StatusBar } from "react-native";
 import { useUniwind } from "uniwind";
 
-import { colors } from "@qntx/ui-tokens";
+import { breakpoints, colors, wide } from "@qntx/ui-tokens";
 
 import type * as UniwindMock from "../../testing/uniwind";
 import { UiProvider } from "../provider/ui-provider";
@@ -74,6 +74,8 @@ const customTokens: ThemeSyncTokens = {
       dark: { ...colors.native.dark, primary: "#C7B8FF" },
     },
   },
+  wide,
+  breakpoints,
   accents: {
     copper: { light: "#8A4B16", dark: "#F2A35E" },
   },

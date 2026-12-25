@@ -3,12 +3,23 @@ import type { ReactNode } from "react";
 import { Appearance, StatusBar } from "react-native";
 import { Uniwind } from "uniwind";
 
-import { accents as neutralAccents, colors as neutralColors, themeNames } from "@qntx/ui-tokens";
+import {
+  accents as neutralAccents,
+  breakpoints as neutralBreakpoints,
+  colors as neutralColors,
+  themeNames,
+  wide as neutralWide,
+} from "@qntx/ui-tokens";
 
 import { resolveTheme } from "../theme";
 import type { ThemeSyncProps, ThemeSyncTokens } from "./theme-sync.types";
 
-const neutralTokens: ThemeSyncTokens = { colors: neutralColors, accents: neutralAccents };
+const neutralTokens: ThemeSyncTokens = {
+  colors: neutralColors,
+  wide: neutralWide,
+  breakpoints: neutralBreakpoints,
+  accents: neutralAccents,
+};
 
 /**
  * Syncs Uniwind and the status bar with the resolved theme. The system appearance is resolved by us

@@ -165,6 +165,7 @@ describe("generated outputs", () => {
   it("exports exactly the runtime and generator values", () => {
     expect(Object.keys(values).toSorted()).toStrictEqual([
       "accents",
+      "breakpoints",
       "colors",
       "cornerRadiusFactor",
       "fontScale",
@@ -173,6 +174,7 @@ describe("generated outputs", () => {
       "sizes",
       "themeNames",
       "typography",
+      "wide",
     ]);
     expect(Object.keys(build).toSorted()).toStrictEqual([
       "classPolicy",

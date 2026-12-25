@@ -1,20 +1,31 @@
 import { useEffectEvent, useLayoutEffect } from "react";
 import type { ReactNode } from "react";
 
-import { accents as neutralAccents, colors as neutralColors } from "@qntx/ui-tokens";
+import {
+  accents as neutralAccents,
+  breakpoints as neutralBreakpoints,
+  colors as neutralColors,
+  wide as neutralWide,
+} from "@qntx/ui-tokens";
 
-import { useSystemDark } from "../hooks/use-system-dark";
+import { useMediaQuery, useSystemDark } from "../hooks/use-system-dark";
 import { resolveTheme } from "../theme";
 import type { ResolvedTheme } from "../theme";
 import type { TextSize, ThemeSyncProps, ThemeSyncTokens } from "./theme-sync.types";
 
-const neutralTokens: ThemeSyncTokens = { colors: neutralColors, accents: neutralAccents };
+const neutralTokens: ThemeSyncTokens = {
+  colors: neutralColors,
+  wide: neutralWide,
+  breakpoints: neutralBreakpoints,
+  accents: neutralAccents,
+};
 
 function applyTheme(
   resolved: ResolvedTheme,
   accent: string | undefined,
   tokens: ThemeSyncTokens,
   textSize: TextSize,
+  wideWidth: boolean,
 ): void {
   const root = document.documentElement;
   root.dataset["theme"] = resolved;
@@ -31,7 +42,10 @@ function applyTheme(
     meta.setAttribute("name", "theme-color");
     document.head.append(meta);
   }
-  meta.setAttribute("content", tokens.colors.web[resolved]["bg.canvas"]);
+  const colorValues = wideWidth
+    ? { ...tokens.colors.web[resolved], ...tokens.wide[resolved] }
+    : tokens.colors.web[resolved];
+  meta.setAttribute("content", colorValues["bg.canvas"]);
 }
 
 /**
@@ -48,15 +62,16 @@ export function ThemeSync({
   onApplied,
 }: ThemeSyncProps): ReactNode {
   const systemDark = useSystemDark();
+  const wideWidth = useMediaQuery(`(min-width: ${tokens.breakpoints.sm}px)`);
   const applied = useEffectEvent((): void => {
     onApplied?.();
   });
   useLayoutEffect(() => {
-    applyTheme(resolveTheme(theme, systemDark), accent, tokens, textSize);
+    applyTheme(resolveTheme(theme, systemDark), accent, tokens, textSize, wideWidth);
     const timer = setTimeout(applied);
     return () => {
       clearTimeout(timer);
     };
-  }, [theme, systemDark, accent, tokens, textSize]);
+  }, [theme, systemDark, wideWidth, accent, tokens, textSize]);
   return null;
 }
