@@ -43,7 +43,7 @@ Run `bun run test:visual --grep "direction"` with [the pinned runner](../../../t
 
 ### Observations
 
-Inspect [the full frames](../../../tests/visual/__screenshots__/direction.spec.ts) in both appearances. Read the paired contact sheets in the PR before opening the key.
+Inspect [the full frames](study/frames) in both appearances. Read the paired contact sheets in the PR before opening the key.
 
 <details>
 <summary>Direction key and measurements</summary>
