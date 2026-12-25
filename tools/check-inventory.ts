@@ -29,7 +29,7 @@ function componentNames(cell: string): string[] {
   return names;
 }
 
-export function parseRfc0005Catalogue(markdown: string): {
+function parseRfc0005Catalogue(markdown: string): {
   readonly r6: string[];
   readonly deferred: string[];
 } {
