@@ -4,10 +4,10 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { contrastViolations } from "../src/contrast";
 import { core } from "../src/core";
+import { resolveTable } from "../src/derive";
 import { emitModule } from "../src/emit/module";
 import { emitTailwindCss } from "../src/emit/tailwind";
 import { emitUniwindCss } from "../src/emit/uniwind";
-import { resolveTable } from "../src/derive";
 import type { ThemeName } from "../src/schema";
 
 const THEMES: ReadonlyArray<ThemeName> = ["light", "dark"];
@@ -145,9 +145,7 @@ describe("core contrast guarantees (WCAG 2.2)", () => {
           wcagContrast(color(theme, "border.default"), color(theme, backing)),
         );
         const labelledEdge = composite(color(theme, "border.strong"), color(theme, backing));
-        expect(lineContrast).toBeLessThan(
-          wcagContrast(labelledEdge, color(theme, backing)),
-        );
+        expect(lineContrast).toBeLessThan(wcagContrast(labelledEdge, color(theme, backing)));
         for (const text of TEXT_ROLES) {
           expect(lineContrast).toBeLessThan(
             wcagContrast(color(theme, text), color(theme, backing)),
@@ -232,9 +230,7 @@ describe("core contrast guarantees (WCAG 2.2)", () => {
       accents: { ink: { light: "#171717", dark: "#F5F5F5" } },
     };
     const broken = { ...core, contrast: [], theme };
-    expect(contrastViolations(broken)).toContain(
-      "light wide accent ink/bg.surface 1.00 < 4.5",
-    );
+    expect(contrastViolations(broken)).toContain("light wide accent ink/bg.surface 1.00 < 4.5");
   });
 
   it("keeps white on danger-fill AA", () => {

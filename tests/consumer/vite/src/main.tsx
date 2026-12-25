@@ -21,11 +21,32 @@ if (Button !== SubpathButton) {
   throw new Error("Button barrel and subpath differ");
 }
 
+const params = new URLSearchParams(window.location.search);
+const theme = params.get("theme") === "dark" ? "dark" : "light";
+
+Object.assign(window, {
+  consumerThemeProof: {
+    narrowLightCanvas: themeTokens.colors.web.light["bg.canvas"],
+    narrowDarkCanvas: themeTokens.colors.web.dark["bg.canvas"],
+    wideLightCanvas: themeTokens.wide.light["bg.canvas"],
+    wideDarkCanvas: themeTokens.wide.dark["bg.canvas"],
+    narrowLightPrimary: themeTokens.colors.web.light.primary,
+    narrowDarkPrimary: themeTokens.colors.web.dark.primary,
+    wideLightPrimary: themeTokens.wide.light.primary,
+    wideDarkPrimary: themeTokens.wide.dark.primary,
+    narrowLightProductFill: themeTokens.colors.web.light.productFill,
+    narrowDarkProductFill: themeTokens.colors.web.dark.productFill,
+    wideLightProductFill: themeTokens.wide.light.productFill,
+    wideDarkProductFill: themeTokens.wide.dark.productFill,
+  },
+});
+
 function App() {
   const [value, setValue] = useState("");
+  const [accent, setAccent] = useState<string | undefined>("copper");
   return (
     <UiProvider classes={themeTokens.classes}>
-      <ThemeSync accent="copper" textSize="default" theme="light" tokens={themeTokens} />
+      <ThemeSync accent={accent} textSize="default" theme={theme} tokens={themeTokens} />
       <View className="gap-4 p-6">
         <Button label="Vite consumer button" variant="secondary" testID="consumer-button" />
         <TextField
@@ -34,6 +55,13 @@ function App() {
           label="Consumer field"
           testID="consumer-field"
         />
+        <Button
+          label="Clear consumer accent"
+          variant="secondary"
+          onPress={() => setAccent("missing")}
+          testID="consumer-clear-accent"
+        />
+        <View className="bg-accent h-2 w-2" testID="consumer-accent-probe" />
         <Pressable
           feedback="control"
           accessibilityLabel="Consumer pressable"

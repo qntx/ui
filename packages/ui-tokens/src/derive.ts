@@ -24,8 +24,8 @@ export function srgbHex(l: number, c: number, h: number): string {
 }
 
 /**
- * The WCAG 2.2 contrast ratio of two CSS colours. A transparent foreground is first composited
- * over the background; a transparent background has no single measurable colour and is NaN.
+ * The WCAG 2.2 contrast ratio of two CSS colours. A transparent foreground is first composited over
+ * the background; a transparent background has no single measurable colour and is NaN.
  */
 export function contrastRatio(foreground: string, background: string): number {
   try {

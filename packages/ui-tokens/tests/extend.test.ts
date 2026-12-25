@@ -169,7 +169,10 @@ describe("extendTokens", () => {
         sans: { fallback: null },
       },
     };
-    const fallback = { ...(core.theme.fontFamily.sans.fallback as object) } as Record<string, unknown>;
+    const fallback = { ...(core.theme.fontFamily.sans.fallback as object) } as Record<
+      string,
+      unknown
+    >;
     delete fallback["sizeAdjust"];
     const missingFallbackField = {
       ...customTheme,
@@ -223,9 +226,7 @@ describe("extendTokens", () => {
         [key]: { light: "#123456", dark: "#654321" },
       };
       const theme = { ...customTheme, colors };
-      expect(() =>
-        extendTokens(core, { theme }),
-      ).toThrow(`reserved colour utility ${key}`);
+      expect(() => extendTokens(core, { theme })).toThrow(`reserved colour utility ${key}`);
       expect(() =>
         extendTokens(core, { colors: { [key]: { light: "#123456", dark: "#654321" } } }),
       ).toThrow(`reserved colour utility ${key}`);

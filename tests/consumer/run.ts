@@ -7,7 +7,7 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
@@ -304,21 +304,28 @@ const testVite = async (directory: string): Promise<void> => {
         productInk: string;
         productRadius: string;
         accent: string | undefined;
+        accentFill: string;
         meta: string | undefined;
+        js: Record<string, string> | undefined;
       }> =>
         page.evaluate(() => {
           const button = document.querySelector('[data-testid="consumer-button"]');
           const product = document.querySelector('[data-testid="consumer-product-surface"]');
           const productText = document.querySelector('[data-testid="consumer-product-text"]');
+          const accentProbe = document.querySelector('[data-testid="consumer-accent-probe"]');
           if (
             !(button instanceof HTMLElement) ||
             !(product instanceof HTMLElement) ||
-            !(productText instanceof HTMLElement)
+            !(productText instanceof HTMLElement) ||
+            !(accentProbe instanceof HTMLElement)
           ) {
             throw new TypeError("missing consumer theme probe");
           }
           const root = getComputedStyle(document.documentElement);
           const productStyle = getComputedStyle(product);
+          const proof = Reflect.get(globalThis, "consumerThemeProof") as
+            | Record<string, string>
+            | undefined;
           return {
             base: root.getPropertyValue("--qntx-base").trim(),
             surface: root.getPropertyValue("--qntx-surface").trim(),
@@ -329,9 +336,11 @@ const testVite = async (directory: string): Promise<void> => {
             productInk: getComputedStyle(productText).color,
             productRadius: productStyle.borderRadius,
             accent: document.documentElement.dataset["accent"],
+            accentFill: getComputedStyle(accentProbe).backgroundColor,
             meta:
               document.querySelector('meta[name="theme-color"]')?.getAttribute("content") ??
               undefined,
+            js: proof,
           };
         });
 
@@ -354,6 +363,7 @@ const testVite = async (directory: string): Promise<void> => {
           light.productInk === rgb("#5936B8") &&
           light.productRadius === "18px" &&
           light.accent === "copper" &&
+          light.accentFill === rgb("#8A4B16") &&
           light.meta === "#F7F4EE" &&
           portal.outsideRoot &&
           portal.fill === rgb("#F0EAFF") &&
@@ -364,19 +374,66 @@ const testVite = async (directory: string): Promise<void> => {
 portal: ${JSON.stringify(portal)}`,
       );
 
-      await page.evaluate(() => {
-        document.documentElement.dataset["theme"] = "dark";
-      });
-      const dark = await readColors();
-      report.assert(
-        dark.base.toLowerCase() === "#101614" &&
-          dark.surface.toLowerCase() === "#262626" &&
-          dark.button === rgb(dark.surface) &&
-          dark.productFill === rgb("#241647") &&
-          dark.productInk === rgb("#C7B8FF"),
-        "dark consumer theme reaches the root and product surface",
-        JSON.stringify(dark),
-      );
+      const expected = {
+        light: {
+          canvas: { narrow: "#F7F4EE", wide: "#FFFFFF" },
+          surface: "#F2F2F2",
+          productFill: { narrow: "#F0EAFF", wide: "#FFFFFF" },
+          productInk: "#5936B8",
+          primary: { narrow: "#171717", wide: "#262626" },
+          accent: "#8A4B16",
+        },
+        dark: {
+          canvas: { narrow: "#101614", wide: "#171717" },
+          surface: "#262626",
+          productFill: { narrow: "#241647", wide: "#171717" },
+          productInk: "#C7B8FF",
+          primary: { narrow: "#F5F5F5", wide: "#E5E5E5" },
+          accent: "#F2A35E",
+        },
+      } as const;
+      for (const theme of ["light", "dark"] as const) {
+        for (const width of [375, 1440] as const) {
+          const wide = width === 1440;
+          const scale = wide ? "wide" : "narrow";
+          const themeValues = expected[theme];
+          await page.setViewportSize({ width, height: 844 });
+          await page.goto(`http://127.0.0.1:${PREVIEW_PORT}/?theme=${theme}`, {
+            waitUntil: "networkidle",
+          });
+          const state = await readColors();
+          const jsPrefix = `${scale}${theme === "light" ? "Light" : "Dark"}`;
+          report.assert(
+            state.base.toLowerCase() === themeValues.canvas[scale].toLowerCase() &&
+              state.surface.toLowerCase() === themeValues.surface.toLowerCase() &&
+              state.button === rgb(state.surface) &&
+              state.radius === "18px" &&
+              state.font.includes("system-ui") &&
+              state.productFill === rgb(themeValues.productFill[scale]) &&
+              state.productInk === rgb(themeValues.productInk) &&
+              state.productRadius === "18px" &&
+              state.accent === "copper" &&
+              state.accentFill === rgb(themeValues.accent) &&
+              state.meta?.toLowerCase() === themeValues.canvas[scale].toLowerCase() &&
+              state.js?.[`${jsPrefix}Canvas`] === themeValues.canvas[scale] &&
+              state.js?.[`${jsPrefix}ProductFill`] === themeValues.productFill[scale] &&
+              state.js?.[`${jsPrefix}Primary`] === themeValues.primary[scale],
+            `${theme} consumer theme at ${width}px reaches computed CSS, direct JS and meta`,
+            JSON.stringify(state),
+          );
+
+          await page.getByTestId("consumer-clear-accent").click();
+          await page.waitForFunction(
+            () => document.documentElement.dataset["accent"] === undefined,
+          );
+          const cleared = await readColors();
+          report.assert(
+            cleared.accentFill === rgb(themeValues.primary[scale]),
+            `${theme} consumer accent at ${width}px falls back to the primary after clearing a known choice`,
+            JSON.stringify(cleared),
+          );
+        }
+      }
     } finally {
       await browser.close();
     }
@@ -409,6 +466,11 @@ const testNext = (directory: string): void => {
   report.assert(
     html.includes("Formatted count:") && html.includes("123.5K"),
     "prerendered HTML contains the server-rendered formatCount result",
+  );
+  report.assert(
+    html.includes("document.documentElement.dataset.theme") &&
+      html.includes("prefers-color-scheme"),
+    "prerendered HTML contains the ThemeSync first-paint script",
   );
 
   const cssFiles = readTextFiles(nextFiles.filter((file) => file.endsWith(".css")));
@@ -534,6 +596,54 @@ const objectLiteralAfter = (text: string, key: string): string | undefined => {
 const uniwindStylesheet = (javaScript: string): string | undefined =>
   objectLiteralAfter(javaScript, "stylesheet");
 
+/** The first argument Metro passes to `Uniwind.__reinit`: the exact packed stylesheet factory. */
+const uniwindReinitFactory = (javaScript: string): string | undefined => {
+  const marker = javaScript.indexOf("__reinit(");
+  if (marker === -1) {
+    return undefined;
+  }
+  const start = marker + "__reinit(".length;
+  let depth = 1;
+  let quote: string | undefined;
+  let escaped = false;
+  for (let index = start; index < javaScript.length; index++) {
+    const ch = javaScript[index]!;
+    if (quote !== undefined) {
+      if (escaped) {
+        escaped = false;
+      } else if (ch === "\\") {
+        escaped = true;
+      } else if (ch === quote) {
+        quote = undefined;
+      }
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      quote = ch;
+    } else if (ch === "(" || ch === "[" || ch === "{") {
+      depth++;
+    } else if (ch === ")" || ch === "]" || ch === "}") {
+      depth--;
+      if (depth === 0) {
+        return undefined;
+      }
+    } else if (ch === "," && depth === 1) {
+      return javaScript.slice(start, index).trim();
+    }
+  }
+  return undefined;
+};
+
+const writePackedUniwindFactories = (
+  directory: string,
+  factories: Readonly<Record<"iOS" | "Android", string>>,
+): void => {
+  writeFileSync(
+    join(directory, "runtime", "packed-uniwind.ts"),
+    `export const packedUniwindFactories = ${JSON.stringify(factories, null, 2)} as const;\n`,
+  );
+};
+
 const uniwindUtilityEntry =
   /["']bg-danger-fill["']\s*:\s*\[\s*\{\s*entries\s*:\s*\[\s*\[\s*["']backgroundColor["']\s*,\s*function\(/;
 
@@ -655,6 +765,23 @@ const testExpo = (directory: string): void => {
   failures.push(
     ...platformPart("iOS"),
     ...platformPart("Android"),
+    ...runExpoPart("packed Uniwind runtime fixture", (check) => {
+      const factories = {} as Record<"iOS" | "Android", string>;
+      for (const platform of ["iOS", "Android"] as const) {
+        const dist = join(directory, platform === "iOS" ? "dist-ios" : "dist-android");
+        const factory = uniwindReinitFactory(bundleJavaScript(dist));
+        check(
+          factory !== undefined,
+          `${platform} bundle exposes the exact Uniwind stylesheet factory passed to __reinit`,
+        );
+        if (factory !== undefined) {
+          factories[platform] = factory;
+        }
+      }
+      if (factories.iOS !== undefined && factories.Android !== undefined) {
+        writePackedUniwindFactories(directory, factories);
+      }
+    }),
     ...runExpoPart("consumer theme reaches every surface", (check) => {
       for (const platform of ["iOS", "Android"] as const) {
         const dist = join(directory, platform === "iOS" ? "dist-ios" : "dist-android");
@@ -680,6 +807,14 @@ const testExpo = (directory: string): void => {
       check(
         test.code === 0,
         `jest-expo renders a packed @qntx/ui component with published testing mocks (exit ${test.code})`,
+        tail(test.output),
+      );
+    }),
+    ...runExpoPart("uniwind runtime", (check) => {
+      const test = execute(["bun", "run", "test:uniwind", "--", "--runInBand"], directory);
+      check(
+        test.code === 0,
+        `the packed Uniwind stylesheet resolves through the real native runtime on both platforms and appearances (exit ${test.code})`,
         tail(test.output),
       );
     }),

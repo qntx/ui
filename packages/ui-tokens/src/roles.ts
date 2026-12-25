@@ -1,5 +1,3 @@
-import type { ThemeColor } from "./schema";
-
 export const stems = {
   "bg.canvas": "base",
   "bg.surface": "card",
@@ -52,5 +50,3 @@ export const stems = {
   "accent.solidHover": undefined,
   panel: undefined,
 } as const;
-
-export type RoleColors = Readonly<Record<keyof typeof stems, ThemeColor>>;

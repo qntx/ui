@@ -48,12 +48,10 @@ export function contrastViolations(tokens: Tokens): string[] {
       }
     };
 
-    const byPlatform = Object.fromEntries(
-      PLATFORMS.map((platform) => [
-        platform,
-        resolveTable(tokens.theme.colors, theme, platform),
-      ]),
-    ) as Record<Platform, Record<string, string>>;
+    const byPlatform: Record<Platform, Record<string, string>> = {
+      web: resolveTable(tokens.theme.colors, theme, "web"),
+      native: resolveTable(tokens.theme.colors, theme, "native"),
+    };
     for (const platform of PLATFORMS) {
       const prefix = `${platform} `;
       checkPairs(prefix, byPlatform[platform]);

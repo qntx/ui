@@ -16,9 +16,7 @@ export function useMediaQuery(query: string): boolean {
     },
     () => globalThis.matchMedia(query).matches,
     () =>
-      typeof globalThis.matchMedia === "function"
-        ? globalThis.matchMedia(query).matches
-        : false,
+      typeof globalThis.matchMedia === "function" ? globalThis.matchMedia(query).matches : false,
   );
 }
 

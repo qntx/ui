@@ -16,8 +16,7 @@ import type { TextSize, ThemeSyncProps, ThemeSyncTokens } from "./theme-sync.typ
 const FIRST_PAINT_THEME = {
   light:
     '(() => {document.documentElement.dataset.theme="light";document.documentElement.style.colorScheme="light"})()',
-  dark:
-    '(() => {document.documentElement.dataset.theme="dark";document.documentElement.style.colorScheme="dark"})()',
+  dark: '(() => {document.documentElement.dataset.theme="dark";document.documentElement.style.colorScheme="dark"})()',
   system: `(() => {const theme=matchMedia(${JSON.stringify(SYSTEM_DARK_QUERY)}).matches?"dark":"light";document.documentElement.dataset.theme=theme;document.documentElement.style.colorScheme=theme})()`,
 } as const;
 
@@ -81,5 +80,6 @@ export function ThemeSync({
       clearTimeout(timer);
     };
   }, [theme, systemDark, wideWidth, accent, tokens, textSize]);
+  // oxlint-disable-next-line react/no-danger -- the script bodies are fixed enum values, never input
   return <script dangerouslySetInnerHTML={{ __html: FIRST_PAINT_THEME[theme] }} />;
 }

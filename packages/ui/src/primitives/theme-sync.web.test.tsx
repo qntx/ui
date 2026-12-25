@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import type { ReactElement } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
-import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { breakpoints, colors, wide } from "@qntx/ui-tokens";
@@ -42,6 +42,17 @@ function fakeMatchMedia(initial: boolean, media = "(prefers-color-scheme: dark)"
   Object.defineProperty(mql, "matches", { get: () => state.matches });
   return mql as unknown as Mql;
 }
+
+const routeMatchMedia = (system: Mql, width: Mql) => (query: string) =>
+  query === width.media ? width : system;
+
+const firstPaintSource = (html: string): string => {
+  const source = /<script>([\s\S]*)<\/script>/.exec(html)?.[1];
+  if (source === undefined) {
+    throw new Error("ThemeSync server markup has no first-paint script");
+  }
+  return source;
+};
 
 const customTokens: ThemeSyncTokens = {
   colors: {
@@ -149,12 +160,13 @@ describe("ThemeSync (web)", () => {
   it("keeps a dark system first paint through delayed hydration", () => {
     const system = fakeMatchMedia(true);
     const width = fakeMatchMedia(false, `(min-width: ${breakpoints.sm}px)`);
-    vi.stubGlobal("matchMedia", (query: string) => (query === width.media ? width : system));
+    vi.stubGlobal("matchMedia", routeMatchMedia(system, width));
     const element = <ThemeSync textSize="default" theme="system" />;
     const html = renderToString(element);
-    const source = /<script>([\s\S]*)<\/script>/.exec(html)?.[1];
+    const source = firstPaintSource(html);
     expect(source).toContain("prefers-color-scheme");
-    new Function(source ?? "")();
+    // oxlint-disable-next-line eslint/no-new-func, typescript/no-implied-eval -- executes the exact static script the browser runs before hydration
+    new Function(source)();
     expect(document.documentElement.dataset["theme"]).toBe("dark");
     expect(document.documentElement.style.colorScheme).toBe("dark");
 
@@ -176,12 +188,12 @@ describe("ThemeSync (web)", () => {
   it("keeps an explicit light pin on a dark OS through hydration", () => {
     const system = fakeMatchMedia(true);
     const width = fakeMatchMedia(false, `(min-width: ${breakpoints.sm}px)`);
-    vi.stubGlobal("matchMedia", (query: string) => (query === width.media ? width : system));
+    vi.stubGlobal("matchMedia", routeMatchMedia(system, width));
     const element = <ThemeSync textSize="default" theme="light" />;
     const html = renderToString(element);
-    const source = /<script>([\s\S]*)<\/script>/.exec(html)?.[1];
-    expect(source).toBeDefined();
-    new Function(source ?? "")();
+    const source = firstPaintSource(html);
+    // oxlint-disable-next-line eslint/no-new-func, typescript/no-implied-eval -- executes the exact static script the browser runs before hydration
+    new Function(source)();
     expect(document.documentElement.dataset["theme"]).toBe("light");
 
     const container = document.createElement("div");
@@ -201,7 +213,7 @@ describe("ThemeSync (web)", () => {
   it("synchronizes theme-color across the wide breakpoint", () => {
     const system = fakeMatchMedia(false);
     const width = fakeMatchMedia(false, `(min-width: ${breakpoints.sm}px)`);
-    vi.stubGlobal("matchMedia", (query: string) => (query === width.media ? width : system));
+    vi.stubGlobal("matchMedia", routeMatchMedia(system, width));
     const wideTokens: ThemeSyncTokens = {
       ...customTokens,
       wide: {

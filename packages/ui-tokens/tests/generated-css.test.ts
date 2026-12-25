@@ -82,7 +82,6 @@ describe("generated radius utilities", () => {
   });
 });
 
-
 describe("generated RFC 0006 responsive defaults", () => {
   const webCss = readFileSync(join(import.meta.dirname, "../generated/tailwind.css"), "utf8");
   const nativeCss = readFileSync(join(import.meta.dirname, "../generated/uniwind.css"), "utf8");
@@ -120,7 +119,7 @@ describe("generated RFC 0006 responsive defaults", () => {
     for (const entry of [WEB_ENTRY, NATIVE_ENTRY]) {
       const ds = await designSystem(entry);
       for (const cls of ["text-reading", "text-label-sm", "text-code"]) {
-        expect(ds.candidatesToCss([cls])[0], cls).not.toBeNull();
+        expect(ds.candidatesToCss([cls])[0]).not.toBeNull();
       }
     }
   });

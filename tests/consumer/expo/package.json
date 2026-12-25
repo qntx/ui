@@ -8,7 +8,8 @@
     "typecheck": "tsc --noEmit",
     "export:ios": "expo export --platform ios --source-maps external --no-bytecode --output-dir dist-ios",
     "export:android": "expo export --platform android --source-maps external --no-bytecode --output-dir dist-android",
-    "test": "jest"
+    "test": "jest",
+    "test:uniwind": "jest --config jest.uniwind.config.cjs"
   },
   "dependencies": {
     "@expo/ui": "58.1.0",
