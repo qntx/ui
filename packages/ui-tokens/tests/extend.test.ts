@@ -61,7 +61,7 @@ const missingThemeKeys = [
     { ...customTheme, wide: (({ dark: _dark, ...wide }) => wide)(customTheme.wide) },
   ],
   [
-    "missing accents.copper",
+    "missing accents.copper.dark",
     { ...customTheme, accents: { copper: { light: customTheme.accents.copper.light } } },
   ],
   [
@@ -157,6 +157,47 @@ describe("extendTokens", () => {
         // @ts-expect-error -- every required key is present in both appearances
         extendTokens(core, { theme: broken }),
       ).toThrow(message);
+    }
+  });
+
+  it("rejects missing individual theme fields before any output", () => {
+    const missingStack = {
+      ...customTheme,
+      fontFamily: {
+        ...customTheme.fontFamily,
+        sans: { fallback: null },
+      },
+    };
+    const fallback = { ...(core.theme.fontFamily.sans.fallback as object) } as Record<string, unknown>;
+    delete fallback["sizeAdjust"];
+    const missingFallbackField = {
+      ...customTheme,
+      fontFamily: {
+        ...customTheme.fontFamily,
+        sans: { ...core.theme.fontFamily.sans, fallback },
+      },
+    };
+    const missingShadowDark = {
+      ...customTheme,
+      shadows: {
+        ...customTheme.shadows,
+        sheet: { light: "rgba(0,0,0,0.2) 0 1px 2px" },
+      },
+    };
+    for (const [message, theme] of [
+      ["missing fontFamily.sans.stack", missingStack],
+      ["malformed fontFamily.sans.fallback.sizeAdjust", missingFallbackField],
+      ["missing shadows.sheet.dark", missingShadowDark],
+    ] as const) {
+      expect(() =>
+        // @ts-expect-error -- malformed runtime input must not reach generation
+        extendTokens(core, { theme }),
+      ).toThrow(message);
+      const tokens = { ...core, theme };
+      for (const emit of [emitModule, emitUniwindCss, emitTailwindCss]) {
+        // @ts-expect-error -- malformed runtime input must not reach output either
+        expect(() => emit(tokens)).toThrow(message);
+      }
     }
   });
 

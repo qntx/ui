@@ -108,7 +108,9 @@ export function validateTheme(theme: ThemeTokens): void {
     }
   }
   for (const key of Object.keys(stems)) {
-    validateColor(key, theme.colors[key]);
+    if (theme.colors[key] === undefined) {
+      throw new Error(`missing light role ${key}`);
+    }
   }
   for (const [key, color] of Object.entries(theme.colors)) {
     if (!tokenName(key)) {
@@ -117,12 +119,8 @@ export function validateTheme(theme: ThemeTokens): void {
     validateColor(key, color);
   }
   for (const name of REQUIRED_RADII) {
-    const radius = theme.radii[name];
-    if (radius === undefined) {
+    if (theme.radii[name] === undefined) {
       throw new Error(`missing radii.${name}`);
-    }
-    if (!Number.isFinite(radius) || radius < 0) {
-      throw new Error(`invalid radii.${name}`);
     }
   }
   for (const [key, radius] of Object.entries(theme.radii)) {
@@ -142,46 +140,70 @@ export function validateTheme(theme: ThemeTokens): void {
       if (!Object.hasOwn(theme.colors, key)) {
         throw new Error(`unknown wide colour ${key} in ${themeName}`);
       }
-      if (value === "") {
+      if (typeof value !== "string" || value === "") {
         throw new Error(`missing wide.${themeName}.${key}`);
       }
     }
   }
   for (const key of ["float", "popover"] as const) {
-    const shadow = theme.shadows[key];
-    if (shadow === undefined || !shadow.light || !shadow.dark) {
+    if (theme.shadows[key] === undefined) {
       throw new Error(`missing shadows.${key}`);
+    }
+  }
+  for (const [key, shadow] of Object.entries(theme.shadows)) {
+    if (!tokenName(key)) {
+      throw new Error(`invalid token name ${key}`);
+    }
+    for (const themeName of THEMES) {
+      if (typeof shadow[themeName] !== "string" || shadow[themeName] === "") {
+        throw new Error(`missing shadows.${key}.${themeName}`);
+      }
     }
   }
   for (const [key, accent] of Object.entries(theme.accents)) {
     if (!tokenName(key)) {
       throw new Error(`invalid token name ${key}`);
     }
-    if (!accent.light || !accent.dark) {
-      throw new Error(`missing accents.${key}`);
+    for (const themeName of THEMES) {
+      if (typeof accent[themeName] !== "string" || accent[themeName] === "") {
+        throw new Error(`missing accents.${key}.${themeName}`);
+      }
     }
   }
   for (const name of ["sans", "mono"] as const) {
     const family = theme.fontFamily[name];
-    if (family === undefined || family.stack === "") {
+    if (family === undefined || typeof family.stack !== "string" || family.stack === "") {
       throw new Error(`missing fontFamily.${name}.stack`);
     }
     if (!Object.hasOwn(family, "fallback")) {
       throw new Error(`missing fontFamily.${name}.fallback`);
     }
     const { fallback } = family;
-    if (
-      fallback !== null &&
-      (fallback === undefined ||
-        typeof fallback !== "object" ||
-        fallback.family === "" ||
-        fallback.local.length === 0 ||
-        fallback.sizeAdjust === "" ||
-        fallback.ascentOverride === "" ||
-        fallback.descentOverride === "" ||
-        fallback.lineGapOverride === "")
-    ) {
+    if (fallback === null) {
+      continue;
+    }
+    if (fallback === undefined || typeof fallback !== "object") {
       throw new Error(`malformed fontFamily.${name}.fallback`);
+    }
+    if (typeof fallback.family !== "string" || fallback.family === "") {
+      throw new Error(`malformed fontFamily.${name}.fallback.family`);
+    }
+    if (
+      !Array.isArray(fallback.local) ||
+      fallback.local.length === 0 ||
+      fallback.local.some((local) => typeof local !== "string" || local === "")
+    ) {
+      throw new Error(`malformed fontFamily.${name}.fallback.local`);
+    }
+    for (const metric of [
+      "sizeAdjust",
+      "ascentOverride",
+      "descentOverride",
+      "lineGapOverride",
+    ] as const) {
+      if (typeof fallback[metric] !== "string" || fallback[metric] === "") {
+        throw new Error(`malformed fontFamily.${name}.fallback.${metric}`);
+      }
     }
   }
 }
@@ -207,13 +229,6 @@ export function validate(tokens: Tokens): void {
     const keys = Object.keys(table);
     if (new Set(keys.map(kebab)).size !== keys.length) {
       throw new Error("duplicate utility");
-    }
-  }
-  for (const theme of THEMES) {
-    for (const key of Object.keys(tokens.theme.wide[theme])) {
-      if (!roles.has(key)) {
-        throw new Error(`unknown wide colour ${key}`);
-      }
     }
   }
   const failures = contrastViolations(tokens);
