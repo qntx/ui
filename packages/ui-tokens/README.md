@@ -1,14 +1,14 @@
 # @qntx/ui-tokens
 
-The qntx design tokens, their generated Tailwind v4 and Uniwind stylesheets, and the generator a product uses for its own token extension.
+The qntx design tokens, their generated Tailwind v4 and Uniwind stylesheets, and the generator a product uses for its own theme and token extension.
 
-Read `colors.meowl.light["bg.canvas"]` and `radii.qntx.card` for boot paint and measured corners.
+Read `colors.web.light["bg.canvas"]` and `radii.card` for boot paint and measured corners.
 Use `@qntx/ui-tokens/tailwind.css` on web and `@qntx/ui-tokens/uniwind.css` on native.
-Meowl light is the default. Web uses `data-brand` and `data-theme`. Uniwind registers
-`light`, `dark`, `qntx-light` and `qntx-dark`.
+The product-free default has one neutral theme. Web uses `data-theme`; Uniwind registers
+`light` and `dark`.
 
 The [token guide](https://github.com/qntx/ui/blob/main/docs/tokens.mdx) covers roles,
-component utilities and additive extensions through `@qntx/ui-tokens/build`.
+component utilities, replacement themes and additive extensions through `@qntx/ui-tokens/build`.
 
 ## License
 
