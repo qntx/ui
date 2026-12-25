@@ -72,6 +72,9 @@ describe.each(["iOS", "Android"] as const)("%s packed Uniwind", (platform) => {
       expect(screen.getByTestId("consumer-canvas")).toHaveStyle({
         backgroundColor: light ? "#f5f1ea" : "#0d120f",
       });
+      expect(screen.getByTestId("consumer-card")).toHaveStyle({
+        backgroundColor: light ? "#ffffff" : "#171717",
+      });
       expect(screen.getByTestId("consumer-native-product-surface")).toHaveStyle({
         backgroundColor: light ? "#f0eaff" : "#241647",
         borderRadius: 18,

@@ -62,15 +62,15 @@ function ConsumerScreen() {
       </Text>
       <Button label="Native consumer button" onPress={() => setSheetOpen(true)} />
       <Pressable feedback="control" accessibilityLabel="Native pressable">
-        <Text>Pressable native control</Text>
+        <Text className="text-ink">Pressable native control</Text>
       </Pressable>
       <ContextMenu
         feedback="control"
         accessibilityLabel="Consumer menu"
         items={[{ key: "share", label: "Share", onSelect: () => undefined }]}
       >
-        <View className="bg-surface rounded-card p-3">
-          <Text>Context menu target</Text>
+        <View className="bg-card rounded-card p-3" testID="consumer-card">
+          <Text className="text-ink">Context menu target</Text>
         </View>
       </ContextMenu>
       <View className="bg-accent h-2 w-2" testID="consumer-native-accent-probe" />
