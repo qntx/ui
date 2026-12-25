@@ -67,9 +67,9 @@
     "check:pkg": "vp pack && bun ../../tools/check-dist-deps.ts . && bun ../../tools/check-api.ts . && bun ../../tools/check-pack.ts && publint && attw --pack . --profile esm-only --exclude-entrypoints './assets/160/*'"
   },
   "devDependencies": {
-    "@types/bun": "1.4.4",
-    "@vitest/coverage-v8": "5.1.1",
-    "typescript": "7.0.2",
-    "vite-plus": "1.8.0"
+    "@types/bun": "1.4.5",
+    "@vitest/coverage-v8": "5.1.2",
+    "typescript": "7.1.2",
+    "vite-plus": "1.11.0"
   }
 }
