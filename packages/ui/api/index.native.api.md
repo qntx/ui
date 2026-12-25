@@ -5,6 +5,7 @@
 ```ts
 
 import { AccentChoices } from '@qntx/ui-tokens';
+import { Breakpoints } from '@qntx/ui-tokens';
 import { ClassRegistry } from '@qntx/ui-tokens/build';
 import { ClassValue } from 'clsx';
 import { ComponentType } from 'react';
@@ -14,6 +15,7 @@ import { ReactElement } from 'react';
 import { ReactNode } from 'react';
 import { Ref } from 'react';
 import { SFSymbol } from 'sf-symbols-typescript';
+import { WideColors } from '@qntx/ui-tokens';
 
 // @public (undocumented)
 export function ActionSheet(input: ActionSheetProps): ReactElement;
@@ -2108,6 +2110,8 @@ export type ThemeSyncProps = {
 // @public
 export type ThemeSyncTokens = {
     readonly colors: PlatformColors;
+    readonly wide: WideColors;
+    readonly breakpoints: Breakpoints;
     readonly accents: AccentChoices;
 };
 

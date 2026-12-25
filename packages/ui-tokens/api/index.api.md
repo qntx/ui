@@ -10,6 +10,17 @@ export type AccentChoices = Readonly<Record<string, ThemedString>>;
 // @public (undocumented)
 export const accents: {};
 
+// @public
+export type Breakpoints = Readonly<Record<"sm" | "md" | "lg" | "xl", number>>;
+
+// @public (undocumented)
+export const breakpoints: {
+    readonly sm: 500;
+    readonly md: 1005;
+    readonly lg: 1095;
+    readonly xl: 1282;
+};
+
 // @public (undocumented)
 export type ColorRole = keyof (typeof colors)["web"][ThemeName];
 
@@ -296,6 +307,9 @@ export const radii: {
 };
 
 // @public
+export function resolveAccent(choices: AccentChoices, choice: string | undefined, theme: ThemeName_2, primary: string): string;
+
+// @public
 type RuntimeColorValues = Readonly<Record<string, string>> & {
     readonly primary: string;
     readonly "bg.canvas": string;
@@ -340,9 +354,229 @@ export const typography: {
         readonly size: 13;
         readonly lineHeight: 16;
     };
+    readonly display: {
+        readonly size: 32;
+        readonly lineHeight: 40;
+        readonly weight: 600;
+        readonly tracking: -0.02;
+        readonly ios: {
+            readonly size: 34;
+            readonly lineHeight: 41;
+        };
+        readonly android: {
+            readonly size: 36;
+            readonly lineHeight: 44;
+        };
+    };
+    readonly "title-1": {
+        readonly size: 26;
+        readonly lineHeight: 32;
+        readonly weight: 600;
+        readonly tracking: -0.015;
+        readonly ios: {
+            readonly size: 28;
+            readonly lineHeight: 34;
+        };
+        readonly android: {
+            readonly size: 28;
+            readonly lineHeight: 36;
+        };
+    };
+    readonly "title-2": {
+        readonly size: 22;
+        readonly lineHeight: 28;
+        readonly weight: 600;
+        readonly tracking: -0.01;
+        readonly ios: {
+            readonly size: 22;
+            readonly lineHeight: 28;
+        };
+        readonly android: {
+            readonly size: 24;
+            readonly lineHeight: 32;
+        };
+    };
+    readonly "title-3": {
+        readonly size: 20;
+        readonly lineHeight: 24;
+        readonly weight: 600;
+        readonly tracking: 0;
+        readonly ios: {
+            readonly size: 20;
+            readonly lineHeight: 25;
+        };
+        readonly android: {
+            readonly size: 22;
+            readonly lineHeight: 28;
+        };
+    };
+    readonly headline: {
+        readonly size: 17;
+        readonly lineHeight: 24;
+        readonly weight: 600;
+        readonly tracking: 0;
+        readonly ios: {
+            readonly size: 17;
+            readonly lineHeight: 22;
+        };
+        readonly android: {
+            readonly size: 16;
+            readonly lineHeight: 24;
+        };
+    };
+    readonly reading: {
+        readonly size: 16;
+        readonly lineHeight: 24;
+        readonly weight: 400;
+        readonly tracking: 0;
+        readonly ios: {
+            readonly size: 17;
+            readonly lineHeight: 22;
+        };
+        readonly android: {
+            readonly size: 16;
+            readonly lineHeight: 24;
+        };
+    };
     readonly body: {
+        readonly size: 16;
+        readonly lineHeight: 24;
+        readonly weight: 400;
+        readonly tracking: 0;
+        readonly ios: {
+            readonly size: 17;
+            readonly lineHeight: 22;
+        };
+        readonly android: {
+            readonly size: 16;
+            readonly lineHeight: 24;
+        };
+    };
+    readonly label: {
         readonly size: 15;
         readonly lineHeight: 20;
+        readonly weight: 500;
+        readonly tracking: 0;
+        readonly ios: {
+            readonly size: 16;
+            readonly lineHeight: 21;
+        };
+        readonly android: {
+            readonly size: 14;
+            readonly lineHeight: 20;
+        };
+    };
+    readonly "body-sm": {
+        readonly size: 14;
+        readonly lineHeight: 20;
+        readonly weight: 400;
+        readonly tracking: 0;
+        readonly ios: {
+            readonly size: 15;
+            readonly lineHeight: 20;
+        };
+        readonly android: {
+            readonly size: 14;
+            readonly lineHeight: 20;
+        };
+    };
+    readonly "label-sm": {
+        readonly size: 15;
+        readonly lineHeight: 20;
+        readonly weight: 500;
+        readonly tracking: 0;
+        readonly ios: {
+            readonly size: 16;
+            readonly lineHeight: 21;
+        };
+        readonly android: {
+            readonly size: 14;
+            readonly lineHeight: 20;
+        };
+    };
+    readonly code: {
+        readonly size: 14;
+        readonly lineHeight: 20;
+        readonly weight: 400;
+        readonly tracking: 0;
+        readonly ios: {
+            readonly size: 15;
+            readonly lineHeight: 20;
+        };
+        readonly android: {
+            readonly size: 14;
+            readonly lineHeight: 20;
+        };
+    };
+    readonly footnote: {
+        readonly size: 13;
+        readonly lineHeight: 16;
+        readonly weight: 400;
+        readonly tracking: 0;
+        readonly ios: {
+            readonly size: 13;
+            readonly lineHeight: 18;
+        };
+        readonly android: {
+            readonly size: 12;
+            readonly lineHeight: 16;
+        };
+    };
+    readonly caption: {
+        readonly size: 12;
+        readonly lineHeight: 16;
+        readonly weight: 500;
+        readonly tracking: 0;
+        readonly ios: {
+            readonly size: 12;
+            readonly lineHeight: 16;
+        };
+        readonly android: {
+            readonly size: 11;
+            readonly lineHeight: 16;
+        };
+    };
+    readonly "amount-hero": {
+        readonly size: 48;
+        readonly lineHeight: 56;
+        readonly weight: 700;
+        readonly tracking: -0.02;
+        readonly ios: {
+            readonly size: 44;
+            readonly lineHeight: 52;
+        };
+        readonly android: {
+            readonly size: 48;
+            readonly lineHeight: 56;
+        };
+    };
+    readonly "amount-lg": {
+        readonly size: 26;
+        readonly lineHeight: 32;
+        readonly weight: 600;
+        readonly tracking: -0.015;
+        readonly ios: {
+            readonly size: 28;
+            readonly lineHeight: 34;
+        };
+        readonly android: {
+            readonly size: 28;
+            readonly lineHeight: 36;
+        };
+    };
+    readonly amount: {
+        readonly size: 16;
+        readonly lineHeight: 24;
+        readonly weight: 500;
+        readonly tracking: 0;
+        readonly ios: {
+            readonly size: 17;
+            readonly lineHeight: 22;
+        };
+        readonly android: {
+            readonly size: 16;
+            readonly lineHeight: 24;
+        };
     };
     readonly md: {
         readonly size: 16;
@@ -372,15 +606,20 @@ export const typography: {
         readonly size: 56;
         readonly lineHeight: 64;
     };
-    readonly display: {
-        readonly size: 44;
-        readonly lineHeight: 46;
-    };
     readonly giant: {
         readonly size: 72;
         readonly lineHeight: 76;
     };
 };
+
+// @public (undocumented)
+export const wide: {
+    readonly light: {};
+    readonly dark: {};
+};
+
+// @public
+export type WideColors = Readonly<Record<ThemeName_2, Readonly<Record<string, string>>>>;
 
 // (No @packageDocumentation comment for this package)
 
