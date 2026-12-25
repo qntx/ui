@@ -345,6 +345,9 @@ test("button slow-validation dialog observations", async ({ page }) => {
     component: "Button",
     scenario: "slow-validation-dialog",
     capturedHead: process.env["COMPARISON_CAPTURE_HEAD"] ?? "",
+    diagnostics: {
+      pressVisuals: { rest: restVisuals, hover: hoverVisuals, pressed: pressedVisuals },
+    },
     settings: {
       viewport: `${VIEWPORT.width}x${VIEWPORT.height}`,
       locale: "de-DE",

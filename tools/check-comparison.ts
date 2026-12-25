@@ -785,6 +785,24 @@ export function validateButtonBaselineStudy(input: unknown): string[] {
       } else if (value["loss"] !== undefined) {
         errors.push(`${prefix}: loss text requires outcome loss`);
       }
+      const rule = cell === undefined ? undefined : BEHAVIOR_METRIC_RULES[cell];
+      if (rule !== undefined) {
+        const metrics = value["metrics"];
+        if (!isRecord(metrics)) {
+          errors.push(`${prefix}: behavior must carry raw observation metrics`);
+        } else {
+          for (const [key, type] of Object.entries(rule.keys)) {
+            if (typeof metrics[key] !== type) {
+              errors.push(`${prefix}: metric ${key} must be a ${type}`);
+            }
+          }
+          if (behaviorAdverse(cell, metrics) && value["outcome"] !== "loss") {
+            errors.push(
+              `${prefix}: adverse observations derive a loss, not outcome ${String(value["outcome"])}`,
+            );
+          }
+        }
+      }
     }
     for (const cell of REQUIRED_BASELINE_CELLS) {
       if (!cells.has(cell)) {
