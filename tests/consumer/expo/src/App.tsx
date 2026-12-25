@@ -13,6 +13,8 @@ import {
 } from "@qntx/ui";
 import { Button } from "@qntx/ui/button";
 
+import * as themeTokens from "./generated/theme";
+
 // tests/native-runtime/states.ts keeps the harness copy. The fixture ships as a standalone package
 // and cannot import repo code; a drifted state name fails the real run with the ready timeout.
 const RUNTIME_STATES = ["screen", "sheet-open"] as const;
@@ -63,6 +65,11 @@ function ConsumerScreen() {
           <Text>Context menu target</Text>
         </View>
       </ContextMenu>
+      <View className="bg-product-fill rounded-card p-3" testID="consumer-native-product-surface">
+        <Text className="text-product" testID="consumer-native-product-text">
+          Native product token surface
+        </Text>
+      </View>
       <ActionSheet
         open={sheetOpen}
         onOpenChange={setSheetOpen}
@@ -83,9 +90,9 @@ function ConsumerScreen() {
 export function App() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <UiProvider>
-        <ThemeSync theme="dark" brand="qntx" accent="green" textSize="default" />
-        <ScopedTheme theme="dark" brand="meowl">
+      <UiProvider classes={themeTokens.classes}>
+        <ThemeSync accent="copper" textSize="default" theme="dark" tokens={themeTokens} />
+        <ScopedTheme theme="dark">
           <ScopedTheme theme="light">
             <ConsumerScreen />
           </ScopedTheme>

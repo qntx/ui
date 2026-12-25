@@ -25,6 +25,6 @@ module.exports = {
     "^@expo/ui/jetpack-compose$": require.resolve("@qntx/ui/testing/expo-ui-jetpack"),
     "^@react-native-masked-view/masked-view$": require.resolve("@qntx/ui/testing/masked-view"),
     "^react-native-screens/experimental$": require.resolve("@qntx/ui/testing/react-native-screens"),
-    "^uniwind$": require.resolve("@qntx/ui/testing/uniwind"),
+    "^uniwind$": require.resolve("./src/testing-uniwind.ts"),
   },
 };

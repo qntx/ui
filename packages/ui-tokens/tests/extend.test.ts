@@ -12,16 +12,16 @@ import { NATIVE_ENTRY, utilities, WEB_ENTRY } from "./support";
 
 const product = extendTokens(core, {
   colors: {
-    brand: { light: "#6B2DD1", dark: "#B28CFF" },
-    brandFill: { light: "#F3ECFF", dark: "#2A1F3D" },
+    market: { light: "#6B2DD1", dark: "#B28CFF" },
+    marketFill: { light: "#F3ECFF", dark: "#2A1F3D" },
   },
-  wide: { light: { brandFill: "#FFFFFF" }, dark: { brandFill: "#161616" } },
+  wide: { light: { marketFill: "#FFFFFF" }, dark: { marketFill: "#161616" } },
   typography: { "test-lg": { size: 19, lineHeight: 26 } },
   nativeTypography: { "test-dense": { size: 16.5, lineHeight: 22 } },
   radii: { pebble: 20 },
   sizes: { sidebar: 280, inset: { web: 24, native: 16 } },
   zIndex: { overlayLayer: 15 },
-  contrast: [["brand", "bg.surface", 4.5]],
+  contrast: [["market", "bg.surface", 4.5]],
 });
 
 const themedProduct = extendTokens(core, {
@@ -35,17 +35,26 @@ const themedProduct = extendTokens(core, {
   contrast: [["product", "productFill", 4.5]],
 });
 
+const missingThemeTables = [
+  ["colors", (({ colors: _colors, ...theme }) => theme)(customTheme)],
+  ["wide", (({ wide: _wide, ...theme }) => theme)(customTheme)],
+  ["accents", (({ accents: _accents, ...theme }) => theme)(customTheme)],
+  ["radii", (({ radii: _radii, ...theme }) => theme)(customTheme)],
+  ["shadows", (({ shadows: _shadows, ...theme }) => theme)(customTheme)],
+  ["fontFamily", (({ fontFamily: _fontFamily, ...theme }) => theme)(customTheme)],
+] as const;
+
 /** The product stylesheet a consumer imports after the core one. */
 const webEntry = (delta: string): string => `${WEB_ENTRY}\n${delta}`;
 const nativeEntry = (delta: string): string => `${NATIVE_ENTRY}\n${delta}`;
 
 describe("extendTokens", () => {
   it("merges additive keys over the selected theme and keeps them apart for emitters", () => {
-    expect(product.theme.colors.brand).toStrictEqual({ light: "#6B2DD1", dark: "#B28CFF" });
+    expect(product.theme.colors.market).toStrictEqual({ light: "#6B2DD1", dark: "#B28CFF" });
     expect(product.theme.colors["fg.default"]).toBe(core.theme.colors["fg.default"]);
-    expect(product.theme.wide.light).toStrictEqual({ brandFill: "#FFFFFF" });
+    expect(product.theme.wide.light).toStrictEqual({ marketFill: "#FFFFFF" });
     expect(product.contrast).toHaveLength(core.contrast.length + 1);
-    expect(Object.keys(product.extension.colors)).toStrictEqual(["brand", "brandFill"]);
+    expect(Object.keys(product.extension.colors)).toStrictEqual(["market", "marketFill"]);
   });
 
   it("rejects incomplete themes and duplicate additions", () => {
@@ -83,6 +92,13 @@ describe("extendTokens", () => {
       // @ts-expect-error -- a platform split must supply web and native
       extendTokens(core, { theme: malformedSplit }),
     ).toThrow("malformed platform split colors.bg.canvas.light");
+
+    for (const [table, broken] of missingThemeTables) {
+      expect(() =>
+        // @ts-expect-error -- each complete theme table is required
+        extendTokens(core, { theme: broken }),
+      ).toThrow(`missing theme.${table}`);
+    }
   });
 
   it("refuses a wide overlay entry that is not an extension colour", () => {
@@ -92,7 +108,7 @@ describe("extendTokens", () => {
     ).toThrow("extension wide.light.ink is not an extension colour");
     expect(() =>
       extendTokens(core, {
-        colors: { brand: { light: "#6B2DD1", dark: "#B28CFF" } },
+        colors: { market: { light: "#6B2DD1", dark: "#B28CFF" } },
         // @ts-expect-error -- unknown names are not extension colours either
         wide: { light: { missing: "#000000" }, dark: {} },
       }),
@@ -102,10 +118,10 @@ describe("extendTokens", () => {
   it("refuses typography names that collide with colour names", () => {
     expect(() =>
       extendTokens(core, {
-        colors: { brand: { light: "#6B2DD1", dark: "#B28CFF" } },
-        typography: { brand: { size: 19, lineHeight: 26 } },
+        colors: { market: { light: "#6B2DD1", dark: "#B28CFF" } },
+        typography: { market: { size: 19, lineHeight: 26 } },
       }),
-    ).toThrow('token name(s) "brand" exist in both');
+    ).toThrow('token name(s) "market" exist in both');
     expect(() =>
       extendTokens(core, { nativeTypography: { ink: { size: 16, lineHeight: 22 } } }),
     ).toThrow('token name(s) "ink" exist in both');
@@ -126,7 +142,7 @@ describe("extendTokens", () => {
 
   it("extends the class policy and the additive class registry", () => {
     const policy = classPolicy(product);
-    expect(policy.semanticColorNames.has("brand-fill")).toBe(true);
+    expect(policy.semanticColorNames.has("market-fill")).toBe(true);
     expect(policy.textSizes.has("test-lg")).toBe(true);
     expect(policy.exactClasses.has("rounded-pebble")).toBe(true);
     expect(policy.exactClasses.has("rounded-se-pebble")).toBe(true);
@@ -168,20 +184,20 @@ describe("extension stylesheets", () => {
   const nativeDelta = emitUniwindCss(product, "extension");
 
   it("emit only additive entries when no theme is supplied", () => {
-    expect(webDelta).toContain("--qntx-light-brand: #6B2DD1;");
-    expect(webDelta).toContain("--color-brand-fill: var(--qntx-brand-fill);");
+    expect(webDelta).toContain("--qntx-light-market: #6B2DD1;");
+    expect(webDelta).toContain("--color-market-fill: var(--qntx-market-fill);");
     expect(webDelta).not.toContain("--qntx-ink:");
     expect(webDelta).not.toContain("--color-*: initial;");
     expect(webDelta).not.toContain("font-family: var(--font-sans);");
     expect(webDelta).not.toContain("@custom-variant web");
-    expect(nativeDelta).toContain("--color-brand: unset;");
+    expect(nativeDelta).toContain("--color-market: unset;");
     expect(nativeDelta).not.toContain("--color-ink: unset;");
     expect(nativeDelta).not.toContain("@variant android");
   });
 
   it("resolve the extension's utilities on web after the core stylesheet", async () => {
     const css = await utilities(webEntry(webDelta), [
-      "bg-brand",
+      "bg-market",
       "text-test-lg",
       "rounded-pebble",
       "w-sidebar",
@@ -190,36 +206,36 @@ describe("extension stylesheets", () => {
       "shadow-popover",
       "bg-surface",
     ]);
-    expect(css).toContain("--qntx-light-brand: #6B2DD1;");
+    expect(css).toContain("--qntx-light-market: #6B2DD1;");
     expect(css).toContain("--text-test-lg: calc(1.1875rem * var(--qntx-text-scale));");
     expect(css).toContain("border-radius: 20px;");
     expect(css).toContain("--spacing-sidebar: 280px;");
     expect(css).toContain("--spacing-inset: 24px;");
     expect(css).toContain("z-index: 15;");
     expect(css).toContain(".shadow-popover ");
-    expect(css).toMatch(/@media \(min-width: 500px\) \{[^@]*--qntx-light-brand-fill: #FFFFFF;/);
-    for (const cls of ["bg-brand", "text-test-lg", "rounded-pebble", "w-sidebar", "bg-surface"]) {
+    expect(css).toMatch(/@media \(min-width: 500px\) \{[^@]*--qntx-light-market-fill: #FFFFFF;/);
+    for (const cls of ["bg-market", "text-test-lg", "rounded-pebble", "w-sidebar", "bg-surface"]) {
       expect(css).toContain(`.${cls} `);
     }
   });
 
   it("resolve the extension's utilities on native after the core stylesheet", async () => {
     const css = await utilities(nativeEntry(nativeDelta), [
-      "bg-brand",
+      "bg-market",
       "text-test-dense",
       "rounded-pebble",
       "p-inset",
     ]);
     expect(css).toContain("--text-test-dense: 16.5px;");
     expect(css).toContain("--spacing-inset: 16px;");
-    for (const cls of ["bg-brand", "text-test-dense", "rounded-pebble", "p-inset"]) {
+    for (const cls of ["bg-market", "text-test-dense", "rounded-pebble", "p-inset"]) {
       expect(css).toContain(`.${cls} `);
     }
   });
 
   it("emit the extension's module with its class registry", () => {
     const module = emitModule(product, "extension");
-    expect(module).toContain('"brand": "#6B2DD1"');
+    expect(module).toContain('"market": "#6B2DD1"');
     expect(module).toContain("export const classes = {");
     expect(module).not.toContain('"ink"');
     expect(module).not.toContain("export const motion");

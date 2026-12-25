@@ -168,6 +168,16 @@ const testVite = async (directory: string): Promise<void> => {
   const report = new FixtureReporter("vite");
   assertExactPins(directory, report);
 
+  const generate = execute(["bun", "run", "gen:theme"], directory);
+  requireSuccess(generate, "consumer theme generation");
+  report.assert(true, "packed build API generates the consumer theme");
+  const broken = execute(["bun", "../theme/generate.mjs", ".", "--broken"], directory);
+  report.assert(
+    broken.code !== 0 && broken.output.includes("missing light role bg.canvas"),
+    "broken consumer theme fails before generation",
+    tail(broken.output),
+  );
+
   const forbidden = scanForbiddenPackages(directory);
   report.assert(
     forbidden.length === 0,
@@ -278,29 +288,80 @@ const testVite = async (directory: string): Promise<void> => {
           report.assert(true, `${name} subpath isolation`);
         }
       }
+      await page.setViewportSize({ width: 375, height: 844 });
       await page.goto(`http://127.0.0.1:${PREVIEW_PORT}/`, { waitUntil: "networkidle" });
       await expect(page.getByTestId("consumer-button")).toBeVisible();
       await expect(page.getByTestId("consumer-field")).toBeVisible();
       report.assert(true, "Docker browser finds the rendered Button and TextField");
 
-      const readColors = async (): Promise<{ surface: string; button: string }> =>
+      const readColors = async (): Promise<{
+        base: string;
+        surface: string;
+        button: string;
+        radius: string;
+        font: string;
+        productFill: string;
+        productInk: string;
+        productRadius: string;
+        accent: string | undefined;
+        meta: string | undefined;
+      }> =>
         page.evaluate(() => {
           const button = document.querySelector('[data-testid="consumer-button"]');
-          if (!(button instanceof HTMLElement)) {
-            throw new TypeError("missing consumer button");
+          const product = document.querySelector('[data-testid="consumer-product-surface"]');
+          const productText = document.querySelector('[data-testid="consumer-product-text"]');
+          if (
+            !(button instanceof HTMLElement) ||
+            !(product instanceof HTMLElement) ||
+            !(productText instanceof HTMLElement)
+          ) {
+            throw new TypeError("missing consumer theme probe");
           }
+          const root = getComputedStyle(document.documentElement);
+          const productStyle = getComputedStyle(product);
           return {
-            surface: getComputedStyle(document.documentElement)
-              .getPropertyValue("--qntx-surface")
-              .trim(),
+            base: root.getPropertyValue("--qntx-base").trim(),
+            surface: root.getPropertyValue("--qntx-surface").trim(),
             button: getComputedStyle(button).backgroundColor,
+            radius: root.getPropertyValue("--qntx-radius-card").trim(),
+            font: getComputedStyle(document.body).fontFamily,
+            productFill: productStyle.backgroundColor,
+            productInk: getComputedStyle(productText).color,
+            productRadius: productStyle.borderRadius,
+            accent: document.documentElement.dataset["accent"],
+            meta:
+              document.querySelector('meta[name="theme-color"]')?.getAttribute("content") ??
+              undefined,
           };
         });
 
       const light = await readColors();
+      await page.getByTestId("consumer-portal-trigger").hover();
+      await expect(page.getByTestId("consumer-portal-product")).toBeVisible();
+      const portal = await page.getByTestId("consumer-portal-product").evaluate((element) => ({
+        outsideRoot: element.closest("#root") === null,
+        fill: getComputedStyle(element).backgroundColor,
+        ink: getComputedStyle(element).color,
+        radius: getComputedStyle(element).borderRadius,
+      }));
       report.assert(
-        light.surface.toLowerCase() === "#f5f5f5" && light.button === rgb(light.surface),
-        `light theme exposes --qntx-surface ${light.surface} and Button background ${light.button}`,
+        light.base.toLowerCase() === "#f7f4ee" &&
+          light.surface.toLowerCase() === "#f2f2f2" &&
+          light.button === rgb(light.surface) &&
+          light.radius === "18px" &&
+          light.font.includes("system-ui") &&
+          light.productFill === rgb("#F0EAFF") &&
+          light.productInk === rgb("#5936B8") &&
+          light.productRadius === "18px" &&
+          light.accent === "copper" &&
+          light.meta === "#F7F4EE" &&
+          portal.outsideRoot &&
+          portal.fill === rgb("#F0EAFF") &&
+          portal.ink === rgb("#5936B8") &&
+          portal.radius === "18px",
+        "consumer theme reaches every surface",
+        `light: ${JSON.stringify(light)}
+portal: ${JSON.stringify(portal)}`,
       );
 
       await page.evaluate(() => {
@@ -308,8 +369,13 @@ const testVite = async (directory: string): Promise<void> => {
       });
       const dark = await readColors();
       report.assert(
-        dark.surface.toLowerCase() === "#1a1a1a" && dark.button === rgb(dark.surface),
-        `dark theme exposes --qntx-surface ${dark.surface} and Button background ${dark.button}`,
+        dark.base.toLowerCase() === "#101614" &&
+          dark.surface.toLowerCase() === "#262626" &&
+          dark.button === rgb(dark.surface) &&
+          dark.productFill === rgb("#241647") &&
+          dark.productInk === rgb("#C7B8FF"),
+        "dark consumer theme reaches the root and product surface",
+        JSON.stringify(dark),
       );
     } finally {
       await browser.close();
@@ -498,6 +564,9 @@ const runExpoPart = (name: string, body: (check: ExpoCheck) => void): string[] =
 const testExpo = (directory: string): void => {
   const report = new FixtureReporter("expo");
   assertExactPins(directory, report);
+  const generate = execute(["bun", "run", "gen:theme"], directory);
+  requireSuccess(generate, "consumer theme generation");
+  report.assert(true, "packed build API generates the consumer theme");
   const failures: string[] = runExpoPart("typecheck", (check) => {
     const typesPath = join(
       directory,
@@ -586,6 +655,26 @@ const testExpo = (directory: string): void => {
   failures.push(
     ...platformPart("iOS"),
     ...platformPart("Android"),
+    ...runExpoPart("consumer theme reaches every surface", (check) => {
+      for (const platform of ["iOS", "Android"] as const) {
+        const dist = join(directory, platform === "iOS" ? "dist-ios" : "dist-android");
+        const javaScript = bundleJavaScript(dist);
+        const facts = {
+          lightCanvas: javaScript.includes("#F5F1EA"),
+          darkCanvas: javaScript.includes("#0D120F"),
+          lightProduct: javaScript.includes("#5936B8"),
+          darkProduct: javaScript.includes("#C7B8FF"),
+          cardRadius: /--qntx-radius-card[\s\S]{0,50}\b18\b/.test(javaScript),
+          noLegacyLight: !javaScript.includes("__uniwind-theme-qntx-light"),
+          noLegacyDark: !javaScript.includes("__uniwind-theme-qntx-dark"),
+        };
+        check(
+          Object.values(facts).every(Boolean),
+          `${platform} bundle carries the replacement canvas, product key and radius with light/dark names only`,
+          JSON.stringify(facts),
+        );
+      }
+    }),
     ...runExpoPart("jest", (check) => {
       const test = execute(["bun", "run", "test", "--", "--runInBand"], directory);
       check(

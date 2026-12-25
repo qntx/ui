@@ -102,6 +102,11 @@ function validateColor(key: string, color: ThemeTokens["colors"][string] | undef
 
 /** Validates the complete replaceable theme at the boundary where a product supplies it. */
 export function validateTheme(theme: ThemeTokens): void {
+  for (const table of ["colors", "wide", "accents", "radii", "shadows", "fontFamily"] as const) {
+    if (!Object.hasOwn(theme, table) || theme[table] === undefined || theme[table] === null) {
+      throw new Error(`missing theme.${table}`);
+    }
+  }
   for (const key of Object.keys(stems)) {
     validateColor(key, theme.colors[key]);
   }

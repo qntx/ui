@@ -4,6 +4,7 @@
   "private": true,
   "main": "index.ts",
   "scripts": {
+    "gen:theme": "bun ../theme/generate.mjs .",
     "typecheck": "tsc --noEmit",
     "export:ios": "expo export --platform ios --source-maps external --no-bytecode --output-dir dist-ios",
     "export:android": "expo export --platform android --source-maps external --no-bytecode --output-dir dist-android",

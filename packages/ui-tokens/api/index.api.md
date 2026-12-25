@@ -5,238 +5,325 @@
 ```ts
 
 // @public (undocumented)
-export type BrandName = (typeof brandNames)[number];
+export type AccentChoices = Readonly<Record<string, ThemedString>>;
 
 // @public (undocumented)
-export const brandNames: readonly ["meowl", "qntx"];
+export const accents: {};
+
+// @public
+export type ClassRegistry = {
+    readonly typography: ReadonlyArray<string>;
+    readonly radii: ReadonlyArray<string>;
+    readonly sizes: ReadonlyArray<string>;
+    readonly zIndex: ReadonlyArray<string>;
+    readonly shadows: ReadonlyArray<string>;
+};
 
 // @public (undocumented)
-export type ColorRole = keyof (typeof colors)[BrandName][ThemeName];
+export type ColorRole = keyof (typeof colors)["web"][ThemeName];
 
 // @public (undocumented)
 export const colors: {
-    readonly meowl: {
+    readonly web: {
         readonly light: {
-            readonly "bg.canvas": "#E7E7E7";
+            readonly "bg.canvas": "#F7F7F7";
             readonly "bg.surface": "#FFFFFF";
-            readonly "bg.subtle": "#F5F5F5";
+            readonly "bg.subtle": "#F2F2F2";
             readonly "bg.raised": "#FFFFFF";
-            readonly "bg.muted": "#EBEBEB";
+            readonly "bg.muted": "#EDEDED";
             readonly "bg.hover": "rgba(0,0,0,0.04)";
             readonly "bg.active": "rgba(0,0,0,0.08)";
             readonly shade: "rgba(0,0,0,0.10)";
-            readonly "border.subtle": "#EBEBEB";
-            readonly "border.default": "#AEAEAE";
-            readonly "border.strong": "#D4D4D4";
-            readonly "fg.default": "#0A0A0A";
-            readonly "fg.secondary": "#424242";
-            readonly "fg.muted": "#666666";
-            readonly "fg.iconMuted": "#5F6368";
-            readonly primary: "#0A0A0A";
-            readonly primaryHover: "#272727";
+            readonly "border.subtle": "rgba(0,0,0,0.06)";
+            readonly "border.default": "#737373";
+            readonly "border.strong": "rgba(0,0,0,0.10)";
+            readonly "fg.default": "#171717";
+            readonly "fg.secondary": "#404040";
+            readonly "fg.muted": "#555555";
+            readonly "fg.iconMuted": "#555555";
+            readonly primary: "#171717";
+            readonly primaryHover: "#303030";
             readonly onPrimary: "#FFFFFF";
-            readonly danger: "#CF1217";
-            readonly "danger.solid": "#EB0C25";
-            readonly "danger.soft": "#E12E2A1A";
+            readonly danger: "#931C24";
+            readonly "danger.solid": "#B4232B";
+            readonly "danger.soft": "#931C2414";
             readonly "danger.contrast": "#FFFFFF";
-            readonly "danger.border": "#CE5950";
-            readonly gain: "#00782B";
-            readonly gainTint: "#00782B1A";
-            readonly loss: "#CF1217";
-            readonly warning: "#905400";
-            readonly warningTint: "#9054001A";
+            readonly "danger.border": "#B4232B";
+            readonly gain: "#125729";
+            readonly gainTint: "#12572914";
+            readonly loss: "#931C24";
+            readonly warning: "#684200";
+            readonly warningTint: "#68420014";
             readonly "info.soft": "#E0ECFC";
             readonly "success.soft": "#E1F0E1";
-            readonly toast: "#0A0A0A";
+            readonly toast: "#171717";
             readonly onToast: "#FFFFFF";
             readonly scrim: "#000000";
             readonly onScrim: "#FFFFFF";
             readonly scrimPill: "rgba(255,255,255,0.15)";
             readonly scrimBadge: "rgba(0,0,0,0.6)";
             readonly scrimVeil: "rgba(0,0,0,0.35)";
-            readonly "focus.ring": "rgba(10,10,10,0.4)";
-            readonly glass: "rgba(255,255,255,0.85)";
+            readonly "focus.ring": "#404040";
+            readonly glass: "#FFFFFF";
             readonly glassHighlight: "rgba(0,0,0,0.06)";
-            readonly "overlay.scrim": "rgba(0,0,0,0.4)";
-            readonly "accent.solid": "#008932";
-            readonly "accent.fg": "#06691B";
-            readonly "accent.soft": "#E1F0E1";
-            readonly "accent.softHover": "#D0EACF";
-            readonly "accent.active": "#BAE0BA";
-            readonly "accent.border": "#3D9A45";
-            readonly "accent.contrast": "#FFFFFF";
-            readonly "accent.solidHover": "oklch(0.45 0.18 145)";
-            readonly panel: "#FFFFFF";
-        };
-        readonly dark: {
-            readonly "bg.canvas": "#000000";
-            readonly "bg.surface": "#161616";
-            readonly "bg.subtle": "#1A1A1A";
-            readonly "bg.raised": "#1E1E1E";
-            readonly "bg.muted": "#1D1D1D";
-            readonly "bg.hover": "rgba(255,255,255,0.05)";
-            readonly "bg.active": "rgba(255,255,255,0.10)";
-            readonly shade: "rgba(255,255,255,0.10)";
-            readonly "border.subtle": "#2A2A2A";
-            readonly "border.default": "#505050";
-            readonly "border.strong": "#3A3A3A";
-            readonly "fg.default": "#F3F5F7";
-            readonly "fg.secondary": "#CCCCCC";
-            readonly "fg.muted": "#8C8C8C";
-            readonly "fg.iconMuted": "#8E9399";
-            readonly primary: "#F3F5F7";
-            readonly primaryHover: "#D4D6D7";
-            readonly onPrimary: "#101010";
-            readonly danger: "#FF453A";
-            readonly "danger.solid": "#EB0C25";
-            readonly "danger.soft": "#FF453A1A";
-            readonly "danger.contrast": "#FFFFFF";
-            readonly "danger.border": "#A83630";
-            readonly gain: "#30D158";
-            readonly gainTint: "#30D1581A";
-            readonly loss: "#FF453A";
-            readonly warning: "#FFB020";
-            readonly warningTint: "#FFB0201A";
-            readonly "info.soft": "#151E29";
-            readonly "success.soft": "#162016";
-            readonly toast: "#F3F5F7";
-            readonly onToast: "#101010";
-            readonly scrim: "#000000";
-            readonly onScrim: "#FFFFFF";
-            readonly scrimPill: "rgba(255,255,255,0.15)";
-            readonly scrimBadge: "rgba(0,0,0,0.6)";
-            readonly scrimVeil: "rgba(0,0,0,0.35)";
-            readonly "focus.ring": "rgba(243,245,247,0.5)";
-            readonly glass: "rgba(16,16,16,0.75)";
-            readonly glassHighlight: "rgba(255,255,255,0.15)";
-            readonly "overlay.scrim": "rgba(0,0,0,0.5)";
-            readonly "accent.solid": "#30D158";
-            readonly "accent.fg": "#74C878";
-            readonly "accent.soft": "#162016";
-            readonly "accent.softHover": "#162B17";
-            readonly "accent.active": "#163618";
-            readonly "accent.border": "#107823";
-            readonly "accent.contrast": "#171717";
-            readonly "accent.solidHover": "#6FE276";
-            readonly panel: "#161616";
-        };
-    };
-    readonly qntx: {
-        readonly light: {
-            readonly "bg.canvas": "#F3F3F3";
-            readonly "bg.surface": "#FFFFFF";
-            readonly "bg.subtle": "#F5F5F5";
-            readonly "bg.raised": "#EBEBEB";
-            readonly "bg.muted": "#EBEBEB";
-            readonly "bg.hover": "rgba(0,0,0,0.04)";
-            readonly "bg.active": "rgba(0,0,0,0.08)";
-            readonly shade: "rgba(0,0,0,0.10)";
-            readonly "border.subtle": "#C5C5C5";
-            readonly "border.default": "#AEAEAE";
-            readonly "border.strong": "#838383";
-            readonly "fg.default": "#171717";
-            readonly "fg.secondary": "#575757";
-            readonly "fg.muted": "#575757";
-            readonly "fg.iconMuted": "#575757";
-            readonly primary: "#171717";
-            readonly primaryHover: "#030303";
-            readonly onPrimary: "#FDFDFD";
-            readonly danger: "#952D28";
-            readonly "danger.solid": "#B32322";
-            readonly "danger.soft": "#952D281A";
-            readonly "danger.contrast": "#FFFFFF";
-            readonly "danger.border": "#CE5950";
-            readonly gain: "#06691B";
-            readonly gainTint: "#06691B1A";
-            readonly loss: "#952D28";
-            readonly warning: "#754D00";
-            readonly warningTint: "#754D001A";
-            readonly "info.soft": "#E0ECFC";
-            readonly "success.soft": "#E1F0E1";
-            readonly toast: "#171717";
-            readonly onToast: "#FDFDFD";
-            readonly scrim: "#000000";
-            readonly onScrim: "#FFFFFF";
-            readonly scrimPill: "rgba(255,255,255,0.15)";
-            readonly scrimBadge: "rgba(0,0,0,0.6)";
-            readonly scrimVeil: "rgba(0,0,0,0.35)";
-            readonly "focus.ring": "#575757";
-            readonly glass: "rgba(255,255,255,0.78)";
-            readonly glassHighlight: "rgba(255,255,255,0.6)";
-            readonly "overlay.scrim": "rgba(0,0,0,0.4)";
+            readonly "overlay.scrim": "rgba(0,0,0,0.32)";
             readonly "accent.solid": "#171717";
             readonly "accent.fg": "#171717";
             readonly "accent.soft": "#EBEBEB";
             readonly "accent.softHover": "#E1E1E1";
             readonly "accent.active": "#D4D4D4";
-            readonly "accent.border": "#838383";
-            readonly "accent.contrast": "#FDFDFD";
-            readonly "accent.solidHover": "#030303";
+            readonly "accent.border": "#737373";
+            readonly "accent.contrast": "#FFFFFF";
+            readonly "accent.solidHover": "#303030";
             readonly panel: "#FFFFFF";
         };
         readonly dark: {
-            readonly "bg.canvas": "#070707";
-            readonly "bg.surface": "#151515";
-            readonly "bg.subtle": "#151515";
-            readonly "bg.raised": "#1D1D1D";
-            readonly "bg.muted": "#1D1D1D";
-            readonly "bg.hover": "rgba(255,255,255,0.05)";
+            readonly "bg.canvas": "#111111";
+            readonly "bg.surface": "#171717";
+            readonly "bg.subtle": "#262626";
+            readonly "bg.raised": "#222222";
+            readonly "bg.muted": "#2C2C2C";
+            readonly "bg.hover": "rgba(255,255,255,0.06)";
             readonly "bg.active": "rgba(255,255,255,0.10)";
             readonly shade: "rgba(255,255,255,0.10)";
-            readonly "border.subtle": "#4F4F4F";
-            readonly "border.default": "#505050";
-            readonly "border.strong": "#636363";
-            readonly "fg.default": "#EBEBEB";
-            readonly "fg.secondary": "#B1B1B1";
-            readonly "fg.muted": "#B1B1B1";
-            readonly "fg.iconMuted": "#B1B1B1";
-            readonly primary: "#EBEBEB";
-            readonly primaryHover: "#FDFDFD";
-            readonly onPrimary: "#0C0C0C";
-            readonly danger: "#FE8C80";
-            readonly "danger.solid": "#B32322";
-            readonly "danger.soft": "#FE8C801A";
+            readonly "border.subtle": "rgba(255,255,255,0.08)";
+            readonly "border.default": "#999999";
+            readonly "border.strong": "rgba(255,255,255,0.12)";
+            readonly "fg.default": "#F5F5F5";
+            readonly "fg.secondary": "#D6D6D6";
+            readonly "fg.muted": "#BDBDBD";
+            readonly "fg.iconMuted": "#BDBDBD";
+            readonly primary: "#F5F5F5";
+            readonly primaryHover: "#DEDEDE";
+            readonly onPrimary: "#111111";
+            readonly danger: "#FFBABC";
+            readonly "danger.solid": "#DE2F39";
+            readonly "danger.soft": "#FFBABC14";
             readonly "danger.contrast": "#FFFFFF";
-            readonly "danger.border": "#A83630";
-            readonly gain: "#74C878";
-            readonly gainTint: "#74C8781A";
-            readonly loss: "#FE8C80";
-            readonly warning: "#E4A339";
-            readonly warningTint: "#E4A3391A";
+            readonly "danger.border": "#EC5D5E";
+            readonly gain: "#9EE6AE";
+            readonly gainTint: "#9EE6AE14";
+            readonly loss: "#FFBABC";
+            readonly warning: "#FFDA91";
+            readonly warningTint: "#FFDA9114";
             readonly "info.soft": "#151E29";
             readonly "success.soft": "#162016";
-            readonly toast: "#EBEBEB";
-            readonly onToast: "#0C0C0C";
+            readonly toast: "#F5F5F5";
+            readonly onToast: "#111111";
             readonly scrim: "#000000";
             readonly onScrim: "#FFFFFF";
             readonly scrimPill: "rgba(255,255,255,0.15)";
             readonly scrimBadge: "rgba(0,0,0,0.6)";
             readonly scrimVeil: "rgba(0,0,0,0.35)";
-            readonly "focus.ring": "#B1B1B1";
-            readonly glass: "rgba(21,21,21,0.78)";
-            readonly glassHighlight: "rgba(255,255,255,0.15)";
-            readonly "overlay.scrim": "rgba(0,0,0,0.5)";
-            readonly "accent.solid": "#EBEBEB";
-            readonly "accent.fg": "#EBEBEB";
+            readonly "focus.ring": "#D6D6D6";
+            readonly glass: "#171717";
+            readonly glassHighlight: "rgba(255,255,255,0.08)";
+            readonly "overlay.scrim": "rgba(0,0,0,0.56)";
+            readonly "accent.solid": "#F5F5F5";
+            readonly "accent.fg": "#F5F5F5";
             readonly "accent.soft": "#1D1D1D";
             readonly "accent.softHover": "#252525";
             readonly "accent.active": "#2E2E2E";
-            readonly "accent.border": "#636363";
-            readonly "accent.contrast": "#0C0C0C";
-            readonly "accent.solidHover": "#FDFDFD";
-            readonly panel: "#151515";
+            readonly "accent.border": "#999999";
+            readonly "accent.contrast": "#111111";
+            readonly "accent.solidHover": "#DEDEDE";
+            readonly panel: "#171717";
+        };
+    };
+    readonly native: {
+        readonly light: {
+            readonly "bg.canvas": "#F7F7F7";
+            readonly "bg.surface": "#FFFFFF";
+            readonly "bg.subtle": "#F2F2F2";
+            readonly "bg.raised": "#FFFFFF";
+            readonly "bg.muted": "#EDEDED";
+            readonly "bg.hover": "rgba(0,0,0,0.04)";
+            readonly "bg.active": "rgba(0,0,0,0.08)";
+            readonly shade: "rgba(0,0,0,0.10)";
+            readonly "border.subtle": "rgba(0,0,0,0.06)";
+            readonly "border.default": "#737373";
+            readonly "border.strong": "rgba(0,0,0,0.10)";
+            readonly "fg.default": "#171717";
+            readonly "fg.secondary": "#404040";
+            readonly "fg.muted": "#555555";
+            readonly "fg.iconMuted": "#555555";
+            readonly primary: "#171717";
+            readonly primaryHover: "#303030";
+            readonly onPrimary: "#FFFFFF";
+            readonly danger: "#931C24";
+            readonly "danger.solid": "#B4232B";
+            readonly "danger.soft": "#931C2414";
+            readonly "danger.contrast": "#FFFFFF";
+            readonly "danger.border": "#B4232B";
+            readonly gain: "#125729";
+            readonly gainTint: "#12572914";
+            readonly loss: "#931C24";
+            readonly warning: "#684200";
+            readonly warningTint: "#68420014";
+            readonly "info.soft": "#E0ECFC";
+            readonly "success.soft": "#E1F0E1";
+            readonly toast: "#171717";
+            readonly onToast: "#FFFFFF";
+            readonly scrim: "#000000";
+            readonly onScrim: "#FFFFFF";
+            readonly scrimPill: "rgba(255,255,255,0.15)";
+            readonly scrimBadge: "rgba(0,0,0,0.6)";
+            readonly scrimVeil: "rgba(0,0,0,0.35)";
+            readonly "focus.ring": "#404040";
+            readonly glass: "#FFFFFF";
+            readonly glassHighlight: "rgba(0,0,0,0.06)";
+            readonly "overlay.scrim": "rgba(0,0,0,0.32)";
+            readonly "accent.solid": "#171717";
+            readonly "accent.fg": "#171717";
+            readonly "accent.soft": "#EBEBEB";
+            readonly "accent.softHover": "#E1E1E1";
+            readonly "accent.active": "#D4D4D4";
+            readonly "accent.border": "#737373";
+            readonly "accent.contrast": "#FFFFFF";
+            readonly "accent.solidHover": "#303030";
+            readonly panel: "#FFFFFF";
+        };
+        readonly dark: {
+            readonly "bg.canvas": "#111111";
+            readonly "bg.surface": "#171717";
+            readonly "bg.subtle": "#262626";
+            readonly "bg.raised": "#222222";
+            readonly "bg.muted": "#2C2C2C";
+            readonly "bg.hover": "rgba(255,255,255,0.06)";
+            readonly "bg.active": "rgba(255,255,255,0.10)";
+            readonly shade: "rgba(255,255,255,0.10)";
+            readonly "border.subtle": "rgba(255,255,255,0.08)";
+            readonly "border.default": "#999999";
+            readonly "border.strong": "rgba(255,255,255,0.12)";
+            readonly "fg.default": "#F5F5F5";
+            readonly "fg.secondary": "#D6D6D6";
+            readonly "fg.muted": "#BDBDBD";
+            readonly "fg.iconMuted": "#BDBDBD";
+            readonly primary: "#F5F5F5";
+            readonly primaryHover: "#DEDEDE";
+            readonly onPrimary: "#111111";
+            readonly danger: "#FFBABC";
+            readonly "danger.solid": "#DE2F39";
+            readonly "danger.soft": "#FFBABC14";
+            readonly "danger.contrast": "#FFFFFF";
+            readonly "danger.border": "#EC5D5E";
+            readonly gain: "#9EE6AE";
+            readonly gainTint: "#9EE6AE14";
+            readonly loss: "#FFBABC";
+            readonly warning: "#FFDA91";
+            readonly warningTint: "#FFDA9114";
+            readonly "info.soft": "#151E29";
+            readonly "success.soft": "#162016";
+            readonly toast: "#F5F5F5";
+            readonly onToast: "#111111";
+            readonly scrim: "#000000";
+            readonly onScrim: "#FFFFFF";
+            readonly scrimPill: "rgba(255,255,255,0.15)";
+            readonly scrimBadge: "rgba(0,0,0,0.6)";
+            readonly scrimVeil: "rgba(0,0,0,0.35)";
+            readonly "focus.ring": "#D6D6D6";
+            readonly glass: "#171717";
+            readonly glassHighlight: "rgba(255,255,255,0.08)";
+            readonly "overlay.scrim": "rgba(0,0,0,0.56)";
+            readonly "accent.solid": "#F5F5F5";
+            readonly "accent.fg": "#F5F5F5";
+            readonly "accent.soft": "#1D1D1D";
+            readonly "accent.softHover": "#252525";
+            readonly "accent.active": "#2E2E2E";
+            readonly "accent.border": "#999999";
+            readonly "accent.contrast": "#111111";
+            readonly "accent.solidHover": "#DEDEDE";
+            readonly panel: "#171717";
         };
     };
 };
 
+// @public
+export type ColorValue = string | Readonly<Record<Platform, string>>;
+
+// @public
+export type ContrastPair = readonly [foreground: string, background: string, min: number];
+
+// @public (undocumented)
+export type CoreTokens = Foundation & TokenScales & {
+    readonly theme: ThemeTokens;
+};
+
 // @public (undocumented)
 export const cornerRadiusFactor: 1.274;
+
+// @public
+export type FontFallback = {
+    readonly family: string;
+    readonly local: ReadonlyArray<string>;
+    readonly sizeAdjust: string;
+    readonly ascentOverride: string;
+    readonly descentOverride: string;
+    readonly lineGapOverride: string;
+};
+
+// @public
+export type FontFamily = {
+    readonly stack: string;
+    readonly fallback: FontFallback | null;
+};
 
 // @public (undocumented)
 export const fontScale: {
     readonly content: 1.35;
     readonly chrome: 1.2;
     readonly display: 1;
+};
+
+// @public
+export type Foundation = {
+    readonly fontWeights: Readonly<Record<string, number>>;
+    readonly nativeFontFamily: {
+        readonly sans: {
+            readonly ios: string;
+            readonly android: string;
+        };
+        readonly mono: {
+            readonly ios: string;
+            readonly android: string;
+        };
+    };
+    readonly spacingUnit: number;
+    readonly tracking: Readonly<Record<string, string>>;
+    readonly aspect: Readonly<Record<string, string>>;
+    readonly cornerRadiusFactor: number;
+    readonly cornerShapeK: number;
+    readonly breakpoints: Readonly<Record<"sm" | "md" | "lg" | "xl", number>>;
+    readonly iconButton: {
+        readonly hitArea: number;
+        readonly sizes: Readonly<Record<string, IconButtonSize>>;
+    };
+    readonly fontScale: {
+        readonly content: number;
+        readonly chrome: number;
+        readonly display: number;
+    };
+    readonly textScales: Readonly<Record<string, number>> & {
+        readonly default: number;
+    };
+    readonly motion: {
+        readonly duration: Readonly<Record<"hover" | "fast" | "base" | "slow", number>>;
+        readonly easing: Readonly<Record<"standard" | "inOut", string>>;
+        readonly animate: Readonly<Record<string, string>>;
+        readonly spring: Readonly<Record<string, Readonly<Record<string, number>>>>;
+        readonly press: {
+            readonly scale: Readonly<Record<string, number>>;
+            readonly reducedMotionOpacity: number;
+            readonly retention: number;
+        };
+    };
+};
+
+// @public (undocumented)
+export type IconButtonSize = {
+    readonly diameter: number;
+    readonly glyph: number;
+    readonly stroke: number;
 };
 
 // @public (undocumented)
@@ -275,33 +362,30 @@ export const motion: {
 };
 
 // @public (undocumented)
+export type Platform = "web" | "native";
+
+// @public (undocumented)
+export type PlatformColors = Readonly<Record<Platform, Readonly<Record<ThemeName_2, RuntimeColorValues>>>>;
+
+// @public (undocumented)
 export const radii: {
-    readonly meowl: {
-        readonly sm: 4;
-        readonly md: 8;
-        readonly lg: 12;
-        readonly xl: 16;
-        readonly card: 36;
-        readonly block: 24;
-        readonly nested: 12;
-        readonly sheet: 44;
-        readonly full: 9999;
-        readonly control: 9999;
-        readonly field: 12;
-    };
-    readonly qntx: {
-        readonly sm: 4;
-        readonly md: 8;
-        readonly lg: 12;
-        readonly xl: 16;
-        readonly card: 20;
-        readonly block: 12;
-        readonly nested: 8;
-        readonly sheet: 44;
-        readonly full: 9999;
-        readonly control: 9999;
-        readonly field: 12;
-    };
+    readonly sm: 4;
+    readonly md: 6;
+    readonly lg: 8;
+    readonly xl: 16;
+    readonly card: 12;
+    readonly block: 12;
+    readonly nested: 6;
+    readonly sheet: 16;
+    readonly full: 9999;
+    readonly control: 8;
+    readonly field: 8;
+};
+
+// @public
+export type RuntimeColorValues = Readonly<Record<string, string>> & {
+    readonly primary: string;
+    readonly "bg.canvas": string;
 };
 
 // @public (undocumented)
@@ -321,11 +405,58 @@ export const sizes: {
     };
 };
 
+// @public
+export type SizeValue = number | Readonly<Record<Platform, number>>;
+
+// @public (undocumented)
+export type TextStep = {
+    readonly size: number;
+    readonly lineHeight: number;
+};
+
+// @public
+export type ThemeColor = Readonly<Record<ThemeName_2, ColorValue>>;
+
+// @public (undocumented)
+export type ThemedString = Readonly<Record<ThemeName_2, string>>;
+
 // @public (undocumented)
 export type ThemeName = (typeof themeNames)[number];
 
 // @public (undocumented)
+type ThemeName_2 = "light" | "dark";
+
+// @public (undocumented)
 export const themeNames: readonly ["light", "dark"];
+
+// @public
+export type ThemeTokens = {
+    readonly colors: Readonly<Record<string, ThemeColor>>;
+    readonly wide: Readonly<Record<ThemeName_2, Readonly<Record<string, string>>>>;
+    readonly accents: Readonly<Record<string, ThemedString>>;
+    readonly radii: Readonly<Record<string, number>>;
+    readonly shadows: Readonly<Record<string, ThemedString>>;
+    readonly fontFamily: Readonly<Record<"sans" | "mono", FontFamily>>;
+};
+
+// @public (undocumented)
+export type TokenExtension = Partial<TokenScales & Pick<ThemeTokens, "colors" | "wide" | "radii">> & {
+    readonly theme?: ThemeTokens;
+};
+
+// @public
+export type Tokens = CoreTokens & {
+    readonly extension?: TokenExtension;
+};
+
+// @public (undocumented)
+export type TokenScales = {
+    readonly typography: Readonly<Record<string, TextStep>>;
+    readonly nativeTypography: Readonly<Record<string, TextStep>>;
+    readonly sizes: Readonly<Record<string, SizeValue>>;
+    readonly zIndex: Readonly<Record<string, number>>;
+    readonly contrast: ReadonlyArray<ContrastPair>;
+};
 
 // @public (undocumented)
 export const typography: {

@@ -5,34 +5,10 @@
 ```ts
 
 // @public (undocumented)
+export type AccentChoices = Readonly<Record<string, ThemedString>>;
+
+// @public (undocumented)
 type Added<B, E> = { readonly [K in keyof B]: B[K] & (K extends keyof E ? E[K] : unknown); };
-
-// @public (undocumented)
-type BaseTables<B extends CoreTokens> = B & B["brands"]["meowl"];
-
-// @public (undocumented)
-export type Brand = {
-    readonly name: string;
-    readonly neutralHue: "mono" | number;
-    readonly accentHue: "ink" | number;
-    readonly radii: Readonly<Record<"card" | "block" | "nested", number>>;
-    readonly materials: {
-        readonly glass: ThemedString;
-        readonly glassHighlight: ThemedString;
-        readonly shadows: Readonly<Record<"float" | "popover", ThemedString>>;
-    };
-};
-
-// @public (undocumented)
-export type BrandTokens = {
-    readonly colors: Readonly<Record<string, ThemeColor>>;
-    readonly wide: Readonly<Record<ThemeName, Readonly<Record<string, string>>>>;
-    readonly accents: Readonly<Record<string, ThemedString>>;
-    readonly radii: Readonly<Record<string, number>>;
-    readonly shadows: Brand["materials"]["shadows"];
-    readonly fontFamily: Readonly<Record<"sans" | "mono", string>>;
-    readonly fontFallback?: Readonly<Record<"sans" | "mono", FontFallback>> | undefined;
-};
 
 // @public
 export type ClassPolicy = {
@@ -66,7 +42,7 @@ export type ClassRegistry = {
 };
 
 // @public (undocumented)
-type ColorKey<B extends CoreTokens, E extends TokenExtension> = keyof B["brands"]["meowl"]["colors"] | keyof NonNullable<E["colors"]>;
+type ColorKey<B extends CoreTokens, E extends TokenExtension> = keyof SelectedTheme<B, E>["colors"] | keyof NonNullable<E["colors"]>;
 
 // @public
 export type ColorValue = string | Readonly<Record<Platform, string>>;
@@ -82,42 +58,218 @@ export type Core = typeof core;
 
 // @public (undocumented)
 export const core: {
-    readonly brands: {
-        readonly meowl: {
-            readonly radii: Brand["radii"] & Record<"sm" | "md" | "lg" | "xl" | "sheet" | "full" | "control" | "field", number>;
-            readonly shadows: Brand["materials"]["shadows"];
-            readonly accents: {
-                green: {
-                    light: string;
-                    dark: string;
-                };
-                blue: {
-                    light: string;
-                    dark: string;
-                };
-                graphite: {
-                    light: string;
-                    dark: string;
-                };
+    readonly theme: {
+        readonly colors: {
+            readonly "bg.canvas": {
+                readonly light: "#F7F7F7";
+                readonly dark: "#111111";
             };
-            readonly fontFamily: {
-                readonly sans: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
-                readonly mono: 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace';
+            readonly "bg.surface": {
+                readonly light: "#FFFFFF";
+                readonly dark: "#171717";
             };
-            readonly colors: Readonly<Record<"accent.active" | "accent.border" | "accent.contrast" | "accent.fg" | "accent.soft" | "accent.softHover" | "accent.solid" | "accent.solidHover" | "bg.active" | "bg.canvas" | "bg.hover" | "bg.muted" | "bg.raised" | "bg.subtle" | "bg.surface" | "border.default" | "border.strong" | "border.subtle" | "danger" | "danger.border" | "danger.contrast" | "danger.soft" | "danger.solid" | "fg.default" | "fg.iconMuted" | "fg.muted" | "fg.secondary" | "focus.ring" | "gain" | "gainTint" | "glass" | "glassHighlight" | "info.soft" | "loss" | "onPrimary" | "onScrim" | "onToast" | "overlay.scrim" | "panel" | "primary" | "primaryHover" | "scrim" | "scrimBadge" | "scrimPill" | "scrimVeil" | "shade" | "success.soft" | "toast" | "warning" | "warningTint", Readonly<Record<ThemeName, ColorValue>>>>;
-            readonly wide: {
-                readonly light: {
-                    readonly "bg.canvas": string;
-                    readonly "border.subtle": string;
-                };
-                readonly dark: {
-                    readonly "bg.canvas": string;
-                    readonly "border.subtle": string;
-                };
+            readonly "bg.subtle": {
+                readonly light: "#F2F2F2";
+                readonly dark: "#262626";
+            };
+            readonly "bg.raised": {
+                readonly light: "#FFFFFF";
+                readonly dark: "#222222";
+            };
+            readonly "bg.muted": {
+                readonly light: "#EDEDED";
+                readonly dark: "#2C2C2C";
+            };
+            readonly "bg.hover": {
+                readonly light: string;
+                readonly dark: string;
+            };
+            readonly "bg.active": {
+                readonly light: string;
+                readonly dark: string;
+            };
+            readonly shade: {
+                readonly light: string;
+                readonly dark: string;
+            };
+            readonly "border.subtle": {
+                readonly light: string;
+                readonly dark: string;
+            };
+            readonly "border.default": {
+                readonly light: "#737373";
+                readonly dark: "#999999";
+            };
+            readonly "border.strong": {
+                readonly light: string;
+                readonly dark: string;
+            };
+            readonly "fg.default": {
+                readonly light: "#171717";
+                readonly dark: "#F5F5F5";
+            };
+            readonly "fg.secondary": {
+                readonly light: "#404040";
+                readonly dark: "#D6D6D6";
+            };
+            readonly "fg.muted": {
+                readonly light: "#555555";
+                readonly dark: "#BDBDBD";
+            };
+            readonly "fg.iconMuted": {
+                readonly light: "#555555";
+                readonly dark: "#BDBDBD";
+            };
+            readonly primary: {
+                readonly light: "#171717";
+                readonly dark: "#F5F5F5";
+            };
+            readonly primaryHover: {
+                readonly light: "#303030";
+                readonly dark: "#DEDEDE";
+            };
+            readonly onPrimary: {
+                readonly light: "#FFFFFF";
+                readonly dark: "#111111";
+            };
+            readonly danger: {
+                readonly light: "#931C24";
+                readonly dark: "#FFBABC";
+            };
+            readonly "danger.solid": {
+                readonly light: "#B4232B";
+                readonly dark: "#DE2F39";
+            };
+            readonly "danger.soft": Readonly<Record<ThemeName, ColorValue>>;
+            readonly "danger.contrast": Readonly<Record<ThemeName, ColorValue>>;
+            readonly "danger.border": {
+                readonly light: "#B4232B";
+                readonly dark: "#EC5D5E";
+            };
+            readonly gain: {
+                readonly light: "#125729";
+                readonly dark: "#9EE6AE";
+            };
+            readonly gainTint: Readonly<Record<ThemeName, ColorValue>>;
+            readonly loss: {
+                readonly light: "#931C24";
+                readonly dark: "#FFBABC";
+            };
+            readonly warning: {
+                readonly light: "#684200";
+                readonly dark: "#FFDA91";
+            };
+            readonly warningTint: Readonly<Record<ThemeName, ColorValue>>;
+            readonly "info.soft": Readonly<Record<ThemeName, ColorValue>>;
+            readonly "success.soft": Readonly<Record<ThemeName, ColorValue>>;
+            readonly toast: {
+                readonly light: "#171717";
+                readonly dark: "#F5F5F5";
+            };
+            readonly onToast: {
+                readonly light: "#FFFFFF";
+                readonly dark: "#111111";
+            };
+            readonly scrim: Readonly<Record<ThemeName, ColorValue>>;
+            readonly onScrim: Readonly<Record<ThemeName, ColorValue>>;
+            readonly scrimPill: Readonly<Record<ThemeName, ColorValue>>;
+            readonly scrimBadge: Readonly<Record<ThemeName, ColorValue>>;
+            readonly scrimVeil: Readonly<Record<ThemeName, ColorValue>>;
+            readonly "focus.ring": {
+                readonly light: "#404040";
+                readonly dark: "#D6D6D6";
+            };
+            readonly glass: {
+                readonly light: "#FFFFFF";
+                readonly dark: "#171717";
+            };
+            readonly glassHighlight: {
+                readonly light: string;
+                readonly dark: string;
+            };
+            readonly "overlay.scrim": {
+                readonly light: string;
+                readonly dark: string;
+            };
+            readonly "accent.solid": {
+                readonly light: "#171717";
+                readonly dark: "#F5F5F5";
+            };
+            readonly "accent.fg": {
+                readonly light: "#171717";
+                readonly dark: "#F5F5F5";
+            };
+            readonly "accent.soft": Readonly<Record<ThemeName, ColorValue>>;
+            readonly "accent.softHover": Readonly<Record<ThemeName, ColorValue>>;
+            readonly "accent.active": Readonly<Record<ThemeName, ColorValue>>;
+            readonly "accent.border": {
+                readonly light: "#737373";
+                readonly dark: "#999999";
+            };
+            readonly "accent.contrast": {
+                readonly light: "#FFFFFF";
+                readonly dark: "#111111";
+            };
+            readonly "accent.solidHover": {
+                readonly light: "#303030";
+                readonly dark: "#DEDEDE";
+            };
+            readonly panel: {
+                readonly light: "#FFFFFF";
+                readonly dark: "#171717";
             };
         };
-        readonly qntx: BrandTokens & {
-            colors: RoleColors;
+        readonly wide: {
+            readonly light: {};
+            readonly dark: {};
+        };
+        readonly accents: {};
+        readonly radii: {
+            readonly sm: 4;
+            readonly md: 6;
+            readonly lg: 8;
+            readonly xl: 16;
+            readonly card: 12;
+            readonly block: 12;
+            readonly nested: 6;
+            readonly sheet: 16;
+            readonly full: 9999;
+            readonly control: 8;
+            readonly field: 8;
+        };
+        readonly shadows: {
+            readonly float: {
+                readonly light: "rgba(0,0,0,0) 0 0 0";
+                readonly dark: "rgba(0,0,0,0) 0 0 0";
+            };
+            readonly popover: {
+                readonly light: "rgba(0,0,0,0.06) 0 2px 4px, rgba(0,0,0,0.10) 0 8px 24px";
+                readonly dark: "rgba(0,0,0,0.24) 0 2px 4px, rgba(0,0,0,0.32) 0 8px 24px";
+            };
+        };
+        readonly fontFamily: {
+            readonly sans: {
+                readonly stack: 'Inter, "Inter Fallback", sans-serif';
+                readonly fallback: {
+                    readonly family: "Inter Fallback";
+                    readonly local: readonly ["Arial", "Liberation Sans"];
+                    readonly sizeAdjust: "107.119387%";
+                    readonly ascentOverride: "90.436478%";
+                    readonly descentOverride: "22.517954%";
+                    readonly lineGapOverride: "0%";
+                };
+            };
+            readonly mono: {
+                readonly stack: '"Geist Mono", "Geist Mono Fallback", monospace';
+                readonly fallback: {
+                    readonly family: "Geist Mono Fallback";
+                    readonly local: readonly ["Courier New", "Liberation Mono"];
+                    readonly sizeAdjust: "99.983727%";
+                    readonly ascentOverride: "100.516357%";
+                    readonly descentOverride: "29.504801%";
+                    readonly lineGapOverride: "0%";
+                };
+            };
         };
     };
     readonly iconButton: {
@@ -320,9 +472,7 @@ export const core: {
 
 // @public (undocumented)
 export type CoreTokens = Foundation & TokenScales & {
-    readonly brands: Readonly<Record<string, BrandTokens>> & {
-        readonly meowl: BrandTokens;
-    };
+    readonly theme: ThemeTokens;
 };
 
 // @public (undocumented)
@@ -336,7 +486,7 @@ export function emitUniwindCss(tokens: Tokens, scope?: Scope): string;
 
 // @public (undocumented)
 export type Extended<B extends CoreTokens, E extends TokenExtension> = Added<Pick<B, Exclude<keyof TokenScales, "contrast">>, E> & Tokens & {
-    readonly brands: { readonly [K in keyof B["brands"]]: Added<B["brands"][K], E>; };
+    readonly theme: Added<SelectedTheme<B, E>, E>;
     readonly extension: E;
 };
 
@@ -353,6 +503,12 @@ export type FontFallback = {
     readonly ascentOverride: string;
     readonly descentOverride: string;
     readonly lineGapOverride: string;
+};
+
+// @public
+export type FontFamily = {
+    readonly stack: string;
+    readonly fallback: FontFallback | null;
 };
 
 // @public
@@ -407,10 +563,13 @@ export type IconButtonSize = {
 };
 
 // @public
-export type NewKeysOnly<B extends CoreTokens, E extends TokenExtension> = { readonly [K in keyof E]: K extends RecordTable ? { readonly [N in keyof E[K]]: N extends keyof BaseTables<B>[K] ? never : E[K][N]; } : K extends keyof TokenExtension ? E[K] : never; };
+export type NewKeysOnly<B extends CoreTokens, E extends TokenExtension> = { readonly [K in keyof E]: K extends "colors" | "radii" ? { readonly [N in keyof E[K]]: N extends keyof SelectedTheme<B, E>[K] ? never : E[K][N]; } : K extends "typography" | "nativeTypography" | "sizes" | "zIndex" ? { readonly [N in keyof E[K]]: N extends keyof B[K] ? never : E[K][N]; } : K extends keyof TokenExtension ? E[K] : never; };
 
 // @public (undocumented)
 export type Platform = "web" | "native";
+
+// @public (undocumented)
+export type PlatformColors = Readonly<Record<Platform, Readonly<Record<ThemeName, RuntimeColorValues>>>>;
 
 // @public
 const platformSuffixes: {
@@ -418,71 +577,22 @@ const platformSuffixes: {
     readonly native: readonly ["native", "ios", "android"];
 };
 
-// @public (undocumented)
-type RecordTable = Exclude<keyof TokenExtension, "wide" | "contrast" | "brand">;
-
-// @public (undocumented)
-type RoleColors = Readonly<Record<keyof typeof stems, ThemeColor>>;
+// @public
+export type RuntimeColorValues = Readonly<Record<string, string>> & {
+    readonly primary: string;
+    readonly "bg.canvas": string;
+};
 
 // @public
 export type Scope = "all" | "extension";
 
+// @public (undocumented)
+type SelectedTheme<B extends CoreTokens, E extends TokenExtension> = E extends {
+    readonly theme: infer T extends ThemeTokens;
+} ? T : B["theme"];
+
 // @public
 export type SizeValue = number | Readonly<Record<Platform, number>>;
-
-// @public (undocumented)
-const stems: {
-    readonly "bg.canvas": "base";
-    readonly "bg.surface": "card";
-    readonly "bg.subtle": "surface";
-    readonly "bg.raised": "surfaceRaised";
-    readonly "bg.hover": "hover";
-    readonly "bg.active": "pressed";
-    readonly "border.subtle": "line";
-    readonly "border.strong": "lineStrong";
-    readonly "fg.default": "ink";
-    readonly "fg.secondary": "inkSecondary";
-    readonly "fg.muted": "muted";
-    readonly "fg.iconMuted": "iconMuted";
-    readonly "accent.solid": "accent";
-    readonly "danger.solid": "dangerFill";
-    readonly "danger.soft": "dangerTint";
-    readonly "danger.contrast": "onDanger";
-    readonly "focus.ring": "focus";
-    readonly "overlay.scrim": "overlay";
-    readonly "bg.muted": undefined;
-    readonly shade: undefined;
-    readonly "border.default": undefined;
-    readonly primary: undefined;
-    readonly primaryHover: undefined;
-    readonly onPrimary: undefined;
-    readonly danger: undefined;
-    readonly "danger.border": undefined;
-    readonly gain: undefined;
-    readonly gainTint: undefined;
-    readonly loss: undefined;
-    readonly warning: undefined;
-    readonly warningTint: undefined;
-    readonly "info.soft": undefined;
-    readonly "success.soft": undefined;
-    readonly toast: undefined;
-    readonly onToast: undefined;
-    readonly scrim: undefined;
-    readonly onScrim: undefined;
-    readonly scrimPill: undefined;
-    readonly scrimBadge: undefined;
-    readonly scrimVeil: undefined;
-    readonly glass: undefined;
-    readonly glassHighlight: undefined;
-    readonly "accent.fg": undefined;
-    readonly "accent.soft": undefined;
-    readonly "accent.softHover": undefined;
-    readonly "accent.active": undefined;
-    readonly "accent.border": undefined;
-    readonly "accent.contrast": undefined;
-    readonly "accent.solidHover": undefined;
-    readonly panel: undefined;
-};
 
 // @public (undocumented)
 export type TextStep = {
@@ -499,9 +609,19 @@ export type ThemedString = Readonly<Record<ThemeName, string>>;
 // @public (undocumented)
 export type ThemeName = "light" | "dark";
 
+// @public
+export type ThemeTokens = {
+    readonly colors: Readonly<Record<string, ThemeColor>>;
+    readonly wide: Readonly<Record<ThemeName, Readonly<Record<string, string>>>>;
+    readonly accents: Readonly<Record<string, ThemedString>>;
+    readonly radii: Readonly<Record<string, number>>;
+    readonly shadows: Readonly<Record<string, ThemedString>>;
+    readonly fontFamily: Readonly<Record<"sans" | "mono", FontFamily>>;
+};
+
 // @public (undocumented)
-export type TokenExtension = Partial<TokenScales & Pick<BrandTokens, "colors" | "wide" | "radii">> & {
-    readonly brand?: Brand;
+export type TokenExtension = Partial<TokenScales & Pick<ThemeTokens, "colors" | "wide" | "radii">> & {
+    readonly theme?: ThemeTokens;
 };
 
 // @public
