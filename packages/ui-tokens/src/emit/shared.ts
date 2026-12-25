@@ -331,13 +331,26 @@ export function block(selector: string, lines: ReadonlyArray<string>, indent = "
 }
 
 export function textSizeVars(
-  table: Readonly<Record<string, { size: number; lineHeight: number }>>,
-  unit: (n: number) => string,
+  table: TokenScales["typography"],
+  platform: "web" | "ios" | "android",
 ): string[] {
-  return Object.entries(table).flatMap(([name, { size, lineHeight }]) => [
-    `--text-${name}: ${unit(size)};`,
-    `--text-${name}--line-height: ${unit(lineHeight)};`,
-  ]);
+  const unit =
+    platform === "web" ? (n: number) => `calc(${rem(n)} * var(--${PREFIX}-${textScaleStem}))` : px;
+  return Object.entries(table).flatMap(([name, step]) => {
+    const { size, lineHeight } = platform === "web" ? step : (step[platform] ?? step);
+    const { weight, tracking } = step;
+    const lines = [
+      `--text-${name}: ${unit(size)};`,
+      `--text-${name}--line-height: ${unit(lineHeight)};`,
+    ];
+    if (weight !== undefined) {
+      lines.push(`--text-${name}--font-weight: ${weight};`);
+    }
+    if (tracking !== undefined) {
+      lines.push(`--text-${name}--letter-spacing: ${tracking}em;`);
+    }
+    return lines;
+  });
 }
 
 export function spacingVars(table: TokenScales["sizes"], platform: Platform): string[] {

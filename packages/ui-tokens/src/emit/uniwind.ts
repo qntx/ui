@@ -10,7 +10,6 @@ import {
   indent,
   colorStem,
   motionVars,
-  px,
   radiusUtilities,
   scales,
   radiusVars,
@@ -56,16 +55,19 @@ export function emitUniwindCss(tokens: Tokens, scope: Scope = "all"): string {
       variants.push(`    @variant ${theme} {`, ...indent(lines, "      "), "    }");
     }
   }
+  const android = Object.fromEntries(
+    Object.entries({ ...t.typography, ...t.nativeTypography }).filter(
+      ([, step]) => step.android !== undefined || step.ios !== undefined,
+    ),
+  );
+  const overrides = textSizeVars(android, "android");
   if (t.nativeFontFamily !== undefined) {
-    // Uniwind resolves platform @variants inside @layer theme — Android gets real families while
-    // the @theme default (iOS) stands.
-    variants.push(
-      "    @variant android {",
-      `      --font-sans: ${t.nativeFontFamily.sans.android};`,
-      `      --font-mono: ${t.nativeFontFamily.mono.android};`,
-      "    }",
+    overrides.push(
+      `--font-sans: ${t.nativeFontFamily.sans.android};`,
+      `--font-mono: ${t.nativeFontFamily.mono.android};`,
     );
   }
+  variants.push(...block("@variant android", indent(overrides, "      "), "    "));
   // RN takes a single fontFamily — emit a real family, not the CSS fallback stack.
   const fontVars =
     t.nativeFontFamily === undefined
@@ -80,16 +82,16 @@ export function emitUniwindCss(tokens: Tokens, scope: Scope = "all"): string {
         "",
         ...fontVars,
         ...baseThemeVars(tokens, "native"),
-        ...textSizeVars(t.typography, px),
-        ...textSizeVars(t.nativeTypography, px),
+        ...textSizeVars(t.typography, "ios"),
+        ...textSizeVars(t.nativeTypography, "ios"),
         ...breakpointVars(tokens),
         ...motionVars(tokens),
         ...spacingVars(t.sizes, "native"),
       ]
     : [
         ...fontVars,
-        ...textSizeVars(t.typography, px),
-        ...textSizeVars(t.nativeTypography, px),
+        ...textSizeVars(t.typography, "ios"),
+        ...textSizeVars(t.nativeTypography, "ios"),
         ...spacingVars(t.sizes, "native"),
       ];
   // Register the themeable colours after the namespace reset so Tailwind emits colour utilities.
@@ -106,7 +108,9 @@ export function emitUniwindCss(tokens: Tokens, scope: Scope = "all"): string {
     ...block("@theme", indent(placeholders)),
     ...(zs.length > 0 ? [...zs, ""] : []),
     ...(radii.length > 0 ? [...radii, ""] : []),
-    ...(all ? [...HAIRLINE_UTILITIES, ""] : []),
+    ...(all
+      ? ["@utility text-code { font-family: var(--font-mono); }", ...HAIRLINE_UTILITIES, ""]
+      : []),
     ...(variants.length > 0 ? ["@layer theme {", "  :root {", ...variants, "  }", "}", ""] : []),
   ].join("\n");
 }

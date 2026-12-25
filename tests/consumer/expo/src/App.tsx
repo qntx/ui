@@ -50,8 +50,16 @@ function ConsumerScreen() {
     };
   }, [stateIndex]);
   return (
-    <View className="flex-1 items-center justify-center gap-4 p-6">
-      <Text>Expo consumer screen</Text>
+    <View className="bg-base flex-1 items-center justify-center gap-4 p-6" testID="consumer-canvas">
+      <Text className="text-ink" testID="consumer-body">
+        Expo consumer screen
+      </Text>
+      <Text className="text-reading text-ink" testID="consumer-reading">
+        Reading
+      </Text>
+      <Text className="text-amount-hero text-ink" testID="consumer-amount">
+        123.45
+      </Text>
       <Button label="Native consumer button" onPress={() => setSheetOpen(true)} />
       <Pressable feedback="control" accessibilityLabel="Native pressable">
         <Text>Pressable native control</Text>
@@ -88,13 +96,19 @@ function ConsumerScreen() {
   );
 }
 
-export function App() {
+export function App({
+  theme = "light",
+  accent,
+}: {
+  theme?: "light" | "dark";
+  accent?: string | undefined;
+}) {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <UiProvider classes={themeTokens.classes}>
-        <ThemeSync accent="copper" textSize="default" theme="dark" tokens={themeTokens} />
-        <ScopedTheme theme="dark">
-          <ScopedTheme theme="light">
+        <ThemeSync accent={accent} textSize="default" theme={theme} tokens={themeTokens} />
+        <ScopedTheme theme={theme === "light" ? "dark" : "light"}>
+          <ScopedTheme theme={theme}>
             <ConsumerScreen />
           </ScopedTheme>
         </ScopedTheme>

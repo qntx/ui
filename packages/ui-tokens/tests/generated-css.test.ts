@@ -87,10 +87,10 @@ describe("generated RFC 0006 responsive defaults", () => {
   const nativeCss = readFileSync(join(import.meta.dirname, "../generated/uniwind.css"), "utf8");
 
   it("emits the compact desktop type and control scales only at wide web widths", () => {
-    expect(webCss).toContain("--text-body: calc(0.9375rem * var(--qntx-text-scale));");
+    expect(webCss).toContain("--text-body: calc(1rem * var(--qntx-text-scale));");
     expect(webCss).toContain("--min-height-control-md: 36px;");
     expect(webCss).toContain("--spacing-control-md: 16px;");
-    const wide = webCss.slice(webCss.indexOf("@media (min-width: 500px)"));
+    const wide = webCss.slice(webCss.indexOf("@media (min-width: 640px)"));
     for (const line of [
       "--text-body: calc(0.875rem * var(--qntx-text-scale));",
       "--text-body--line-height: calc(1.25rem * var(--qntx-text-scale));",
@@ -109,7 +109,7 @@ describe("generated RFC 0006 responsive defaults", () => {
     ]) {
       expect(wide).toContain(line);
     }
-    expect(nativeCss).toContain("--text-body: 15px;");
+    expect(nativeCss).toContain("--text-body: 17px;");
     expect(nativeCss).toContain("--min-height-control-md: 36px;");
     expect(nativeCss).toContain("--spacing-control-md: 16px;");
     expect(nativeCss).not.toContain("--min-height-control-md: 32px;");

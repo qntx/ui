@@ -446,8 +446,8 @@ portal: ${JSON.stringify(portal)}`,
                 control: ["32px", "12px"],
               }
             : {
-                body: ["15px", "20px"],
-                reading: ["15px", "20px"],
+                body: ["16px", "24px"],
+                reading: ["16px", "24px"],
                 labelSm: ["15px", "20px"],
                 code: ["14px", "20px"],
                 control: ["36px", "16px"],
@@ -875,7 +875,7 @@ const testExpo = (directory: string): void => {
         tail(test.output),
       );
     }),
-    ...runExpoPart("uniwind runtime", (check) => {
+    ...runExpoPart("uses platform type on native hosts", (check) => {
       const test = execute(["bun", "run", "test:uniwind", "--", "--runInBand"], directory);
       check(
         test.code === 0,

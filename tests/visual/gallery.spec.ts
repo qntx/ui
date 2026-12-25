@@ -512,6 +512,58 @@ test.describe("gallery theme runtime", () => {
     expect(new URL(page.url()).search).toBe("?brand=legacy&theme=dark");
   });
 
+  test("switches the complete type ramp at 640", async ({ page }) => {
+    const roles = [
+      ["display", [32, 40, 600, -0.64], [40, 48, 600]],
+      ["title-1", [26, 32, 600, -0.39], [28, 36, 600]],
+      ["title-2", [22, 28, 600, -0.22], [22, 28, 600]],
+      ["title-3", [20, 24, 600], [16, 24, 600]],
+      ["headline", [17, 24, 600], [16, 24, 600]],
+      ["reading", [16, 24, 400], [15, 24, 400]],
+      ["body", [16, 24, 400], [14, 20, 400]],
+      ["label", [15, 20, 500], [14, 20, 500]],
+      ["body-sm", [14, 20, 400], [13, 18, 400]],
+      ["label-sm", [15, 20, 500], [13, 18, 500]],
+      ["code", [14, 20, 400], [13, 20, 400]],
+      ["footnote", [13, 16, 400], [12, 16, 500]],
+      ["caption", [12, 16, 500], [12, 16, 500]],
+      ["amount-hero", [48, 56, 700, -0.96], [48, 56, 700]],
+      ["amount-lg", [26, 32, 600, -0.39], [28, 36, 600]],
+      ["amount", [16, 24, 500], [14, 20, 500]],
+    ] as const;
+    await page.goto("/");
+    await expect(page.getByTestId("gallery")).toBeVisible();
+    for (const width of [375, 600, 639, 640, 1440]) {
+      await page.setViewportSize({ width, height: HEIGHT });
+      const actual = await page.evaluate(
+        (names) =>
+          names.map((name) => {
+            const probe = document.createElement("span");
+            probe.className = `text-${name}`;
+            document.body.append(probe);
+            const style = getComputedStyle(probe);
+            const result = [
+              name,
+              Number(style.fontSize.replace("px", "")),
+              Number(style.lineHeight.replace("px", "")),
+              Number(style.fontWeight),
+              style.letterSpacing === "normal" ? 0 : Number(style.letterSpacing.replace("px", "")),
+              style.fontFamily.includes("Geist Mono"),
+            ];
+            probe.remove();
+            return result;
+          }),
+        roles.map(([name]) => name),
+      );
+      expect(actual, `${width}px`).toEqual(
+        roles.map(([name, phone, desktop]) => {
+          const [size, line, weight, tracking = 0] = width < 640 ? phone : desktop;
+          return [name, size, line, weight, tracking, name === "code"];
+        }),
+      );
+    }
+  });
+
   test("renders the neutral default", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.clock.setFixedTime(FIXED_TIME);

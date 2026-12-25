@@ -62,7 +62,14 @@ export type PlatformColors = Readonly<
 
 export type AccentChoices = Readonly<Record<string, ThemedString>>;
 
-export type TextStep = { readonly size: number; readonly lineHeight: number };
+type TextMetrics = { readonly size: number; readonly lineHeight: number };
+
+export type TextStep = TextMetrics & {
+  readonly weight?: number;
+  readonly tracking?: number;
+  readonly ios?: TextMetrics;
+  readonly android?: TextMetrics;
+};
 
 /** A size in points; a few split per platform (`gutter`). */
 export type SizeValue = number | Readonly<Record<Platform, number>>;
@@ -88,7 +95,7 @@ export type IconButtonSize = {
 /** The tokens only the org core defines. */
 export type Foundation = {
   readonly fontWeights: Readonly<Record<string, number>>;
-  /** Wide web replacements for the compact desktop scale; phone web and native keep `typography`. */
+  /** Desktop web type at 640 CSS pixels and above. */
   readonly wideTypography: Readonly<Record<string, TextStep>>;
   readonly spacingUnit: number;
   readonly tracking: Readonly<Record<string, string>>;

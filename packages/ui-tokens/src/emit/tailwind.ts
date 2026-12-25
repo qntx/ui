@@ -18,7 +18,6 @@ import {
   PREFIX,
   px,
   radiusUtilities,
-  rem,
   scales,
   radiusVars,
   spacingVars,
@@ -28,9 +27,6 @@ import {
   zUtilities,
 } from "./shared";
 import type { Scope } from "./shared";
-
-/** SET-FONT-SIZE: web sizes scale with `--qntx-text-scale`, set per `<html data-text-size>`. */
-const scaledRem = (n: number): string => `calc(${rem(n)} * var(--${PREFIX}-${textScaleStem}))`;
 
 function textScaleBlocks(tokens: Tokens): string[] {
   return [
@@ -120,7 +116,7 @@ export function emitTailwindCss(tokens: Tokens, scope: Scope = "all"): string {
         `--default-transition-duration: ${tokens.motion.duration.fast}ms;`,
         `--default-transition-timing-function: ${tokens.motion.easing.inOut};`,
         ...Object.entries(tokens.motion.animate).map(([name, v]) => `--animate-${name}: ${v};`),
-        ...textSizeVars(t.typography, scaledRem),
+        ...textSizeVars(t.typography, "web"),
         ...breakpointVars(tokens),
         ...motionVars(tokens),
         ...spacingVars(t.sizes, "web"),
@@ -132,7 +128,7 @@ export function emitTailwindCss(tokens: Tokens, scope: Scope = "all"): string {
               `--font-sans: ${t.fontFamily.sans.stack};`,
               `--font-mono: ${t.fontFamily.mono.stack};`,
             ]),
-        ...textSizeVars(t.typography, scaledRem),
+        ...textSizeVars(t.typography, "web"),
         ...spacingVars(t.sizes, "web"),
       ];
   const inline = [
@@ -153,7 +149,7 @@ export function emitTailwindCss(tokens: Tokens, scope: Scope = "all"): string {
         ":root",
         indent(
           [
-            ...textSizeVars(tokens.wideTypography, scaledRem),
+            ...textSizeVars(tokens.wideTypography, "web"),
             ...Object.entries(wideControls).flatMap(([name, { height, padding }]) => [
               `--min-height-control-${name}: ${px(height)};`,
               `--spacing-control-${name}: ${px(padding)};`,
@@ -165,6 +161,7 @@ export function emitTailwindCss(tokens: Tokens, scope: Scope = "all"): string {
       ),
     );
   }
+  const wideColors: string[] = [];
   for (const theme of THEMES) {
     for (const [key, value] of Object.entries(resolveTable(t.colors, theme, "web"))) {
       const color =
@@ -176,7 +173,7 @@ export function emitTailwindCss(tokens: Tokens, scope: Scope = "all"): string {
     for (const [key, values] of Object.entries(t.shadows)) {
       rootLines.push(`--qntx-${themedStem(theme, shadowStem(key))}: ${values[theme]};`);
     }
-    wide.push(
+    wideColors.push(
       ...block(
         ":root",
         indent(
@@ -220,10 +217,21 @@ export function emitTailwindCss(tokens: Tokens, scope: Scope = "all"): string {
     ...block("@theme inline", indent(inline)),
     ...(zs.length > 0 ? [...zs, ""] : []),
     ...(radii.length > 0 ? [...radii, ""] : []),
-    ...(all ? [...cardEdgeUtilities(wideQuery), ""] : []),
+    ...(all
+      ? [
+          "@utility text-code { font-family: var(--font-mono); }",
+          ...cardEdgeUtilities(wideQuery),
+          "",
+        ]
+      : []),
     ...block(":root", indent(rootLines)),
     ...fontBoundary,
-    ...(wide.length > 0 ? [`@media ${wideQuery} {`, ...wide.filter((l) => l !== ""), "}", ""] : []),
+    ...(wide.length > 0
+      ? [`@media (min-width: 640px) {`, ...wide.filter((l) => l !== ""), "}", ""]
+      : []),
+    ...(wideColors.length > 0
+      ? [`@media ${wideQuery} {`, ...wideColors.filter((l) => l !== ""), "}", ""]
+      : []),
     ...accents,
     ...bindings,
     ...(all ? textScaleBlocks(tokens) : []),

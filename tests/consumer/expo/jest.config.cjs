@@ -9,7 +9,7 @@ module.exports = {
     ...jestPreset.transform,
     [String.raw`\.mjs$`]: [babelJestPath, babelOptions],
   },
-  setupFiles: ["react-native-gesture-handler/jestSetup"],
+  setupFiles: ["react-native-gesture-handler/jestSetup", "<rootDir>/jest.setup.cjs"],
   transformIgnorePatterns: [
     "/node_modules/(?!((jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|uniwind|@qntx/ui|react-native-.*|@lodev09/react-native-true-sheet|@react-native-masked-view/.*))",
   ],

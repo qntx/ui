@@ -266,29 +266,229 @@ export const typography = {
     "size": 13,
     "lineHeight": 16,
   },
-  "body": {
-    "size": 15,
-    "lineHeight": 20,
+  "display": {
+    "size": 32,
+    "lineHeight": 40,
+    "weight": 600,
+    "tracking": -0.02,
+    "ios": {
+      "size": 34,
+      "lineHeight": 41,
+    },
+    "android": {
+      "size": 36,
+      "lineHeight": 44,
+    },
   },
-  "body-sm": {
-    "size": 14,
-    "lineHeight": 20,
+  "title-1": {
+    "size": 26,
+    "lineHeight": 32,
+    "weight": 600,
+    "tracking": -0.015,
+    "ios": {
+      "size": 28,
+      "lineHeight": 34,
+    },
+    "android": {
+      "size": 28,
+      "lineHeight": 36,
+    },
+  },
+  "title-2": {
+    "size": 22,
+    "lineHeight": 28,
+    "weight": 600,
+    "tracking": -0.01,
+    "ios": {
+      "size": 22,
+      "lineHeight": 28,
+    },
+    "android": {
+      "size": 24,
+      "lineHeight": 32,
+    },
+  },
+  "title-3": {
+    "size": 20,
+    "lineHeight": 24,
+    "weight": 600,
+    "tracking": 0,
+    "ios": {
+      "size": 20,
+      "lineHeight": 25,
+    },
+    "android": {
+      "size": 22,
+      "lineHeight": 28,
+    },
+  },
+  "headline": {
+    "size": 17,
+    "lineHeight": 24,
+    "weight": 600,
+    "tracking": 0,
+    "ios": {
+      "size": 17,
+      "lineHeight": 22,
+    },
+    "android": {
+      "size": 16,
+      "lineHeight": 24,
+    },
+  },
+  "reading": {
+    "size": 16,
+    "lineHeight": 24,
+    "weight": 400,
+    "tracking": 0,
+    "ios": {
+      "size": 17,
+      "lineHeight": 22,
+    },
+    "android": {
+      "size": 16,
+      "lineHeight": 24,
+    },
+  },
+  "body": {
+    "size": 16,
+    "lineHeight": 24,
+    "weight": 400,
+    "tracking": 0,
+    "ios": {
+      "size": 17,
+      "lineHeight": 22,
+    },
+    "android": {
+      "size": 16,
+      "lineHeight": 24,
+    },
   },
   "label": {
     "size": 15,
     "lineHeight": 20,
+    "weight": 500,
+    "tracking": 0,
+    "ios": {
+      "size": 16,
+      "lineHeight": 21,
+    },
+    "android": {
+      "size": 14,
+      "lineHeight": 20,
+    },
   },
-  "reading": {
-    "size": 15,
+  "body-sm": {
+    "size": 14,
     "lineHeight": 20,
+    "weight": 400,
+    "tracking": 0,
+    "ios": {
+      "size": 15,
+      "lineHeight": 20,
+    },
+    "android": {
+      "size": 14,
+      "lineHeight": 20,
+    },
   },
   "label-sm": {
     "size": 15,
     "lineHeight": 20,
+    "weight": 500,
+    "tracking": 0,
+    "ios": {
+      "size": 16,
+      "lineHeight": 21,
+    },
+    "android": {
+      "size": 14,
+      "lineHeight": 20,
+    },
   },
   "code": {
     "size": 14,
     "lineHeight": 20,
+    "weight": 400,
+    "tracking": 0,
+    "ios": {
+      "size": 15,
+      "lineHeight": 20,
+    },
+    "android": {
+      "size": 14,
+      "lineHeight": 20,
+    },
+  },
+  "footnote": {
+    "size": 13,
+    "lineHeight": 16,
+    "weight": 400,
+    "tracking": 0,
+    "ios": {
+      "size": 13,
+      "lineHeight": 18,
+    },
+    "android": {
+      "size": 12,
+      "lineHeight": 16,
+    },
+  },
+  "caption": {
+    "size": 12,
+    "lineHeight": 16,
+    "weight": 500,
+    "tracking": 0,
+    "ios": {
+      "size": 12,
+      "lineHeight": 16,
+    },
+    "android": {
+      "size": 11,
+      "lineHeight": 16,
+    },
+  },
+  "amount-hero": {
+    "size": 48,
+    "lineHeight": 56,
+    "weight": 700,
+    "tracking": -0.02,
+    "ios": {
+      "size": 44,
+      "lineHeight": 52,
+    },
+    "android": {
+      "size": 48,
+      "lineHeight": 56,
+    },
+  },
+  "amount-lg": {
+    "size": 26,
+    "lineHeight": 32,
+    "weight": 600,
+    "tracking": -0.015,
+    "ios": {
+      "size": 28,
+      "lineHeight": 34,
+    },
+    "android": {
+      "size": 28,
+      "lineHeight": 36,
+    },
+  },
+  "amount": {
+    "size": 16,
+    "lineHeight": 24,
+    "weight": 500,
+    "tracking": 0,
+    "ios": {
+      "size": 17,
+      "lineHeight": 22,
+    },
+    "android": {
+      "size": 16,
+      "lineHeight": 24,
+    },
   },
   "md": {
     "size": 16,
@@ -317,10 +517,6 @@ export const typography = {
   "hero": {
     "size": 56,
     "lineHeight": 64,
-  },
-  "display": {
-    "size": 44,
-    "lineHeight": 46,
   },
   "giant": {
     "size": 72,

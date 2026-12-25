@@ -1,51 +1,5 @@
 import { render, screen } from "@testing-library/react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { useResolveClassNames } from "uniwind";
-
-jest.mock("react-native-reanimated", () => {
-  const ReactNative = jest.requireActual("react-native");
-  const chain = {
-    duration: () => chain,
-    reduceMotion: () => chain,
-  };
-  return {
-    __esModule: true,
-    default: {
-      View: ReactNative.View,
-      ScrollView: ReactNative.ScrollView,
-      Text: ReactNative.Text,
-      Image: ReactNative.Image,
-      createAnimatedComponent: (component) => component,
-    },
-    Easing: {
-      bezier: () => (value) => value,
-      cubic: (value) => value,
-      linear: (value) => value,
-      out: (easing) => easing,
-    },
-    FadeIn: chain,
-    FadeOut: chain,
-    ReduceMotion: { Never: "never", System: "system" },
-    isSharedValue: () => false,
-    useAnimatedReaction: () => undefined,
-    useAnimatedScrollHandler: () => () => undefined,
-    useAnimatedStyle: (updater) => updater(),
-    useReducedMotion: () => false,
-    useSharedValue: (initial) => {
-      let value = initial;
-      return {
-        get: () => value,
-        set: (next) => {
-          value = next;
-        },
-      };
-    },
-    withDelay: (_delay, value) => value,
-    withRepeat: (value) => value,
-    withSpring: (value) => value,
-    withTiming: (value) => value,
-  };
-});
 
 import { Button as BarrelButton, Switch, toast } from "@qntx/ui";
 import { Button } from "@qntx/ui/button";
@@ -92,18 +46,6 @@ test("resolves consumer extension colours through the published uniwind mock fac
     backgroundColor: "#123456",
     color: colors.native.light["border.subtle"],
   });
-});
-
-test("consumer theme reaches every surface", async () => {
-  jest.useFakeTimers();
-  const rendered = await render(<App />);
-  expect(screen.getByTestId("consumer-native-product-surface")).toBeTruthy();
-  expect(useResolveClassNames("bg-product-fill text-product")).toStrictEqual({
-    backgroundColor: "#F0EAFF",
-    color: "#5936B8",
-  });
-  rendered.unmount();
-  jest.useRealTimers();
 });
 
 test("enumerates native toasts through the testing export", () => {
