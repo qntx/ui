@@ -3,8 +3,13 @@
 Decision checkpoint for [#86](https://github.com/qntx/ui/issues/86), 2026-12-26.
 The source observations below are from [f49d8788](https://github.com/qntx/ui/tree/f49d8788e54be3e81058e05707d690f466c52c59),
 also the implementation base. Run the replays at the repository root on a clean checkout
-with the frozen install. Counts describe that tree. Decisions govern the rebuild. No
+with `bun install --frozen-lockfile`. Counts describe that tree. Decisions govern the rebuild. No
 component, design, performance result, consumer migration or release is approved here.
+
+Read [entry ownership](#find-a-public-entry) for ARCH-SURFACE,
+[host dependencies](#dependency-direction) for ARCH-LAYERS,
+[interaction contracts](#cross-platform-decisions) for ARCH-CONTRACT and
+[handoff prerequisites](#adoption-and-removal) for ARCH-ORDER.
 
 ## Find a public entry
 
@@ -21,7 +26,7 @@ A component count cannot answer “who owns playback?” The gallery filters nam
 the conformance registry tracks components. Even their union misses helpers. Compare
 **all** named re-exports to a disjoint proposal instead. The keys under `keep` assign
 responsibility to the corresponding UI subsystem. Each retains its entries until the
-[removal test](#handoff_replay) passes. This cross-check is a snapshot, never a runtime
+[removal test](#adoption-and-removal) passes. This cross-check is a snapshot, never a runtime
 registry.
 
 ```sh
@@ -80,11 +85,11 @@ default use `web/<stem>.mjs` with `.d.mts`, react-native uses
 `native/<stem>.js` with `.d.ts`. The nested types condition precedes execution.
 Check the requested conditions in order, including a resolver asserting both.
 
-| Package | Runtime and declarations | Separate contracts |
-| --- | --- | --- |
-| [ui-tokens](../../packages/ui-tokens/package.json) | Root `index` and generation-only `./build` use `.mjs` and `.d.mts` | `./tailwind.css`, `./uniwind.css` |
-| [ui-emoji](../../packages/ui-emoji/package.json) | Paired root `index` and `./catalog` | `./assets/160/*` maps to `assets/160/*` |
-| [ui](../../packages/ui/package.json) | Paired root `index` and `./button` (`components/button`) | `./gallery` uses `.mjs` and `.d.mts`, `./testing/*` uses `.js` and `.d.ts`, styles are `./web.css` and `./native.css` |
+| Package                                            | Runtime and declarations                                           | Separate contracts                                                                                                    |
+| -------------------------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| [ui-tokens](../../packages/ui-tokens/package.json) | Root `index` and generation-only `./build` use `.mjs` and `.d.mts` | `./tailwind.css`, `./uniwind.css`                                                                                     |
+| [ui-emoji](../../packages/ui-emoji/package.json)   | Paired root `index` and `./catalog`                                | `./assets/160/*` maps to `assets/160/*`                                                                               |
+| [ui](../../packages/ui/package.json)               | Paired root `index` and `./button` (`components/button`)           | `./gallery` uses `.mjs` and `.d.mts`, `./testing/*` uses `.js` and `.d.ts`, styles are `./web.css` and `./native.css` |
 
 The [UI barrel](../../packages/ui/src/index.ts) has 184 values, 166 explicit type
 specifiers. Read the exported alias and both declaration and specifier type markers.
@@ -104,7 +109,7 @@ coin logos for #31 (8) and support exports for #72 (36). Only
 `ChromeBlurTargetProvider` and `useChromeBlurTarget` leave their mixed blur modules.
 R6 supplies catalogue intent. The [registry](../../tools/component-registry.ts) has
 96 legacy entries under a merge-base ceiling and zero migrated entries. That says
-nothing about absence of components or tests. [check-conformance](../../tools/check-conformance.ts)
+nothing about the number of components or tests. [check-conformance](../../tools/check-conformance.ts)
 checks registration and required files. Specimens supply runnable states,
 [check-gallery](../../tools/check-gallery.ts) checks coverage, and dated comparisons
 judge outcomes. Neither a study nor a gallery exemption registers a component.
@@ -119,7 +124,7 @@ From the retained value modules in `packages/ui/src/index.ts`, resolve local lit
 edges in each UI tsconfig's suffix order. Print the reverse closure up to the first
 shell crossing (one edge per line). Separately inspect the symbols, including
 same-file reads. To test a premature deletion, run again with `DROP=pager` before
-`bun`, hiding only the pager context from the retained graph.
+`bun` in the first command alone, hiding only the pager context from the retained graph.
 
 ```sh
 bun -e '
@@ -196,13 +201,13 @@ Paths below are under `packages/ui/src`. Unless qualified, renderer filenames
 are in `primitives/` with a `.tsx` extension. Native applies to both iOS and Android
 unless split. The final column gives required exit evidence, still outstanding.
 
-| Entry and source | Web value path | iOS and Android value paths | Owner and proof before retirement |
-| --- | --- | --- | --- |
-| `components/button.tsx` Button | `pressable.web` onClick on a button calls onPress | `pressable.native` passes onPress to RNPressable or AnimatedPressable | #48 verifies single dispatch and cancellation. Neither tree reaches shell. |
-| Dialog | `dialog.web` calls useOverlayBackPress for history entries and resets TopBarScrollContext inside BaseDialog.Portal | `dialog.native` delegates to `sheet.native` → TrueSheet, resets that context and renders outgoing SheetTitle | #42 removes both resets and the title dependency, proves nested close and focus with no shell. `sheet.web` also resets inside BaseDialog.Portal. |
-| ScrollView and List | `scroll-view.web` (div, document for vertical flow) and `list.web` (LegendList) call useRegisterScrollToTop | `scroll-view.native` (Animated.ScrollView or keyboard-aware host) and `list.native` (AnimatedLegendList) register too, read and mask TopBarScrollContext, consume ScrollChromeContext, scrollChromeStep and useFloatingTabBarInset | #65 replaces registration and chrome coupling. Verify live insets, single scroll-to-top and stable anchors through prepend and keyboard changes. |
-| ImageViewer | `image-viewer.web` → LazyLightbox → `image-viewer-impl.web` ImageViewerImpl → Lightbox, scoped portal and TopBarScrollContext reset | `image-viewer.native` → `image-viewer-impl.native` ImageViewerImpl → Modal and same reset | #45 removes the resets. Verify viewer paging, nested menu location, back and focus outside a shell. |
-| Slider | `slider.web` BaseSlider.Root maps onValueCommitted to onValueCommit | `slider.native` uses IosSlider → Host → UiSlider for ordinary iOS. CustomSlider handles both scrubbers and ordinary Android. Its usePanGesture block list reads ShellGestureContext and PagerGestureContext. | #40 removes both reads. Verify a scrub beats pager and parent pan, cancellation releases both and assistive adjustment still works. |
+| Entry and source               | Web value path                                                                                                                      | iOS and Android value paths                                                                                                                                                                                                        | Owner and proof before retirement                                                                                                                |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `components/button.tsx` Button | `pressable.web` onClick on a button calls onPress                                                                                   | `pressable.native` passes onPress to RNPressable or AnimatedPressable                                                                                                                                                              | #48 verifies single dispatch and cancellation. Neither tree reaches shell.                                                                       |
+| Dialog                         | `dialog.web` calls useOverlayBackPress for history entries and resets TopBarScrollContext inside BaseDialog.Portal                  | `dialog.native` delegates to `sheet.native` → TrueSheet, resets that context and renders outgoing SheetTitle                                                                                                                       | #42 removes both resets and the title dependency, proves nested close and focus with no shell. `sheet.web` also resets inside BaseDialog.Portal. |
+| ScrollView and List            | `scroll-view.web` (div, document for vertical flow) and `list.web` (LegendList) call useRegisterScrollToTop                         | `scroll-view.native` (Animated.ScrollView or keyboard-aware host) and `list.native` (AnimatedLegendList) register too, read and mask TopBarScrollContext, consume ScrollChromeContext, scrollChromeStep and useFloatingTabBarInset | #65 replaces registration and chrome coupling. Verify live insets, single scroll-to-top and stable anchors through prepend and keyboard changes. |
+| ImageViewer                    | `image-viewer.web` → LazyLightbox → `image-viewer-impl.web` ImageViewerImpl → Lightbox, scoped portal and TopBarScrollContext reset | `image-viewer.native` → `image-viewer-impl.native` ImageViewerImpl → Modal and same reset                                                                                                                                          | #45 removes the resets. Verify viewer paging, nested menu location, back and focus outside a shell.                                              |
+| Slider                         | `slider.web` BaseSlider.Root maps onValueCommitted to onValueCommit                                                                 | `slider.native` uses IosSlider → Host → UiSlider for ordinary iOS. CustomSlider handles both scrubbers and ordinary Android. Its usePanGesture block list reads ShellGestureContext and PagerGestureContext.                       | #40 removes both reads. Verify a scrub beats pager and parent pan, cancellation releases both and assistive adjustment still works.              |
 
 Follow the less obvious edges before changing any export.
 
@@ -271,17 +276,17 @@ Apply [RFC 0002 §8](0002-design-system-v2.md#8-component-conventions-definition
 with the amendments below. The last column identifies the first proof and the
 failure that reopens a decision. Reject the affected change until it passes.
 
-| Decision | Rejected alternative and concrete cost | First consumer, proof owner and reason to revisit |
-| --- | --- | --- |
-| Keep three packages. Tokens own primitives → semantic roles → component decisions, validation and deterministic generation. UI owns generic composition and rendering. Emoji owns catalogue, licensed art and platform resolution. | A fourth package, product adapter registry or plugin API adds resolution and release edges. Eager art imports charge a text-only screen for the picker. | #25 and #26, `tests/consumer/run.ts` and `tools/check-notices.ts`. Fail on art in an unrelated entry or absent provenance. Reconsider a split only with a second consumer and measured isolation benefit in packed bytes. |
-| The product supplies its complete theme when overriding neutral, language, product glyphs and business rules. Follow [0006's build API](0006-design-direction.md#public-theme-api). | Parallel loaders can paint different backgrounds on launch and hydration. UI copy can give a spinner the wrong language. | Theme consumer and #48, `tests/consumer/run.ts`, `primitives/theme-sync.{web,native}.test.tsx`, #31 `tools/check-boundaries.ts`. Reject missing roles, any mismatched frame, runtime build import or embedded product copy. |
-| Keep two host trees. Share intent, part names, types, token recipes and deterministic transforms. Share a transition only for identical inputs, lifetime and failure. | A universal renderer would reimplement browser form, focus and portal semantics over gesture and keyboard APIs. Independent libraries duplicate vocabulary and let the same cancellation commit on only one host. A second styling compiler doubles recipe checks. | #48 Button, `tools/check-conformance.ts` and `packages/ui/conformance`. Reject a missing part, divergent state attribute or extra activation. Extract common logic only on identical traces. |
-| A single interactive host owns the ref, accessible role, name and feedback. Keep form actions and task state outside the control. | A focusable wrapper plus inner button creates two stops. Key listeners plus native click submit twice. | #48, `components/button.{web,native}.test.tsx` and `tests/visual/gallery.spec.ts`. Reject an unnamed host, a second stop, a moved neighbor or any late press. |
-| Preserve the editor's native text session. The task keeps the draft and validation outcome. | Re-keying on rejection discards the selection. Submitting Enter during composition sends partial text. | #39 and #64, TextField and TextArea host interaction suites beside their implementations. Reject one lost composition, changed selection or unrequested submit. |
-| Each open overlay owns one focus lifecycle and one effective back handler. The host stack routes only to its top. | A global close broadcast loses the parent draft. A stale completion steals focus from a reopened sheet. | #42, `primitives/dialog.web.test.tsx` and `primitives/sheet.native.test.tsx`. Reject two dismissals, an escaped tab or a focus jump to a dead invoker. |
-| Keep grouped rows separate from virtualization. One scrolling viewport owns vertical clearance. The product supplies measured occlusion and gesture priority. | A fixed bar height double counts a safe area. A private pager bridge breaks a standalone slider. | #63 packed row isolation in `tests/consumer/run.ts`, #65 List and ScrollView host suites, #40 Slider and #68 ChipRow disposition. Reject a bundled virtualizer in grouped rows, a moved anchor or one competing pan commit. |
-| Keep Glass, GlassSurface and BlurTarget responsible for material. Use native glass only on supported controls. | A shader dependency or duplicate control tree risks blurred ink, duplicate hit targets and changed bounds. | #71 comparison and #73 foundations, `tests/visual/gallery.spec.ts` and #34 native gallery. Revisit on one contrast, focus, geometry or target loss. An optical experiment alone cannot ship. |
-| Keep the public entry and its subpath on one implementation and provider graph per host. | A barrel-wide client directive pulls pure formatting into the client. Independent bundles can give a portal a second context. | #48 packed Button and #35 glyphs, `tools/check-api.ts`, `tools/check-dist-deps.ts` and `tests/consumer/run.ts`. Reject one mismatched declaration, lost style, duplicate identity or unrelated module. |
+| Decision                                                                                                                                                                                                                           | Rejected alternative and concrete cost                                                                                                                                                                                                                             | First consumer, proof owner and reason to revisit                                                                                                                                                                           |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Keep three packages. Tokens own primitives → semantic roles → component decisions, validation and deterministic generation. UI owns generic composition and rendering. Emoji owns catalogue, licensed art and platform resolution. | A fourth package, product adapter registry or plugin API adds resolution and release edges. Eager art imports charge a text-only screen for the picker.                                                                                                            | #25 and #26, `tests/consumer/run.ts` and `tools/check-notices.ts`. Fail on art in an unrelated entry or absent provenance. Reconsider a split only with a second consumer and measured isolation benefit in packed bytes.   |
+| The product supplies its complete theme when overriding neutral, language, product glyphs and business rules. Follow [0006's build API](0006-design-direction.md#public-theme-api).                                                | Parallel loaders can paint different backgrounds on launch and hydration. UI copy can give a spinner the wrong language.                                                                                                                                           | Theme consumer and #48, `tests/consumer/run.ts`, `primitives/theme-sync.{web,native}.test.tsx`, #31 `tools/check-boundaries.ts`. Reject missing roles, any mismatched frame, runtime build import or embedded product copy. |
+| Keep two host trees. Share intent, part names, types, token recipes and deterministic transforms. Share a transition only for identical inputs, lifetime and failure.                                                              | A universal renderer would reimplement browser form, focus and portal semantics over gesture and keyboard APIs. Independent libraries duplicate vocabulary and let the same cancellation commit on only one host. A second styling compiler doubles recipe checks. | #48 Button, `tools/check-conformance.ts` and `packages/ui/conformance`. Reject a missing part, divergent state attribute or extra activation. Extract common logic only on identical traces.                                |
+| A single interactive host owns the ref, accessible role, name and feedback. Keep form actions and task state outside the control.                                                                                                  | A focusable wrapper plus inner button creates two stops. Key listeners plus native click submit twice.                                                                                                                                                             | #48, `components/button.{web,native}.test.tsx` and `tests/visual/gallery.spec.ts`. Reject an unnamed host, a second stop, a moved neighbor or any late press.                                                               |
+| Preserve the editor's native text session. The task keeps the draft and validation outcome.                                                                                                                                        | Re-keying on rejection discards the selection. Submitting Enter during composition sends partial text.                                                                                                                                                             | #39 and #64, TextField and TextArea host interaction suites beside their implementations. Reject one lost composition, changed selection or unrequested submit.                                                             |
+| Each open overlay owns one focus lifecycle and one effective back handler. The host stack routes only to its top.                                                                                                                  | A global close broadcast loses the parent draft. A stale completion steals focus from a reopened sheet.                                                                                                                                                            | #42, `primitives/dialog.web.test.tsx` and `primitives/sheet.native.test.tsx`. Reject two dismissals, an escaped tab or a focus jump to a dead invoker.                                                                      |
+| Keep grouped rows separate from virtualization. One scrolling viewport owns vertical clearance. The product supplies measured occlusion and gesture priority.                                                                      | A fixed bar height double counts a safe area. A private pager bridge breaks a standalone slider.                                                                                                                                                                   | #63 packed row isolation in `tests/consumer/run.ts`, #65 List and ScrollView host suites, #40 Slider and #68 ChipRow disposition. Reject a bundled virtualizer in grouped rows, a moved anchor or one competing pan commit. |
+| Keep Glass, GlassSurface and BlurTarget responsible for material. Use native glass only on supported controls.                                                                                                                     | A shader dependency or duplicate control tree risks blurred ink, duplicate hit targets and changed bounds.                                                                                                                                                         | #71 comparison and #73 foundations, `tests/visual/gallery.spec.ts` and #34 native gallery. Revisit on one contrast, focus, geometry or target loss. An optical experiment alone cannot ship.                                |
+| Keep the public entry and its subpath on one implementation and provider graph per host.                                                                                                                                           | A barrel-wide client directive pulls pure formatting into the client. Independent bundles can give a portal a second context.                                                                                                                                      | #48 packed Button and #35 glyphs, `tools/check-api.ts`, `tools/check-dist-deps.ts` and `tests/consumer/run.ts`. Reject one mismatched declaration, lost style, duplicate identity or unrelated module.                      |
 
 ### State and event order
 
@@ -300,12 +305,12 @@ loading and hide decorative slots from assistive technology. Require a name by
 type for an action without visible text. Reject blank labels. Independent controls
 are siblings. Forward the ref to the actual button or native focusable host.
 
-| Proposed step | Web | iOS | Android |
-| --- | --- | --- | --- |
-| Open and activate | Move focus inside the named dialog. Tab stays inside. Enter, Space, click or assistive activation uses one button activation. Base UI render forwards props and ref. | Focus inside the presented layer. A completed touch or VoiceOver activation gives one onPress. | Focus inside the presented layer. A completed touch or TalkBack activation gives one onPress. |
-| Block repeats | Keep pending focus with focusableWhenDisabled and aria-busy. Suppress activation including form submission. Give keyboard focus a visible 2 px offset outline. | Expose busy and disabled on the same named control. Cancel on drag-out, interruption or disable. | Same state on the accessible node. A stolen pan or cancelled touch cannot activate. |
-| Reject, then retry | Clear busy, keep Save focused, announce the error. Preserve draft, DOM selection and IME composition. No recovery Tab. | Keep draft, selection and marked text in the same editor session. Announce failure without resetting VoiceOver focus. | Preserve selection and composing span through keyboard changes. Announce failure without losing TalkBack focus. |
-| Close help, then finish | Escape or history back dismisses help only. Restore its trigger inside the dialog. After successful retry close the dialog and focus its invoker. | Dismiss the top presentation via allowed gesture or accessibility escape. Restore help trigger, then original invoker on final close. | Route back once to the top eligible layer. Restore help trigger, then original invoker on final close. |
+| Proposed step           | Web                                                                                                                                                                  | iOS                                                                                                                                   | Android                                                                                                         |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Open and activate       | Move focus inside the named dialog. Tab stays inside. Enter, Space, click or assistive activation uses one button activation. Base UI render forwards props and ref. | Focus inside the presented layer. A completed touch or VoiceOver activation gives one onPress.                                        | Focus inside the presented layer. A completed touch or TalkBack activation gives one onPress.                   |
+| Block repeats           | Keep pending focus with focusableWhenDisabled and aria-busy. Suppress activation including form submission. Give keyboard focus a visible 2 px offset outline.       | Expose busy and disabled on the same named control. Cancel on drag-out, interruption or disable.                                      | Same state on the accessible node. A stolen pan or cancelled touch cannot activate.                             |
+| Reject, then retry      | Clear busy, keep Save focused, announce the error. Preserve draft, DOM selection and IME composition. No recovery Tab.                                               | Keep draft, selection and marked text in the same editor session. Announce failure without resetting VoiceOver focus.                 | Preserve selection and composing span through keyboard changes. Announce failure without losing TalkBack focus. |
+| Close help, then finish | Escape or history back dismisses help only. Restore its trigger inside the dialog. After successful retry close the dialog and focus its invoker.                    | Dismiss the top presentation via allowed gesture or accessibility escape. Restore help trigger, then original invoker on final close. | Route back once to the top eligible layer. Restore help trigger, then original invoker on final close.          |
 
 Press start gives feedback. Release inside or host assistive activation checks current
 eligibility, clears press and dispatches once. Explicit disable, loading, cancellation,
@@ -356,12 +361,12 @@ Test the following shared effects with two roots and alternating mount order.
 These are source lifetimes and failure probes, not observed isolation failures.
 Keep existing ownership until a failing case demonstrates the need to change it.
 
-| Source under UI src | Authority and lifetime today | First proof and counterexample |
-| --- | --- | --- |
-| `media/playback.ts`, `hooks/use-exclusive-playback.ts` | Module playback arbitrates target identity, manual claim before ranked offers. Release on stop or unmount and withdraw invisible offers. | #45 `media/playback.test.ts`. A stale release from root A must not pause the newer claimant in B. Check whether cross-root preemption is intended. |
-| `media/aspect-cache.ts` | Session map by URL, up to 1,000 finite positive ratios, shared across roots. Eviction or module disposal ends reuse. | #45 `media/aspect-cache.test.ts`. Check remount, eviction and two sources reusing one URL. A wrong-sized first frame reopens the key or scope decision. |
-| `platform/haptics.native.ts` | One replaceable enabled reader at fire time, shared 80 ms gap. No per-root unbind. Web has no native effect. | #73 `platform/haptics.native.test.tsx`. Check a settings change, competing bindings and teardown. Reject feedback after disable or a reader retained from a disposed owner. |
-| `primitives/overlay-portal.ts`, `primitives/overlay-presence.ts` | Viewer mount node belongs to its subtree. Presence count and subscriptions are module-wide. Unmount releases presence and subscription. | #42 and #45 `primitives/overlay-presence.web.test.tsx` and viewer tests. Close A with B open. Reject a stale host, lost presence or focus restored across roots. |
+| Source under UI src                                              | Authority and lifetime today                                                                                                             | First proof and counterexample                                                                                                                                              |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `media/playback.ts`, `hooks/use-exclusive-playback.ts`           | Module playback arbitrates target identity, manual claim before ranked offers. Release on stop or unmount and withdraw invisible offers. | #45 `media/playback.test.ts`. A stale release from root A must not pause the newer claimant in B. Check whether cross-root preemption is intended.                          |
+| `media/aspect-cache.ts`                                          | Session map by URL, up to 1,000 finite positive ratios, shared across roots. Eviction or module disposal ends reuse.                     | #45 `media/aspect-cache.test.ts`. Check remount, eviction and two sources reusing one URL. A wrong-sized first frame reopens the key or scope decision.                     |
+| `platform/haptics.native.ts`                                     | One replaceable enabled reader at fire time, shared 80 ms gap. No per-root unbind. Web has no native effect.                             | #73 `platform/haptics.native.test.tsx`. Check a settings change, competing bindings and teardown. Reject feedback after disable or a reader retained from a disposed owner. |
+| `primitives/overlay-portal.ts`, `primitives/overlay-presence.ts` | Viewer mount node belongs to its subtree. Presence count and subscriptions are module-wide. Unmount releases presence and subscription.  | #42 and #45 `primitives/overlay-presence.web.test.tsx` and viewer tests. Close A with B open. Reject a stale host, lost presence or focus restored across roots.            |
 
 ### Packed and visual floors
 
@@ -446,3 +451,134 @@ is rolling. These are design inputs, separate from measured evidence.
 - [DTCG Format 2025.10](https://www.designtokens.org/tr/2025.10/format/) distinguishes
   typed values, groups and references. Preserve those distinctions in the typed
   source. No additional interchange parser is needed for the existing emitters.
+
+## Adoption and removal
+
+### handoff_replay
+
+Read the current [GitHub dependencies](https://github.com/qntx/ui/issues/86),
+then compare the package versions, inventory owners and required targets. The
+first query reports direct blockers, including closed ones. Use the repository
+name as well as the issue number. Stop on unavailable data.
+
+```sh
+for n in 86 87 85 79 34 66 58 67 68 69 70 71 73 48 51 35 31 36 37 38 63 39 40 41 64 42 43 44 65 45 72 25 26 46 30; do
+  printf '%s ' "$n"
+  gh api repos/qntx/ui/issues/$n/dependencies/blocked_by --jq 'map((.repository_url|split("/")|last)+"#"+(.number|tostring)+" "+.state) |join(", ")' || exit 1
+done
+bun -e '
+import {componentInventory as rows} from "./tools/component-inventory"
+for (const dir of ["ui-tokens","ui-emoji","ui"]) {
+  const m = await Bun.file("packages/"+dir+"/package.json").json()
+  console.log(m.name,m.version,m.dependencies?.["@qntx/ui-tokens"])
+}
+for (const [owner,list] of Object.entries(Object.groupBy(rows,r => r.ownerIssue)))
+  console.log(owner,list.map(r => r.name).sort().join(" "))
+const button = rows.find(r => r.name === "Button")
+const coverage = ["web","ios"]
+console.log("uncovered",button.platforms.filter(p => !coverage.includes(p)))
+'
+git grep -n 'PagerGestureContext' -- packages/ui/src/primitives/slider.native.tsx
+test "$(git rev-parse HEAD)" = "$(git rev-parse HEAD^)"
+```
+
+**Expected and observed, 2026-12-26.** All manifests agree on 0.1.0 and UI pins
+tokens exactly. The graph includes #42 before #41 and #45 before #72. The owner
+listing includes ListItem under #63 and List under #65, with no ListGroup yet.
+Three independent negative controls reject handoff.
+
+1. Try to retire the pager while Slider remains. The grep finds its import and
+   use. The [deletion replay](#dependency-direction) fails. #72 stays blocked.
+2. Offer only web and iOS evidence for Button. The missing target is Android.
+   #66 must reject that record even when existing results are favourable.
+3. Substitute approval on the parent revision for the current head. The final
+   comparison exits 1. Compare the trusted PR head to the actual reviewed and
+   measured revisions at acceptance. A matching patch or a merge ref cannot
+   stand in for that head.
+
+These are read-only counterexamples. No live consumer removal or candidate
+validator was run. On rejection preserve the installed versions, lockfile,
+imports and earlier evidence. Recheck the failed requirement on the new head.
+
+### Which rule governs
+
+| Earlier rule or ambiguity                                                            | Current authority                                                                                                                                                                                                                                                                                                               |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [0002](0002-design-system-v2.md) D1, D7, §6 and §8 permutations, older visual values | [0005](0005-rebuild.md) R1, R3 and R5 plus [0006](0006-design-direction.md) D1–D4 and §§3–5 govern neutral theme, package count, wide typography, separators, invalid edges, selection and review. Keep §8 conventions except brand and density permutations.                                                                   |
+| 0002 D4 and §§9–12 tiers, adoption and stable cut                                    | R4, R6–R8 and §4 govern actual scope, lifecycle and release. Deferred controls wait for demand after 1.0. Keep type-derived pages, lifecycle badges and breaking-change notes. Tier completion alone never triggers release.                                                                                                    |
+| [0003](0003-motion-interaction.md) §§5–12                                            | Keep interaction, motion budgets, reduced effects and optical corrections. Bind roles to the selected theme. #71 studies Entrance and Reveal, #73 verifies foundations.                                                                                                                                                         |
+| [0004](0004-emoji.md) §§3–9 package list and waves                                   | R3 and R7 replace extra packages and waves. Keep data separate from UI rendering, product protocol, recents and reactions. The feature-only optional peer and dedicated entries are a design for #25 and #26, absent from today's UI manifest. Prove isolation before exposing them and reconcile the root-based checker there. |
+| R4 row replacement and R6's ambiguous List                                           | #63 owns semantic ListGroup and ListItem. #65 alone owns virtualized List and ScrollView in U5. Keep R6 parser inputs intact here. #68 must reconcile ListGroup as planned with #63 ownership in R6 and the inventory before export. Missing or duplicate membership fails `tools/check-inventory.test.ts`.                     |
+| Earlier visual judge wording and historical captures                                 | #58 governs scene review under 0006 §5. Keep source captures and scores as dated evidence. #66 and #67 retain all component-specific requirements. #85 is research until a separate decision selects a direction.                                                                                                               |
+
+### Dependency order and shared files
+
+This is a reading of prerequisites, not a second schedule. Check live blockers
+and the issue contract before starting work. A planning stub cannot start a build.
+A prerequisite implementation can precede its family's **product** step.
+
+| Handoff                  | Owner and dependency order at the audit                                                                                                                                                                                                                                                                                                                                                  |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Foundations and evidence | #79 landed before this decision. #86 → #87. #34 native gallery, #66 comparison and #85 study can proceed independently. #66 → #68 surfaces, #69 forms, #70 overlays and scrollers, #71 content and foundations. #71 and #87 → #73 infrastructure evidence.                                                                                                                               |
+| Whole screens and pilot  | #57 theme and the earlier studies precede #58. Require #86 and selection after #85. #58 and #34 → #30 phone and split scenes. #34, #58 and #66 → #67. With #32, #33 and #55 landed, #48 also requires #87 and [social#658](https://github.com/qntx/social/issues/658).                                                                                                                   |
+| Wallet and U3            | [social#635](https://github.com/qntx/social/issues/635), [social#640](https://github.com/qntx/social/issues/640) and #86 → #31 wallet removal. #30, #32, #48 and #31 → #35 glyph split → #51 optical work. #48 and #68 feed #37 surfaces, #38 identity and status, #63 rows and #36 actions. #36 also needs #51 and #67. Resolve Chip and ChipRow disposition in #68 before U3 adoption. |
+| U4                       | #48 and #69 → #39 fields → #40 choices and #64 editors. #41 selection and date also need #42 dialogs. Build that overlay prerequisite early.                                                                                                                                                                                                                                             |
+| U5 and shell             | #48 and #70 → #42 → #43 menus → #44 toast, tabs and combobox. #48 and #70 → #65 scrollers. #42 and #71 → #45 media before shell retirement. #40, #42, #45, #65 and [social#641](https://github.com/qntx/social/issues/641) must all precede #72.                                                                                                                                         |
+| U6 and stable cut        | #35 and #71 → #25 emoji → #26 picker with #39 and #40. #46 pages and release requires #26, #45, #67, #71, #72, #73, [social#639](https://github.com/qntx/social/issues/639) and [social#708](https://github.com/qntx/social/issues/708). Require one shipped Meowl release of every family and ovo running the finished library.                                                         |
+
+Serialize edits by fact. #58 owns the reference map and scene fixtures after
+this RFC. #30 extends the gallery after that. #66 owns the comparison schema
+and lint entry, #67 the Button protocol, family studies their own inventory
+metadata and evidence. #87 owns shell-edge checks and #31 the product rules
+in the same boundary checker. #73 owns infrastructure classification, #48
+the first registered control. For each implementation the inventory owner
+updates barrel, manifest, registry, specimens, consumer fixture, docs and
+changelog together. Merge main, keep
+both sets of entries, regenerate API reports, gallery and other generated
+outputs from source and repeat the checks. Freeze competing directory edits
+during each product handoff.
+
+### Release boundary
+
+1. Follow R7 in product order U3 → U4 → U5 → U6. Prove a pilot on all three
+   hosts before expanding its family. Stop for any missing comparison, failed
+   gate, packed mismatch or unresolved consumer. Recount actual imports,
+   including aliases, subpaths, re-exports, declarations and lazy consumers
+   at each known product revision. Historical usage counts do not authorize
+   deletion.
+2. Validate packed files before any publication. Preserve each consumer's
+   previous exact package versions, manifests, lockfile and matching source
+   revision. [Publishing](../publish.md) owns release validation and approval.
+   Lockstep versions alone do not prove publication. Tokens precede UI. Emoji
+   joins release only with explicit publication approval and packed evidence.
+3. For an authorized prerelease install the exact approved `X.Y.Z-next.N`
+   versions, including the matching token dependency. Never rely on the moving
+   tag for reproducibility. Migrate every use in one consumer PR, including
+   tests and specimens. Replace old calls directly, without aliases, dual
+   implementations or an intermediate private bridge. Verify the frozen
+   install, web suites, desktop, iOS and Android tasks, accessibility,
+   first-screen budget and failure recovery.
+4. Remove only after verified adoption and zero remaining imports. Require
+   a negative removed-import fixture and positive packed builds in
+   `tests/consumer/run.ts`, current API reports and a migration note.
+   For failure after install restore the previous consumer revision, exact
+   manifests and lockfile together, install frozen and repeat its checks.
+   Do not republish or mutate an existing version. Any corrective release
+   requires separate approval.
+
+### Repository verification
+
+Run after the four replays. On a clean install first run
+`bunx vp run @qntx/ui-tokens#build` for the conformance tests' exported Tailwind CSS.
+The full gate builds its own prerequisites. The first three checks validate inventory, static
+boundaries and registration. Their tests exercise rejected inputs. None can
+certify a visual win or safe downstream removal.
+
+```sh
+bun tools/check-inventory.ts
+bun tools/check-boundaries.ts
+bun tools/check-conformance.ts
+bunx vp test tools/check-inventory.test.ts tools/check-boundaries.test.ts tools/check-conformance.test.ts
+git diff --check
+bun run check
+```

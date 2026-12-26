@@ -57,11 +57,11 @@ Rules the look follows:
 The code moves to qntx/social in two steps, with its tests and specimens.
 
 1. **Wallet views, now:** `AddressText`, `Amount`, `AssetMark`, `NetworkMark`, `QrCode`, `NumericKeypad`, `openLightning` and the coin logos. Nothing in the library depends on them.
-2. **Application shell, after the scroll containers and overlays are rebuilt:** `TopBarScreen`, `TabPager`, the tab bar accessory and suppression, the shell gestures, the scroll chrome, the leave guard, `StreamTap` and `GlassPillButton`. Today `List`, `ScrollView`, `Sheet`, `Dialog` and `ImageViewer` read private contexts of the shell. Moving it earlier needs temporary bindings that the rebuild deletes. The rebuilt components take these relations from outside: `ScrollInset` for the clearance of a vertical scroller and `GestureBoundary` for the priority of gestures.
+2. **Application shell, after the scroll containers and overlays are rebuilt:** `TopBarScreen`, `TabPager`, the tab bar accessory and suppression, the shell gestures, the scroll chrome, the leave guard, `StreamTap` and `GlassPillButton`. [RFC 0007](0007-architecture.md#read-the-host-paths) traces the remaining shell dependencies, including Slider and indirect callers. Moving it earlier needs temporary bindings that the rebuild deletes. The rebuilt components take these relations from outside: `ScrollInset` for the clearance of a vertical scroller and `GestureBoundary` for the priority of gestures.
 
 A module joins a shared package when a second product needs it, and not before.
 
-The generic part stays in the library as a general component: `SettingsRow`, `InfoRow` and `NoticeRow` become `List` and `ListItem`; `Counter` and `UnreadDot` become `Badge`; `Chip` becomes `Badge` or `ToggleGroup`; `ConfirmDialog` becomes `AlertDialog`; `GrowingTextInput` becomes `TextArea`.
+The generic part stays in the library as a general component: `SettingsRow`, `InfoRow` and `NoticeRow` become `ListGroup` and `ListItem` for semantic rows. The existing `List` remains the virtualized scroller. `Counter` and `UnreadDot` become `Badge`; `Chip` becomes `Badge` or `ToggleGroup`; `ConfirmDialog` becomes `AlertDialog`; `GrowingTextInput` becomes `TextArea`.
 
 The library contains no product name, no protocol word, no asset address and no user-facing string. A check in `bun run check` proves it.
 
@@ -89,7 +89,7 @@ A family goes through three steps, and the next family starts its product step o
 2. **Family.** The other components follow the pilot, in slices of two to five components that share a mechanism.
 3. **Product.** A prerelease on the `next` tag, one pull request in qntx/social that replaces every use and deletes the old imports, and the removal of the old components from the library.
 
-A family is finished when the product runs it and the old code is gone. There is no compatibility layer and no period with two components for one job, except between steps 2 and 3 inside `next`.
+A family is finished when the product runs it and the old code is gone. Use [the release boundary](0007-architecture.md#release-boundary) without aliases, compatibility layers or dual implementations.
 
 ### R8. Order
 
@@ -102,7 +102,7 @@ A family is finished when the product runs it and the old code is gone. There is
 | U5 Overlays and navigation | The family                                                                                | Palette, menus and panels. Meowl owns its shell.                |
 | U6 Content and `1.0.0`     | Emoji, media, component pages from types                                                  | Reactions, picker and viewer                                    |
 
-Finish U2 prerequisites alongside U1. The existing phone and split plan follows the workbench. Ship U3, U4 and U5 in order. Build the ovo desktop interface once all three pass. The emoji data package remains independent.
+Finish U2 prerequisites alongside U1. The existing phone and split plan follows the workbench. Ship the U3, U4 and U5 product steps in order. Build shared prerequisites in [dependency order](0007-architecture.md#dependency-order-and-shared-files). Build the ovo desktop interface once all three pass. The emoji data package remains independent.
 
 Cut `1.0.0` when Meowl has shipped every family for one release and ovo runs on the finished library. The documentation site follows.
 
@@ -110,7 +110,7 @@ Cut `1.0.0` when Meowl has shipped every family for one release and ovo runs on 
 
 ### 4.1 A component
 
-RFC 0002 §8, without the density items. In short: compound parts with Base UI names, one recipe file, `className`, `data-slot` and state attributes on every part on both trees, `onPress`, an accessible name that the types enforce, logical directions, and no string in the library.
+RFC 0002 §8, without brand or density permutations. In short: compound parts with Base UI names, one recipe file, `className`, `data-slot` and state attributes on every part on both trees, `onPress`, an accessible name that the types enforce, logical directions, and no string in the library.
 
 ### 4.2 Gates, all in `bun run check`
 
@@ -129,7 +129,7 @@ RFC 0002 §8, without the density items. In short: compound parts with Base UI n
 
 ### 4.3 The look
 
-Use [RFC 0006 §5](0006-design-direction.md#5-the-look-gate). Show before, after and the pinned references side by side at the same size and appearance. At least two independent reviewers from different model families score every R2 rule. Each scene must match or beat every reference on every applicable rule in both appearances.
+Use [RFC 0006 §5](0006-design-direction.md#5-the-look-gate). Show before, after and the pinned references side by side at the same size and appearance. At least two independent reviewers, separate from the author, use fresh sessions and terminals to judge the same revision blind in both appearances and both orders before maintainer review. Each scene must match or beat every reference on every applicable rule in both appearances.
 
 ### 4.4 The product step
 
@@ -144,10 +144,10 @@ The web suites of qntx/social pass, the changed screens were looked at on iOS, A
 
 ## 6. Risks
 
-| Risk                                               | Answer                                                                                                   |
-| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| The handoff changes the product look               | Compare the product against its last release before changing any brand values                            |
-| Two repositories move together                     | the `next` tag and exact versions; the library removes nothing before the product step is ready to merge |
-| Builders follow rules but miss taste               | the scenes and values are fixed first; §4.3 has a separate judge                                         |
-| Native screenshots are slow                        | changed components on a pull request, the full set at the end of a family                                |
-| Removing exports breaks an unknown user of `0.1.0` | `0.x` allows it; the changelog names each removal                                                        |
+| Risk                                               | Answer                                                                                          |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| The handoff changes the product look               | Compare the product against its last release before changing any brand values                   |
+| Two repositories move together                     | the `next` tag and exact versions; remove only after verified product adoption and zero imports |
+| Builders follow rules but miss taste               | the scenes and values are fixed first; §4.3 has a separate judge                                |
+| Native screenshots are slow                        | changed components on a pull request, the full set at the end of a family                       |
+| Removing exports breaks an unknown user of `0.1.0` | Check consumers and packed artifacts, name each removal and document rollback                   |
