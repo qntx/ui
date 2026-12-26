@@ -305,39 +305,41 @@ test("exposes the missing index in 14", async ({ page }) => {
 });
 
 for (const viewport of [phone, desktop]) {
-  test(`keeps the reply context during preference changes · ${viewport.width}`, async ({
-    page,
-  }) => {
-    await page.setViewportSize(viewport);
-    await openStudy(page, "survey");
-    const { unread, editor, preferences, timestamps, done } = controls(page);
-    await unread.click();
-    if (viewport === desktop) {
-      await expect(page.getByRole("button", { name: /East pier.*Reading/ })).toBeInViewport({
-        ratio: 1,
-      });
-      await expect(page.locator("#pier")).toHaveAttribute("aria-current", "true");
-    }
-    await editor.fill(draft);
-    await editor.evaluate((field: HTMLTextAreaElement) =>
-      field.setSelectionRange(4, 13, "backward"),
-    );
-    await preferences.click();
-    await expect(timestamps).toBeFocused();
-    expect(await answerCovered(page)).toBe(false);
-    await timestamps.click();
-    expect(await answerCovered(page)).toBe(false);
-    await done.click();
-    await expect(editor).toBeFocused();
-    await expect(editor).toHaveValue(draft);
-    expect(
-      await editor.evaluate((field: HTMLTextAreaElement) => [
-        field.selectionStart,
-        field.selectionEnd,
-        field.selectionDirection,
-      ]),
-    ).toEqual([4, 13, "backward"]);
-  });
+  for (const dismissal of ["Done", "Escape"] as const) {
+    test(`keeps the reply context during preference changes · ${viewport.width} · ${dismissal}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await openStudy(page, "survey");
+      const { unread, editor, preferences, timestamps, done } = controls(page);
+      await unread.click();
+      if (viewport === desktop) {
+        await expect(page.getByRole("button", { name: /East pier.*Reading/ })).toBeInViewport({
+          ratio: 1,
+        });
+        await expect(page.locator("#pier")).toHaveAttribute("aria-current", "true");
+      }
+      await editor.fill(draft);
+      await editor.evaluate((field: HTMLTextAreaElement) =>
+        field.setSelectionRange(4, 13, "backward"),
+      );
+      await preferences.click();
+      await expect(timestamps).toBeFocused();
+      expect(await answerCovered(page)).toBe(false);
+      await timestamps.click();
+      expect(await answerCovered(page)).toBe(false);
+      await (dismissal === "Escape" ? page.keyboard.press("Escape") : done.click());
+      await expect(editor).toBeFocused();
+      await expect(editor).toHaveValue(draft);
+      expect(
+        await editor.evaluate((field: HTMLTextAreaElement) => [
+          field.selectionStart,
+          field.selectionEnd,
+          field.selectionDirection,
+        ]),
+      ).toEqual([4, 13, "backward"]);
+    });
+  }
 }
 
 async function reading(page: Page) {
