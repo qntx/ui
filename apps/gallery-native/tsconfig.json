@@ -1,0 +1,17 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "paths": {
+      "@qntx/ui": ["../../packages/ui/src/index.ts"],
+      "@qntx/ui/gallery": ["../../packages/ui/src/gallery/index.ts"]
+    }
+  },
+  "include": [
+    "index.ts",
+    "src",
+    "css.d.ts",
+    "../../packages/ui/src/ambient.native.d.ts",
+    "../../packages/ui/src/uniwind-types.native.d.ts"
+  ]
+}

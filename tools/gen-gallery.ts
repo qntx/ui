@@ -362,6 +362,9 @@ function parseSpecimen(file: string, pkg: SpecimenPackage, source: string): Spec
     if (!PASCAL.test(name)) {
       fail(file, `state key ${JSON.stringify(name)} must be PascalCase`);
     }
+    if (states.includes(name)) {
+      fail(file, `duplicate state ${name}`);
+    }
     states.push(name);
   }
   if (states.length === 0) {

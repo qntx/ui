@@ -1,0 +1,19 @@
+{
+  "expo": {
+    "name": "qntx gallery",
+    "slug": "qntx-gallery-native",
+    "version": "0.0.0",
+    "platforms": ["ios", "android"],
+    "scheme": "qntxgallery",
+    "backgroundColor": "#ffffff",
+    "ios": {
+      "bundleIdentifier": "org.qntx.gallery",
+      "infoPlist": {
+        "CADisableMinimumFrameDurationOnPhone": true
+      }
+    },
+    "android": {
+      "package": "org.qntx.gallery"
+    }
+  }
+}
