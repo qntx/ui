@@ -514,9 +514,6 @@ body:has(#pair:target) {
       grid-column: 1;
     }
   }
-}
-
-body:has(#pair:target) {
   main h2 {
     position: sticky;
     inset-block-start: 0;
@@ -555,18 +552,41 @@ body:has(#pair:target) {
       padding-inline-start: max(0px, 100% - 1280px);
     }
   }
-}
-
-body:has(#pair:target) {
   .workspace {
     padding-block-end: 36px;
   }
+  .self {
+    text-align: end;
+  }
+  .self h3 {
+    justify-content: end;
+  }
   section {
     display: grid;
+    background: var(--floor);
+    margin-block-start: 16px;
+    padding-block-end: 4px;
+  }
+  section label {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  textarea {
+    grid-row: 1;
+    margin: 0;
+    border-radius: 12px 12px 4px 4px;
+    resize: none;
+  }
+  .tools {
+    grid-row: 3;
+    padding-inline: 8px;
+  }
+  #send {
+    border-radius: 24px;
   }
   section::before,
   [role="status"] {
-    grid-area: 3 / 1;
+    grid-area: 2 / 1;
     font:
       500 0.75rem/1rem Inter,
       sans-serif;
@@ -576,8 +596,5 @@ body:has(#pair:target) {
   section::before {
     content: attr(data-failure);
     visibility: hidden;
-  }
-  .tools {
-    grid-row: 4;
   }
 }

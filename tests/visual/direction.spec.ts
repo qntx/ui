@@ -556,6 +556,9 @@ for (const order of [["timestamps"], ["timestamps", "notes"], ["notes", "timesta
   }) => {
     await page.setViewportSize(phone);
     await compose(page, "dense", true);
+    if (order.length === 1) {
+      await inspect(page);
+    }
     await page.evaluate(() =>
       scrollTo(0, document.documentElement.scrollHeight - innerHeight - 32),
     );
@@ -569,6 +572,9 @@ for (const order of [["timestamps"], ["timestamps", "notes"], ["notes", "timesta
       const anchor = await end();
       await preferences.click();
       await checkContext(page, rtlDraft);
+      if (order.length === 1) {
+        await inspect(page);
+      }
       for (const id of changes) {
         const toggle = page.locator(`#${id}`);
         await toggle.click();
@@ -789,6 +795,43 @@ for (const viewport of [
       await expect(send).toBeDisabled();
       await expect(page.locator("article p").last()).toHaveJSProperty("textContent", value);
       await expect(page.getByText(value)).toHaveCount(1);
+    });
+  }
+}
+
+for (const viewport of [phone, desktop]) {
+  for (const colorScheme of ["light", "dark"] as const) {
+    test(`keeps thread identity and reply actions clear without decorative effects · ${viewport.width} · ${colorScheme}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+      await compose(page, "dense");
+      await page.addStyleTag({
+        content: "body { filter:grayscale(1) } dialog::backdrop { background:transparent }",
+      });
+      const { editor, preferences, send, timestamps } = controls(page);
+      await expect(page.locator("#pier")).toHaveAttribute("aria-current", "true");
+      await readable(page.getByRole("heading", { name: "East pier 东码头" }));
+      await expect(
+        page.getByRole("region", { name: "Composer" }).getByRole("textbox", { name: "Reply" }),
+      ).toHaveValue(draft);
+      const self = page.locator("article").filter({ hasText: "Check the new timetable" });
+      await expect(self.locator("h3")).toHaveCSS("justify-content", "end");
+      await expect(page.locator("article h3").last()).toHaveCSS("justify-content", "start");
+      await expect(editor).toBeFocused();
+      await checkContext(page, draft);
+      for (const target of [preferences, send]) {
+        await page.keyboard.press("Tab");
+        await expect(target).toBeFocused();
+        await expect(target).toHaveCSS("outline-style", "solid");
+        await readable(target);
+      }
+      await page.keyboard.press("Shift+Tab");
+      await page.keyboard.press("Space");
+      await expect(timestamps).toBeFocused();
+      await checkContext(page, draft);
+      await inspect(page);
     });
   }
 }

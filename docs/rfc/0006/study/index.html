@@ -44,7 +44,7 @@
               ferry?
             </p>
           </article>
-          <article>
+          <article class="self">
             <h3>You <time>09:21</time></h3>
             <p>Check the new timetable. <span lang="zh">旧地名也要留吗？</span></p>
           </article>
@@ -95,7 +95,7 @@
         <h3>周明 · Ming Zhou <time>08:08</time></h3>
         <p>The survey boat is back. <span lang="zh">今天风小。</span></p>
       </article>
-      <article>
+      <article class="self">
         <h3>You <time>08:12</time></h3>
         <p>Are the old steps still visible at high tide?</p>
       </article>
@@ -107,7 +107,7 @@
         <h3>Lin Wei <time>08:35</time></h3>
         <p>I have the new soundings. <span lang="zh">水深四米。</span></p>
       </article>
-      <article>
+      <article class="self">
         <h3>You <time>08:42</time></h3>
         <p>Keep the steps on the chart for people walking from the market.</p>
       </article>
@@ -119,7 +119,7 @@
         <h3>陈静 · Alexandra Montgomery-Westbrook <time>08:54</time></h3>
         <p>Both signs still point west. <span lang="zh">路牌还没换。</span></p>
       </article>
-      <article>
+      <article class="self">
         <h3>You <time>09:02</time></h3>
         <p>Which pier is on the summer timetable?</p>
       </article>
@@ -243,6 +243,7 @@
           const body = document.createElement("p");
           body.dir = "auto";
           body.textContent = editor.value;
+          message.className = "self";
           message.append(author, body);
           document.querySelector("#transcript").append(message);
           editor.value = "";
