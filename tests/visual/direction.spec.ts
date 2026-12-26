@@ -10,23 +10,25 @@ const draft = "Use the east pier.\n请保留旧地名。";
 const phone = { width: 375, height: 844 };
 const desktop = { width: 1440, height: 900 };
 const layouts = ["index", "reader"] as const;
-const sheet = { index: "27", reader: "14" };
-type Layout = (typeof layouts)[number];
+const trials = [...layouts, "survey"] as const;
+const sheet = { index: "27", reader: "14", survey: "63" };
+type Layout = (typeof trials)[number];
 
-async function openStudy(page: Page, layout: Layout) {
+async function openStudy(page: Page, layout: Layout, density: "short" | "dense" = "short") {
   const root = new URL("../../", import.meta.url);
   const study = "docs/rfc/0006/study/";
+  const query = density === "dense" ? "?dense" : "";
   for (const asset of [
     `${study}index.html`,
     `${study}style.css`,
     "apps/gallery/node_modules/@fontsource-variable/inter/files/inter-latin-standard-normal.woff2",
     "packages/ui/icons/settings-line.svg",
   ]) {
-    await page.route(`**/${asset}`, async (route) =>
+    await page.route(`**/${asset}${asset.endsWith(".html") ? query : ""}`, async (route) =>
       route.fulfill({ path: fileURLToPath(new URL(asset, root)) }),
     );
   }
-  await page.goto(`/${study}index.html#${layout}`);
+  await page.goto(`/${study}index.html${query}#${layout}`);
   await page.evaluate(async () => document.fonts.ready);
   await expect(page.getByRole("heading", { name: /Tide atlas/ })).toBeVisible();
   expect(
@@ -48,77 +50,102 @@ function controls(page: Page) {
   };
 }
 
+type Input = "keyboard" | "pointer" | "touch";
+
+async function completeTask(page: Page, input: Input, layout: Layout, frames?: string) {
+  const { unread, editor, preferences, timestamps, done, send, status } = controls(page);
+  const keyboard = input === "keyboard";
+  async function activate(target: Locator) {
+    if (keyboard) {
+      await page.keyboard.press("Tab");
+      await expect(target).toBeFocused();
+      await page.keyboard.press("Space");
+    } else if (input === "touch") {
+      await target.tap();
+    } else {
+      await target.click();
+    }
+  }
+
+  await activate(unread);
+  const answer = page.getByText(/The east pier opens at 06:40/);
+  await expect(answer).toBeInViewport();
+  await expect(editor).toBeFocused();
+  await expect(page.locator("article time").first()).toBeVisible();
+  await expect(send).toBeDisabled();
+  await page.keyboard.insertText(draft);
+  await activate(preferences);
+  await expect(page.getByRole("dialog", { name: "Preferences" })).toBeVisible();
+  await expect(timestamps).toBeFocused();
+  if (layout === "survey") {
+    expect(await answerCovered(page)).toBe(false);
+  }
+  if (keyboard) {
+    await page.keyboard.press("Space");
+    await page.keyboard.press("Escape");
+  } else {
+    await activate(timestamps);
+    await activate(done);
+  }
+  await expect(editor).toBeFocused();
+  await expect(editor).toHaveValue(draft);
+  await expect(page.locator("article time:visible")).toHaveCount(0);
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now() + 60000));
+  if (keyboard) {
+    await page.keyboard.press("Tab");
+  }
+  const origin = await send.boundingBox();
+  const readingPosition = await answer.boundingBox();
+  await activate(send);
+  expect(await send.boundingBox()).toEqual(origin);
+  if (frames) {
+    await capture(page, `${frames}-sending`);
+  }
+  await expect(status).toHaveText("Sending…");
+  await expect(send).toBeDisabled();
+  await expect(send).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.clock.runFor(1200);
+  await expect(status).toHaveText("Send failed. Try again.");
+  await expect(editor).toHaveValue(draft);
+  const retry =
+    layout === "survey" ? page.getByRole("button", { name: "Retry", exact: true }) : send;
+  await expect(retry).toBeEnabled();
+  expect(await retry.boundingBox()).toEqual(origin);
+  expect(await answer.boundingBox()).toEqual(readingPosition);
+  if (frames) {
+    await capture(page, `${frames}-failure`);
+  }
+  if (layout === "survey") {
+    await expect(status).toBeInViewport({ ratio: 1 });
+    await page.clock.resume();
+    await inspect(page);
+  }
+  await expect(retry).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.clock.runFor(1200);
+  await expect(status).toHaveText("Sent");
+  if (layout === "survey") {
+    await expect(status).toBeInViewport({ ratio: 1 });
+    await expect(send).toBeInViewport({ ratio: 1 });
+  }
+  await expect(page.getByText(draft)).toHaveCount(1);
+  await expect(send).toBeDisabled();
+  await expect(editor).toHaveValue("");
+  await expect(editor).toBeFocused();
+  if (frames) {
+    await capture(page, `${frames}-sent`);
+  }
+}
+
 for (const input of ["keyboard", "pointer", "touch"] as const) {
   test.describe(input, () => {
     test.use({ hasTouch: input === "touch", viewport: input === "touch" ? phone : desktop });
-    for (const layout of layouts) {
+    for (const layout of trials) {
       test(`renders both directions and completes the task · ${layout}`, async ({ page }) => {
         await openStudy(page, layout);
-        const { unread, editor, preferences, timestamps, done, send, status } = controls(page);
-        const keyboard = input === "keyboard";
-        async function activate(target: Locator) {
-          if (keyboard) {
-            await page.keyboard.press("Tab");
-            await expect(target).toBeFocused();
-            await page.keyboard.press("Space");
-          } else if (input === "touch") {
-            await target.tap();
-          } else {
-            await target.click();
-          }
-        }
-        await activate(unread);
-        await expect(page.getByText(/The east pier opens at 06:40/)).toBeInViewport();
-        await expect(editor).toBeFocused();
-        await expect(page.locator("article time").first()).toBeVisible();
-        await expect(send).toBeDisabled();
-        await page.keyboard.insertText(draft);
-        await activate(preferences);
-        await expect(page.getByRole("dialog", { name: "Preferences" })).toBeVisible();
-        await expect(timestamps).toBeFocused();
-        if (keyboard) {
-          await page.keyboard.press("Space");
-          await page.keyboard.press("Escape");
-        } else {
-          await activate(timestamps);
-          await activate(done);
-        }
-        await expect(editor).toBeFocused();
-        await expect(editor).toHaveValue(draft);
-        await expect(page.locator("article time:visible")).toHaveCount(0);
-        await page.clock.install();
-        await page.clock.pauseAt(new Date(Date.now() + 60000));
-        if (keyboard) {
-          await page.keyboard.press("Tab");
-        }
-        const origin = await send.boundingBox();
-        await activate(send);
-        expect(await send.boundingBox()).toEqual(origin);
-        if (keyboard) {
-          await capture(page, `${sheet[layout]}-sending`);
-        }
-        await expect(status).toHaveText("Sending…");
-        await expect(send).toBeDisabled();
-        await expect(send).toBeFocused();
-        await page.keyboard.press("Enter");
-        await page.clock.runFor(1200);
-        await expect(status).toHaveText("Send failed. Try again.");
-        await expect(editor).toHaveValue(draft);
-        await expect(send).toBeEnabled();
-        expect(await send.boundingBox()).toEqual(origin);
-        if (keyboard) {
-          await capture(page, `${sheet[layout]}-failure`);
-        }
-        await expect(send).toBeFocused();
-        await page.keyboard.press("Enter");
-        await page.clock.runFor(1200);
-        await expect(status).toHaveText("Sent");
-        await expect(page.getByText(draft)).toHaveCount(1);
-        await expect(editor).toHaveValue("");
-        await expect(editor).toBeFocused();
-        if (keyboard) {
-          await capture(page, `${sheet[layout]}-sent`);
-        }
+        await completeTask(page, input, layout, input === "keyboard" ? sheet[layout] : undefined);
       });
     }
   });
@@ -207,11 +234,13 @@ for (const layout of layouts) {
       });
     }
   }
+}
 
+for (const layout of trials) {
   test(`reflows at 200% in RTL with reduced motion · ${layout}`, async ({ page }) => {
     await page.setViewportSize(phone);
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await openStudy(page, layout);
+    await openStudy(page, layout, layout === "survey" ? "dense" : "short");
     await page.evaluate(() => {
       document.documentElement.dir = "rtl";
       document.documentElement.style.fontSize = "200%";
@@ -222,6 +251,10 @@ for (const layout of layouts) {
     await editor.fill("المرفأ الشرقي\n东码头");
     await inspect(page);
     await preferences.click();
+    if (layout === "survey") {
+      expect(await answerCovered(page)).toBe(false);
+      await expect(controls(page).timestamps).toBeFocused();
+    }
     await inspect(page);
     await done.click();
     await expect(editor).toBeFocused();
@@ -231,4 +264,178 @@ for (const layout of layouts) {
     await page.addStyleTag({ content: "#send { min-width: 400px }" });
     expect(await geometry(page)).toContain("send overflows");
   });
+}
+
+async function answerCovered(page: Page) {
+  return page
+    .locator("article")
+    .last()
+    .evaluate((answer) => {
+      const layer = document.querySelector("dialog[open]");
+      if (!layer) {
+        throw new Error("Preferences must be open");
+      }
+      const panel = layer.getBoundingClientRect();
+      const box = answer.getBoundingClientRect();
+      return (
+        box.top < 0 ||
+        box.bottom > innerHeight ||
+        (box.bottom > panel.top &&
+          box.top < panel.bottom &&
+          box.right > panel.left &&
+          box.left < panel.right)
+      );
+    });
+}
+
+test("exposes the obscured answer in 27", async ({ page }) => {
+  await page.setViewportSize(phone);
+  await openStudy(page, "index");
+  const { unread, preferences } = controls(page);
+  await unread.click();
+  await preferences.click();
+  expect(await answerCovered(page)).toBe(true);
+});
+
+test("exposes the missing index in 14", async ({ page }) => {
+  await page.setViewportSize(desktop);
+  await openStudy(page, "reader");
+  await controls(page).unread.click();
+  await expect(page.locator("#pier")).toBeHidden();
+});
+
+for (const viewport of [phone, desktop]) {
+  for (const dismissal of ["Done", "Escape"] as const) {
+    test(`keeps the reply context during preference changes · ${viewport.width} · ${dismissal}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await openStudy(page, "survey");
+      const { unread, editor, preferences, timestamps, done } = controls(page);
+      await unread.click();
+      if (viewport === desktop) {
+        await expect(page.getByRole("button", { name: /East pier.*Reading/ })).toBeInViewport({
+          ratio: 1,
+        });
+        await expect(page.locator("#pier")).toHaveAttribute("aria-current", "true");
+      }
+      await editor.fill(draft);
+      await editor.evaluate((field: HTMLTextAreaElement) =>
+        field.setSelectionRange(4, 13, "backward"),
+      );
+      await preferences.click();
+      await expect(timestamps).toBeFocused();
+      expect(await answerCovered(page)).toBe(false);
+      await timestamps.click();
+      expect(await answerCovered(page)).toBe(false);
+      await (dismissal === "Escape" ? page.keyboard.press("Escape") : done.click());
+      await expect(editor).toBeFocused();
+      await expect(editor).toHaveValue(draft);
+      expect(
+        await editor.evaluate((field: HTMLTextAreaElement) => [
+          field.selectionStart,
+          field.selectionEnd,
+          field.selectionDirection,
+        ]),
+      ).toEqual([4, 13, "backward"]);
+    });
+  }
+}
+
+async function reading(page: Page) {
+  return page.locator("article").evaluateAll((turns) =>
+    turns.map((turn) => {
+      const range = document.createRange();
+      range.selectNodeContents(turn);
+      const box = range.getBoundingClientRect();
+      const body = turn.querySelector("p");
+      if (!body) {
+        throw new Error("Missing message");
+      }
+      return {
+        visible: box.top >= 0 && box.bottom <= innerHeight,
+        lines: body.clientHeight / 24,
+      };
+    }),
+  );
+}
+
+for (const layout of trials) {
+  for (const viewport of [phone, desktop]) {
+    for (const density of ["short", "dense"] as const) {
+      for (const colorScheme of ["light", "dark"] as const) {
+        const candidate = layout === "survey";
+        if (!candidate && density === "short") {
+          continue;
+        }
+        const pair = `${sheet[layout]}-${viewport.width}-${colorScheme}-${density}`;
+        test(`preserves reading and action order at both densities · ${pair}`, async ({ page }) => {
+          await page.setViewportSize(viewport);
+          await page.emulateMedia({ colorScheme });
+          await openStudy(page, layout, density);
+          const { unread, editor, preferences, send, timestamps } = controls(page);
+          if (candidate && density === "short") {
+            await inspect(page);
+          }
+          await unread.click();
+          await editor.fill(draft);
+          if (density === "dense") {
+            await expect(page.getByText("Unread", { exact: true })).toBeVisible();
+            await page.locator("section").evaluate((node) => node.scrollIntoView({ block: "end" }));
+          }
+          const turns = await reading(page);
+          const visible = turns.filter((turn) => turn.visible);
+          const baseline = viewport === phone ? 7 : 8;
+          if (!candidate) {
+            expect(visible).toHaveLength(baseline);
+          }
+          await expect(editor).toBeFocused();
+          await expect(send).toBeInViewport({ ratio: 1 });
+          await expect(preferences).toBeInViewport({ ratio: 1 });
+          if (candidate) {
+            expect(visible.length).toBeGreaterThanOrEqual(density === "short" ? 3 : baseline + 1);
+            expect(visible.slice(-3).map((turn) => turn.lines)).toEqual(
+              viewport === phone ? [2, 1, 3] : [1, 1, 2],
+            );
+            await expect(page.locator("article p").last()).toHaveCSS(
+              "font-size",
+              viewport === phone ? "16px" : "15px",
+            );
+            await expect(page.locator("article p").last()).toHaveCSS("line-height", "24px");
+            if (viewport === desktop) {
+              await expect(page.locator("#pier")).toBeInViewport({ ratio: 1 });
+              await expect(page.locator("#pier")).toHaveCSS("box-shadow", "none");
+            }
+            await expect(editor).toHaveCSS("border-color", "rgba(0, 0, 0, 0)");
+            await expect(editor).toHaveCSS("outline-width", "2px");
+            await inspect(page);
+          }
+          await capture(page, `${pair}-conversation`);
+          await page.keyboard.press("Tab");
+          await expect(preferences).toBeFocused();
+          await page.keyboard.press("Enter");
+          await expect(timestamps).toBeFocused();
+          if (candidate) {
+            expect(await answerCovered(page)).toBe(false);
+            await inspect(page);
+          }
+          await capture(page, `${pair}-preferences`);
+        });
+      }
+    }
+  }
+}
+
+for (const viewport of [phone, desktop]) {
+  for (const colorScheme of ["light", "dark"] as const) {
+    for (const layout of trials) {
+      const pair = `${sheet[layout]}-${viewport.width}-${colorScheme}-dense`;
+      test(`recovers once without losing the reading position · ${pair}`, async ({ page }) => {
+        await page.setViewportSize(viewport);
+        await page.emulateMedia({ colorScheme });
+        await openStudy(page, layout, "dense");
+        await completeTask(page, "keyboard", layout, pair);
+      });
+    }
+  }
 }

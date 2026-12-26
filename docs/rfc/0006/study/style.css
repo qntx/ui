@@ -363,3 +363,128 @@ body:has(#notes:not(:checked)) article [lang="zh"] {
     border-radius: 16px 16px 0 0;
   }
 }
+
+body:has(#survey:target) {
+  max-inline-size: 1440px;
+
+  header h1,
+  main h2 span {
+    color: var(--muted);
+    font-size: 1rem;
+    font-weight: 500;
+  }
+  header {
+    padding-block: 12px;
+  }
+  aside {
+    position: sticky;
+    inset-block-start: 16px;
+    padding: 16px;
+    border-radius: 12px;
+  }
+  #transcript {
+    display: grid;
+    gap: 16px;
+  }
+  article {
+    padding: 0;
+    border: none;
+  }
+  article h3 {
+    align-items: baseline;
+    font-weight: 600;
+  }
+  #transcript small {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  #transcript small::after {
+    content: "";
+    flex: 1;
+    border-block-start: 1px solid var(--line);
+  }
+  section {
+    padding: 0;
+    background: transparent;
+    margin-block-start: 20px;
+  }
+  textarea {
+    background: var(--floor);
+    padding-inline: 8px;
+  }
+  textarea:focus {
+    border-color: transparent;
+    outline-color: light-dark(#404040, #d6d6d6);
+  }
+  #preferences {
+    color: var(--muted);
+  }
+  #send {
+    inline-size: 4.5em;
+  }
+  [role="status"] {
+    text-align: end;
+    margin-block-start: 8px;
+  }
+  section:has(#send:enabled:not([aria-disabled])) [role="status"] {
+    color: light-dark(#931c24, #ffbabc);
+  }
+  #preferences img {
+    opacity: 0.7;
+  }
+  dialog::backdrop {
+    background: light-dark(#0002, #0005);
+  }
+  dialog h2 {
+    margin-block-end: 8px;
+  }
+  dialog h3 {
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+  form {
+    margin-block-start: 12px;
+  }
+
+  #pier:hover {
+    box-shadow: none;
+    background: var(--line);
+  }
+
+  #pier:not([aria-current], :hover) {
+    background: transparent;
+    font-weight: 400;
+  }
+
+  dialog {
+    margin: auto auto 0;
+    max-width: 100%;
+    width: 100%;
+    padding: 16px;
+    border-radius: 16px 16px 0 0;
+  }
+
+  @media (max-width: 1199px) {
+    dialog {
+      max-height: var(--room);
+    }
+    dialog.above {
+      margin-block: 0 auto;
+      border-radius: 0 0 16px 16px;
+    }
+  }
+
+  @media (min-width: 1200px) {
+    .workspace {
+      grid-template-columns: 240px minmax(0, 768px) 304px;
+      gap: 32px;
+    }
+    dialog {
+      width: 304px;
+      margin-block: 100px auto;
+      margin-inline: auto max(32px, (100% - 1376px) / 2);
+      border-radius: 16px;
+    }
+  }
+}
