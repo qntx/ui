@@ -11,7 +11,7 @@
 1. **D1.** Ship one neutral default and a public theme API. A product owns its brand. Meowl moves to qntx/social. Any ovo theme lives in qntx/bot. Delete the product data and all references to it in the library. No aliases.
 2. **D2.** Use ink on achromatic surfaces. Keep the edges below the text. Reserve colour for meaning. Fit controls into a desktop window.
 3. **D3.** Design seven workbench screens in light and dark before the component families.
-4. **D4.** Compare each scene with the pinned screens at the same size and appearance, on the seven static rules and only in the regions §4 assigns. Two or more independent reviewers from different model families must each put it at least level with the references there. States and motion pass or fail against RFC 0002 §C.11 and RFC 0003.
+4. **D4.** Compare each scene with the pinned screens at the same size and appearance, on the seven static rules and only in the regions §4 assigns. At least two independent reviewers must each put it at least level with the references there under §5. States and motion pass or fail against RFC 0002 §C.11 and RFC 0003.
 
 ## 2. Evidence
 
@@ -195,7 +195,7 @@ Keep the split scene at 1440 × 900 against t3 and shadcn. On phones compare fee
 ## 5. The look gate
 
 1. For every changed scene and every scene using a changed component, attach before, after and each reference side by side. Match size and appearance exactly. A new scene starts with the same composition on the previous tokens. Keep the fixture fixed. Also attach our own state, motion and reduced-motion strips of RFC 0003 §11. A still cannot prove motion. No reference strip is needed.
-2. At least two reviewers from different model families work independently. Neither wrote the change. Each records the head, model family, scene, appearance, reference file, region, R2 rule, observation and relative score before seeing another verdict. For states and motion they record the strip, the rule of RFC 0002 §C.11 or RFC 0003, and pass or fail.
+2. At least two reviewers separate from the author work independently in fresh sessions and terminals. Each judges the same revision blind in both appearances and both presentation orders, first as a whole screen and then by region. Each records the head, scene, appearance, order, reference file after reveal, region, R2 rule, observation and relative score before seeing another verdict. Apply the [additional comparison requirements](0007-architecture.md#packed-and-visual-floors). For states and motion they record the strip, the rule of RFC 0002 §C.11 or RFC 0003, and pass or fail.
 3. References score the seven static rules of RFC 0005 R2: hierarchy, alignment, structure, floor, icon weight, rhythm and numbers. Use −1 for worse, 0 for equal and +1 for better. Name the measurement behind the score. For example, record the two text starts in px. Use N/A only when the feature is absent on both sides and say why. The scores apply to the static rules only. Missing capture for a listed region blocks review.
 4. States are pass or fail against RFC 0002 §C.11 and RFC 0003, using our own state, motion and reduced-motion strips. One failed state blocks. Every applicable static score from every reviewer against every reference must be at least 0. No averaging. Fix a loss or failed state and rescore the affected comparisons on the new head. An independent maintainer checks the sheets and the §4.2 gates before accepting new baselines. Store the results with the pull request. A reference refresh is a separate reviewed change.
 
