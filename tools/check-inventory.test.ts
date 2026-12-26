@@ -1,12 +1,32 @@
-import { join } from "node:path";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 
-import { expect, it } from "vite-plus/test";
+import { afterEach, expect, it } from "vite-plus/test";
 
 import { readInventorySources, validateInventory } from "./check-inventory";
 import { componentInventory } from "./component-inventory";
 import type { InventoryPlatform } from "./component-inventory";
 
 const root = join(import.meta.dirname, "..");
+const temporaryRoots: string[] = [];
+
+afterEach(() => {
+  for (const path of temporaryRoots.splice(0)) {
+    rmSync(path, { recursive: true, force: true });
+  }
+});
+
+function inventoryFixture(files: Readonly<Record<string, string>>): string {
+  const fixture = mkdtempSync(join(tmpdir(), "inventory-fixture-"));
+  temporaryRoots.push(fixture);
+  for (const [path, source] of Object.entries(files)) {
+    const target = join(fixture, path);
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, source);
+  }
+  return fixture;
+}
 
 const expectedShellPlatforms = [
   ["createScrollToTopController", ["web", "ios", "android"]],
@@ -180,4 +200,29 @@ it("partitions exports, planned, outgoing and deferred items and rejects omitted
   expect(validateInventory(withoutDeferred, componentInventory).join("\n")).toMatch(
     /DataTable.*deferred/,
   );
+
+  const validRfc = readFileSync(join(root, "docs", "rfc", "0005-rebuild.md"), "utf8");
+  const barrel = join("packages", "ui", "src", "index.ts");
+  const rfc = join("docs", "rfc", "0005-rebuild.md");
+
+  expect(() => readInventorySources(inventoryFixture({}))).toThrow(/0005-rebuild\.md/);
+  expect(() => readInventorySources(inventoryFixture({ [rfc]: validRfc }))).toThrow(/index\.ts/);
+  expect(() =>
+    readInventorySources(inventoryFixture({ [rfc]: validRfc, [barrel]: "export {" })),
+  ).toThrow(/index\.ts/);
+  expect(() =>
+    readInventorySources(
+      inventoryFixture({
+        [rfc]: validRfc,
+        [barrel]: "",
+        [join("packages", "ui", "src", "components", "broken.specimen.tsx")]:
+          "export const specimens = defineSpecimens({});",
+      }),
+    ),
+  ).toThrow(/broken\.specimen\.tsx.*missing field group/);
+  expect(() =>
+    readInventorySources(
+      inventoryFixture({ [rfc]: validRfc.replace("### R4.", "### RX."), [barrel]: "" }),
+    ),
+  ).toThrow(/R4 section is missing/);
 });
