@@ -130,25 +130,106 @@ describe("checkBoundaries", () => {
     );
   });
 
+  const probe = "packages/ui/src/primitives/probe.ts";
+  const pagerSource =
+    'import type {} from "./pager-gesture-context.types";\nexport const PagerGestureContext = {};';
+  const webPager = pager.replace(".ts", ".web.ts");
+  const tsxPager = `${pager}x`;
+  const reexport = (suffix: string) =>
+    `export { PagerGestureContext } from "../gestures/pager-gesture-context${suffix}";`;
+  const edge = (host: string, target: string) => ({
+    file: probe,
+    line: 1,
+    rule: "shell-dependency",
+    message: `${host}: new dependency on ${target}`,
+  });
+  const ts = { web: pager, native: pager };
+  const tsx = { web: tsxPager, native: tsxPager };
+  const unmatchedWeb = {
+    file: webPager,
+    line: 1,
+    rule: "platform-pair",
+    message: "pager-gesture-context.web.ts has no required platform counterpart",
+  };
+
+  it.each([
+    {
+      files: [pager, webPager],
+      targets: { "": { web: webPager, native: pager }, ".js": ts, ".jsx": ts, ".ts": ts },
+    },
+    { files: [pager], targets: { "": ts, ".js": ts, ".jsx": ts, ".ts": ts } },
+    { files: [tsxPager], targets: { "": tsx, ".js": tsx, ".jsx": tsx, ".tsx": tsx } },
+    {
+      files: [pager, tsxPager],
+      targets: { "": { web: tsxPager, native: pager }, ".js": ts, ".jsx": ts, ".tsx": tsx },
+    },
+  ])(
+    "compares resolved targets even when the importer is unchanged (row %#)",
+    ({ files, targets }) => {
+      const requests = Object.entries(targets);
+      for (const [before, from] of requests) {
+        const root = fixture({
+          "packages/ui/package.json": "{}",
+          ...Object.fromEntries(files.map((file) => [file, pagerSource])),
+          [probe]: reexport(before),
+        });
+        for (const [after, to] of requests) {
+          writeFileSync(join(root, probe), reexport(after));
+          const results = checkBoundaries(root);
+          const context = `${before || "extensionless"} -> ${after || "extensionless"}`;
+          const edges = results.filter((v) => v.rule === "shell-dependency");
+          expect
+            .soft(
+              edges.filter((v) => v.message.startsWith("web:")),
+              context,
+            )
+            .toStrictEqual(from.web === to.web ? [] : [edge("web", to.web)]);
+          expect(edges.filter((v) => !v.message.startsWith("web:"))).toStrictEqual(
+            from.native === to.native ? [] : [edge("ios", to.native), edge("android", to.native)],
+          );
+          expect(results.filter((v) => v.rule !== "shell-dependency")).toStrictEqual(
+            files.includes(webPager) ? [unmatchedWeb] : [],
+          );
+        }
+      }
+    },
+  );
+
+  it("only adds an extensionless Web edge when the shared source is absent", () => {
+    const root = fixture({
+      "packages/ui/package.json": "{}",
+      [webPager]: pagerSource,
+      [probe]: "",
+    });
+    for (const suffix of ["", ".js", ".jsx", ".ts"]) {
+      writeFileSync(join(root, probe), reexport(suffix));
+      const results = checkBoundaries(root);
+      expect
+        .soft(
+          results.filter((v) => v.rule === "shell-dependency"),
+          suffix,
+        )
+        .toStrictEqual(suffix === "" ? [edge("web", webPager)] : []);
+      expect(results.filter((v) => v.rule !== "shell-dependency")).toStrictEqual([unmatchedWeb]);
+    }
+  });
+
   it("compares resolved targets even when the importer is unchanged", () => {
-    const control = "packages/ui/src/primitives/probe.ts";
     const root = fixture({
       "packages/ui/package.json": "{}",
       [pager]: "export const PagerGestureContext = {};",
-      [control]: readPager,
+      [probe]: readPager,
     });
-    writeFileSync(join(root, control), readPagerJs);
+    writeFileSync(join(root, probe), readPagerJs);
     expect(checkBoundaries(root)).toStrictEqual([]);
     for (const platform of ["web", "ios", "android"]) {
-      writeFileSync(
-        join(root, pager.replace(".ts", `.${platform}.ts`)),
-        'import type {} from "./pager-gesture-context.types";\nexport const PagerGestureContext = {};',
-      );
+      writeFileSync(join(root, pager.replace(".ts", `.${platform}.ts`)), pagerSource);
     }
     for (const declaration of [readPager, readPagerJs]) {
-      writeFileSync(join(root, control), declaration);
+      writeFileSync(join(root, probe), declaration);
+      const hosts = declaration === readPager ? ["web", "ios", "android"] : ["ios", "android"];
       expect(checkBoundaries(root).map(({ message }) => message)).toStrictEqual(
-        ["web", "ios", "android"].map(
+        hosts.map(
           (host) =>
             `${host}: new dependency on packages/ui/src/gestures/pager-gesture-context.${host}.ts`,
         ),

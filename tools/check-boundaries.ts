@@ -21,6 +21,7 @@ import { walkAst } from "./ast.ts";
 import type { AstNode } from "./ast.ts";
 import { parseBarrel } from "./check-gallery.ts";
 import { INVENTORY_PLATFORMS } from "./component-inventory.ts";
+import type { InventoryPlatform } from "./component-inventory.ts";
 import { moduleSpecifiersInProgram } from "./module-specifiers.ts";
 import type { ModuleSpecifierRow } from "./module-specifiers.ts";
 import { classifyOutgoing } from "./shell-boundary.ts";
@@ -550,6 +551,22 @@ function readShellModules(read: (file: string) => string): Set<string> {
 
 const stem = (file: string) => file.replace(PLATFORM_RE, "").replace(SOURCE_RE, "");
 
+function sourceCandidates(path: string, host: InventoryPlatform): string[] {
+  const base = path.replace(/\.jsx?$/, "");
+  if (host === "web") {
+    if (SOURCE_RE.test(path)) {
+      return [path];
+    }
+    // Explicit JavaScript paths substitute the extension without probing platform siblings.
+    const extensions = base === path ? [".web.tsx", ".web.ts", ".tsx", ".ts"] : [".ts", ".tsx"];
+    return extensions.map((ext) => base + ext);
+  }
+  return [
+    base,
+    ...[`.${host}`, ".native", ""].flatMap((s) => [`${base}${s}.ts`, `${base}${s}.tsx`]),
+  ];
+}
+
 function shellEdges(files: Set<string>, shell: Set<string>) {
   const edges = new Map<string, Violation>();
   function collect(file: string, source: string, rows: ModuleSpecifierRow[]) {
@@ -561,16 +578,12 @@ function shellEdges(files: Set<string>, shell: Set<string>) {
       if (row.typeOnly || !row.spec.startsWith(".")) {
         continue;
       }
-      const path = posix.join(posix.dirname(file), row.spec.replace(/\.jsx?$/, ""));
+      const path = posix.join(posix.dirname(file), row.spec);
       for (const host of INVENTORY_PLATFORMS) {
         if (platform && platform !== host && !(platform === "native" && host !== "web")) {
           continue;
         }
-        const suffixes = host === "web" ? [".web", ""] : [`.${host}`, ".native", ""];
-        const target = [
-          path,
-          ...suffixes.flatMap((s) => [`${path}${s}.ts`, `${path}${s}.tsx`]),
-        ].find((candidate) => files.has(candidate));
+        const target = sourceCandidates(path, host).find((candidate) => files.has(candidate));
         if (!target || !shell.has(stem(target))) {
           continue;
         }
