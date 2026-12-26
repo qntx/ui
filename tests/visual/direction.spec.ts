@@ -10,23 +10,25 @@ const draft = "Use the east pier.\n请保留旧地名。";
 const phone = { width: 375, height: 844 };
 const desktop = { width: 1440, height: 900 };
 const layouts = ["index", "reader"] as const;
-const sheet = { index: "27", reader: "14" };
-type Layout = (typeof layouts)[number];
+const trials = [...layouts, "survey"] as const;
+const sheet = { index: "27", reader: "14", survey: "63" };
+type Layout = (typeof trials)[number];
 
-async function openStudy(page: Page, layout: Layout | "survey") {
+async function openStudy(page: Page, layout: Layout, density: "short" | "dense" = "short") {
   const root = new URL("../../", import.meta.url);
   const study = "docs/rfc/0006/study/";
+  const query = density === "dense" ? "?dense" : "";
   for (const asset of [
     `${study}index.html`,
     `${study}style.css`,
     "apps/gallery/node_modules/@fontsource-variable/inter/files/inter-latin-standard-normal.woff2",
     "packages/ui/icons/settings-line.svg",
   ]) {
-    await page.route(`**/${asset}`, async (route) =>
+    await page.route(`**/${asset}${asset.endsWith(".html") ? query : ""}`, async (route) =>
       route.fulfill({ path: fileURLToPath(new URL(asset, root)) }),
     );
   }
-  await page.goto(`/${study}index.html#${layout}`);
+  await page.goto(`/${study}index.html${query}#${layout}`);
   await page.evaluate(async () => document.fonts.ready);
   await expect(page.getByRole("heading", { name: /Tide atlas/ })).toBeVisible();
   expect(
@@ -207,11 +209,13 @@ for (const layout of layouts) {
       });
     }
   }
+}
 
+for (const layout of trials) {
   test(`reflows at 200% in RTL with reduced motion · ${layout}`, async ({ page }) => {
     await page.setViewportSize(phone);
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await openStudy(page, layout);
+    await openStudy(page, layout, layout === "survey" ? "dense" : "short");
     await page.evaluate(() => {
       document.documentElement.dir = "rtl";
       document.documentElement.style.fontSize = "200%";
@@ -222,6 +226,10 @@ for (const layout of layouts) {
     await editor.fill("المرفأ الشرقي\n东码头");
     await inspect(page);
     await preferences.click();
+    if (layout === "survey") {
+      expect(await answerCovered(page)).toBe(false);
+      await expect(controls(page).timestamps).toBeFocused();
+    }
     await inspect(page);
     await done.click();
     await expect(editor).toBeFocused();
@@ -305,4 +313,85 @@ for (const viewport of [phone, desktop]) {
       ]),
     ).toEqual([4, 13, "backward"]);
   });
+}
+
+async function reading(page: Page) {
+  return page.locator("article").evaluateAll((turns) =>
+    turns.map((turn) => {
+      const range = document.createRange();
+      range.selectNodeContents(turn);
+      const box = range.getBoundingClientRect();
+      const body = turn.querySelector("p");
+      if (!body) {
+        throw new Error("Missing message");
+      }
+      return {
+        visible: box.top >= 0 && box.bottom <= innerHeight,
+        lines: body.clientHeight / 24,
+      };
+    }),
+  );
+}
+
+for (const layout of trials) {
+  for (const viewport of [phone, desktop]) {
+    for (const density of ["short", "dense"] as const) {
+      for (const colorScheme of ["light", "dark"] as const) {
+        const candidate = layout === "survey";
+        if (!candidate && density === "short") {
+          continue;
+        }
+        const pair = `${sheet[layout]}-${viewport.width}-${colorScheme}-${density}`;
+        test(`preserves reading and action order at both densities · ${pair}`, async ({ page }) => {
+          await page.setViewportSize(viewport);
+          await page.emulateMedia({ colorScheme });
+          await openStudy(page, layout, density);
+          const { unread, editor, preferences, send, timestamps } = controls(page);
+          await unread.click();
+          await editor.fill(draft);
+          if (density === "dense") {
+            await expect(page.getByText("Unread", { exact: true })).toBeVisible();
+            await page.locator("section").evaluate((node) => node.scrollIntoView({ block: "end" }));
+          }
+          const turns = await reading(page);
+          const visible = turns.filter((turn) => turn.visible);
+          const baseline = viewport === phone ? 7 : 8;
+          if (!candidate) {
+            expect(visible).toHaveLength(baseline);
+          }
+          await expect(editor).toBeFocused();
+          await expect(send).toBeInViewport({ ratio: 1 });
+          await expect(preferences).toBeInViewport({ ratio: 1 });
+          if (candidate) {
+            expect(visible.length).toBeGreaterThanOrEqual(density === "short" ? 3 : baseline + 1);
+            expect(visible.slice(-3).map((turn) => turn.lines)).toEqual(
+              viewport === phone ? [2, 1, 3] : [1, 1, 2],
+            );
+            await expect(page.locator("article p").last()).toHaveCSS(
+              "font-size",
+              viewport === phone ? "16px" : "15px",
+            );
+            await expect(page.locator("article p").last()).toHaveCSS("line-height", "24px");
+            if (viewport === desktop) {
+              await expect(page.locator("#pier")).toBeInViewport({ ratio: 1 });
+              await expect(page.locator("#pier")).toHaveCSS("box-shadow", "none");
+            }
+            await expect(editor).toHaveCSS("border-color", "rgba(0, 0, 0, 0)");
+            await expect(editor).toHaveCSS("outline-width", "2px");
+            await inspect(page);
+          }
+          await capture(page, `${pair}-conversation`);
+          await page.keyboard.press("Tab");
+          await expect(preferences).toBeFocused();
+          await page.keyboard.press("Enter");
+          await expect(timestamps).toBeFocused();
+          if (candidate) {
+            expect(await answerCovered(page)).toBe(false);
+            await inspect(page);
+          }
+          await capture(page, `${pair}-preferences`);
+        });
+      }
+    }
+  }
 }
