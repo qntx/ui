@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="style.css" />
   </head>
   <body id="reader">
-    <header>
+    <header id="reach">
       <h1>Tide atlas <span lang="zh">潮汐图</span></h1>
       <span>Harbour survey &nbsp; / &nbsp; 14 May</span>
     </header>
@@ -34,7 +34,7 @@
           Move the landing marker to the north bank.
         </details>
       </aside>
-      <main id="reach" hidden>
+      <main hidden>
         <h2>East pier <span lang="zh">东码头</span></h2>
         <div id="transcript">
           <article>
@@ -144,6 +144,9 @@
         pier.querySelector("small").textContent = "Reading";
         pier.setAttribute("aria-current", "true");
         editor.focus();
+        if (reach.matches(":target")) {
+          feedback.scrollIntoView({ block: "nearest" });
+        }
       };
 
       const survey = document.querySelector("#survey");
@@ -194,10 +197,12 @@
           send.removeAttribute("aria-disabled");
           if (failNext) {
             failNext = false;
-            if (survey.matches(":target")) {
+            if (survey.matches(":target") || reach.matches(":target")) {
               send.textContent = "Retry";
             }
-            feedback.textContent = "Send failed. Try again.";
+            feedback.textContent = reach.matches(":target")
+              ? "Send failed. Choose Retry."
+              : "Send failed. Try again.";
             return;
           }
           const message = document.createElement("article");
@@ -212,7 +217,7 @@
           feedback.textContent = "Sent";
           if (send.matches(":focus")) {
             editor.focus();
-            if (survey.matches(":target")) {
+            if (survey.matches(":target") || reach.matches(":target")) {
               feedback.scrollIntoView({ block: "nearest" });
             }
           }

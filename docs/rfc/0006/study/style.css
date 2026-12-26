@@ -490,7 +490,7 @@ body:has(#survey:target, #reach:target) {
 }
 
 @media (min-width: 1200px) {
-  #reach:target {
+  body:has(#reach:target) main {
     max-inline-size: 656px;
   }
   body:has(#reach:target) textarea:focus {
