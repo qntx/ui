@@ -128,3 +128,79 @@ The backward selection spans offsets 4–13 in the textarea. Both Done and Escap
 | Find 09:32 and draft a reply | 63 keeps the selected desktop row, 8/10 complete dense turns versus 7/8 in both earlier controls, three short turns, final wraps 2/1/3 and 1/1/2, two draft lines. Its 768 px field and offset outline dominate dark desktop. | Keep each floor at 16/24 and 15/24. Try a narrower desktop composer alone first. Both independent readings must find the answer first and keyboard focus immediately in both orders and themes. |
 | Hide timestamps, then resume | 63 keeps the answer visible but changes edge. 27 covers the answer.                                                                                                                                                           | Zero edge changes across four histories, worst centre distance at least 48 CSS px shorter than 63, unchanged targets and actions, exact return including backward selection.                    |
 | Recover the draft            | Six activations in all three, no recovery navigation or button displacement, one copy.                                                                                                                                        | Preserve these bounds and the 1,200 ms simulated wait. Name Retry in the local announcement.                                                                                                    |
+
+### Read before revealing the key
+
+Use the paired sheets on the pull request. Keep each width, theme, history and state fixed. On each whole screen record the first reading target, where keyboard focus is and the next action. Read the crossing, hide times, dismiss, send and recover. Record what stays visible as the sheet opens, on rejection and after retry. Reverse each pair, repeat, then compare the [regions](study/regions) at 100%. Record each [R2 rule](../0005-rebuild.md#r2-the-look-is-decided-on-whole-screens-before-the-components) separately, including disagreements. The author knows the mapping.
+
+Run from the repository root with Bun 1.4.5 and the [pinned browser](../../../tests/visual/run.ts).
+
+```sh
+bun install --frozen-lockfile
+bun run test:visual --grep "direction"
+bun run check
+```
+
+For the [spec](../../../tests/visual/direction.spec.ts) use a fresh page for each case. Keep the final three messages fixed. Start with the full history and remove the first six earlier turns for the last fitting document or the first five for the next larger document. These are test inputs. The page uses measured space. Match the earlier sampling position by aligning the composer end to the viewport end for the paired reading and reach measurements. Also run the keyboard task from first paint without aligning or scrolling by hand. The [full PNGs](study/frames) use the second comparison's naming scheme. The caret is hidden for deterministic stills. Check it live when assessing focus.
+
+<details>
+<summary>Third key, measurements and limits</summary>
+
+**42** is the [short](study/index.html#reach) and [dense](study/index.html?dense#reach) trial. Compare **63** first in one pass and **42** first in the other. Use 27 and 14 as the earlier reading controls. The 375 × 844 and 1440 × 900 captures are at 1× in en-US, UTC, both appearances. No animation runs in either motion mode.
+
+**Reading.** All three short turns and both draft lines fit. At 375 the first complete dense turn is 08:42, with eight complete turns and final wraps 2/1/3. At 1440 it is 08:24, with ten turns and 1/1/2. That ties 63 and keeps the gains of one and two over both earlier controls. The unread break still separates the last three turns. A line fragment above the first complete byline earns nothing.
+
+On the [short light desktop](study/frames/42-1440-light-short-conversation.png) I see the East pier heading first. I can follow the column from the last answer into the two-line draft. On [dense dark desktop](study/frames/42-1440-dark-dense-conversation.png) I still notice the solid Send action low in the column. The last author and 06:40 are easier to pick out above the shorter frame, but I cannot establish that the answer wins first attention in both orders.
+
+The [width-only pass](study/frames/width-42-1440-dark-dense-conversation.png) ended the composer at x848 while the times ended at x1072. I rejected the detached edge and still-prominent ring. Compare [63](study/regions/63-1440-dark-dense-conversation.png) and [42](study/regions/42-1440-dark-dense-conversation.png). The 656 px column runs from x304 to x960, shared by author, content, field and actions. The 15/24 body keeps its second line with the Chinese note. The 14/20 semibold name and tabular 12/16 time share a baseline. Keep 4 px inside turns, 16 between and 20 before Reply. The pale floor, muted gear, inset rule, sticky Reading row and author weight stay as in 63. The extra 112 px of unused space on the right is a cost. The desktop 2 px ring now touches the field without an inner border. Its contrast against paper drops from 10.37 to 4.48 in light and 12.34 to 4.86 in dark. Against the field it is 4.18 and 5.12. Both clear 3:1. Immediate focus recognition is a separate human judgment.
+
+**Preferences.** At 375, measure from the centre of the Preferences button before opening to the centre of the focused checkbox after opening. Use the Euclidean distance in CSS px. The entire label remains clickable. The first row is 65 px high, and Done and Preferences retain their 48 px targets. Results agree in both appearances.
+
+| Earlier turns   | Document height | 63 edge and distance | 42 edge and distance |
+| --------------- | --------------: | -------------------- | -------------------- |
+| None            |             573 | bottom 317.80        | bottom 317.80        |
+| Three, last fit |             797 | top 682.42           | bottom 281.15        |
+| Four, one over  |             861 | top 740.55           | bottom 301.58        |
+| Nine, dense     |            1229 | top 740.55           | bottom 301.58        |
+
+One change of edge becomes zero. The worst reach falls **422.75 CSS px**, beyond the 48 px threshold. The short case ties. This measures geometry only. Compare the [last fit](study/frames/42-375-light-fit-preferences.png) and [one over](study/frames/42-375-light-over-preferences.png). The sheet begins at y562. The page moves just enough to leave 16 px after the answer when space runs out. The full byline and bilingual answer survive before and after changing times. With [63](study/frames/63-375-dark-dense-preferences.png) both draft lines remained visible in dense history. With [42](study/frames/42-375-dark-dense-preferences.png) the sheet takes their place. That loss of simultaneous draft context matters if the user wants to consult the draft while adjusting a setting. At 1440 the panel still starts at x1104 with the list and answer clear.
+
+The dialog owns focus while open. Done in light and Escape in dark restore the same answer rectangle, Reply, exact draft and backward selection at offsets 4–13. The close listener runs once. At **375 × 480**, 200% RTL with a mixed-script draft and reduced motion, only the end of the answer fits. Both checkboxes and Done remain reachable by scrolling and Tab. Dismissal restores the anchor. No full-visibility claim at this size.
+
+**Recovery.** Compare the [old](study/regions/63-375-dark-dense-failure.png) and [new](study/regions/42-375-dark-dense-failure.png) action. The ordinary six activations remain select, open, toggle, dismiss, send and retry. Typing, Tabs and duplicate Enter probes are separate. In the just-over keyboard case [63 clips one pixel](study/frames/63-375-light-over-failure.png) of the 16 px status line at y845. This control stops at rejection. [42 reserves the line](study/frames/42-375-light-over-failure.png) when the thread opens. The read-only draft, answer and action stay put through pending and failure. The status names Retry. A second Enter within either pending period cannot dispatch another send. One deliberate retry needs no recovery Tab. [Sent](study/frames/42-375-light-over-sent.png) is in view, the exact draft including its newline appears once, and focus returns to the empty field. The simulated timer belongs to this page only. Keyboard, pointer and emulated touch use the same native controls.
+
+**Counterexamples.** The tests expose the covered phone answer in 27, missing desktop list in 14, edge change and clipped rejection in 63. Leaving 42 at the bottom without moving the reading position made the dense answer intersection check fail. Removing the outline returned `none` instead of `solid`. Hiding overflow in the small dialog failed the scroll check. Putting the fragment on the hidden main skipped the unread thread on the first Tab. Retaining the old error omitted Retry. Removing the read-only guard produced Sent on the first attempt. Restore each change separately before repeating. The checks use browser geometry, exact text, focus, live-region semantics and axe. They do not measure speech, a device keyboard, human speed, native rendering or product API fit.
+
+**No selection.** The reach gain is reproducible. Draft context during dense settings and the lower-contrast focus treatment need explicit assessment. A loss, tie, missing independent repeat or disagreement leaves [#58](https://github.com/qntx/ui/issues/58) blocked and #30 downstream. The next comparison should test a shorter sheet with the two-line draft still visible above it, keeping complete labels, keyboard focus, the answer and the same touch targets. No component or platform is approved.
+
+</details>
+
+<details>
+<summary>Reproduce the 1× regions from the full captures</summary>
+
+From the repository root, copy the same source pixels without scaling. The phone sheet crop follows the opening edge.
+
+```sh
+cd docs/rfc/0006/study && mkdir -p regions && bun -e 'import { PNG } from "pngjs";
+import { readFileSync, writeFileSync } from "node:fs";
+for (const id of [63, 42]) {
+  for (const theme of ["light", "dark"]) {
+    for (const size of ["short", "dense"]) {
+      const short = size === "short";
+      function region(width, state, x, y, w, h) {
+        const name = [id, width, theme, size, state].join("-");
+        const source = PNG.sync.read(readFileSync("frames/" + name + ".png"));
+        const crop = new PNG({ width: w, height: h });
+        PNG.bitblt(source, crop, x, y, w, h, 0, 0);
+        writeFileSync("regions/" + name + ".png", PNG.sync.write(crop));
+      }
+      region(1440, "conversation", 288, short ? 240 : 620, 800, 280);
+      region(375, "preferences", 0, short || id === 42 ? 450 : 0, 375, 394);
+      region(375, "failure", 0, short ? 360 : 620, 375, 224);
+      region(1440, "failure", 288, short ? 320 : 700, 800, 200);
+    }
+  }
+}'
+```
+
+</details>
