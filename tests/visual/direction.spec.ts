@@ -13,7 +13,7 @@ const layouts = ["index", "reader"] as const;
 const sheet = { index: "27", reader: "14" };
 type Layout = (typeof layouts)[number];
 
-async function openStudy(page: Page, layout: Layout) {
+async function openStudy(page: Page, layout: Layout | "survey") {
   const root = new URL("../../", import.meta.url);
   const study = "docs/rfc/0006/study/";
   for (const asset of [
@@ -230,5 +230,79 @@ for (const layout of layouts) {
     await expect(send).toBeInViewport({ ratio: 1 });
     await page.addStyleTag({ content: "#send { min-width: 400px }" });
     expect(await geometry(page)).toContain("send overflows");
+  });
+}
+
+async function answerCovered(page: Page) {
+  return page
+    .locator("article")
+    .last()
+    .evaluate((answer) => {
+      const layer = document.querySelector("dialog[open]");
+      if (!layer) {
+        throw new Error("Preferences must be open");
+      }
+      const panel = layer.getBoundingClientRect();
+      const box = answer.getBoundingClientRect();
+      return (
+        box.top < 0 ||
+        box.bottom > innerHeight ||
+        (box.bottom > panel.top &&
+          box.top < panel.bottom &&
+          box.right > panel.left &&
+          box.left < panel.right)
+      );
+    });
+}
+
+test("exposes the obscured answer in 27", async ({ page }) => {
+  await page.setViewportSize(phone);
+  await openStudy(page, "index");
+  const { unread, preferences } = controls(page);
+  await unread.click();
+  await preferences.click();
+  expect(await answerCovered(page)).toBe(true);
+});
+
+test("exposes the missing index in 14", async ({ page }) => {
+  await page.setViewportSize(desktop);
+  await openStudy(page, "reader");
+  await controls(page).unread.click();
+  await expect(page.locator("#pier")).toBeHidden();
+});
+
+for (const viewport of [phone, desktop]) {
+  test(`keeps the reply context during preference changes · ${viewport.width}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await openStudy(page, "survey");
+    const { unread, editor, preferences, timestamps, done } = controls(page);
+    await unread.click();
+    if (viewport === desktop) {
+      await expect(page.getByRole("button", { name: /East pier.*Reading/ })).toBeInViewport({
+        ratio: 1,
+      });
+      await expect(page.locator("#pier")).toHaveAttribute("aria-current", "true");
+    }
+    await editor.fill(draft);
+    await editor.evaluate((field: HTMLTextAreaElement) =>
+      field.setSelectionRange(4, 13, "backward"),
+    );
+    await preferences.click();
+    await expect(timestamps).toBeFocused();
+    expect(await answerCovered(page)).toBe(false);
+    await timestamps.click();
+    expect(await answerCovered(page)).toBe(false);
+    await done.click();
+    await expect(editor).toBeFocused();
+    await expect(editor).toHaveValue(draft);
+    expect(
+      await editor.evaluate((field: HTMLTextAreaElement) => [
+        field.selectionStart,
+        field.selectionEnd,
+        field.selectionDirection,
+      ]),
+    ).toEqual([4, 13, "backward"]);
   });
 }

@@ -363,3 +363,38 @@ body:has(#notes:not(:checked)) article [lang="zh"] {
     border-radius: 16px 16px 0 0;
   }
 }
+
+body:has(#survey:target) {
+  max-inline-size: 1440px;
+
+  aside {
+    position: sticky;
+    inset-block-start: 16px;
+  }
+
+  #pier:not([aria-current]) {
+    background: transparent;
+    font-weight: 400;
+  }
+
+  dialog {
+    margin: auto auto 0;
+    max-width: 100%;
+    width: 100%;
+    padding: 16px;
+    border-radius: 16px 16px 0 0;
+  }
+
+  @media (min-width: 1200px) {
+    .workspace {
+      grid-template-columns: 240px minmax(0, 800px) 304px;
+      gap: 16px;
+    }
+    dialog {
+      width: 304px;
+      margin-block: 100px auto;
+      margin-inline: auto max(32px, (100% - 1376px) / 2);
+      border-radius: 16px;
+    }
+  }
+}
