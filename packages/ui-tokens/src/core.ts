@@ -1,16 +1,112 @@
-import { meowl } from "./brands/meowl";
-import { qntx } from "./brands/qntx";
 import { iconButton } from "./components";
 import { unit } from "./primitives";
 import type { CoreTokens } from "./schema";
+import { neutralTheme } from "./theme";
+
+const body = {
+  size: 16,
+  lineHeight: 24,
+  weight: 400,
+  tracking: 0,
+  ios: { size: 17, lineHeight: 22 },
+  android: { size: 16, lineHeight: 24 },
+} as const;
+const bodySmall = {
+  size: 14,
+  lineHeight: 20,
+  weight: 400,
+  tracking: 0,
+  ios: { size: 15, lineHeight: 20 },
+  android: { size: 14, lineHeight: 20 },
+} as const;
+const label = {
+  size: 15,
+  lineHeight: 20,
+  weight: 500,
+  tracking: 0,
+  ios: { size: 16, lineHeight: 21 },
+  android: { size: 14, lineHeight: 20 },
+} as const;
+const titleOne = {
+  size: 26,
+  lineHeight: 32,
+  weight: 600,
+  tracking: -0.015,
+  ios: { size: 28, lineHeight: 34 },
+  android: { size: 28, lineHeight: 36 },
+} as const;
 
 export const core = {
-  brands: { meowl, qntx },
+  theme: neutralTheme,
   iconButton,
   typography: {
     "2xs": { size: 11, lineHeight: 13 },
     xs: { size: 13, lineHeight: 16 },
-    body: { size: 15, lineHeight: 20 },
+    display: {
+      size: 32,
+      lineHeight: 40,
+      weight: 600,
+      tracking: -0.02,
+      ios: { size: 34, lineHeight: 41 },
+      android: { size: 36, lineHeight: 44 },
+    },
+    "title-1": titleOne,
+    "title-2": {
+      size: 22,
+      lineHeight: 28,
+      weight: 600,
+      tracking: -0.01,
+      ios: { size: 22, lineHeight: 28 },
+      android: { size: 24, lineHeight: 32 },
+    },
+    "title-3": {
+      size: 20,
+      lineHeight: 24,
+      weight: 600,
+      tracking: 0,
+      ios: { size: 20, lineHeight: 25 },
+      android: { size: 22, lineHeight: 28 },
+    },
+    headline: {
+      size: 17,
+      lineHeight: 24,
+      weight: 600,
+      tracking: 0,
+      ios: { size: 17, lineHeight: 22 },
+      android: { size: 16, lineHeight: 24 },
+    },
+    reading: body,
+    body,
+    label,
+    "body-sm": bodySmall,
+    "label-sm": label,
+    code: bodySmall,
+    footnote: {
+      size: 13,
+      lineHeight: 16,
+      weight: 400,
+      tracking: 0,
+      ios: { size: 13, lineHeight: 18 },
+      android: { size: 12, lineHeight: 16 },
+    },
+    caption: {
+      size: 12,
+      lineHeight: 16,
+      weight: 500,
+      tracking: 0,
+      ios: { size: 12, lineHeight: 16 },
+      android: { size: 11, lineHeight: 16 },
+    },
+    "amount-hero": {
+      size: 48,
+      lineHeight: 56,
+      weight: 700,
+      tracking: -0.02,
+      ios: { size: 44, lineHeight: 52 },
+      android: { size: 48, lineHeight: 56 },
+    },
+    "amount-lg": titleOne,
+    amount: { ...body, weight: 500 },
     md: { size: 16, lineHeight: 20 },
     lg: { size: 17, lineHeight: 24 },
     xl: { size: 20, lineHeight: 24 },
@@ -19,12 +115,28 @@ export const core = {
     "4xl": { size: 32, lineHeight: 38 },
     /** Display-scale numerals. */
     hero: { size: 56, lineHeight: 64 },
-    /** Card titles large enough to wrap to two lines inside a card. */
-    display: { size: 44, lineHeight: 46 },
     /** The largest type: scene titles. */
     giant: { size: 72, lineHeight: 76 },
   },
   nativeTypography: {},
+  wideTypography: {
+    display: { size: 40, lineHeight: 48, weight: 600, tracking: 0 },
+    "title-1": { size: 28, lineHeight: 36, weight: 600, tracking: 0 },
+    "title-2": { size: 22, lineHeight: 28, weight: 600, tracking: 0 },
+    "title-3": { size: 16, lineHeight: 24, weight: 600, tracking: 0 },
+    headline: { size: 16, lineHeight: 24, weight: 600, tracking: 0 },
+    reading: { size: 15, lineHeight: 24, weight: 400, tracking: 0 },
+    body: { size: 14, lineHeight: 20, weight: 400, tracking: 0 },
+    label: { size: 14, lineHeight: 20, weight: 500, tracking: 0 },
+    "body-sm": { size: 13, lineHeight: 18, weight: 400, tracking: 0 },
+    "label-sm": { size: 13, lineHeight: 18, weight: 500, tracking: 0 },
+    code: { size: 13, lineHeight: 20, weight: 400, tracking: 0 },
+    footnote: { size: 12, lineHeight: 16, weight: 500, tracking: 0 },
+    caption: { size: 12, lineHeight: 16, weight: 500, tracking: 0 },
+    "amount-hero": { size: 48, lineHeight: 56, weight: 700, tracking: 0 },
+    "amount-lg": { size: 28, lineHeight: 36, weight: 600, tracking: 0 },
+    amount: { size: 14, lineHeight: 20, weight: 500, tracking: 0 },
+  },
   sizes: {
     /** The app shell's central content column. */
     main: 600,
@@ -85,15 +197,6 @@ export const core = {
     semibold: 600,
     bold: 700,
     extrabold: 800,
-  },
-  /**
-   * RN resolves `fontFamily` as a single name — a CSS fallback stack hits no family and silently
-   * renders the proportional system font. The Uniwind stylesheet emits these as platform-scoped
-   * vars: `ios` is also the `@theme` default so an unmatched platform still gets a real family.
-   */
-  nativeFontFamily: {
-    sans: { ios: "System", android: "sans-serif" },
-    mono: { ios: "Menlo", android: "monospace" },
   },
   /** Tailwind's default spacing base (0.25rem/4px) pinned as an explicit token. */
   spacingUnit: unit,

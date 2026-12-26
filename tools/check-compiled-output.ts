@@ -129,8 +129,6 @@ export const compilerCacheAllowlist: Readonly<Record<string, string>> = {
     "compiled with zero memo slots: hook is a single useSyncExternalStore call returning the media-query boolean",
   "dist/web/hooks/use-screen-reader-enabled.web.mjs":
     "native-only stub always throws before reading any reactive input; nothing to memoize",
-  "dist/web/hooks/use-system-dark.web.mjs":
-    "compiled with zero memo slots: hook is a single useSyncExternalStore call returning the dark-media-query boolean",
   "dist/web/hooks/use-top-inset.web.mjs": "web stub returns constant 0; nothing to memoize",
   "dist/web/hooks/use-viewport.web.mjs":
     "compiled with zero memo slots: hook is a single useSyncExternalStore call returning the externally cached viewport object",

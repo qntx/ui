@@ -12,7 +12,7 @@ export const specimens = defineSpecimens({
       return (
         <Text className="text-ink text-body">
           Read the{" "}
-          <InlineLink href={testHttp("https://meowl.xyz")} className="text-ink underline">
+          <InlineLink href={testHttp("https://example.com")} className="text-ink underline">
             announcement post
           </InlineLink>{" "}
           for details.

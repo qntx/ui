@@ -802,9 +802,9 @@ describe("Audio (native)", () => {
   it("paints the scrubber in ink, not scrim, on the light card", async () => {
     await renderUI(<Audio src={testMedia("file:///a.m4a")} testID="audio" />);
     const fills = backgroundsWithin(screen.getByTestId("audio-seek"));
-    expect(fills).toContain(colors.meowl.light["fg.default"]);
-    expect(fills).toContain(colors.meowl.light["border.strong"]);
-    expect(fills).not.toContain(colors.meowl.light.onScrim);
+    expect(fills).toContain(colors.native.light["fg.default"]);
+    expect(fills).toContain(colors.native.light["border.strong"]);
+    expect(fills).not.toContain(colors.native.light.onScrim);
   });
 
   it("reports playback errors", async () => {

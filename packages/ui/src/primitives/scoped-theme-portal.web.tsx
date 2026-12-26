@@ -5,19 +5,13 @@ import { ScopedThemeContext } from "./scoped-theme-context";
 import type { ScopedThemePortalProps } from "./scoped-theme-portal.types";
 
 /**
- * Reparents the scoped brand/theme boundary into a portal without giving it a layout box. The
- * overlay keeps the scope it was opened from even though its DOM leaves that subtree.
+ * Reparents the scoped theme boundary into a portal without giving it a layout box. The overlay
+ * keeps the scope it was opened from even though its DOM leaves that subtree.
  */
 export function ScopedThemePortal({ children }: ScopedThemePortalProps): ReactElement {
-  const scoped = use(ScopedThemeContext);
-  const attributes: Record<string, string> =
-    scoped === undefined
-      ? {}
-      : scoped.brand === undefined
-        ? { "data-theme": scoped.theme }
-        : { "data-theme": scoped.theme, "data-brand": scoped.brand };
+  const theme = use(ScopedThemeContext);
   return (
-    <div {...attributes} style={{ display: "contents" }}>
+    <div {...(theme === undefined ? {} : { "data-theme": theme })} style={{ display: "contents" }}>
       {children}
     </div>
   );

@@ -41,7 +41,7 @@ export const specimens = defineSpecimens({
         <View className="gap-1">
           <ContextMenu
             feedback="control"
-            accessibilityLabel="Context menu for alice@meowl.test"
+            accessibilityLabel="Context menu for alice@example.test"
             testID="context-menu-trigger"
             items={[
               {
@@ -65,7 +65,7 @@ export const specimens = defineSpecimens({
             ]}
           >
             <View className="bg-surface h-11 items-center justify-center rounded-full px-4">
-              <Text className="text-ink text-body">alice@meowl.test</Text>
+              <Text className="text-ink text-body">alice@example.test</Text>
             </View>
           </ContextMenu>
           {item === "" ? undefined : (
@@ -80,7 +80,7 @@ export const specimens = defineSpecimens({
       return (
         <ContextMenu
           feedback="control"
-          accessibilityLabel="Context menu for bob@meowl.test"
+          accessibilityLabel="Context menu for bob@example.test"
           testID="context-menu-kinds-trigger"
           items={[
             {
@@ -110,7 +110,7 @@ export const specimens = defineSpecimens({
           ]}
         >
           <View className="bg-surface h-11 items-center justify-center rounded-full px-4">
-            <Text className="text-ink text-body">bob@meowl.test</Text>
+            <Text className="text-ink text-body">bob@example.test</Text>
           </View>
         </ContextMenu>
       );
@@ -119,7 +119,7 @@ export const specimens = defineSpecimens({
       return (
         <ContextMenu
           feedback="control"
-          accessibilityLabel="Context menu for carol@meowl.test"
+          accessibilityLabel="Context menu for carol@example.test"
           testID="context-menu-long-trigger"
           items={[
             {
@@ -138,7 +138,7 @@ export const specimens = defineSpecimens({
           ]}
         >
           <View className="bg-surface h-11 items-center justify-center rounded-full px-4">
-            <Text className="text-ink text-body">carol@meowl.test</Text>
+            <Text className="text-ink text-body">carol@example.test</Text>
           </View>
         </ContextMenu>
       );

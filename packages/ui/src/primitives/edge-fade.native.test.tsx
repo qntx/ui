@@ -26,8 +26,8 @@ describe("EdgeFade (native)", () => {
     await render(<EdgeFade edge="end" testID="fade" />);
     const fade = screen.getByTestId("fade");
     expect(fade).toHaveStyle({ right: 0, width: 24 });
-    expect(fade.props["colors"][1]).toBe(colors.meowl.light["bg.canvas"]);
-    expect(fade.props["colors"][0]).not.toBe(colors.meowl.light["bg.canvas"]);
+    expect(fade.props["colors"][1]).toBe(colors.native.light["bg.canvas"]);
+    expect(fade.props["colors"][0]).not.toBe(colors.native.light["bg.canvas"]);
   });
 
   it("mirrors the trailing edge to the left in RTL", async () => {
@@ -35,7 +35,7 @@ describe("EdgeFade (native)", () => {
     await render(<EdgeFade edge="end" testID="fade" />);
     const fade = screen.getByTestId("fade");
     expect(fade).toHaveStyle({ left: 0 });
-    expect(fade.props["colors"][0]).toBe(colors.meowl.light["bg.canvas"]);
+    expect(fade.props["colors"][0]).toBe(colors.native.light["bg.canvas"]);
   });
 
   it.each(["start", "end"] as const)(
@@ -52,6 +52,6 @@ describe("EdgeFade (native)", () => {
     await render(<EdgeFade edge="start" testID="fade" />);
     const fade = screen.getByTestId("fade");
     expect(fade).toHaveStyle({ left: 0 });
-    expect(fade.props["colors"][0]).toBe(colors.meowl.light["bg.canvas"]);
+    expect(fade.props["colors"][0]).toBe(colors.native.light["bg.canvas"]);
   });
 });

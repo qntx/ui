@@ -1,7 +1,8 @@
-import type { brandNames, colors, themeNames } from "../generated/values";
+import type { colors, themeNames } from "../generated/values";
 
 export {
-  brandNames,
+  accents,
+  breakpoints,
   colors,
   cornerRadiusFactor,
   fontScale,
@@ -10,7 +11,9 @@ export {
   sizes,
   themeNames,
   typography,
+  wide,
 } from "../generated/values";
+export { resolveAccent } from "./roles";
 export type ThemeName = (typeof themeNames)[number];
-export type BrandName = (typeof brandNames)[number];
-export type ColorRole = keyof (typeof colors)[BrandName][ThemeName];
+export type ColorRole = keyof (typeof colors)["web"][ThemeName];
+export type { AccentChoices, Breakpoints, PlatformColors, WideColors } from "./schema";

@@ -7,7 +7,7 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
@@ -158,6 +158,11 @@ const waitForRunServer = async (containerId: string, timeoutMs = 300_000): Promi
   throw new Error(`playwright run-server in ${PLAYWRIGHT_IMAGE} did not report "Listening on"`);
 };
 
+const canonicalHex = (color: string): string => {
+  const value = color.trim().toLowerCase();
+  return value.replace(/^#([\da-f])([\da-f])([\da-f])$/, "#$1$1$2$2$3$3");
+};
+
 const rgb = (hex: string): string => {
   const value = hex.trim().replace(/^#/, "");
   const channels = [0, 2, 4].map((offset) => Number.parseInt(value.slice(offset, offset + 2), 16));
@@ -167,6 +172,16 @@ const rgb = (hex: string): string => {
 const testVite = async (directory: string): Promise<void> => {
   const report = new FixtureReporter("vite");
   assertExactPins(directory, report);
+
+  const generate = execute(["bun", "run", "gen:theme"], directory);
+  requireSuccess(generate, "consumer theme generation");
+  report.assert(true, "packed build API generates the consumer theme");
+  const broken = execute(["bun", "../theme/generate.mjs", ".", "--broken"], directory);
+  report.assert(
+    broken.code !== 0 && broken.output.includes("missing light role bg.canvas"),
+    "broken consumer theme fails before generation",
+    tail(broken.output),
+  );
 
   const forbidden = scanForbiddenPackages(directory);
   report.assert(
@@ -278,39 +293,228 @@ const testVite = async (directory: string): Promise<void> => {
           report.assert(true, `${name} subpath isolation`);
         }
       }
+      await page.setViewportSize({ width: 375, height: 844 });
       await page.goto(`http://127.0.0.1:${PREVIEW_PORT}/`, { waitUntil: "networkidle" });
       await expect(page.getByTestId("consumer-button")).toBeVisible();
       await expect(page.getByTestId("consumer-field")).toBeVisible();
       report.assert(true, "Docker browser finds the rendered Button and TextField");
 
-      const readColors = async (): Promise<{ surface: string; button: string }> =>
+      const readColors = async (): Promise<{
+        base: string;
+        surface: string;
+        button: string;
+        radius: string;
+        font: string;
+        productFill: string;
+        productInk: string;
+        productRadius: string;
+        accent: string | undefined;
+        accentFill: string;
+        meta: string | undefined;
+        bodySize: string;
+        bodyLine: string;
+        readingSize: string;
+        readingLine: string;
+        labelSmSize: string;
+        labelSmLine: string;
+        codeSize: string;
+        codeLine: string;
+        controlHeight: string;
+        controlPadding: string;
+        js: Record<string, string> | undefined;
+      }> =>
         page.evaluate(() => {
           const button = document.querySelector('[data-testid="consumer-button"]');
-          if (!(button instanceof HTMLElement)) {
-            throw new TypeError("missing consumer button");
+          const product = document.querySelector('[data-testid="consumer-product-surface"]');
+          const productText = document.querySelector('[data-testid="consumer-product-text"]');
+          const accentProbe = document.querySelector('[data-testid="consumer-accent-probe"]');
+          const controlProbe = document.querySelector('[data-testid="consumer-control-probe"]');
+          const bodyProbe = document.querySelector('[data-testid="consumer-body-probe"]');
+          const readingProbe = document.querySelector('[data-testid="consumer-reading-probe"]');
+          const labelSmProbe = document.querySelector('[data-testid="consumer-label-sm-probe"]');
+          const codeProbe = document.querySelector('[data-testid="consumer-code-probe"]');
+          if (
+            !(button instanceof HTMLElement) ||
+            !(product instanceof HTMLElement) ||
+            !(productText instanceof HTMLElement) ||
+            !(accentProbe instanceof HTMLElement) ||
+            !(controlProbe instanceof HTMLElement) ||
+            !(bodyProbe instanceof HTMLElement) ||
+            !(readingProbe instanceof HTMLElement) ||
+            !(labelSmProbe instanceof HTMLElement) ||
+            !(codeProbe instanceof HTMLElement)
+          ) {
+            throw new TypeError("missing consumer theme probe");
           }
+          const root = getComputedStyle(document.documentElement);
+          const productStyle = getComputedStyle(product);
+          const bodyStyle = getComputedStyle(bodyProbe);
+          const readingStyle = getComputedStyle(readingProbe);
+          const labelSmStyle = getComputedStyle(labelSmProbe);
+          const codeStyle = getComputedStyle(codeProbe);
+          const controlStyle = getComputedStyle(controlProbe);
+          const proof = Reflect.get(globalThis, "consumerThemeProof") as
+            | Record<string, string>
+            | undefined;
           return {
-            surface: getComputedStyle(document.documentElement)
-              .getPropertyValue("--qntx-surface")
-              .trim(),
+            base: root.getPropertyValue("--qntx-base").trim(),
+            surface: root.getPropertyValue("--qntx-surface").trim(),
             button: getComputedStyle(button).backgroundColor,
+            radius: root.getPropertyValue("--qntx-radius-card").trim(),
+            font: getComputedStyle(document.body).fontFamily,
+            productFill: productStyle.backgroundColor,
+            productInk: getComputedStyle(productText).color,
+            productRadius: productStyle.borderRadius,
+            accent: document.documentElement.dataset["accent"],
+            accentFill: getComputedStyle(accentProbe).backgroundColor,
+            meta:
+              document.querySelector('meta[name="theme-color"]')?.getAttribute("content") ??
+              undefined,
+            bodySize: bodyStyle.fontSize,
+            bodyLine: bodyStyle.lineHeight,
+            readingSize: readingStyle.fontSize,
+            readingLine: readingStyle.lineHeight,
+            labelSmSize: labelSmStyle.fontSize,
+            labelSmLine: labelSmStyle.lineHeight,
+            codeSize: codeStyle.fontSize,
+            codeLine: codeStyle.lineHeight,
+            controlHeight: controlStyle.minHeight,
+            controlPadding: controlStyle.paddingLeft,
+            js: proof,
           };
         });
 
       const light = await readColors();
+      await page.getByTestId("consumer-portal-trigger").hover();
+      await expect(page.getByTestId("consumer-portal-product")).toBeVisible();
+      const portal = await page.getByTestId("consumer-portal-product").evaluate((element) => ({
+        outsideRoot: element.closest("#root") === null,
+        fill: getComputedStyle(element).backgroundColor,
+        ink: getComputedStyle(element).color,
+        radius: getComputedStyle(element).borderRadius,
+      }));
       report.assert(
-        light.surface.toLowerCase() === "#f5f5f5" && light.button === rgb(light.surface),
-        `light theme exposes --qntx-surface ${light.surface} and Button background ${light.button}`,
+        light.base.toLowerCase() === "#f7f4ee" &&
+          light.surface.toLowerCase() === "#f2f2f2" &&
+          light.button === rgb(light.surface) &&
+          light.radius === "18px" &&
+          light.font.includes("system-ui") &&
+          light.productFill === rgb("#F0EAFF") &&
+          light.productInk === rgb("#5936B8") &&
+          light.productRadius === "18px" &&
+          light.accent === "copper" &&
+          light.accentFill === rgb("#8A4B16") &&
+          light.meta === "#F7F4EE" &&
+          portal.outsideRoot &&
+          portal.fill === rgb("#F0EAFF") &&
+          portal.ink === rgb("#5936B8") &&
+          portal.radius === "18px",
+        "consumer theme reaches every surface",
+        `light: ${JSON.stringify(light)}
+portal: ${JSON.stringify(portal)}`,
       );
 
-      await page.evaluate(() => {
-        document.documentElement.dataset["theme"] = "dark";
-      });
-      const dark = await readColors();
-      report.assert(
-        dark.surface.toLowerCase() === "#1a1a1a" && dark.button === rgb(dark.surface),
-        `dark theme exposes --qntx-surface ${dark.surface} and Button background ${dark.button}`,
-      );
+      const expected = {
+        light: {
+          canvas: { narrow: "#F7F4EE", wide: "#FFFFFF" },
+          surface: "#F2F2F2",
+          productFill: { narrow: "#F0EAFF", wide: "#FFFFFF" },
+          productInk: "#5936B8",
+          primary: { narrow: "#5936B8", wide: "#262626" },
+          accent: "#8A4B16",
+        },
+        dark: {
+          canvas: { narrow: "#101614", wide: "#171717" },
+          surface: "#262626",
+          productFill: { narrow: "#241647", wide: "#171717" },
+          productInk: "#C7B8FF",
+          primary: { narrow: "#C7B8FF", wide: "#E5E5E5" },
+          accent: "#F2A35E",
+        },
+      } as const;
+      for (const theme of ["light", "dark"] as const) {
+        for (const width of [375, 1440] as const) {
+          const wide = width === 1440;
+          const scale = wide ? "wide" : "narrow";
+          const themeValues = expected[theme];
+          const metrics = wide
+            ? {
+                body: ["14px", "20px"],
+                reading: ["15px", "24px"],
+                labelSm: ["13px", "18px"],
+                code: ["13px", "20px"],
+                control: ["32px", "12px"],
+              }
+            : {
+                body: ["16px", "24px"],
+                reading: ["16px", "24px"],
+                labelSm: ["15px", "20px"],
+                code: ["14px", "20px"],
+                control: ["36px", "16px"],
+              };
+          await page.setViewportSize({ width, height: 844 });
+          await page.goto(`http://127.0.0.1:${PREVIEW_PORT}/?theme=${theme}`, {
+            waitUntil: "networkidle",
+          });
+          const state = await readColors();
+          const jsPrefix = `${scale}${theme === "light" ? "Light" : "Dark"}`;
+          report.assert(
+            canonicalHex(state.base) === canonicalHex(themeValues.canvas[scale]) &&
+              canonicalHex(state.surface) === canonicalHex(themeValues.surface) &&
+              state.button === rgb(state.surface) &&
+              state.radius === "18px" &&
+              state.font.includes("system-ui") &&
+              state.bodySize === metrics.body[0] &&
+              state.bodyLine === metrics.body[1] &&
+              state.readingSize === metrics.reading[0] &&
+              state.readingLine === metrics.reading[1] &&
+              state.labelSmSize === metrics.labelSm[0] &&
+              state.labelSmLine === metrics.labelSm[1] &&
+              state.codeSize === metrics.code[0] &&
+              state.codeLine === metrics.code[1] &&
+              state.controlHeight === metrics.control[0] &&
+              state.controlPadding === metrics.control[1] &&
+              state.productFill === rgb(themeValues.productFill[scale]) &&
+              state.productInk === rgb(themeValues.productInk) &&
+              state.productRadius === "18px" &&
+              state.accent === "copper" &&
+              state.accentFill === rgb(themeValues.accent) &&
+              state.meta?.toLowerCase() === themeValues.canvas[scale].toLowerCase() &&
+              state.js?.[`${jsPrefix}Canvas`] === themeValues.canvas[scale] &&
+              state.js?.[`${jsPrefix}ProductFill`] === themeValues.productFill[scale] &&
+              state.js?.[`${jsPrefix}Primary`] === themeValues.primary[scale],
+            `${theme} consumer theme and RFC 0006 scales at ${width}px reach computed CSS, direct JS and meta`,
+            JSON.stringify(state),
+          );
+
+          const jsAccent = page.getByTestId("js-accent");
+          await expect(jsAccent).toHaveText(themeValues.accent);
+          await page.getByTestId("consumer-clear-accent").click();
+          await page.waitForFunction(
+            () => document.documentElement.dataset["accent"] === undefined,
+          );
+          const cleared = await readColors();
+          report.assert(
+            cleared.accentFill === rgb(themeValues.primary[scale]),
+            `${theme} consumer accent at ${width}px falls back to the primary after clearing a known choice`,
+            JSON.stringify(cleared),
+          );
+          await expect(jsAccent).toHaveText(themeValues.primary[scale]);
+          for (const [accent, expectedAccent] of [
+            ["missing", themeValues.primary[scale]],
+            ["default", theme === "light" ? "#125729" : "#9EE6AE"],
+          ] as const) {
+            await page.goto(`http://127.0.0.1:${PREVIEW_PORT}/?theme=${theme}&accent=${accent}`);
+            await expect(jsAccent).toHaveText(expectedAccent);
+            const selected = await readColors();
+            report.assert(
+              selected.accentFill === rgb(expectedAccent),
+              `resolves the same accent across outputs (${theme}, ${width}px, ${accent})`,
+              JSON.stringify(selected),
+            );
+          }
+        }
+      }
     } finally {
       await browser.close();
     }
@@ -343,6 +547,11 @@ const testNext = (directory: string): void => {
   report.assert(
     html.includes("Formatted count:") && html.includes("123.5K"),
     "prerendered HTML contains the server-rendered formatCount result",
+  );
+  report.assert(
+    html.includes("document.documentElement.dataset.theme") &&
+      html.includes("prefers-color-scheme"),
+    "prerendered HTML contains the ThemeSync first-paint script",
   );
 
   const cssFiles = readTextFiles(nextFiles.filter((file) => file.endsWith(".css")));
@@ -468,6 +677,54 @@ const objectLiteralAfter = (text: string, key: string): string | undefined => {
 const uniwindStylesheet = (javaScript: string): string | undefined =>
   objectLiteralAfter(javaScript, "stylesheet");
 
+/** The first argument Metro passes to `Uniwind.__reinit`: the exact packed stylesheet factory. */
+const uniwindReinitFactory = (javaScript: string): string | undefined => {
+  const marker = javaScript.indexOf("__reinit(");
+  if (marker === -1) {
+    return undefined;
+  }
+  const start = marker + "__reinit(".length;
+  let depth = 1;
+  let quote: string | undefined;
+  let escaped = false;
+  for (let index = start; index < javaScript.length; index++) {
+    const ch = javaScript[index]!;
+    if (quote !== undefined) {
+      if (escaped) {
+        escaped = false;
+      } else if (ch === "\\") {
+        escaped = true;
+      } else if (ch === quote) {
+        quote = undefined;
+      }
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      quote = ch;
+    } else if (ch === "(" || ch === "[" || ch === "{") {
+      depth++;
+    } else if (ch === ")" || ch === "]" || ch === "}") {
+      depth--;
+      if (depth === 0) {
+        return undefined;
+      }
+    } else if (ch === "," && depth === 1) {
+      return javaScript.slice(start, index).trim();
+    }
+  }
+  return undefined;
+};
+
+const writePackedUniwindFactories = (
+  directory: string,
+  factories: Readonly<Record<"iOS" | "Android", string>>,
+): void => {
+  writeFileSync(
+    join(directory, "runtime", "packed-uniwind.ts"),
+    `export const packedUniwindFactories = ${JSON.stringify(factories, null, 2)} as const;\n`,
+  );
+};
+
 const uniwindUtilityEntry =
   /["']bg-danger-fill["']\s*:\s*\[\s*\{\s*entries\s*:\s*\[\s*\[\s*["']backgroundColor["']\s*,\s*function\(/;
 
@@ -498,6 +755,9 @@ const runExpoPart = (name: string, body: (check: ExpoCheck) => void): string[] =
 const testExpo = (directory: string): void => {
   const report = new FixtureReporter("expo");
   assertExactPins(directory, report);
+  const generate = execute(["bun", "run", "gen:theme"], directory);
+  requireSuccess(generate, "consumer theme generation");
+  report.assert(true, "packed build API generates the consumer theme");
   const failures: string[] = runExpoPart("typecheck", (check) => {
     const typesPath = join(
       directory,
@@ -586,11 +846,56 @@ const testExpo = (directory: string): void => {
   failures.push(
     ...platformPart("iOS"),
     ...platformPart("Android"),
+    ...runExpoPart("packed Uniwind runtime fixture", (check) => {
+      const factories = {} as Record<"iOS" | "Android", string>;
+      for (const platform of ["iOS", "Android"] as const) {
+        const dist = join(directory, platform === "iOS" ? "dist-ios" : "dist-android");
+        const factory = uniwindReinitFactory(bundleJavaScript(dist));
+        check(
+          factory !== undefined,
+          `${platform} bundle exposes the exact Uniwind stylesheet factory passed to __reinit`,
+        );
+        if (factory !== undefined) {
+          factories[platform] = factory;
+        }
+      }
+      if (factories.iOS !== undefined && factories.Android !== undefined) {
+        writePackedUniwindFactories(directory, factories);
+      }
+    }),
+    ...runExpoPart("consumer theme reaches every surface", (check) => {
+      for (const platform of ["iOS", "Android"] as const) {
+        const dist = join(directory, platform === "iOS" ? "dist-ios" : "dist-android");
+        const javaScript = bundleJavaScript(dist);
+        const facts = {
+          lightCanvas: javaScript.includes("#F5F1EA"),
+          darkCanvas: javaScript.includes("#0D120F"),
+          lightProduct: javaScript.includes("#5936B8"),
+          darkProduct: javaScript.includes("#C7B8FF"),
+          cardRadius: /--qntx-radius-card[\s\S]{0,50}\b18\b/.test(javaScript),
+          noLegacyLight: !javaScript.includes("__uniwind-theme-qntx-light"),
+          noLegacyDark: !javaScript.includes("__uniwind-theme-qntx-dark"),
+        };
+        check(
+          Object.values(facts).every(Boolean),
+          `${platform} bundle carries the replacement canvas, product key and radius with light/dark names only`,
+          JSON.stringify(facts),
+        );
+      }
+    }),
     ...runExpoPart("jest", (check) => {
       const test = execute(["bun", "run", "test", "--", "--runInBand"], directory);
       check(
         test.code === 0,
         `jest-expo renders a packed @qntx/ui component with published testing mocks (exit ${test.code})`,
+        tail(test.output),
+      );
+    }),
+    ...runExpoPart("uses platform type on native hosts", (check) => {
+      const test = execute(["bun", "run", "test:uniwind", "--", "--runInBand"], directory);
+      check(
+        test.code === 0,
+        `the packed Uniwind stylesheet resolves through the real native runtime on both platforms and appearances (exit ${test.code})`,
         tail(test.output),
       );
     }),

@@ -145,15 +145,15 @@ describe("collectVisualShots", () => {
 
     expect(shots.map((shot) => shot.filename)).toStrictEqual([
       "gallery-actions-Button-Default-375-light.png",
-      "gallery-actions-Button-Default-375-light-meowl-ltr-default-hover-0.png",
-      "gallery-actions-Button-Default-375-light-meowl-ltr-default-click-1.png",
+      "gallery-actions-Button-Default-375-light-ltr-default-hover-0.png",
+      "gallery-actions-Button-Default-375-light-ltr-default-click-1.png",
       "gallery-actions-Button-Default-375-dark.png",
-      "gallery-actions-Button-Default-375-dark-meowl-ltr-default-hover-0.png",
-      "gallery-actions-Button-Default-375-dark-meowl-ltr-default-click-1.png",
+      "gallery-actions-Button-Default-375-dark-ltr-default-hover-0.png",
+      "gallery-actions-Button-Default-375-dark-ltr-default-click-1.png",
       "gallery-actions-Button-Open-375-light.png",
       "gallery-actions-Button-Open-375-dark.png",
-      "gallery-actions-Button-Default-375-light-meowl-rtl-default-static-0.png",
-      "gallery-actions-Button-Default-375-light-meowl-ltr-largest-static-0.png",
+      "gallery-actions-Button-Default-375-light-rtl-default-static-0.png",
+      "gallery-actions-Button-Default-375-light-ltr-largest-static-0.png",
     ]);
     expect(shots.filter((shot) => shot.overlay)).toHaveLength(4);
   });
@@ -170,21 +170,21 @@ describe("collectVisualShots", () => {
     expect(shots.map((shot) => [shot.action, shot.filename])).toStrictEqual([
       ["open", "gallery-actions-Button-Default-375-light.png"],
       ["open", "gallery-actions-Button-Default-375-dark.png"],
-      ["open", "gallery-actions-Button-Default-375-light-meowl-rtl-default-open-0.png"],
-      ["open", "gallery-actions-Button-Default-375-light-meowl-ltr-largest-open-0.png"],
+      ["open", "gallery-actions-Button-Default-375-light-rtl-default-open-0.png"],
+      ["open", "gallery-actions-Button-Default-375-light-ltr-largest-open-0.png"],
     ]);
   });
 
-  it("uses 1280 only for responsive specimens", () => {
+  it("uses 1440 only for responsive specimens", () => {
     expect(
       collectVisualShots([record({ responsive: true })]).map((shot) => shot.filename),
     ).toStrictEqual([
       "gallery-actions-Button-Default-375-light.png",
-      "gallery-actions-Button-Default-1280-light.png",
+      "gallery-actions-Button-Default-1440-light.png",
       "gallery-actions-Button-Default-375-dark.png",
-      "gallery-actions-Button-Default-1280-dark.png",
-      "gallery-actions-Button-Default-375-light-meowl-rtl-default-static-0.png",
-      "gallery-actions-Button-Default-375-light-meowl-ltr-largest-static-0.png",
+      "gallery-actions-Button-Default-1440-dark.png",
+      "gallery-actions-Button-Default-375-light-rtl-default-static-0.png",
+      "gallery-actions-Button-Default-375-light-ltr-largest-static-0.png",
     ]);
   });
 });

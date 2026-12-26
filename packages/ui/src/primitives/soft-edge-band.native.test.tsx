@@ -42,8 +42,8 @@ describe("SoftEdgeBand (native)", () => {
       colors: ReadonlyArray<string>;
       style: Parameters<typeof StyleSheet.flatten>[0];
     };
-    expect(ramp.colors[0]).toBe(colors.meowl.light["bg.canvas"]);
-    expect(ramp.colors[1]).not.toBe(colors.meowl.light["bg.canvas"]);
+    expect(ramp.colors[0]).toBe(colors.native.light["bg.canvas"]);
+    expect(ramp.colors[1]).not.toBe(colors.native.light["bg.canvas"]);
     expect(StyleSheet.flatten(ramp.style)).toMatchObject({ height: 16 });
   });
 
@@ -53,7 +53,7 @@ describe("SoftEdgeBand (native)", () => {
     expect(after).toBeUndefined();
     expect(solid!.type).toBe(View);
     const ramp = before!.props as { colors: ReadonlyArray<string> };
-    expect(ramp.colors[0]).not.toBe(colors.meowl.light["bg.canvas"]);
-    expect(ramp.colors[1]).toBe(colors.meowl.light["bg.canvas"]);
+    expect(ramp.colors[0]).not.toBe(colors.native.light["bg.canvas"]);
+    expect(ramp.colors[1]).toBe(colors.native.light["bg.canvas"]);
   });
 });

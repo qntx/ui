@@ -48,7 +48,7 @@ export const specimens = defineSpecimens({
         <View className="w-72">
           <InfoSection title="Provenance">
             <InfoRow label="Client">
-              <Text className="text-ink text-body">meowl-web</Text>
+              <Text className="text-ink text-body">ui-web</Text>
             </InfoRow>
             <InfoRow label="Proof of work">
               <Text className="text-ink text-body">NIP-13 difficulty 24</Text>

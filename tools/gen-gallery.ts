@@ -442,7 +442,7 @@ export function statesOnPlatform(specimen: SpecimenRecord, platform: string): st
 }
 
 export const VISUAL_THEMES = ["light", "dark"] as const;
-export const VISUAL_WIDTHS = [375, 1280] as const;
+export const VISUAL_WIDTHS = [375, 1440] as const;
 
 export type VisualTheme = (typeof VISUAL_THEMES)[number];
 export type VisualWidth = (typeof VISUAL_WIDTHS)[number];
@@ -452,7 +452,6 @@ export type VisualShotAction = "static" | SpecimenDriverAction;
 
 /** The extra filename facts of a non-default visual case. */
 export type VisualShotVariant = {
-  readonly brand: "meowl";
   readonly direction: VisualDirection;
   readonly scale: VisualScale;
   readonly action: VisualShotAction;
@@ -487,7 +486,7 @@ export function galleryShotName(
   if (variant === undefined) {
     return `${base}.png`;
   }
-  return `${base}-${variant.brand}-${variant.direction}-${variant.scale}-${variant.action}-${variant.index}.png`;
+  return `${base}-${variant.direction}-${variant.scale}-${variant.action}-${variant.index}.png`;
 }
 
 function visualShot(
@@ -504,7 +503,6 @@ function visualShot(
 ): VisualShot {
   const variant = additional
     ? {
-        brand: "meowl" as const,
         direction,
         scale,
         action,

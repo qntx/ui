@@ -57,14 +57,14 @@ export const specimens = defineSpecimens({
     mkdirSync(screenshots, { recursive: true });
     writeFileSync(join(screenshots, "gallery-actions-Button-Default-375-light.png"), "");
     writeFileSync(
-      join(screenshots, "gallery-actions-Button-Default-375-light-meowl-ltr-default-hover-0.png"),
+      join(screenshots, "gallery-actions-Button-Default-375-light-ltr-default-hover-0.png"),
       "",
     );
 
     const errors = checkGallery(root);
     expect(errors.join("\n")).not.toContain("gallery-actions-Button-Default-375-light.png");
     expect(errors.join("\n")).toContain(
-      "no visual case produces gallery-actions-Button-Default-375-light-meowl-ltr-default-hover-0.png",
+      "no visual case produces gallery-actions-Button-Default-375-light-ltr-default-hover-0.png",
     );
   });
 });

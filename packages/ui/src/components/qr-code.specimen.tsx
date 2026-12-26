@@ -9,7 +9,7 @@ export const specimens = defineSpecimens({
     Default: () => {
       return (
         <QrCode
-          value="npub1meowl0gallerydemoqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"
+          value="npub1example0gallerydemoqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"
           size={128}
           accessibilityLabel="Profile QR code"
         />

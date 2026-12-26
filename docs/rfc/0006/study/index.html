@@ -11,7 +11,7 @@
       <h1>Tide atlas <span lang="zh">潮汐图</span></h1>
       <span>Harbour survey &nbsp; / &nbsp; 14 May</span>
     </header>
-    <div class="workspace">
+    <div class="workspace" id="survey">
       <aside>
         <h2>Conversations</h2>
         <button id="pier">
@@ -90,7 +90,49 @@
       </label>
       <form method="dialog"><button>Done</button></form>
     </dialog>
+    <template id="history">
+      <article>
+        <h3>周明 · Ming Zhou <time>08:08</time></h3>
+        <p>The survey boat is back. <span lang="zh">今天风小。</span></p>
+      </article>
+      <article>
+        <h3>You <time>08:12</time></h3>
+        <p>Are the old steps still visible at high tide?</p>
+      </article>
+      <article>
+        <h3>陈静 · Alexandra Montgomery-Westbrook <time>08:24</time></h3>
+        <p>Only the top step. Mark the landing further north.</p>
+      </article>
+      <article>
+        <h3>Lin Wei <time>08:35</time></h3>
+        <p>I have the new soundings. <span lang="zh">水深四米。</span></p>
+      </article>
+      <article>
+        <h3>You <time>08:42</time></h3>
+        <p>Keep the steps on the chart for people walking from the market.</p>
+      </article>
+      <article>
+        <h3>周明 · Ming Zhou <time>08:50</time></h3>
+        <p>The old path is open again.</p>
+      </article>
+      <article>
+        <h3>陈静 · Alexandra Montgomery-Westbrook <time>08:54</time></h3>
+        <p>Both signs still point west. <span lang="zh">路牌还没换。</span></p>
+      </article>
+      <article>
+        <h3>You <time>09:02</time></h3>
+        <p>Which pier is on the summer timetable?</p>
+      </article>
+      <article>
+        <h3>林薇 · Lin Wei <time>09:07</time></h3>
+        <p>Let me check the first crossing.</p>
+      </article>
+      <small>Unread</small>
+    </template>
     <script>
+      if (location.search === "?dense") {
+        document.querySelector("#transcript").prepend(document.querySelector("#history").content);
+      }
       const pier = document.querySelector("#pier");
       const editor = document.querySelector("#reply");
       const preferences = document.querySelector("dialog");
@@ -104,10 +146,22 @@
         editor.focus();
       };
 
-      document.querySelector("#preferences").onclick = () => preferences.showModal();
+      const survey = document.querySelector("#survey");
+      document.querySelector("#preferences").onclick = () => {
+        if (survey.matches(":target")) {
+          const answer = document.querySelector("#transcript article:last-child");
+          answer.scrollIntoView({ block: "nearest" });
+          const { top, bottom } = answer.getBoundingClientRect();
+          const below = innerHeight - bottom;
+          preferences.classList.toggle("above", top > below);
+          preferences.style.setProperty("--room", `${Math.max(top, below)}px`);
+        }
+        preferences.showModal();
+      };
       preferences.onclose = () => editor.focus();
 
       editor.oninput = () => {
+        send.textContent = "Send";
         send.disabled = editor.value.trim() === "";
         feedback.textContent = "";
       };
@@ -126,6 +180,9 @@
           send.removeAttribute("aria-disabled");
           if (failNext) {
             failNext = false;
+            if (survey.matches(":target")) {
+              send.textContent = "Retry";
+            }
             feedback.textContent = "Send failed. Try again.";
             return;
           }
@@ -138,11 +195,15 @@
           message.append(author, body);
           document.querySelector("#transcript").append(message);
           editor.value = "";
+          feedback.textContent = "Sent";
           if (send.matches(":focus")) {
             editor.focus();
+            if (survey.matches(":target")) {
+              feedback.scrollIntoView({ block: "nearest" });
+            }
           }
+          send.textContent = "Send";
           send.disabled = true;
-          feedback.textContent = "Sent";
         }, 1200);
       };
     </script>

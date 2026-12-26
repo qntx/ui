@@ -5,7 +5,6 @@ import { Platform, View } from "react-native";
 import { useResolveClassNames, useUniwind, withUniwind } from "uniwind";
 
 import { useCn } from "../provider/ui-hooks";
-import { nativeScheme } from "../theme";
 import { withAlpha } from "./alpha";
 import { useBlurTarget } from "./blur-target-context";
 import { asBlurViewTarget } from "./blur-target.utils";
@@ -30,7 +29,7 @@ export function GlassSurface({
   children,
 }: GlassSurfaceProps): ReactElement {
   const cn = useCn();
-  const theme = nativeScheme(useUniwind().theme);
+  const { theme } = useUniwind();
   const dark = theme !== "light";
   const glass = useResolveClassNames("bg-glass").backgroundColor;
   // The Android glass spec: the 1dp top highlight that catches light on the tinted blur.

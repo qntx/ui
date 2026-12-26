@@ -10,7 +10,7 @@ export const specimens = defineSpecimens({
   states: {
     InText: () => (
       <Text className="text-ink text-body">
-        Cats <InlineImage src={AVATAR_SRC} alt=":meowl:" /> everywhere
+        Cats <InlineImage src={AVATAR_SRC} alt=":cat:" /> everywhere
       </Text>
     ),
   },
