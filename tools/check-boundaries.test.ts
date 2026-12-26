@@ -13,6 +13,7 @@ const rfc = "docs/rfc/0005-rebuild.md";
 const source = (path: string) => readFileSync(join(import.meta.dirname, "..", path), "utf8");
 const pager = "packages/ui/src/gestures/pager-gesture-context.ts";
 const readPager = 'import { PagerGestureContext } from "../gestures/pager-gesture-context";';
+const readPagerJs = 'import { PagerGestureContext } from "../gestures/pager-gesture-context.js";';
 
 function git(root: string, ...args: string[]) {
   execFileSync("git", args, { cwd: root, stdio: "pipe", timeout: 10_000 });
@@ -93,7 +94,7 @@ describe("checkBoundaries", () => {
       "packages/ui/package.json": "{}",
       [pager]: "export const PagerGestureContext = {};",
       "packages/ui/src/gestures/shell-gesture-context.ts": "export {};",
-      [original]: readPager + other,
+      [original]: readPagerJs + other,
     });
     const write = (file: string, text: string) => writeFileSync(join(root, file), text);
     const crossings = () =>
@@ -136,18 +137,23 @@ describe("checkBoundaries", () => {
       [pager]: "export const PagerGestureContext = {};",
       [control]: readPager,
     });
+    writeFileSync(join(root, control), readPagerJs);
+    expect(checkBoundaries(root)).toStrictEqual([]);
     for (const platform of ["web", "ios", "android"]) {
       writeFileSync(
         join(root, pager.replace(".ts", `.${platform}.ts`)),
         'import type {} from "./pager-gesture-context.types";\nexport const PagerGestureContext = {};',
       );
     }
-    expect(checkBoundaries(root).map(({ message }) => message)).toStrictEqual(
-      ["web", "ios", "android"].map(
-        (host) =>
-          `${host}: new dependency on packages/ui/src/gestures/pager-gesture-context.${host}.ts`,
-      ),
-    );
+    for (const declaration of [readPager, readPagerJs]) {
+      writeFileSync(join(root, control), declaration);
+      expect(checkBoundaries(root).map(({ message }) => message)).toStrictEqual(
+        ["web", "ios", "android"].map(
+          (host) =>
+            `${host}: new dependency on packages/ui/src/gestures/pager-gesture-context.${host}.ts`,
+        ),
+      );
+    }
   });
 
   it("fails visibly on unreadable history and malformed current or base sources", () => {
@@ -189,26 +195,28 @@ describe("checkBoundaries", () => {
       ].join("\n"),
     );
     write("packages/ui/src/gestures/shell-gesture-context.ts", readPager);
-    write(
-      facade,
-      'import type {} from "./facade.types";\nexport { PagerGestureContext } from "../gestures/pager-gesture-context";',
+    const expected = [
+      { file: facade, line: 2 },
+      { file: lazy, line: 3 },
+    ].flatMap((location) =>
+      ["ios", "android"].map((host) => ({
+        ...location,
+        rule: "shell-dependency",
+        message: `${host}: new dependency on ${pager}`,
+      })),
     );
-    write(
-      lazy,
-      'import type {} from "./lazy.types";\nimport "react-native";\nexport const load = () => import("../gestures/pager-gesture-context");',
-    );
-    expect(checkBoundaries(root)).toStrictEqual(
-      [
-        { file: facade, line: 2 },
-        { file: lazy, line: 3 },
-      ].flatMap((location) =>
-        ["ios", "android"].map((host) => ({
-          ...location,
-          rule: "shell-dependency",
-          message: `${host}: new dependency on ${pager}`,
-        })),
-      ),
-    );
+    for (const extension of ["", ".js", ".jsx"]) {
+      const spec = `../gestures/pager-gesture-context${extension}`;
+      write(
+        facade,
+        `import type {} from "./facade.types";\nexport { PagerGestureContext } from "${spec}";`,
+      );
+      write(
+        lazy,
+        `import type {} from "./lazy.types";\nimport "react-native";\nexport const load = () => import("${spec}");`,
+      );
+      expect(checkBoundaries(root)).toStrictEqual(expected);
+    }
   });
 
   it("flags a component that merges through the imported core cn", () => {

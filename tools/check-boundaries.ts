@@ -561,7 +561,7 @@ function shellEdges(files: Set<string>, shell: Set<string>) {
       if (row.typeOnly || !row.spec.startsWith(".")) {
         continue;
       }
-      const path = posix.join(posix.dirname(file), row.spec);
+      const path = posix.join(posix.dirname(file), row.spec.replace(/\.jsx?$/, ""));
       for (const host of INVENTORY_PLATFORMS) {
         if (platform && platform !== host && !(platform === "native" && host !== "web")) {
           continue;
