@@ -556,3 +556,28 @@ body:has(#pair:target) {
     }
   }
 }
+
+body:has(#pair:target) {
+  .workspace {
+    padding-block-end: 36px;
+  }
+  section {
+    display: grid;
+  }
+  section::before,
+  [role="status"] {
+    grid-area: 3 / 1;
+    font:
+      500 0.75rem/1rem Inter,
+      sans-serif;
+    margin: 0;
+    text-align: start;
+  }
+  section::before {
+    content: attr(data-failure);
+    visibility: hidden;
+  }
+  .tools {
+    grid-row: 4;
+  }
+}

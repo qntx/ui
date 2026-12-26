@@ -56,7 +56,7 @@ function controls(page: Page) {
 
 type Input = "keyboard" | "pointer" | "touch";
 
-async function completeTask(page: Page, input: Input, layout: Layout, frames?: string) {
+async function completeTask(page: Page, input: Input, layout: Layout | "pair", frames?: string) {
   const { unread, editor, preferences, timestamps, done, send, status } = controls(page);
   const keyboard = input === "keyboard";
   async function activate(target: Locator) {
@@ -111,10 +111,14 @@ async function completeTask(page: Page, input: Input, layout: Layout, frames?: s
   await expect(send).toBeFocused();
   await page.keyboard.press("Enter");
   await page.clock.runFor(1200);
-  await expect(status).toHaveText("Send failed. Try again.");
+  await expect(status).toHaveText(
+    layout === "pair" ? "Send failed. Choose Retry." : "Send failed. Try again.",
+  );
   await expect(editor).toHaveValue(draft);
   const retry =
-    layout === "survey" ? page.getByRole("button", { name: "Retry", exact: true }) : send;
+    layout === "survey" || layout === "pair"
+      ? page.getByRole("button", { name: "Retry", exact: true })
+      : send;
   await expect(retry).toBeEnabled();
   expect(await retry.boundingBox()).toEqual(origin);
   expect(await answer.boundingBox()).toEqual(readingPosition);
@@ -146,6 +150,10 @@ async function completeTask(page: Page, input: Input, layout: Layout, frames?: s
 for (const input of ["keyboard", "pointer", "touch"] as const) {
   test.describe(input, () => {
     test.use({ hasTouch: input === "touch", viewport: input === "touch" ? phone : desktop });
+    test("recovers once without losing the reading position · pair", async ({ page }) => {
+      await openStudy(page, "pair", "dense");
+      await completeTask(page, input, "pair");
+    });
     for (const layout of trials) {
       test(`renders both directions and completes the task · ${layout}`, async ({ page }) => {
         await openStudy(page, layout);
@@ -552,7 +560,7 @@ for (const order of [["timestamps"], ["timestamps", "notes"], ["notes", "timesta
       scrollTo(0, document.documentElement.scrollHeight - innerHeight - 32),
     );
     const { preferences, done, editor } = controls(page);
-    const end = () =>
+    const end = async () =>
       page
         .locator("article")
         .last()
@@ -562,7 +570,7 @@ for (const order of [["timestamps"], ["timestamps", "notes"], ["notes", "timesta
       await preferences.click();
       await checkContext(page, rtlDraft);
       for (const id of changes) {
-        const toggle = page.locator("#" + id);
+        const toggle = page.locator(`#${id}`);
         await toggle.click();
         const part = page
           .locator("article")
@@ -699,5 +707,88 @@ for (const viewport of [phone, desktop]) {
         await inspect(page);
       });
     }
+  }
+}
+
+for (const viewport of [
+  phone,
+  desktop,
+  ...[323, 324, 325].map((width) => ({ width, height: phone.height })),
+]) {
+  const actions = ["stay", "back", "open", "dismiss"] as const;
+  for (const move of viewport.width < phone.width ? actions.slice(0, 1) : actions) {
+    test(`recovers once without losing the reading position · near end · ${viewport.width} · ${move}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      const enlarged = viewport !== desktop;
+      const value = enlarged ? rtlDraft : draft;
+      await compose(page, "dense", enlarged);
+      const { editor, preferences, send, status, timestamps } = controls(page);
+      await page.evaluate(() =>
+        scrollTo(0, document.documentElement.scrollHeight - innerHeight - 32),
+      );
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Enter");
+      await expect(timestamps).toBeFocused();
+      await page.keyboard.press("Space");
+      await page.keyboard.press("Escape");
+      await expect(editor).toBeFocused();
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Tab");
+      const answer = page.locator("article").last();
+      const action = page.locator("#send");
+      const origin = await send.boundingBox();
+      const position = await answer.boundingBox();
+      await page.clock.install();
+      await page.clock.pauseAt(new Date(Date.now() + 60000));
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Enter");
+      for (const cue of ["Sending…", "Send failed. Choose Retry."]) {
+        if (cue !== "Sending…") {
+          await page.clock.runFor(1200);
+        }
+        await expect(status).toHaveText(cue);
+        await readable(status);
+        await readable(action);
+        await expect(action).toBeFocused();
+        await expect(editor).toHaveValue(value);
+        expect(await action.boundingBox()).toEqual(origin);
+        expect(await answer.boundingBox()).toEqual(position);
+      }
+      if (viewport.width < phone.width) {
+        expect(await status.evaluate((node) => node.clientHeight)).toBe(
+          viewport.width === 323 ? 64 : 32,
+        );
+      }
+      await expect(action).toHaveAccessibleName("Retry");
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Enter");
+      if (move !== "stay") {
+        await page.keyboard.press("Shift+Tab");
+      }
+      if (move === "open" || move === "dismiss") {
+        await page.keyboard.press("Enter");
+        await expect(timestamps).toBeFocused();
+      }
+      if (move === "dismiss") {
+        await page.keyboard.press("Escape");
+      }
+      await page.clock.runFor(1200);
+      if (move === "open") {
+        await expect(timestamps).toBeFocused();
+        await page.keyboard.press("Escape");
+      }
+      await page.clock.resume();
+      const focus = move === "back" ? preferences : editor;
+      await expect(focus).toBeFocused();
+      await expect(focus).toBeInViewport({ ratio: 1 });
+      await expect(status).toHaveText("Sent");
+      await readable(status);
+      await expect(editor).toHaveValue("");
+      await expect(send).toBeDisabled();
+      await expect(page.locator("article p").last()).toHaveJSProperty("textContent", value);
+      await expect(page.getByText(value)).toHaveCount(1);
+    });
   }
 }

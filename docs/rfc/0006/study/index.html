@@ -145,12 +145,15 @@
         pier.setAttribute("aria-current", "true");
         editor.focus();
         if (pair) {
-          feedback.scrollIntoView({ block: "nearest" });
+          composer.scrollIntoView({ block: "nearest" });
         }
       };
 
       const pair = location.hash === "#pair";
+      const failure = pair ? "Send failed. Choose Retry." : "Send failed. Try again.";
+      const composer = document.querySelector("section");
       if (pair) {
+        composer.dataset.failure = failure;
         const first = document.querySelector("#timestamps");
         const notes = document.querySelector("#notes");
         const last = preferences.querySelector("button");
@@ -228,10 +231,10 @@
           send.removeAttribute("aria-disabled");
           if (failNext) {
             failNext = false;
-            if (survey.matches(":target")) {
+            if (pair || survey.matches(":target")) {
               send.textContent = "Retry";
             }
-            feedback.textContent = "Send failed. Try again.";
+            feedback.textContent = failure;
             return;
           }
           const message = document.createElement("article");
@@ -248,6 +251,14 @@
             editor.focus();
             if (survey.matches(":target")) {
               feedback.scrollIntoView({ block: "nearest" });
+            }
+          }
+          if (pair) {
+            const reveal = () => composer.scrollIntoView({ block: "nearest" });
+            if (preferences.open) {
+              preferences.addEventListener("close", reveal, { once: true });
+            } else {
+              reveal();
             }
           }
           send.textContent = "Send";
