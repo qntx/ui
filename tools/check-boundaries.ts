@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 /**
  * Repository boundary rules for packages/ui, packages/ui-tokens and packages/ui-emoji: platform
@@ -7,13 +8,17 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
  * core cn).
  */
 import { builtinModules } from "node:module";
-import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, join, posix, relative, resolve, sep } from "node:path";
 
 import { parseSync } from "oxc-parser";
 
 import { walkAst } from "./ast.ts";
 import type { AstNode } from "./ast.ts";
+import { parseBarrel } from "./check-gallery.ts";
+import { INVENTORY_PLATFORMS } from "./component-inventory.ts";
 import { moduleSpecifiersInProgram } from "./module-specifiers.ts";
+import type { ModuleSpecifierRow } from "./module-specifiers.ts";
+import { classifyOutgoing } from "./shell-boundary.ts";
 
 export type Violation = {
   file: string;
@@ -27,6 +32,8 @@ const PLATFORM_RE = /\.(web|native|ios|android)\.(ts|tsx)$/;
 const SOURCE_RE = /\.(ts|tsx)$/;
 const TEST_RE = /(?:\.test\.|\.specimen\.|\/testing\/|\/gallery\/fixtures\/)/;
 const UI_ROOT = join("packages", "ui");
+const BARREL = "packages/ui/src/index.ts";
+const RFC = "docs/rfc/0005-rebuild.md";
 const TOKENS_ROOT = join("packages", "ui-tokens");
 const EMOJI_ROOT = join("packages", "ui-emoji");
 
@@ -531,6 +538,83 @@ function checkEmoji(root: string, out: Violation[]): void {
   }
 }
 
+function readShellModules(read: (file: string) => string): Set<string> {
+  const { shellModules } = classifyOutgoing(read(RFC), parseBarrel(BARREL, read(BARREL)));
+  return new Set([...shellModules].map((spec) => posix.join(posix.dirname(BARREL), spec)));
+}
+
+const stem = (file: string) => file.replace(PLATFORM_RE, "").replace(SOURCE_RE, "");
+
+function shellEdges(files: Set<string>, shell: Set<string>) {
+  const edges = new Map<string, Violation>();
+  function collect(file: string, source: string, rows: ModuleSpecifierRow[]) {
+    if (file === BARREL || TEST_RE.test(file) || shell.has(stem(file))) {
+      return;
+    }
+    const platform = platformBase(file)?.platform;
+    for (const row of rows) {
+      if (row.typeOnly || !row.spec.startsWith(".")) {
+        continue;
+      }
+      const path = posix.join(posix.dirname(file), row.spec);
+      for (const host of INVENTORY_PLATFORMS) {
+        if (platform && platform !== host && !(platform === "native" && host !== "web")) {
+          continue;
+        }
+        const suffixes = host === "web" ? [".web", ""] : [`.${host}`, ".native", ""];
+        const target = [
+          path,
+          ...suffixes.flatMap((s) => [`${path}${s}.ts`, `${path}${s}.tsx`]),
+        ].find((candidate) => files.has(candidate));
+        if (!target || !shell.has(stem(target))) {
+          continue;
+        }
+        const key = JSON.stringify([file, host, target]);
+        if (!edges.has(key)) {
+          edges.set(key, {
+            file,
+            line: lineOf(source, row.start),
+            rule: "shell-dependency",
+            message: `${host}: new dependency on ${target}`,
+          });
+        }
+      }
+    }
+  }
+  return { collect, edges };
+}
+
+function newShellEdges(root: string, current: Map<string, Violation>): Violation[] {
+  const git = (...args: string[]) =>
+    execFileSync("git", args, {
+      cwd: root,
+      encoding: "utf8",
+      stdio: "pipe",
+      timeout: 10_000,
+    });
+  try {
+    const base = git("merge-base", "HEAD", "origin/main").trim();
+    const read = (file: string) => git("show", `${base}:${file}`);
+    const files = new Set(
+      git("ls-tree", "-rz", "--name-only", base, "--", "packages/ui/src").split("\0"),
+    );
+    const baseline = shellEdges(files, readShellModules(read));
+    // Only these senders could produce a matching edge at the merge base.
+    for (const file of new Set([...current.values()].map((edge) => edge.file))) {
+      if (files.has(file)) {
+        const source = read(file);
+        baseline.collect(file, source, moduleSpecifiersInProgram(parseBarrel(file, source)));
+      }
+    }
+    return [...current].filter(([key]) => !baseline.edges.has(key)).map(([, edge]) => edge);
+  } catch (error) {
+    throw new Error(
+      "Cannot read shell dependencies at merge base with origin/main. Fetch origin/main and check the base sources.",
+      { cause: error },
+    );
+  }
+}
+
 export function checkBoundaries(root: string): Violation[] {
   const out: Violation[] = [];
   const packageJson = JSON.parse(readFileSync(join(root, UI_ROOT, "package.json"), "utf8")) as {
@@ -542,12 +626,20 @@ export function checkBoundaries(root: string): Violation[] {
   const peers = new Set(Object.keys(packageJson.peerDependencies ?? {}));
   const devDependencies = new Set(Object.keys(packageJson.devDependencies ?? {}));
   const src = join(root, UI_ROOT, "src");
-  for (const file of walkFiles(src)) {
-    const rel = relative(root, file).split(sep).join("/");
+  const files = new Set(
+    [...walkFiles(src)].map((file) => relative(root, file).split(sep).join("/")).toSorted(),
+  );
+  const current = shellEdges(
+    files,
+    readShellModules((file) => readFileSync(join(root, file), "utf8")),
+  );
+  for (const rel of files) {
+    const file = join(root, rel);
     const source = readFileSync(file, "utf8");
-    const { program } = parseSync(file, source);
+    const program = parseBarrel(file, source);
     const ast = program as unknown as AstNode;
     const rows = moduleSpecifiersInProgram(ast);
+    current.collect(rel, source, rows);
     const platform = platformBase(file)?.platform;
     const devFile = TEST_RE.test(rel);
     for (const row of rows) {
@@ -676,6 +768,7 @@ export function checkBoundaries(root: string): Violation[] {
       }
     }
   }
+  out.push(...newShellEdges(root, current.edges));
   checkPlatformPairs(root, out);
   checkTokens(root, out);
   checkEmoji(root, out);
