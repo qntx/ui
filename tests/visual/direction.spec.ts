@@ -136,6 +136,15 @@ async function rejectSend(page: Page, input: Input, layout: Layout, frames?: str
   return { retry, keepsContext };
 }
 
+async function expectSent(page: Page) {
+  const { status, send, editor } = controls(page);
+  await expect(status).toHaveText("Sent");
+  await expect(page.getByText(draft)).toHaveCount(1);
+  expect(await page.locator("article p").last().textContent()).toBe(draft);
+  await expect(send).toBeDisabled();
+  await expect(editor).toHaveValue("");
+}
+
 async function completeTask(page: Page, input: Input, layout: Layout, frames?: string) {
   const { send, status, editor } = controls(page);
   const { retry, keepsContext } = await rejectSend(page, input, layout, frames);
@@ -152,15 +161,11 @@ async function completeTask(page: Page, input: Input, layout: Layout, frames?: s
   }
   await page.keyboard.press("Enter");
   await page.clock.runFor(1200);
-  await expect(status).toHaveText("Sent");
+  await expectSent(page);
   if (keepsContext) {
     await expect(status).toBeInViewport({ ratio: 1 });
     await expect(send).toBeInViewport({ ratio: 1 });
   }
-  await expect(page.getByText(draft)).toHaveCount(1);
-  expect(await page.locator("article p").last().textContent()).toBe(draft);
-  await expect(send).toBeDisabled();
-  await expect(editor).toHaveValue("");
   await expect(editor).toBeFocused();
   if (frames) {
     await capture(page, `${frames}-sent`);
@@ -528,6 +533,9 @@ for (const colorScheme of ["light", "dark"] as const) {
       await page.setViewportSize(phone);
       await page.emulateMedia({ colorScheme });
       await compose(page, "survey", history);
+      if (history === "fit" || history === "over") {
+        await capture(page, `42-375-${colorScheme}-${history}-conversation`);
+      }
       const height = await page.evaluate(() => document.body.scrollHeight);
       expect(height > phone.height).toBe(history === "over" || history === "dense");
       const result = await reach(page);
@@ -562,6 +570,12 @@ for (const viewport of [phone, desktop]) {
             expect(
               await controls(page).status.evaluate((node) => node.getBoundingClientRect().bottom),
             ).toBe(phone.height + 1);
+            await page.keyboard.press("Enter");
+            await page.clock.runFor(1200);
+            await expectSent(page);
+            await expect(controls(page).status).toBeInViewport({ ratio: 1 });
+            await expect(controls(page).editor).toBeFocused();
+            await capture(page, `${pair}-sent`);
           });
           continue;
         }
@@ -684,12 +698,9 @@ for (const viewport of [phone, desktop]) {
       }
       const target = action === "focus" ? preferences : editor;
       await expect(target).toBeFocused();
-      await expect(status).toHaveText("Sent");
+      await expectSent(page);
       await expect(status).toBeInViewport({ ratio: 1 });
       await expect(target).toBeInViewport({ ratio: 1 });
-      await expect(page.getByText(draft)).toHaveCount(1);
-      expect(await page.locator("article p").last().textContent()).toBe(draft);
-      await expect(editor).toHaveValue("");
     });
   }
 }
@@ -735,9 +746,8 @@ for (const viewport of [phone, desktop]) {
     await expect(editor).toHaveValue(draft);
     await page.keyboard.press("Enter");
     await page.clock.runFor(1200);
-    await expect(status).toHaveText("Sent");
+    await expectSent(page);
     await expect(status).toBeInViewport({ ratio: 1 });
     await expect(editor).toBeFocused();
-    await expect(page.getByText(draft)).toHaveCount(1);
   });
 }
