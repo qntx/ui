@@ -58,7 +58,7 @@ const RFC0005_R4_PROSE_MODULES = [
   "./gestures/use-shell-gesture-blocker",
 ] as const;
 
-// #72 names these exports individually, including one from the shared blur-target module.
+// Select the chrome provider and its hook by name to keep the shared blur APIs in place.
 const shellExports = new Set([
   "TopBarScreen",
   "TabPager",
@@ -70,6 +70,15 @@ const shellExports = new Set([
   "SheetHeader",
   "SheetTitle",
   "ChromeBlurTargetProvider",
+  "useChromeBlurTarget",
+  "useTabPage",
+  "useTopBar",
+  "useTopBarGeometry",
+  "useFloatingTabBarInset",
+  "PagerGestureContext",
+  "createScrollToTopController",
+  "useRegisterScrollToTop",
+  "useScrollToTop",
 ]);
 
 function parseRfc0005Outgoing(markdown: string, modules: Map<string, string[]>): string[] {
@@ -243,8 +252,8 @@ export function validateInventory(
     if (item.disposition === "outgoing" && !inOutgoing) {
       errors.push(`${item.name}: outgoing disposition without an RFC 0005 R4 outgoing source`);
     }
-    if (shellExports.has(item.name) && item.ownerIssue !== 72) {
-      errors.push(`${item.name}: #72 owns outgoing shell exports`);
+    if (shellExports.has(item.name) && (item.ownerIssue !== 72 || item.studyIssue !== 70)) {
+      errors.push(`${item.name}: #72 owns outgoing shell exports studied in #70`);
     }
     if (inOutgoing && item.disposition !== "outgoing") {
       errors.push(`${item.name}: RFC 0005 R4 outgoing source has non-outgoing disposition`);

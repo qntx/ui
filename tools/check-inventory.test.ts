@@ -33,6 +33,37 @@ it("partitions exports, planned, outgoing and deferred items and rejects omitted
     expect.soft(validateInventory(sources, reassigned).join("\n")).toContain(`${name}: #72`);
   }
 
+  for (const name of [
+    "useTabPage",
+    "useTopBar",
+    "useTopBarGeometry",
+    "useFloatingTabBarInset",
+    "useChromeBlurTarget",
+    "PagerGestureContext",
+    "createScrollToTopController",
+    "useRegisterScrollToTop",
+    "useScrollToTop",
+  ]) {
+    const item = componentInventory.find((row) => row.name === name);
+    expect.soft(item, name).toMatchObject({
+      classification: "infrastructure",
+      disposition: "outgoing",
+      ownerIssue: 72,
+      studyIssue: 70,
+    });
+    const wrongOwner = componentInventory.map((row) =>
+      row.name === name ? { ...row, ownerIssue: 73 } : row,
+    );
+    expect.soft(validateInventory(sources, wrongOwner).join("\n")).toContain(`${name}: #72`);
+    const wrongStudy = componentInventory.map((row) =>
+      row.name === name ? { ...row, studyIssue: 66 } : row,
+    );
+    expect.soft(validateInventory(sources, wrongStudy).join("\n")).toContain(`${name}: #72`);
+    const without = componentInventory.filter((row) => row.name !== name);
+    expect.soft(validateInventory(sources, without).join("\n")).toContain(`${name}: omitted`);
+  }
+  expect(sources.outgoing).not.toContain("useBlurTarget");
+  expect(sources.outgoing).not.toContain("BlurTargetProvider");
   const [first] = componentInventory;
   if (first === undefined) {
     throw new Error("component inventory is empty");
