@@ -231,6 +231,8 @@ export function validateInventory(
     const inR6 = r6.has(item.name);
     const scope = outgoing.get(item.name);
     const inOutgoing = scope !== undefined;
+    const foundationOwner =
+      inOutgoing || item.family !== "foundations" ? undefined : item.name === "Icon" ? 35 : 73;
     const inDeferred = deferred.has(item.name);
     if (!inExport && !inR6 && !inOutgoing && !inDeferred) {
       errors.push(
@@ -246,11 +248,23 @@ export function validateInventory(
     if (scope === "wallet" && (item.ownerIssue !== 31 || item.studyIssue !== 66)) {
       errors.push(`${item.name}: #31 owns outgoing wallet exports studied in #66`);
     }
-    if (item.disposition === "foundation" && (item.ownerIssue !== 73 || item.studyIssue !== 71)) {
-      errors.push(`${item.name}: #73 owns foundations studied in #71`);
+    if (
+      foundationOwner !== undefined &&
+      (item.ownerIssue !== foundationOwner || item.studyIssue !== 71)
+    ) {
+      errors.push(`${item.name}: #${foundationOwner} owns this foundation studied in #71`);
+    }
+    if (item.disposition === "foundation" && foundationOwner !== 73) {
+      errors.push(`${item.name}: foundation disposition requires a #73 foundation`);
+    }
+    if (scope !== "wallet" && item.ownerIssue === 31) {
+      errors.push(`${item.name}: #31 only owns outgoing wallet exports`);
     }
     if (scope !== "shell" && item.ownerIssue === 72) {
       errors.push(`${item.name}: #72 only owns outgoing shell exports`);
+    }
+    if (foundationOwner !== 73 && item.ownerIssue === 73) {
+      errors.push(`${item.name}: #73 only owns non-outgoing foundations other than Icon`);
     }
     if ((item.family === "deferred") !== inDeferred) {
       errors.push(`${item.name}: family does not match deferred membership`);
@@ -273,10 +287,12 @@ export function validateInventory(
     if (inR6 && inExport && item.disposition !== "rebuild" && item.disposition !== "foundation") {
       errors.push(`${item.name}: exported RFC 0005 R6 source must rebuild or remain foundation`);
     }
-    if (inOutgoing || inR6 || inDeferred) {
+    if (inOutgoing || foundationOwner !== undefined || inR6 || inDeferred) {
       const infrastructure = inOutgoing
         ? !inExport || expectedPlatforms !== undefined
-        : ["List", "ScrollView", "View", "SafeArea"].includes(item.name);
+        : foundationOwner === undefined
+          ? ["List", "ScrollView"].includes(item.name)
+          : !["Icon", "Pressable", "PressableSurface", "Text"].includes(item.name);
       const classification = infrastructure ? "infrastructure" : "control";
       if (item.classification !== classification) {
         errors.push(`${item.name}: classification must be ${classification}`);

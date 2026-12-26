@@ -6,7 +6,7 @@ import { afterEach, expect, it } from "vite-plus/test";
 
 import { checkInventory, readInventorySources, validateInventory } from "./check-inventory";
 import { componentInventory } from "./component-inventory";
-import type { InventoryPlatform } from "./component-inventory";
+import type { InventoryItem, InventoryPlatform } from "./component-inventory";
 
 const root = join(import.meta.dirname, "..");
 const temporaryRoots: string[] = [];
@@ -61,6 +61,32 @@ const expectedShellPlatforms = [
   ["ChromeBlurTargetProvider", ["android"]],
 ] as const;
 
+const foundationControls = ["Icon", "Pressable", "PressableSurface", "Text"];
+const foundationInfrastructure = [
+  "BlurTarget",
+  "BlurTargetProvider",
+  "EdgeFade",
+  "Entrance",
+  "Glass",
+  "GlassSurface",
+  "KeyboardAvoid",
+  "KeyboardSticky",
+  "Path",
+  "Rect",
+  "Reveal",
+  "SafeArea",
+  "ScopedTheme",
+  "ScreenBlurTarget",
+  "SoftEdgeBand",
+  "Spacer",
+  "SquircleView",
+  "Sticky",
+  "Svg",
+  "ThemeSync",
+  "UiProvider",
+  "View",
+];
+
 function inventoryItem(name: string) {
   const item = componentInventory.find((row) => row.name === name);
   if (item === undefined) {
@@ -82,6 +108,15 @@ it("partitions exports, planned, outgoing and deferred items and rejects omitted
   const sources = readInventorySources(root);
   expect(validateInventory(sources, componentInventory)).toStrictEqual([]);
 
+  function reject(name: string, change: Partial<InventoryItem>, cause: string) {
+    const changed = componentInventory.map((row) =>
+      row.name === name ? { ...row, ...change } : row,
+    );
+    expect
+      .soft(validateInventory(sources, changed).join("\n"), `${name} ${JSON.stringify(change)}`)
+      .toMatch(new RegExp(`^${name}: .*${cause}`, "m"));
+  }
+
   for (const name of [
     "TopBarScreen",
     "TabPager",
@@ -96,14 +131,8 @@ it("partitions exports, planned, outgoing and deferred items and rejects omitted
       ownerIssue: 72,
       studyIssue: 70,
     });
-    const reassigned = componentInventory.map((item) =>
-      item.name === name ? { ...item, ownerIssue: 73 } : item,
-    );
-    expect.soft(validateInventory(sources, reassigned).join("\n")).toContain(`${name}: #72`);
-    const wrongStudy = componentInventory.map((item) =>
-      item.name === name ? { ...item, studyIssue: 66 } : item,
-    );
-    expect.soft(validateInventory(sources, wrongStudy).join("\n")).toContain(`${name}: #72`);
+    reject(name, { ownerIssue: 73 }, "#72");
+    reject(name, { studyIssue: 66 }, "#72");
   }
 
   for (const [name, platforms] of expectedShellPlatforms) {
@@ -117,40 +146,45 @@ it("partitions exports, planned, outgoing and deferred items and rejects omitted
     expect.soft(item.platforms, name).toStrictEqual(platforms);
 
     for (const platform of ["web", "ios", "android"] as const) {
-      const wrongPlatforms = componentInventory.map((row) =>
-        row.name === name ? { ...row, platforms: togglePlatform(row.platforms, platform) } : row,
-      );
-      expect
-        .soft(validateInventory(sources, wrongPlatforms).join("\n"), `${name} ${platform}`)
-        .toMatch(new RegExp(`${name}.*platforms`));
+      reject(name, { platforms: togglePlatform(item.platforms, platform) }, "platforms");
     }
 
-    const wrongOwner = componentInventory.map((row) =>
-      row.name === name ? { ...row, ownerIssue: 73 } : row,
-    );
-    expect.soft(validateInventory(sources, wrongOwner).join("\n")).toContain(`${name}: #72`);
-    const wrongStudy = componentInventory.map((row) =>
-      row.name === name ? { ...row, studyIssue: 66 } : row,
-    );
-    expect.soft(validateInventory(sources, wrongStudy).join("\n")).toContain(`${name}: #72`);
-    const wrongClassification = componentInventory.map((row) =>
-      row.name === name ? { ...row, classification: "control" as const } : row,
-    );
-    expect
-      .soft(validateInventory(sources, wrongClassification).join("\n"))
-      .toMatch(new RegExp(`${name}.*infrastructure`));
-    const wrongDisposition = componentInventory.map((row) =>
-      row.name === name ? { ...row, disposition: "rebuild" as const } : row,
-    );
-    expect
-      .soft(validateInventory(sources, wrongDisposition).join("\n"))
-      .toMatch(new RegExp(`${name}.*outgoing`));
+    reject(name, { ownerIssue: 73 }, "#72");
+    reject(name, { studyIssue: 66 }, "#72");
+    reject(name, { classification: "control" }, "infrastructure");
+    reject(name, { disposition: "rebuild" }, "outgoing");
     const without = componentInventory.filter((row) => row.name !== name);
     expect.soft(validateInventory(sources, without).join("\n")).toContain(`${name}: omitted`);
   }
   expect(sources.outgoing.has("useBlurTarget")).toBe(false);
   expect(sources.outgoing.has("BlurTargetProvider")).toBe(false);
+
+  const foundations = new Set([...foundationControls, ...foundationInfrastructure]);
+  for (const name of foundations) {
+    const ownerIssue = name === "Icon" ? 35 : 73;
+    const control = foundationControls.includes(name);
+    const classification = control ? "control" : "infrastructure";
+    expect.soft(inventoryItem(name), name).toMatchObject({
+      family: "foundations",
+      ownerIssue,
+      studyIssue: 71,
+      classification,
+    });
+    reject(name, { ownerIssue: name === "Icon" ? 73 : 35 }, `#${ownerIssue}`);
+    reject(name, { studyIssue: 70 }, "#71");
+    reject(name, { classification: control ? "infrastructure" : "control" }, classification);
+  }
+  for (const { name } of componentInventory) {
+    if (sources.outgoing.get(name) !== "wallet") {
+      reject(name, { ownerIssue: 31 }, "#31");
+    }
+    if (!foundations.has(name)) {
+      reject(name, { ownerIssue: 73 }, "#73");
+    }
+  }
   for (const [name, change, cause] of [
+    ["Icon", { disposition: "foundation" }, "foundation"],
+    ["Button", { disposition: "foundation" }, "foundation"],
     ["AddressText", { ownerIssue: 72 }, "#31"],
     ["Button", { ownerIssue: 72 }, "#72"],
     ["AddressText", { studyIssue: 70 }, "#66"],
@@ -161,12 +195,7 @@ it("partitions exports, planned, outgoing and deferred items and rejects omitted
     ["Button", { classification: "infrastructure" }, "control"],
     ["TopBarScreen", { classification: "infrastructure" }, "control"],
   ] as const) {
-    const changed = componentInventory.map((row) =>
-      row.name === name ? { ...row, ...change } : row,
-    );
-    expect
-      .soft(validateInventory(sources, changed).join("\n"), name)
-      .toMatch(new RegExp(`${name}.*${cause}`));
+    reject(name, change, cause);
   }
 
   const coverage = (specimens: typeof sources.specimens, exemptions: typeof sources.exemptions) =>
