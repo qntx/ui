@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tide atlas · Survey notes</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body id="reader">
+    <header>
+      <h1>Tide atlas <span lang="zh">潮汐图</span></h1>
+      <span>Harbour survey &nbsp; / &nbsp; 14 May</span>
+    </header>
+    <div class="workspace">
+      <aside>
+        <h2>Conversations</h2>
+        <button id="pier">
+          <span>East pier</span>
+          <small>Unread</small>
+          <span lang="zh">第一班渡轮</span>
+          <time>09:32</time>
+        </button>
+        <h3>Earlier notes</h3>
+        <details>
+          <summary>Soundings <time>08:50</time></summary>
+          The channel is four metres deep at low tide.
+        </details>
+        <details>
+          <summary>Market steps <time>08:12</time></summary>
+          <span lang="zh">旧台阶还在。</span> Mark the old steps on the map.
+        </details>
+        <details>
+          <summary>North quay <time>07:30</time></summary>
+          Move the landing marker to the north bank.
+        </details>
+      </aside>
+      <main hidden>
+        <h2>East pier <span lang="zh">东码头</span></h2>
+        <div id="transcript">
+          <article>
+            <h3>Lin Wei <time>09:14</time></h3>
+            <p>
+              The chart still shows the winter route. Which landing should we mark for the first
+              ferry?
+            </p>
+          </article>
+          <article>
+            <h3>You <time>09:21</time></h3>
+            <p>Check the new timetable. <span lang="zh">旧地名也要留吗？</span></p>
+          </article>
+          <article>
+            <h3>Alexandra Montgomery-Westbrook <time>09:32</time></h3>
+            <p>
+              The east pier opens at 06:40. Keep the old name below the new one so residents can
+              find it. <span lang="zh">地图上请标出东码头。</span>
+            </p>
+          </article>
+        </div>
+        <section aria-label="Composer">
+          <label for="reply">Reply</label>
+          <textarea id="reply" rows="2" dir="auto"></textarea>
+          <div class="tools">
+            <button id="preferences">
+              <img
+                src="../../../../packages/ui/icons/settings-line.svg"
+                alt=""
+                width="24"
+                height="24"
+              />
+              Preferences
+            </button>
+            <button id="send" disabled>Send</button>
+          </div>
+          <p role="status"></p>
+        </section>
+      </main>
+    </div>
+    <dialog aria-labelledby="title">
+      <h2 id="title">Preferences</h2>
+      <h3>Conversation</h3>
+      <label>
+        <input type="checkbox" id="timestamps" aria-labelledby="times-label" checked />
+        <span id="times-label">Show timestamps</span>
+        <small>Include the local time beside each author.</small>
+      </label>
+      <label>
+        <input type="checkbox" id="notes" checked />
+        <span lang="zh">显示调查记录中的中文地名和注释</span>
+        <small>Include Chinese notes in the transcript.</small>
+      </label>
+      <form method="dialog"><button>Done</button></form>
+    </dialog>
+    <script>
+      const pier = document.querySelector("#pier");
+      const editor = document.querySelector("#reply");
+      const preferences = document.querySelector("dialog");
+      const send = document.querySelector("#send");
+      const feedback = document.querySelector('[role="status"]');
+
+      pier.onclick = () => {
+        document.querySelector("main").hidden = false;
+        pier.querySelector("small").textContent = "Reading";
+        pier.setAttribute("aria-current", "true");
+        editor.focus();
+      };
+
+      document.querySelector("#preferences").onclick = () => preferences.showModal();
+      preferences.onclose = () => editor.focus();
+
+      editor.oninput = () => {
+        send.disabled = editor.value.trim() === "";
+        feedback.textContent = "";
+      };
+
+      let failNext = true;
+      send.onclick = () => {
+        if (editor.readOnly) {
+          return;
+        }
+        editor.readOnly = true;
+        send.setAttribute("aria-disabled", "true");
+        feedback.textContent = "Sending…";
+
+        setTimeout(() => {
+          editor.readOnly = false;
+          send.removeAttribute("aria-disabled");
+          if (failNext) {
+            failNext = false;
+            feedback.textContent = "Send failed. Try again.";
+            return;
+          }
+          const message = document.createElement("article");
+          const author = document.createElement("h3");
+          author.textContent = "You";
+          const body = document.createElement("p");
+          body.dir = "auto";
+          body.textContent = editor.value;
+          message.append(author, body);
+          document.querySelector("#transcript").append(message);
+          editor.value = "";
+          if (send.matches(":focus")) {
+            editor.focus();
+          }
+          send.disabled = true;
+          feedback.textContent = "Sent";
+        }, 1200);
+      };
+    </script>
+  </body>
+</html>
