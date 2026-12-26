@@ -97,8 +97,9 @@ export const COMPARATOR_LEDGER: ReadonlyArray<ComparatorEntry> = [
     coverage: [
       covered("pending-focus", "focusableWhenDisabled can keep a loading button focused"),
       covered("keyboard", "the component enforces button semantics and keyboard interaction"),
-      uncovered(
-        "announcements",
+      uncovered("announcements", "no pending announcement verified"),
+      covered(
+        "accessible-name",
         "the documentation warns that descendant text changes are unreliable and recommends aria-labelledby",
       ),
       uncovered("visual-density", "headless distribution ships no pinned visual treatment"),

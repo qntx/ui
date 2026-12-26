@@ -23,8 +23,40 @@ import { COMPARATOR_LEDGER } from "./comparator-ledger";
 const isRecordValue = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+const readStudy = (): Record<string, unknown> => {
+  const parsed: unknown = JSON.parse(
+    readFileSync(new URL("../evidence/comparisons/button-baseline.json", import.meta.url), "utf8"),
+  );
+  if (!isRecord(parsed)) {
+    throw new Error("button baseline evidence is not an object");
+  }
+  return structuredClone(parsed);
+};
+const requiredRecord = (value: unknown, name: string): Record<string, unknown> => {
+  if (!isRecord(value)) {
+    throw new Error(`${name} is not an object`);
+  }
+  return value;
+};
+
 it("validates comparator ledger metadata, license restrictions, exclusions and uncovered cells", () => {
   expect(validateComparatorLedger(COMPARATOR_LEDGER)).toStrictEqual([]);
+  for (const finding of [
+    { id: "tailwind-plus", cell: "pending-focus", evidence: "observed" },
+    { id: "base-ui", cell: "announcements", evidence: "documented" },
+    { id: "base-ui", cell: "keyboard", evidence: "observed" },
+    { id: "base-ui", cell: "unknown", evidence: "documented" },
+  ]) {
+    const study = readStudy();
+    const rows = study["comparatorFindings"];
+    if (!Array.isArray(rows)) throw new TypeError("missing findings");
+    rows.push({ ...finding, finding: "unsupported claim", strongestResult: "unsupported result" });
+    expect
+      .soft(validateButtonBaselineStudy(study).join("\n"))
+      .toContain(`${finding.id}/${finding.cell}`);
+  }
 
   const missing = COMPARATOR_LEDGER.map((entry) => ({ ...entry }));
   const [first] = missing;
@@ -81,27 +113,6 @@ it("validates comparator ledger metadata, license restrictions, exclusions and u
 });
 
 it("validates Button baseline study and preserves adverse findings without claiming candidate pass", () => {
-  const isRecord = (value: unknown): value is Record<string, unknown> =>
-    typeof value === "object" && value !== null && !Array.isArray(value);
-  const readStudy = (): Record<string, unknown> => {
-    const parsed: unknown = JSON.parse(
-      readFileSync(
-        new URL("../evidence/comparisons/button-baseline.json", import.meta.url),
-        "utf8",
-      ),
-    );
-    if (!isRecord(parsed)) {
-      throw new Error("button baseline evidence is not an object");
-    }
-    return structuredClone(parsed);
-  };
-  const requiredRecord = (value: unknown, name: string): Record<string, unknown> => {
-    if (!isRecord(value)) {
-      throw new Error(`${name} is not an object`);
-    }
-    return value;
-  };
-
   expect(validateButtonBaselineStudy(readStudy())).toStrictEqual([]);
 
   const passing = readStudy();

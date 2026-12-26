@@ -103,7 +103,7 @@
     },
     {
       "id": "base-ui",
-      "cell": "announcements",
+      "cell": "accessible-name",
       "evidence": "documented",
       "finding": "Base UI warns that descendant text changes are unreliable on a focused button and recommends aria-labelledby for the changing accessible name.",
       "strongestResult": "an explicit controlled accessible name during loading"

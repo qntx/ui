@@ -216,6 +216,9 @@ export function validateComparatorLedger(input: unknown): string[] {
         if (evidence !== undefined && !EVIDENCE.has(evidence)) {
           errors.push(`${cellPrefix}: unknown evidence tag ${evidence}`);
         }
+        if (access !== "runnable" && evidence === "observed") {
+          errors.push(`${cellPrefix}: observations require runnable access`);
+        }
         stringField(cellValue, "note", cellPrefix, errors);
       }
     }
@@ -644,7 +647,6 @@ export function validateButtonBaselineStudy(input: unknown): string[] {
     }
   }
 
-  const ledgerIds = new Set(COMPARATOR_LEDGER.map((entry) => entry.id));
   const findings = input["comparatorFindings"];
   if (!Array.isArray(findings) || findings.length === 0) {
     errors.push("button baseline: missing comparator findings");
@@ -657,16 +659,21 @@ export function validateButtonBaselineStudy(input: unknown): string[] {
         continue;
       }
       const id = stringField(value, "id", prefix, errors);
-      if (id !== undefined && !ledgerIds.has(id)) {
-        errors.push(`${prefix}: unknown comparator ${id}`);
-      }
       const cell = stringField(value, "cell", prefix, errors);
-      if (cell !== undefined) {
-        findingCells.add(cell);
-      }
       const evidence = stringField(value, "evidence", prefix, errors);
-      if (evidence !== undefined && evidence !== "observed" && evidence !== "documented") {
-        errors.push(`${prefix}: comparator findings must be observed or documented, not uncovered`);
+      const entry = COMPARATOR_LEDGER.find((row) => row.id === id);
+      const coverage = entry?.coverage.find((row) => row.cell === cell);
+      if (
+        !entry ||
+        entry.access === "excluded" ||
+        !coverage ||
+        coverage.evidence === "uncovered" ||
+        evidence !== coverage.evidence ||
+        (evidence === "observed" && entry.access !== "runnable")
+      ) {
+        errors.push(`${prefix}: unsupported evidence for ${id}/${cell}`);
+      } else {
+        findingCells.add(coverage.cell);
       }
       stringField(value, "finding", prefix, errors);
       stringField(value, "strongestResult", prefix, errors);
