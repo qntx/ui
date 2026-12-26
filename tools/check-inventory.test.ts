@@ -87,6 +87,36 @@ const foundationInfrastructure = [
   "View",
 ];
 
+const exemptPlatformGroups = [
+  [["BlurTarget", "BlurTargetProvider", "ScreenBlurTarget"], ["android"]],
+  [
+    ["KeyboardAvoid", "KeyboardSticky", "SafeArea"],
+    ["ios", "android"],
+  ],
+  [["Sticky"], ["web"]],
+  [
+    [
+      "ActionSheetSlot",
+      "ConfirmDialogSlot",
+      "Entrance",
+      "IconButtonFace",
+      "List",
+      "Path",
+      "Pressable",
+      "Rect",
+      "Reveal",
+      "ScopedTheme",
+      "ScrollView",
+      "Spacer",
+      "Svg",
+      "ThemeSync",
+      "UiProvider",
+      "View",
+    ],
+    ["web", "ios", "android"],
+  ],
+] as const;
+
 function inventoryItem(name: string) {
   const item = componentInventory.find((row) => row.name === name);
   if (item === undefined) {
@@ -117,6 +147,13 @@ it("partitions exports, planned, outgoing and deferred items and rejects omitted
       .toMatch(new RegExp(`^${name}: .*${cause}`, "m"));
   }
 
+  function checkPlatforms(item: InventoryItem, platforms: ReadonlyArray<InventoryPlatform>) {
+    expect.soft(item.platforms, item.name).toStrictEqual(platforms);
+    for (const platform of ["web", "ios", "android"] as const) {
+      reject(item.name, { platforms: togglePlatform(item.platforms, platform) }, "platforms");
+    }
+  }
+
   for (const name of [
     "TopBarScreen",
     "TabPager",
@@ -143,11 +180,7 @@ it("partitions exports, planned, outgoing and deferred items and rejects omitted
       ownerIssue: 72,
       studyIssue: 70,
     });
-    expect.soft(item.platforms, name).toStrictEqual(platforms);
-
-    for (const platform of ["web", "ios", "android"] as const) {
-      reject(name, { platforms: togglePlatform(item.platforms, platform) }, "platforms");
-    }
+    checkPlatforms(item, platforms);
 
     reject(name, { ownerIssue: 73 }, "#72");
     reject(name, { studyIssue: 66 }, "#72");
@@ -158,6 +191,12 @@ it("partitions exports, planned, outgoing and deferred items and rejects omitted
   }
   expect(sources.outgoing.has("useBlurTarget")).toBe(false);
   expect(sources.outgoing.has("BlurTargetProvider")).toBe(false);
+
+  for (const [names, platforms] of exemptPlatformGroups) {
+    for (const name of names) {
+      checkPlatforms(inventoryItem(name), platforms);
+    }
+  }
 
   const foundations = new Set([...foundationControls, ...foundationInfrastructure]);
   for (const name of foundations) {
@@ -182,7 +221,26 @@ it("partitions exports, planned, outgoing and deferred items and rejects omitted
       reject(name, { ownerIssue: 73 }, "#73");
     }
   }
+  const replacementInfrastructure = new Set([
+    "ActionSheetSlot",
+    "ConfirmDialogSlot",
+    "SettingsSectionSlice",
+    "ToastHost",
+  ]);
+  for (const name of sources.exports) {
+    if (sources.outgoing.has(name) || sources.r6.has(name) || foundations.has(name)) {
+      continue;
+    }
+    const infrastructure = replacementInfrastructure.has(name);
+    reject(
+      name,
+      { classification: infrastructure ? "control" : "infrastructure" },
+      infrastructure ? "infrastructure" : "control",
+    );
+  }
   for (const [name, change, cause] of [
+    ["Button", { ownerIssue: 35 }, "#48"],
+    ["Button", { studyIssue: 70 }, "#66"],
     ["Icon", { disposition: "foundation" }, "foundation"],
     ["Button", { disposition: "foundation" }, "foundation"],
     ["AddressText", { ownerIssue: 72 }, "#31"],

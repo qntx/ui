@@ -7,6 +7,7 @@ import { checkCoverage, exportedComponents, parseBarrel } from "./check-gallery"
 import {
   componentInventory,
   INVENTORY_PLATFORMS,
+  restrictedFoundationPlatforms,
   shellInfrastructurePlatforms,
 } from "./component-inventory";
 import type { InventoryItem } from "./component-inventory";
@@ -190,6 +191,15 @@ export function readInventorySources(root: string): InventorySources {
 const samePlatforms = (actual: ReadonlyArray<string>, expected: ReadonlyArray<string>): boolean =>
   JSON.stringify(actual.toSorted()) === JSON.stringify(expected.toSorted());
 
+const nonFoundationInfrastructure = new Set([
+  "List",
+  "ScrollView",
+  "ActionSheetSlot",
+  "ConfirmDialogSlot",
+  "SettingsSectionSlice",
+  "ToastHost",
+]);
+
 export function validateInventory(
   sources: InventorySources,
   items: ReadonlyArray<InventoryItem>,
@@ -197,7 +207,12 @@ export function validateInventory(
   const errors = checkCoverage(sources.exports, sources.specimens, sources.exemptions);
   const platforms = new Set<string>(INVENTORY_PLATFORMS);
   const { r6, outgoing, deferred } = sources;
-  const shellPlatforms = new Map(Object.entries(shellInfrastructurePlatforms));
+  const behaviorPlatforms = new Map(
+    Object.entries({
+      ...shellInfrastructurePlatforms,
+      ...restrictedFoundationPlatforms,
+    }),
+  );
   const names = new Map<string, InventoryItem>();
 
   for (const item of items) {
@@ -220,10 +235,12 @@ export function validateInventory(
         errors.push(`${item.name}: unknown platform ${platform}`);
       }
     }
-    const expectedPlatforms = shellPlatforms.get(item.name);
+    const expectedPlatforms =
+      behaviorPlatforms.get(item.name) ??
+      (Object.hasOwn(sources.exemptions, item.name) ? INVENTORY_PLATFORMS : undefined);
     if (expectedPlatforms !== undefined && !samePlatforms(item.platforms, expectedPlatforms)) {
       errors.push(
-        `${item.name}: platforms ${item.platforms.join(",")} do not match shell behavior platforms ${expectedPlatforms.join(",")}`,
+        `${item.name}: platforms ${item.platforms.join(",")} do not match public behavior platforms ${expectedPlatforms.join(",")}`,
       );
     }
 
@@ -238,6 +255,16 @@ export function validateInventory(
       errors.push(
         `${item.name}: orphan inventory entry (${item.disposition} disposition without an authoritative export, RFC 0005 R6, RFC 0005 R4 outgoing or deferred source)`,
       );
+    } else {
+      const infrastructure = inOutgoing
+        ? !inExport || Object.hasOwn(shellInfrastructurePlatforms, item.name)
+        : foundationOwner === undefined
+          ? nonFoundationInfrastructure.has(item.name)
+          : !["Icon", "Pressable", "PressableSurface", "Text"].includes(item.name);
+      const classification = infrastructure ? "infrastructure" : "control";
+      if (item.classification !== classification) {
+        errors.push(`${item.name}: classification must be ${classification}`);
+      }
     }
     if (item.disposition === "outgoing" && !inOutgoing) {
       errors.push(`${item.name}: outgoing disposition without an RFC 0005 R4 outgoing source`);
@@ -247,6 +274,9 @@ export function validateInventory(
     }
     if (scope === "wallet" && (item.ownerIssue !== 31 || item.studyIssue !== 66)) {
       errors.push(`${item.name}: #31 owns outgoing wallet exports studied in #66`);
+    }
+    if (item.name === "Button" && (item.ownerIssue !== 48 || item.studyIssue !== 66)) {
+      errors.push("Button: #48 owns the pilot studied in #66");
     }
     if (
       foundationOwner !== undefined &&
@@ -286,17 +316,6 @@ export function validateInventory(
     }
     if (inR6 && inExport && item.disposition !== "rebuild" && item.disposition !== "foundation") {
       errors.push(`${item.name}: exported RFC 0005 R6 source must rebuild or remain foundation`);
-    }
-    if (inOutgoing || foundationOwner !== undefined || inR6 || inDeferred) {
-      const infrastructure = inOutgoing
-        ? !inExport || expectedPlatforms !== undefined
-        : foundationOwner === undefined
-          ? ["List", "ScrollView"].includes(item.name)
-          : !["Icon", "Pressable", "PressableSurface", "Text"].includes(item.name);
-      const classification = infrastructure ? "infrastructure" : "control";
-      if (item.classification !== classification) {
-        errors.push(`${item.name}: classification must be ${classification}`);
-      }
     }
     if (
       inExport &&
