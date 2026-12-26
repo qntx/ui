@@ -1,7 +1,7 @@
 export const INVENTORY_PLATFORMS = ["web", "ios", "android"] as const;
 export type InventoryPlatform = (typeof INVENTORY_PLATFORMS)[number];
 
-export type InventoryFamily =
+type InventoryFamily =
   | "foundations"
   | "surfaces-actions"
   | "forms"
@@ -9,9 +9,9 @@ export type InventoryFamily =
   | "content"
   | "deferred";
 
-export type InventoryClassification = "control" | "infrastructure";
+type InventoryClassification = "control" | "infrastructure";
 
-export type InventoryDisposition =
+type InventoryDisposition =
   | "rebuild"
   | "replace"
   | "outgoing"
@@ -45,22 +45,28 @@ export const shellInfrastructurePlatforms = {
   PagerGestureContext: NATIVE,
   useFloatingTabBarInset: NATIVE,
   useChromeBlurTarget: ANDROID,
+  ChromeBlurTargetProvider: ANDROID,
+  ScrollToTopScope: ALL,
+  StreamTap: ALL,
+  ShellGestureBlocker: NATIVE,
+  ShellGestureContext: NATIVE,
+  useShellGestureBlocker: NATIVE,
+  LeaveGuardContext: ALL,
+  useLeaveGuard: ALL,
+  ScrollChromeContext: NATIVE,
+  scrollChromeStep: NATIVE,
+  TabBarAccessoryContext: NATIVE,
+  TabBarAccessoryReporterContext: ANDROID,
+  TabBarSuppressedContext: ALL,
+  TabBarSuppressionContext: ALL,
+  useSuppressTabBar: ALL,
+  useTabBarSuppressed: ALL,
+  FLOATING_TAB_BAR: NATIVE,
+  IOS_TAB_BAR: ["web", "ios"],
+  IOS_TAB_BAR_TOAST_CLEARANCE: ["ios"],
+  tabBarFrame: ALL,
+  tabBarToastOffset: NATIVE,
 } as const;
-
-function shellInfrastructure(
-  name: keyof typeof shellInfrastructurePlatforms,
-  family: InventoryFamily,
-): InventoryItem {
-  return {
-    name,
-    family,
-    classification: "infrastructure",
-    disposition: "outgoing",
-    platforms: shellInfrastructurePlatforms[name],
-    ownerIssue: 72,
-    studyIssue: 70,
-  };
-}
 
 // ownerIssue is the issue accountable for the next disposition-changing action. Until post-1.0
 // owners exist, #66 owns the deferral record itself.
@@ -201,15 +207,6 @@ export const componentInventory: ReadonlyArray<InventoryItem> = [
     platforms: ALL,
     ownerIssue: 68,
     studyIssue: 68,
-  },
-  {
-    name: "ChromeBlurTargetProvider",
-    family: "foundations",
-    classification: "infrastructure",
-    disposition: "outgoing",
-    platforms: ANDROID,
-    ownerIssue: 72,
-    studyIssue: 70,
   },
   {
     name: "ConfirmDialog",
@@ -639,15 +636,6 @@ export const componentInventory: ReadonlyArray<InventoryItem> = [
     studyIssue: 71,
   },
   {
-    name: "ScrollToTopScope",
-    family: "overlays-navigation",
-    classification: "infrastructure",
-    disposition: "outgoing",
-    platforms: ALL,
-    ownerIssue: 72,
-    studyIssue: 70,
-  },
-  {
     name: "ScrollView",
     family: "overlays-navigation",
     classification: "infrastructure",
@@ -731,15 +719,6 @@ export const componentInventory: ReadonlyArray<InventoryItem> = [
     studyIssue: 70,
   },
   {
-    name: "ShellGestureBlocker",
-    family: "overlays-navigation",
-    classification: "infrastructure",
-    disposition: "outgoing",
-    platforms: ALL,
-    ownerIssue: 72,
-    studyIssue: 70,
-  },
-  {
     name: "Skeleton",
     family: "surfaces-actions",
     classification: "control",
@@ -801,15 +780,6 @@ export const componentInventory: ReadonlyArray<InventoryItem> = [
     platforms: ALL,
     ownerIssue: 73,
     studyIssue: 71,
-  },
-  {
-    name: "StreamTap",
-    family: "content",
-    classification: "infrastructure",
-    disposition: "outgoing",
-    platforms: ALL,
-    ownerIssue: 72,
-    studyIssue: 70,
   },
   {
     name: "Svg",
@@ -967,42 +937,20 @@ export const componentInventory: ReadonlyArray<InventoryItem> = [
     ownerIssue: 31,
     studyIssue: 66,
   },
-  ...[
-    "FLOATING_TAB_BAR",
-    "IOS_TAB_BAR",
-    "IOS_TAB_BAR_TOAST_CLEARANCE",
-    "LeaveGuardContext",
-    "ScrollChromeContext",
-    "ShellGestureContext",
-    "TabBarAccessoryContext",
-    "TabBarAccessoryReporterContext",
-    "TabBarSuppressedContext",
-    "TabBarSuppressionContext",
-    "scrollChromeStep",
-    "tabBarFrame",
-    "tabBarToastOffset",
-    "useLeaveGuard",
-    "useShellGestureBlocker",
-    "useSuppressTabBar",
-    "useTabBarSuppressed",
-  ].map((name): InventoryItem => ({
+  ...Object.entries(shellInfrastructurePlatforms).map(([name, platforms]): InventoryItem => ({
     name,
-    family: "overlays-navigation",
+    family:
+      name === "StreamTap"
+        ? "content"
+        : name === "useChromeBlurTarget" || name === "ChromeBlurTargetProvider"
+          ? "foundations"
+          : "overlays-navigation",
     classification: "infrastructure",
     disposition: "outgoing",
-    platforms: ALL,
+    platforms,
     ownerIssue: 72,
     studyIssue: 70,
   })),
-  shellInfrastructure("createScrollToTopController", "overlays-navigation"),
-  shellInfrastructure("useRegisterScrollToTop", "overlays-navigation"),
-  shellInfrastructure("useScrollToTop", "overlays-navigation"),
-  shellInfrastructure("useTabPage", "overlays-navigation"),
-  shellInfrastructure("useTopBar", "overlays-navigation"),
-  shellInfrastructure("useTopBarGeometry", "overlays-navigation"),
-  shellInfrastructure("PagerGestureContext", "overlays-navigation"),
-  shellInfrastructure("useFloatingTabBarInset", "overlays-navigation"),
-  shellInfrastructure("useChromeBlurTarget", "foundations"),
 
   {
     name: "Toggle",

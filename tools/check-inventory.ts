@@ -1,31 +1,22 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { parseSync } from "oxc-parser";
 import type { Program } from "oxc-parser";
 
-import { exportedComponentsFromProgram } from "./check-gallery";
+import { checkCoverage, exportedComponents, parseBarrel } from "./check-gallery";
 import {
   componentInventory,
   INVENTORY_PLATFORMS,
   shellInfrastructurePlatforms,
 } from "./component-inventory";
-import type { InventoryItem, InventoryPlatform } from "./component-inventory";
+import type { InventoryItem } from "./component-inventory";
 import { components, legacy } from "./component-registry";
 import { GALLERY_EXEMPTIONS } from "./gallery-exemptions";
 import { collectSpecimens } from "./gen-gallery";
+import type { SpecimenRecord } from "./gen-gallery";
 
 const barrel = join("packages", "ui", "src", "index.ts");
 const rfc0005 = join("docs", "rfc", "0005-rebuild.md");
-
-function parseBarrel(path: string, source: string): Program {
-  const { program, errors } = parseSync(path, source);
-  const [error] = errors;
-  if (error) {
-    throw new Error(`${path}: ${error.message}`);
-  }
-  return program;
-}
 
 function barrelRuntimeModules(program: Program): Map<string, string[]> {
   const modules = new Map<string, string[]>();
@@ -50,187 +41,170 @@ function barrelRuntimeModules(program: Program): Map<string, string[]> {
   return modules;
 }
 
-// RFC 0005 R4 names the wallet and shell steps partly in prose. These phrases resolve to the
-// barrel modules that implement them: "the coin logos", "the tab bar accessory", "and suppression"
-// and "the scroll chrome" (both live in scroll-chrome), "the shell gestures" and "the leave guard".
+function uniqueNames(source: string, names: string[]): Set<string> {
+  const result = new Set<string>();
+  for (const name of names) {
+    if (result.has(name)) {
+      throw new Error(`${source}: duplicate name ${name}`);
+    }
+    result.add(name);
+  }
+  return result;
+}
 
-const RFC0005_R4_PROSE_MODULES = [
-  "./generated/asset-logos.gen",
-  "./platform/tab-bar-accessory",
-  "./platform/leave-guard",
-  "./scroll/scroll-chrome",
-  "./gestures/shell-gesture-blocker",
-  "./gestures/shell-gesture-context",
-  "./gestures/use-shell-gesture-blocker",
-] as const;
+type Scope = "wallet" | "shell";
 
-// Select the chrome provider and its hook by name to keep the shared blur APIs in place.
-const shellExports = new Set([
-  "TopBarScreen",
-  "TabPager",
-  "TabPagerHeader",
-  "ScrollToTopScope",
-  "ShellGestureBlocker",
-  "StreamTap",
-  "GlassPillButton",
-  "SheetHeader",
-  "SheetTitle",
-  "ChromeBlurTargetProvider",
-  ...Object.keys(shellInfrastructurePlatforms),
-]);
-
-function parseRfc0005Outgoing(markdown: string, modules: Map<string, string[]>): string[] {
+function parseRfc0005Outgoing(markdown: string, modules: Map<string, string[]>) {
   const section = /### R4\.[\s\S]*?(?=\n### |\n## |$)/.exec(markdown)?.[0];
   if (section === undefined) {
     throw new Error("RFC 0005 R4 section is missing");
   }
-  const named = new Set<string>();
-  for (const stepPattern of [/^1\. /m, /^2\. /m]) {
-    const line = section.split("\n").find((candidate) => stepPattern.test(candidate));
-    if (line === undefined) {
-      throw new Error("RFC 0005 R4 outgoing step is missing");
+  const outgoing = new Map<string, Scope>();
+  function step(scope: Scope, sentence: string | undefined, proseModules: string[]) {
+    if (!sentence) {
+      throw new Error(`RFC 0005 R4 ${scope} step is missing or malformed`);
     }
-    const firstSentenceEnd = line.indexOf(".", line.indexOf("**"));
-    if (firstSentenceEnd === -1) {
-      throw new Error("RFC 0005 R4 outgoing step is malformed");
+    const names = [...sentence.matchAll(/`[^`]+`/g)].map(([token]) => token.slice(1, -1));
+    if (names.length === 0) {
+      throw new Error(`RFC 0005 R4 ${scope} names are missing`);
     }
-    const sentence = line.slice(0, firstSentenceEnd);
-    for (const match of sentence.matchAll(/`([^`]+)`/g)) {
-      const [, name] = match;
-      if (name !== undefined) {
-        named.add(name);
+    const selected = new Set(proseModules);
+    for (const name of uniqueNames("RFC 0005 R4", names)) {
+      const moduleName = [...modules].find(([, exports]) => exports.includes(name))?.[0];
+      if (moduleName === undefined) {
+        throw new Error(`RFC 0005 R4 outgoing name ${name} is not a barrel export`);
+      }
+      selected.add(moduleName);
+    }
+    for (const moduleName of selected) {
+      const exports = modules.get(moduleName);
+      if (!exports) {
+        throw new Error(`RFC 0005 R4 outgoing module ${moduleName} is not exported by the barrel`);
+      }
+      for (const name of exports) {
+        if (outgoing.has(name)) {
+          throw new Error(`RFC 0005 R4: duplicate outgoing name ${name}`);
+        }
+        outgoing.set(name, scope);
       }
     }
   }
-  if (named.size === 0) {
-    throw new Error("RFC 0005 R4 outgoing names are missing");
-  }
-  const outgoingModules = new Set<string>(RFC0005_R4_PROSE_MODULES);
-  for (const name of named) {
-    const moduleName = [...modules.entries()].find(([, names]) => names.includes(name))?.[0];
-    if (moduleName === undefined) {
-      throw new Error(`RFC 0005 R4 outgoing name ${name} is not a barrel export`);
-    }
-    outgoingModules.add(moduleName);
-  }
-  const outgoing = new Set(shellExports);
-  const exported = new Set([...modules.values()].flat());
-  for (const name of shellExports) {
-    if (!exported.has(name)) {
+  step("wallet", /^1\. ([^.]+)\./m.exec(section)?.[1], ["./generated/asset-logos.gen"]);
+  step("shell", /^2\. ([^.]+)\./m.exec(section)?.[1], [
+    "./platform/tab-bar-accessory",
+    "./platform/leave-guard",
+    "./platform/floating-tab-bar-inset",
+    "./scroll/scroll-chrome",
+    "./scroll/scroll-to-top",
+    "./scroll/scroll-to-top-scope",
+    "./gestures/shell-gesture-blocker",
+    "./gestures/shell-gesture-context",
+    "./gestures/use-shell-gesture-blocker",
+    "./gestures/pager-gesture-context",
+    "./components/tab-page",
+    "./components/top-bar-geometry",
+    "./components/top-bar-scroll",
+    "./components/sheet-header",
+    "./primitives/sheet-title",
+  ]);
+  // Only the chrome bindings leave these mixed modules.
+  for (const [moduleName, name] of [
+    ["./primitives/blur-target", "ChromeBlurTargetProvider"],
+    ["./primitives/blur-target-context", "useChromeBlurTarget"],
+  ] as const) {
+    if (!modules.get(moduleName)?.includes(name)) {
       throw new Error(`#72 shell export ${name} is missing from the barrel`);
     }
+    outgoing.set(name, "shell");
   }
-  for (const moduleName of outgoingModules) {
-    const names = modules.get(moduleName);
-    if (names === undefined) {
-      throw new Error(`RFC 0005 R4 outgoing module ${moduleName} is not exported by the barrel`);
-    }
-    for (const name of names) {
-      outgoing.add(name);
-    }
-  }
-  return [...outgoing].toSorted();
+  return outgoing;
 }
 
-function componentNames(cell: string): string[] {
-  const names: string[] = [];
-  for (const part of cell.split(",")) {
-    const name = part
-      .trim()
-      .replace(/\s+\([^)]*\)$/, "")
-      .replaceAll("`", "");
-    if (/^[A-Z][A-Za-z0-9]*$/.test(name)) {
-      names.push(name);
+function catalogueNames(source: string, cell: string): string[] {
+  const names = cell.split(",").map((name) => name.trim());
+  for (const name of names) {
+    if (!/^[A-Z][A-Za-z0-9]*$/.test(name)) {
+      throw new Error(`${source}: invalid name "${name}"`);
     }
   }
   return names;
 }
 
-function parseRfc0005Catalogue(markdown: string): {
-  readonly r6: string[];
-  readonly deferred: string[];
-} {
+function parseRfc0005Catalogue(markdown: string) {
   const section = /### R6\.[\s\S]*?(?=\n### |\n## |$)/.exec(markdown)?.[0];
   if (section === undefined) {
     throw new Error("RFC 0005 R6 section is missing");
   }
   const r6: string[] = [];
   for (const line of section.split("\n")) {
-    if (!line.startsWith("|") || line.includes("---") || line.includes("Components")) {
+    if (!line.startsWith("|") || /^\|\s*(?:Family\s*\||---)/.test(line)) {
       continue;
     }
-    const cells = line.split("|").map((cell) => cell.trim());
-    const components = cells.at(2);
-    if (components !== undefined) {
-      r6.push(...componentNames(components));
+    const cell = /^\|[^|]+\|([^|]+)\|\s*$/.exec(line)?.[1];
+    if (!cell) {
+      throw new Error(`RFC 0005 R6 malformed row: ${line}`);
     }
+    const components = cell
+      .trim()
+      .replace(/, materials, motion, provider$/, "")
+      .replace("DatePicker (platform control)", "DatePicker");
+    r6.push(...catalogueNames("RFC 0005 R6", components));
   }
-  const deferredText = /catalogue is work for after `1\.0\.0`:([^.\n]+)/.exec(section)?.[1];
-  const deferred =
-    deferredText === undefined
-      ? []
-      : [...deferredText.matchAll(/\b[A-Z][A-Za-z0-9]*\b/g)].map((match) => match[0]);
-  if (r6.length === 0 || deferred.length === 0) {
+  const deferred = /catalogue is work for after `1\.0\.0`: ([^.\n]+)\.$/m.exec(section)?.[1];
+  if (r6.length === 0 || !deferred) {
     throw new Error("RFC 0005 R6 catalogue or deferred list is malformed");
   }
-  return { r6, deferred };
+  const list = deferred.replace("own Calendar and DateRangePicker", "Calendar, DateRangePicker");
+  return {
+    r6: uniqueNames("RFC 0005 R6", r6),
+    deferred: uniqueNames("RFC 0005 deferred", catalogueNames("RFC 0005 deferred", list)),
+  };
 }
 
-export type InventorySources = {
+type InventorySources = {
   readonly exports: ReadonlySet<string>;
-  readonly runtimeExports: ReadonlySet<string>;
   readonly registry: ReadonlySet<string>;
-  readonly specimens: ReadonlyArray<{ readonly component: string; readonly platforms: string[] }>;
-  readonly exemptions: ReadonlySet<string>;
-  readonly r6: ReadonlyArray<string>;
-  readonly outgoing: ReadonlyArray<string>;
-  readonly deferred: ReadonlyArray<string>;
+  readonly specimens: ReadonlyArray<SpecimenRecord>;
+  readonly exemptions: Readonly<Record<string, string>>;
+  readonly r6: ReadonlySet<string>;
+  readonly deferred: ReadonlySet<string>;
+  readonly outgoing: ReadonlyMap<string, Scope>;
 };
 
 export function readInventorySources(root: string): InventorySources {
   const markdown = readFileSync(join(root, rfc0005), "utf8");
   const catalogue = parseRfc0005Catalogue(markdown);
   const barrelPath = join(root, barrel);
-  const barrelProgram = parseBarrel(barrelPath, readFileSync(barrelPath, "utf8"));
-  const modules = barrelRuntimeModules(barrelProgram);
+  const program = parseBarrel(barrelPath);
+  const modules = barrelRuntimeModules(program);
   return {
-    exports: exportedComponentsFromProgram(barrelPath, barrelProgram),
-    runtimeExports: new Set([...modules.values()].flat()),
-    registry: new Set([...legacy, ...Object.keys(components)]),
+    exports: exportedComponents(barrelPath, program),
+    registry: uniqueNames("component registry", [...legacy, ...Object.keys(components)]),
     specimens: collectSpecimens(root),
-    exemptions: new Set(Object.keys(GALLERY_EXEMPTIONS)),
-    r6: catalogue.r6,
+    exemptions: GALLERY_EXEMPTIONS,
+    ...catalogue,
     outgoing: parseRfc0005Outgoing(markdown, modules),
-    deferred: catalogue.deferred,
   };
 }
 
-const hasDuplicates = (values: ReadonlyArray<string>): boolean =>
-  new Set(values).size !== values.length;
-
-const samePlatforms = (
-  actual: ReadonlyArray<InventoryPlatform>,
-  expected: ReadonlyArray<InventoryPlatform>,
-): boolean =>
-  actual.length === expected.length && actual.every((platform) => expected.includes(platform));
+const samePlatforms = (actual: ReadonlyArray<string>, expected: ReadonlyArray<string>): boolean =>
+  JSON.stringify(actual.toSorted()) === JSON.stringify(expected.toSorted());
 
 export function validateInventory(
   sources: InventorySources,
   items: ReadonlyArray<InventoryItem>,
 ): string[] {
-  const errors: string[] = [];
+  const errors = checkCoverage(sources.exports, sources.specimens, sources.exemptions);
   const platforms = new Set<string>(INVENTORY_PLATFORMS);
-  const r6 = new Set(sources.r6);
-  const outgoing = new Set(sources.outgoing);
-  const deferred = new Set(sources.deferred);
+  const { r6, outgoing, deferred } = sources;
   const shellPlatforms = new Map(Object.entries(shellInfrastructurePlatforms));
-  const names = new Set<string>();
+  const names = new Map<string, InventoryItem>();
 
   for (const item of items) {
     if (names.has(item.name)) {
       errors.push(`${item.name}: duplicate inventory entry`);
     }
-    names.add(item.name);
+    names.set(item.name, item);
 
     if (!Number.isSafeInteger(item.ownerIssue) || item.ownerIssue <= 0) {
       errors.push(`${item.name}: owner issue must be a positive integer`);
@@ -238,7 +212,7 @@ export function validateInventory(
     if (!Number.isSafeInteger(item.studyIssue) || item.studyIssue <= 0) {
       errors.push(`${item.name}: study issue must be a positive integer`);
     }
-    if (item.platforms.length === 0 || hasDuplicates(item.platforms)) {
+    if (item.platforms.length === 0 || new Set(item.platforms).size !== item.platforms.length) {
       errors.push(`${item.name}: platforms must be non-empty without duplicates`);
     }
     for (const platform of item.platforms) {
@@ -255,7 +229,8 @@ export function validateInventory(
 
     const inExport = sources.exports.has(item.name);
     const inR6 = r6.has(item.name);
-    const inOutgoing = outgoing.has(item.name);
+    const scope = outgoing.get(item.name);
+    const inOutgoing = scope !== undefined;
     const inDeferred = deferred.has(item.name);
     if (!inExport && !inR6 && !inOutgoing && !inDeferred) {
       errors.push(
@@ -265,8 +240,20 @@ export function validateInventory(
     if (item.disposition === "outgoing" && !inOutgoing) {
       errors.push(`${item.name}: outgoing disposition without an RFC 0005 R4 outgoing source`);
     }
-    if (shellExports.has(item.name) && (item.ownerIssue !== 72 || item.studyIssue !== 70)) {
+    if (scope === "shell" && (item.ownerIssue !== 72 || item.studyIssue !== 70)) {
       errors.push(`${item.name}: #72 owns outgoing shell exports studied in #70`);
+    }
+    if (scope === "wallet" && (item.ownerIssue !== 31 || item.studyIssue !== 66)) {
+      errors.push(`${item.name}: #31 owns outgoing wallet exports studied in #66`);
+    }
+    if (item.disposition === "foundation" && (item.ownerIssue !== 73 || item.studyIssue !== 71)) {
+      errors.push(`${item.name}: #73 owns foundations studied in #71`);
+    }
+    if (scope !== "shell" && item.ownerIssue === 72) {
+      errors.push(`${item.name}: #72 only owns outgoing shell exports`);
+    }
+    if ((item.family === "deferred") !== inDeferred) {
+      errors.push(`${item.name}: family does not match deferred membership`);
     }
     if (inOutgoing && item.disposition !== "outgoing") {
       errors.push(`${item.name}: RFC 0005 R4 outgoing source has non-outgoing disposition`);
@@ -286,12 +273,14 @@ export function validateInventory(
     if (inR6 && inExport && item.disposition !== "rebuild" && item.disposition !== "foundation") {
       errors.push(`${item.name}: exported RFC 0005 R6 source must rebuild or remain foundation`);
     }
-    if (
-      sources.runtimeExports.has(item.name) &&
-      !sources.exports.has(item.name) &&
-      item.classification !== "infrastructure"
-    ) {
-      errors.push(`${item.name}: non-component export must be classified as infrastructure`);
+    if (inOutgoing || inR6 || inDeferred) {
+      const infrastructure = inOutgoing
+        ? !inExport || expectedPlatforms !== undefined
+        : ["List", "ScrollView", "View", "SafeArea"].includes(item.name);
+      const classification = infrastructure ? "infrastructure" : "control";
+      if (item.classification !== classification) {
+        errors.push(`${item.name}: classification must be ${classification}`);
+      }
     }
     if (
       inExport &&
@@ -317,7 +306,7 @@ export function validateInventory(
   const authoritative = new Set([
     ...sources.exports,
     ...sources.r6,
-    ...sources.outgoing,
+    ...sources.outgoing.keys(),
     ...sources.deferred,
   ]);
   for (const name of authoritative) {
@@ -336,20 +325,11 @@ export function validateInventory(
     }
   }
   for (const specimen of sources.specimens) {
-    const item = items.find((entry) => entry.name === specimen.component);
-    if (item === undefined) {
-      errors.push(`${specimen.component}: specimen has no inventory entry`);
-    } else if (
-      JSON.stringify(item.platforms.toSorted()) !== JSON.stringify(specimen.platforms.toSorted())
-    ) {
+    const item = names.get(specimen.component);
+    if (item && !samePlatforms(item.platforms, specimen.platforms)) {
       errors.push(
         `${item.name}: platforms do not match specimen platforms ${specimen.platforms.join(",")}`,
       );
-    }
-  }
-  for (const name of sources.exemptions) {
-    if (!names.has(name)) {
-      errors.push(`${name}: gallery exemption has no inventory entry`);
     }
   }
   return errors;

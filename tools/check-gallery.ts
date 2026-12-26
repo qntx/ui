@@ -16,14 +16,24 @@ import type { SpecimenRecord } from "./gen-gallery";
 
 const COMPONENT_NAME = /^[A-Z][A-Za-z0-9]*$/;
 
-export function exportedComponentsFromProgram(path: string, program: Program): Set<string> {
+export function parseBarrel(path: string, source = readFileSync(path, "utf8")): Program {
+  const { program, errors } = parseSync(path, source);
+  const [error] = errors;
+  if (error) {
+    throw new Error(`${path}: ${error.message}`);
+  }
+  return program;
+}
+
+export function exportedComponents(
+  path: string,
+  source: string | Program = parseBarrel(path),
+): Set<string> {
+  const program = typeof source === "string" ? parseBarrel(path, source) : source;
   const names = new Set<string>();
   function add(name: string) {
-    if (!COMPONENT_NAME.test(name) || name.endsWith("Context")) {
-      return;
-    }
     if (names.has(name)) {
-      throw new Error(`${path}: duplicate component export ${name}`);
+      throw new Error(`${path}: duplicate runtime export ${name}`);
     }
     names.add(name);
   }
@@ -60,16 +70,9 @@ export function exportedComponentsFromProgram(path: string, program: Program): S
       add(decl.id.name);
     }
   }
-  return names;
-}
-
-export function exportedComponents(path: string, source = readFileSync(path, "utf8")): Set<string> {
-  const { program, errors } = parseSync(path, source);
-  const [error] = errors;
-  if (error) {
-    throw new Error(`${path}: ${error.message}`);
-  }
-  return exportedComponentsFromProgram(path, program);
+  return new Set(
+    [...names].filter((name) => COMPONENT_NAME.test(name) && !name.endsWith("Context")),
+  );
 }
 
 function* walkPngs(dir: string): Generator<string> {
@@ -102,25 +105,27 @@ function checkOrphanBaselines(root: string, specimens: SpecimenRecord[], errors:
   }
 }
 
-export function checkGallery(root: string): string[] {
-  const components = exportedComponents(join(root, "packages", "ui", "src", "index.ts"));
-  const specimens = collectSpecimens(root);
+export function checkCoverage(
+  components: ReadonlySet<string>,
+  specimens: ReadonlyArray<SpecimenRecord>,
+  exemptions: Readonly<Record<string, string>>,
+): string[] {
   const errors: string[] = [];
-  const covered = new Map<string, string>();
+  const covered = new Set<string>();
   for (const specimen of specimens) {
     if (!components.has(specimen.component)) {
       errors.push(`${specimen.file}: ${specimen.component} is not a component export of @qntx/ui`);
     }
-    covered.set(specimen.component, specimen.file);
+    covered.add(specimen.component);
   }
   for (const component of components) {
-    if (!covered.has(component) && GALLERY_EXEMPTIONS[component] === undefined) {
+    if (!covered.has(component) && exemptions[component] === undefined) {
       errors.push(
         `${component}: exported from @qntx/ui with no specimen and no exemption — add a *.specimen.tsx or a reason in tools/gallery-exemptions.ts`,
       );
     }
   }
-  for (const [name, reason] of Object.entries(GALLERY_EXEMPTIONS)) {
+  for (const [name, reason] of Object.entries(exemptions)) {
     if (reason.trim() === "") {
       errors.push(`tools/gallery-exemptions.ts: exemption for ${name} has no reason`);
     }
@@ -130,6 +135,13 @@ export function checkGallery(root: string): string[] {
       errors.push(`tools/gallery-exemptions.ts: ${name} has a specimen — drop the exemption`);
     }
   }
+  return errors;
+}
+
+export function checkGallery(root: string): string[] {
+  const components = exportedComponents(join(root, "packages", "ui", "src", "index.ts"));
+  const specimens = collectSpecimens(root);
+  const errors = checkCoverage(components, specimens, GALLERY_EXEMPTIONS);
   checkOrphanBaselines(root, specimens, errors);
   return errors;
 }

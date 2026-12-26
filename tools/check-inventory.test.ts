@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 
 import { afterEach, expect, it } from "vite-plus/test";
 
-import { readInventorySources, validateInventory } from "./check-inventory";
+import { checkInventory, readInventorySources, validateInventory } from "./check-inventory";
 import { componentInventory } from "./component-inventory";
 import type { InventoryPlatform } from "./component-inventory";
 
@@ -38,6 +38,27 @@ const expectedShellPlatforms = [
   ["PagerGestureContext", ["ios", "android"]],
   ["useFloatingTabBarInset", ["ios", "android"]],
   ["useChromeBlurTarget", ["android"]],
+  ["ShellGestureBlocker", ["ios", "android"]],
+  ["useShellGestureBlocker", ["ios", "android"]],
+  ["ShellGestureContext", ["ios", "android"]],
+  ["tabBarToastOffset", ["ios", "android"]],
+  ["ScrollChromeContext", ["ios", "android"]],
+  ["scrollChromeStep", ["ios", "android"]],
+  ["TabBarAccessoryContext", ["ios", "android"]],
+  ["TabBarAccessoryReporterContext", ["android"]],
+  ["FLOATING_TAB_BAR", ["ios", "android"]],
+  ["IOS_TAB_BAR", ["web", "ios"]],
+  ["IOS_TAB_BAR_TOAST_CLEARANCE", ["ios"]],
+  ["tabBarFrame", ["web", "ios", "android"]],
+  ["LeaveGuardContext", ["web", "ios", "android"]],
+  ["useLeaveGuard", ["web", "ios", "android"]],
+  ["TabBarSuppressedContext", ["web", "ios", "android"]],
+  ["TabBarSuppressionContext", ["web", "ios", "android"]],
+  ["useSuppressTabBar", ["web", "ios", "android"]],
+  ["useTabBarSuppressed", ["web", "ios", "android"]],
+  ["ScrollToTopScope", ["web", "ios", "android"]],
+  ["StreamTap", ["web", "ios", "android"]],
+  ["ChromeBlurTargetProvider", ["android"]],
 ] as const;
 
 function inventoryItem(name: string) {
@@ -65,15 +86,12 @@ it("partitions exports, planned, outgoing and deferred items and rejects omitted
     "TopBarScreen",
     "TabPager",
     "TabPagerHeader",
-    "ScrollToTopScope",
-    "ShellGestureBlocker",
-    "StreamTap",
     "GlassPillButton",
     "SheetHeader",
     "SheetTitle",
-    "ChromeBlurTargetProvider",
   ]) {
     expect.soft(componentInventory.find((item) => item.name === name)).toMatchObject({
+      classification: "control",
       disposition: "outgoing",
       ownerIssue: 72,
       studyIssue: 70,
@@ -130,12 +148,47 @@ it("partitions exports, planned, outgoing and deferred items and rejects omitted
     const without = componentInventory.filter((row) => row.name !== name);
     expect.soft(validateInventory(sources, without).join("\n")).toContain(`${name}: omitted`);
   }
-  expect(sources.outgoing).not.toContain("useBlurTarget");
-  expect(sources.outgoing).not.toContain("BlurTargetProvider");
-  const [first] = componentInventory;
-  if (first === undefined) {
-    throw new Error("component inventory is empty");
+  expect(sources.outgoing.has("useBlurTarget")).toBe(false);
+  expect(sources.outgoing.has("BlurTargetProvider")).toBe(false);
+  for (const [name, change, cause] of [
+    ["AddressText", { ownerIssue: 72 }, "#31"],
+    ["Button", { ownerIssue: 72 }, "#72"],
+    ["AddressText", { studyIssue: 70 }, "#66"],
+    ["BlurTargetProvider", { ownerIssue: 72 }, "#73"],
+    ["BlurTargetProvider", { studyIssue: 70 }, "#71"],
+    ["Button", { family: "deferred" }, "family"],
+    ["DataTable", { family: "forms" }, "family"],
+    ["Button", { classification: "infrastructure" }, "control"],
+    ["TopBarScreen", { classification: "infrastructure" }, "control"],
+  ] as const) {
+    const changed = componentInventory.map((row) =>
+      row.name === name ? { ...row, ...change } : row,
+    );
+    expect
+      .soft(validateInventory(sources, changed).join("\n"), name)
+      .toMatch(new RegExp(`${name}.*${cause}`));
   }
+
+  const coverage = (specimens: typeof sources.specimens, exemptions: typeof sources.exemptions) =>
+    validateInventory({ ...sources, specimens, exemptions }, componentInventory).join("\n");
+  const withoutButton = sources.specimens.filter((specimen) => specimen.component !== "Button");
+  expect.soft(coverage(withoutButton, sources.exemptions)).toMatch(/Button.*no specimen/);
+  const withoutView = { ...sources.exemptions };
+  delete withoutView["View"];
+  expect.soft(coverage(sources.specimens, withoutView)).toMatch(/View.*no specimen/);
+  expect
+    .soft(coverage(sources.specimens, { ...sources.exemptions, Toggle: "Covered elsewhere" }))
+    .toMatch(/stale exemption Toggle/);
+  expect
+    .soft(coverage(sources.specimens, { ...sources.exemptions, Button: "Covered elsewhere" }))
+    .toMatch(/Button.*has a specimen/);
+  const extraPlatform = sources.specimens.map((s) =>
+    s.component === "Button" ? { ...s, platforms: ["web", "web", "android"] } : s,
+  );
+  expect
+    .soft(coverage(extraPlatform, sources.exemptions))
+    .toMatch(/Button.*platforms do not match/);
+  const first = inventoryItem("Button");
 
   const wrongPlatforms = componentInventory.map((item) =>
     item.name === "NumericKeypad" ? { ...item, platforms: ["ios", "android"] as const } : item,
@@ -155,18 +208,14 @@ it("partitions exports, planned, outgoing and deferred items and rejects omitted
   const orphan = [...componentInventory, { ...first, name: "OrphanControl" }];
   expect(validateInventory(sources, orphan).join("\n")).toMatch(/OrphanControl.*orphan/);
 
-  const withoutPlanned = {
-    ...sources,
-    r6: sources.r6.filter((name) => name !== "Toggle"),
-  };
+  const withoutPlanned = { ...sources, r6: new Set(sources.r6) };
+  withoutPlanned.r6.delete("Toggle");
   expect(validateInventory(withoutPlanned, componentInventory).join("\n")).toMatch(
     /Toggle.*orphan/,
   );
 
-  const withoutOutgoing = {
-    ...sources,
-    outgoing: sources.outgoing.filter((name) => name !== "AddressText"),
-  };
+  const withoutOutgoing = { ...sources, outgoing: new Map(sources.outgoing) };
+  withoutOutgoing.outgoing.delete("AddressText");
   expect(validateInventory(withoutOutgoing, componentInventory).join("\n")).toMatch(
     /AddressText.*outgoing/,
   );
@@ -193,10 +242,8 @@ it("partitions exports, planned, outgoing and deferred items and rejects omitted
     /useLeaveGuard.*infrastructure/,
   );
 
-  const withoutDeferred = {
-    ...sources,
-    deferred: sources.deferred.filter((name) => name !== "DataTable"),
-  };
+  const withoutDeferred = { ...sources, deferred: new Set(sources.deferred) };
+  withoutDeferred.deferred.delete("DataTable");
   expect(validateInventory(withoutDeferred, componentInventory).join("\n")).toMatch(
     /DataTable.*deferred/,
   );
@@ -204,6 +251,30 @@ it("partitions exports, planned, outgoing and deferred items and rejects omitted
   const validRfc = readFileSync(join(root, "docs", "rfc", "0005-rebuild.md"), "utf8");
   const barrel = join("packages", "ui", "src", "index.ts");
   const rfc = join("docs", "rfc", "0005-rebuild.md");
+  const validBarrel = readFileSync(join(root, barrel), "utf8");
+  const duplicateHook = inventoryFixture({
+    [rfc]: validRfc,
+    [barrel]: `${validBarrel}\nexport { useTopBar } from "./other";`,
+  });
+  expect.soft(() => checkInventory(duplicateHook)).toThrow(/index\.ts.*duplicate.*useTopBar/);
+
+  for (const [original, replacement, cause] of [
+    ["Button, IconButton", "Button, Button, IconButton", /R6.*duplicate.*Button/],
+    ["DataTable, own", "DataTable, DataTable, own", /deferred.*duplicate.*DataTable/],
+    ["Audio, ImageViewer", "Audio, Bad-Name, ImageViewer", /R6.*invalid.*Bad-Name/],
+    ["DataTable, own", "DataTable, Bad-Name, own", /deferred.*invalid.*Bad-Name/],
+    [
+      "`AddressText`, `Amount`",
+      "`AddressText`, `AddressText`, `Amount`",
+      /R4.*duplicate.*AddressText/,
+    ],
+  ] as const) {
+    const fixture = inventoryFixture({
+      [rfc]: validRfc.replace(original, replacement),
+      [barrel]: validBarrel,
+    });
+    expect.soft(() => checkInventory(fixture), replacement).toThrow(cause);
+  }
 
   expect(() => readInventorySources(inventoryFixture({}))).toThrow(/0005-rebuild\.md/);
   expect(() => readInventorySources(inventoryFixture({ [rfc]: validRfc }))).toThrow(/index\.ts/);
