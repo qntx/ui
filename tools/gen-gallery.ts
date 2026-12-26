@@ -640,7 +640,7 @@ export function collectVisualShots(records: SpecimenRecord[]): VisualShot[] {
   return shots;
 }
 
-const sortRecords = (records: SpecimenRecord[]): SpecimenRecord[] =>
+export const sortSpecimenRecords = (records: SpecimenRecord[]): SpecimenRecord[] =>
   records.toSorted(
     (a, b) =>
       SPECIMEN_GROUPS.indexOf(a.group as (typeof SPECIMEN_GROUPS)[number]) -
@@ -652,7 +652,7 @@ const sortRecords = (records: SpecimenRecord[]): SpecimenRecord[] =>
 export function generateModule(root: string, pkg: SpecimenPackage): string {
   const entry = SPECIMEN_PACKAGES.find((candidate) => candidate.name === pkg)!;
   const galleryDir = dirname(join(root, entry.out));
-  const records = sortRecords(collectSpecimens(root).filter((r) => r.package === pkg));
+  const records = sortSpecimenRecords(collectSpecimens(root).filter((r) => r.package === pkg));
   const lines: string[] = [`// ${HEADER}`];
   for (const record of records) {
     const importPath = relative(galleryDir, join(root, record.file))
