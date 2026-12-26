@@ -14,7 +14,11 @@ const trials = [...layouts, "survey"] as const;
 const sheet = { index: "27", reader: "14", survey: "63" };
 type Layout = (typeof trials)[number];
 
-async function openStudy(page: Page, layout: Layout, density: "short" | "dense" = "short") {
+async function openStudy(
+  page: Page,
+  layout: Layout | "pair",
+  density: "short" | "dense" = "short",
+) {
   const root = new URL("../../", import.meta.url);
   const study = "docs/rfc/0006/study/";
   const query = density === "dense" ? "?dense" : "";
@@ -439,3 +443,142 @@ for (const viewport of [phone, desktop]) {
     }
   }
 }
+
+const histories = ["short", "fit", "over", "dense"] as const;
+type HistorySize = (typeof histories)[number];
+const rtlDraft = "المرفأ الشرقي\n东码头";
+
+async function compose(page: Page, history: HistorySize, enlarged = false) {
+  await openStudy(page, "pair", history === "short" ? "short" : "dense");
+  if (history === "fit" || history === "over") {
+    await page.locator("article").evaluateAll(
+      (turns, count) => {
+        for (const turn of turns.slice(0, count)) {
+          turn.remove();
+        }
+      },
+      history === "fit" ? 6 : 5,
+    );
+  }
+  if (enlarged) {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.evaluate(() => {
+      document.documentElement.dir = "rtl";
+      document.documentElement.style.fontSize = "200%";
+    });
+  }
+  const { unread, editor } = controls(page);
+  await unread.click();
+  await expect(editor).toBeFocused();
+  await page.keyboard.insertText(enlarged ? rtlDraft : draft);
+}
+
+async function readable(target: Locator) {
+  const problems = await target.evaluate((node) => {
+    const box = node.getBoundingClientRect();
+    const layer = document.querySelector("dialog[open]")?.getBoundingClientRect();
+    const lines = [box];
+    const text = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    while (text.nextNode()) {
+      const range = document.createRange();
+      range.selectNodeContents(text.currentNode);
+      lines.push(...range.getClientRects());
+    }
+    return {
+      clipped: lines.some(
+        (r) =>
+          r.width && (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight),
+      ),
+      covered: lines.some(
+        (r) =>
+          layer &&
+          r.right > layer.left &&
+          r.left < layer.right &&
+          r.bottom > layer.top &&
+          r.top < layer.bottom,
+      ),
+      overflow:
+        node.scrollHeight > node.clientHeight ||
+        node.scrollWidth > node.clientWidth ||
+        node.scrollTop !== 0,
+      empty: !box.width || !box.height,
+    };
+  });
+  expect(problems, target.toString()).toEqual({
+    clipped: false,
+    covered: false,
+    overflow: false,
+    empty: false,
+  });
+}
+
+async function checkContext(page: Page, value: string) {
+  const field = page.locator("#reply");
+  await expect(field).toHaveValue(value);
+  await readable(field);
+  await readable(page.locator("article").last());
+  if (page.viewportSize()?.width === desktop.width) {
+    await readable(page.locator("#pier[aria-current=true]"));
+  }
+}
+
+for (const viewport of [phone, desktop]) {
+  for (const history of histories) {
+    test(`keeps both the answer and the real draft readable with preferences open · ${viewport.width} · ${history}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await compose(page, history);
+      const { preferences, timestamps } = controls(page);
+      await preferences.click();
+      await expect(timestamps).toBeFocused();
+      await checkContext(page, draft);
+      await timestamps.click();
+      await expect(page.locator("article time:visible")).toHaveCount(0);
+      await checkContext(page, draft);
+    });
+  }
+}
+
+for (const order of [["timestamps"], ["timestamps", "notes"], ["notes", "timestamps"]]) {
+  test(`keeps both the answer and the real draft readable with preferences open · enlarged RTL · ${order.join("-")}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(phone);
+    await compose(page, "dense", true);
+    await page.evaluate(() =>
+      scrollTo(0, document.documentElement.scrollHeight - innerHeight - 32),
+    );
+    const { preferences, done, editor } = controls(page);
+    for (const changes of [order, order.toReversed()]) {
+      await preferences.click();
+      await checkContext(page, rtlDraft);
+      for (const id of changes) {
+        const toggle = page.locator("#" + id);
+        await toggle.click();
+        const part = page
+          .locator("article")
+          .last()
+          .locator(id === "notes" ? '[lang="zh"]' : "time");
+        await expect(part).toBeVisible({ visible: changes !== order });
+        await checkContext(page, rtlDraft);
+      }
+      await (changes === order ? page.keyboard.press("Escape") : done.click());
+      await expect(editor).toBeFocused();
+    }
+  });
+}
+
+test("keeps the short viewport scrollable when only part of the answer fits", async ({ page }) => {
+  await page.setViewportSize({ ...phone, height: 480 });
+  await compose(page, "dense", true);
+  await controls(page).preferences.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toHaveCSS("overflow-y", "auto");
+  expect(await answerCovered(page)).toBe(true);
+  for (const target of [page.locator("#notes"), controls(page).done]) {
+    await page.keyboard.press("Tab");
+    await expect(target).toBeFocused();
+    await expect(target).toBeInViewport({ ratio: 1 });
+  }
+});

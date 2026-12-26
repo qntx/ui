@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="style.css" />
   </head>
   <body id="reader">
-    <header>
+    <header id="pair">
       <h1>Tide atlas <span lang="zh">潮汐图</span></h1>
       <span>Harbour survey &nbsp; / &nbsp; 14 May</span>
     </header>
@@ -146,6 +146,7 @@
         editor.focus();
       };
 
+      const pair = location.hash === "#pair";
       const survey = document.querySelector("#survey");
       document.querySelector("#preferences").onclick = () => {
         if (survey.matches(":target")) {
@@ -155,6 +156,29 @@
           const below = innerHeight - bottom;
           preferences.classList.toggle("above", top > below);
           preferences.style.setProperty("--room", `${Math.max(top, below)}px`);
+        }
+        if (pair && matchMedia("(max-width: 1199px)").matches) {
+          const answer = document.querySelector("#transcript article:last-child");
+          const anchor = answer.getBoundingClientRect().bottom;
+          const fit = () => {
+            const { top, bottom } = answer.getBoundingClientRect();
+            const end = editor.getBoundingClientRect().bottom;
+            preferences.style.setProperty("--room", `${innerHeight - (end - top) - 24}px`);
+            const shift = Math.min(bottom - anchor, top - 12);
+            scrollBy(0, Math.max(shift, end + 12 - preferences.getBoundingClientRect().top));
+          };
+          preferences.showModal();
+          preferences.onchange = fit;
+          fit();
+          preferences.addEventListener(
+            "close",
+            () => {
+              preferences.onchange = null;
+              scrollBy(0, answer.getBoundingClientRect().bottom - anchor);
+            },
+            { once: true },
+          );
+          return;
         }
         preferences.showModal();
       };
