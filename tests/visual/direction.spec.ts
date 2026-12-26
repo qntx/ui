@@ -269,11 +269,12 @@ for (const layout of layouts) {
   }
 }
 
-for (const layout of trials) {
+for (const layout of [...trials, "reach"] as const) {
   test(`reflows at 200% in RTL with reduced motion · ${layout}`, async ({ page }) => {
     await page.setViewportSize(phone);
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await openStudy(page, layout, layout === "survey" ? "dense" : "short");
+    const dense = layout === "survey" || layout === "reach";
+    await openStudy(page, layout, dense ? "dense" : "short");
     await page.evaluate(() => {
       document.documentElement.dir = "rtl";
       document.documentElement.style.fontSize = "200%";
@@ -284,7 +285,7 @@ for (const layout of trials) {
     await editor.fill("المرفأ الشرقي\n东码头");
     await inspect(page);
     await preferences.click();
-    if (layout === "survey") {
+    if (dense) {
       expect(await answerCovered(page)).toBe(false);
       await expect(controls(page).timestamps).toBeFocused();
     }

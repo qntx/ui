@@ -504,6 +504,6 @@ body:has(#survey:target, #reach:target) {
     padding-block-end: 70dvh;
   }
   body:has(#reach:target) dialog {
-    max-height: 70dvh;
+    max-height: min(70dvh, max(8rem, var(--room)));
   }
 }
