@@ -2,14 +2,15 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { parseSync } from "oxc-parser";
+import type { Program } from "oxc-parser";
 
-import { exportedComponents } from "./check-gallery";
+import { exportedComponentsFromProgram } from "./check-gallery";
 import {
   componentInventory,
   INVENTORY_PLATFORMS,
   shellInfrastructurePlatforms,
 } from "./component-inventory";
-import type { InventoryItem } from "./component-inventory";
+import type { InventoryItem, InventoryPlatform } from "./component-inventory";
 import { components, legacy } from "./component-registry";
 import { GALLERY_EXEMPTIONS } from "./gallery-exemptions";
 import { collectSpecimens } from "./gen-gallery";
@@ -17,15 +18,16 @@ import { collectSpecimens } from "./gen-gallery";
 const barrel = join("packages", "ui", "src", "index.ts");
 const rfc0005 = join("docs", "rfc", "0005-rebuild.md");
 
-function barrelRuntimeModules(
-  path: string,
-  source = readFileSync(path, "utf8"),
-): Map<string, string[]> {
+function parseBarrel(path: string, source: string): Program {
   const { program, errors } = parseSync(path, source);
   const [error] = errors;
   if (error) {
     throw new Error(`${path}: ${error.message}`);
   }
+  return program;
+}
+
+function barrelRuntimeModules(program: Program): Map<string, string[]> {
   const modules = new Map<string, string[]>();
   for (const node of program.body) {
     if (node.type !== "ExportNamedDeclaration" || node.exportKind === "type" || !node.source) {
@@ -189,10 +191,10 @@ export function readInventorySources(root: string): InventorySources {
   const markdown = readFileSync(join(root, rfc0005), "utf8");
   const catalogue = parseRfc0005Catalogue(markdown);
   const barrelPath = join(root, barrel);
-  const barrelSource = readFileSync(barrelPath, "utf8");
-  const modules = barrelRuntimeModules(barrelPath, barrelSource);
+  const barrelProgram = parseBarrel(barrelPath, readFileSync(barrelPath, "utf8"));
+  const modules = barrelRuntimeModules(barrelProgram);
   return {
-    exports: exportedComponents(barrelPath, barrelSource),
+    exports: exportedComponentsFromProgram(barrelPath, barrelProgram),
     runtimeExports: new Set([...modules.values()].flat()),
     registry: new Set([...legacy, ...Object.keys(components)]),
     specimens: collectSpecimens(root),
@@ -206,7 +208,10 @@ export function readInventorySources(root: string): InventorySources {
 const hasDuplicates = (values: ReadonlyArray<string>): boolean =>
   new Set(values).size !== values.length;
 
-const samePlatforms = (actual: ReadonlyArray<string>, expected: ReadonlyArray<string>): boolean =>
+const samePlatforms = (
+  actual: ReadonlyArray<InventoryPlatform>,
+  expected: ReadonlyArray<InventoryPlatform>,
+): boolean =>
   actual.length === expected.length && actual.every((platform) => expected.includes(platform));
 
 export function validateInventory(

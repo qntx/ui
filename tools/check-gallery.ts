@@ -8,6 +8,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 
 import { parseSync } from "oxc-parser";
+import type { Program } from "oxc-parser";
 
 import { GALLERY_EXEMPTIONS } from "./gallery-exemptions";
 import { collectSpecimens, collectVisualShots } from "./gen-gallery";
@@ -15,12 +16,7 @@ import type { SpecimenRecord } from "./gen-gallery";
 
 const COMPONENT_NAME = /^[A-Z][A-Za-z0-9]*$/;
 
-export function exportedComponents(path: string, source = readFileSync(path, "utf8")): Set<string> {
-  const { program, errors } = parseSync(path, source);
-  const [error] = errors;
-  if (error) {
-    throw new Error(`${path}: ${error.message}`);
-  }
+export function exportedComponentsFromProgram(path: string, program: Program): Set<string> {
   const names = new Set<string>();
   function add(name: string) {
     if (!COMPONENT_NAME.test(name) || name.endsWith("Context")) {
@@ -65,6 +61,15 @@ export function exportedComponents(path: string, source = readFileSync(path, "ut
     }
   }
   return names;
+}
+
+export function exportedComponents(path: string, source = readFileSync(path, "utf8")): Set<string> {
+  const { program, errors } = parseSync(path, source);
+  const [error] = errors;
+  if (error) {
+    throw new Error(`${path}: ${error.message}`);
+  }
+  return exportedComponentsFromProgram(path, program);
 }
 
 function* walkPngs(dir: string): Generator<string> {
