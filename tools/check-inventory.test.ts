@@ -1,0 +1,135 @@
+import { join } from "node:path";
+
+import { expect, it } from "vite-plus/test";
+
+import { readInventorySources, validateInventory } from "./check-inventory";
+import { componentInventory } from "./component-inventory";
+
+const root = join(import.meta.dirname, "..");
+
+it("partitions exports, planned, outgoing and deferred items and rejects omitted, duplicate or orphan entries", () => {
+  const sources = readInventorySources(root);
+  expect(validateInventory(sources, componentInventory)).toStrictEqual([]);
+
+  for (const name of [
+    "TopBarScreen",
+    "TabPager",
+    "TabPagerHeader",
+    "ScrollToTopScope",
+    "ShellGestureBlocker",
+    "StreamTap",
+    "GlassPillButton",
+    "SheetHeader",
+    "SheetTitle",
+    "ChromeBlurTargetProvider",
+  ]) {
+    expect.soft(componentInventory.find((item) => item.name === name)).toMatchObject({
+      disposition: "outgoing",
+      ownerIssue: 72,
+    });
+    const reassigned = componentInventory.map((item) =>
+      item.name === name ? { ...item, ownerIssue: 73 } : item,
+    );
+    expect.soft(validateInventory(sources, reassigned).join("\n")).toContain(`${name}: #72`);
+  }
+
+  for (const name of [
+    "useTabPage",
+    "useTopBar",
+    "useTopBarGeometry",
+    "useFloatingTabBarInset",
+    "useChromeBlurTarget",
+    "PagerGestureContext",
+    "createScrollToTopController",
+    "useRegisterScrollToTop",
+    "useScrollToTop",
+  ]) {
+    const item = componentInventory.find((row) => row.name === name);
+    expect.soft(item, name).toMatchObject({
+      classification: "infrastructure",
+      disposition: "outgoing",
+      ownerIssue: 72,
+      studyIssue: 70,
+    });
+    const wrongOwner = componentInventory.map((row) =>
+      row.name === name ? { ...row, ownerIssue: 73 } : row,
+    );
+    expect.soft(validateInventory(sources, wrongOwner).join("\n")).toContain(`${name}: #72`);
+    const wrongStudy = componentInventory.map((row) =>
+      row.name === name ? { ...row, studyIssue: 66 } : row,
+    );
+    expect.soft(validateInventory(sources, wrongStudy).join("\n")).toContain(`${name}: #72`);
+    const without = componentInventory.filter((row) => row.name !== name);
+    expect.soft(validateInventory(sources, without).join("\n")).toContain(`${name}: omitted`);
+  }
+  expect(sources.outgoing).not.toContain("useBlurTarget");
+  expect(sources.outgoing).not.toContain("BlurTargetProvider");
+  const [first] = componentInventory;
+  if (first === undefined) {
+    throw new Error("component inventory is empty");
+  }
+
+  const wrongPlatforms = componentInventory.map((item) =>
+    item.name === "NumericKeypad" ? { ...item, platforms: ["ios", "android"] as const } : item,
+  );
+  expect(validateInventory(sources, wrongPlatforms).join("\n")).toMatch(
+    /NumericKeypad.*platforms do not match specimen/,
+  );
+
+  const omitted = componentInventory.filter((item) => item.name !== "Button");
+  expect(validateInventory(sources, omitted).join("\n")).toMatch(/Button.*omitted/);
+
+  const duplicated = [...componentInventory, first];
+  expect(validateInventory(sources, duplicated).join("\n")).toMatch(
+    new RegExp(`${first.name}.*duplicate`),
+  );
+
+  const orphan = [...componentInventory, { ...first, name: "OrphanControl" }];
+  expect(validateInventory(sources, orphan).join("\n")).toMatch(/OrphanControl.*orphan/);
+
+  const withoutPlanned = {
+    ...sources,
+    r6: sources.r6.filter((name) => name !== "Toggle"),
+  };
+  expect(validateInventory(withoutPlanned, componentInventory).join("\n")).toMatch(
+    /Toggle.*orphan/,
+  );
+
+  const withoutOutgoing = {
+    ...sources,
+    outgoing: sources.outgoing.filter((name) => name !== "AddressText"),
+  };
+  expect(validateInventory(withoutOutgoing, componentInventory).join("\n")).toMatch(
+    /AddressText.*outgoing/,
+  );
+
+  const omitShellHook = componentInventory.filter((item) => item.name !== "useLeaveGuard");
+  expect(validateInventory(sources, omitShellHook).join("\n")).toMatch(/useLeaveGuard.*omitted/);
+
+  const omitShellContext = componentInventory.filter(
+    (item) => item.name !== "TabBarAccessoryContext",
+  );
+  expect(validateInventory(sources, omitShellContext).join("\n")).toMatch(
+    /TabBarAccessoryContext.*omitted/,
+  );
+
+  const omitModuleConstant = componentInventory.filter((item) => item.name !== "FLOATING_TAB_BAR");
+  expect(validateInventory(sources, omitModuleConstant).join("\n")).toMatch(
+    /FLOATING_TAB_BAR.*omitted/,
+  );
+
+  const hookAsControl = componentInventory.map((item) =>
+    item.name === "useLeaveGuard" ? { ...item, classification: "control" as const } : item,
+  );
+  expect(validateInventory(sources, hookAsControl).join("\n")).toMatch(
+    /useLeaveGuard.*infrastructure/,
+  );
+
+  const withoutDeferred = {
+    ...sources,
+    deferred: sources.deferred.filter((name) => name !== "DataTable"),
+  };
+  expect(validateInventory(withoutDeferred, componentInventory).join("\n")).toMatch(
+    /DataTable.*deferred/,
+  );
+});
