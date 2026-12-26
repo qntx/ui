@@ -50,77 +50,98 @@ function controls(page: Page) {
   };
 }
 
+type Input = "keyboard" | "pointer" | "touch";
+
+async function completeTask(page: Page, input: Input, layout: Layout, frames?: string) {
+  const { unread, editor, preferences, timestamps, done, send, status } = controls(page);
+  const keyboard = input === "keyboard";
+  async function activate(target: Locator) {
+    if (keyboard) {
+      await page.keyboard.press("Tab");
+      await expect(target).toBeFocused();
+      await page.keyboard.press("Space");
+    } else if (input === "touch") {
+      await target.tap();
+    } else {
+      await target.click();
+    }
+  }
+
+  await activate(unread);
+  const answer = page.getByText(/The east pier opens at 06:40/);
+  await expect(answer).toBeInViewport();
+  await expect(editor).toBeFocused();
+  await expect(page.locator("article time").first()).toBeVisible();
+  await expect(send).toBeDisabled();
+  await page.keyboard.insertText(draft);
+  await activate(preferences);
+  await expect(page.getByRole("dialog", { name: "Preferences" })).toBeVisible();
+  await expect(timestamps).toBeFocused();
+  if (layout === "survey") {
+    expect(await answerCovered(page)).toBe(false);
+  }
+  if (keyboard) {
+    await page.keyboard.press("Space");
+    await page.keyboard.press("Escape");
+  } else {
+    await activate(timestamps);
+    await activate(done);
+  }
+  await expect(editor).toBeFocused();
+  await expect(editor).toHaveValue(draft);
+  await expect(page.locator("article time:visible")).toHaveCount(0);
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now() + 60000));
+  if (keyboard) {
+    await page.keyboard.press("Tab");
+  }
+  const origin = await send.boundingBox();
+  const readingPosition = await answer.boundingBox();
+  await activate(send);
+  expect(await send.boundingBox()).toEqual(origin);
+  if (frames) {
+    await capture(page, `${frames}-sending`);
+  }
+  await expect(status).toHaveText("Sending…");
+  await expect(send).toBeDisabled();
+  await expect(send).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.clock.runFor(1200);
+  await expect(status).toHaveText("Send failed. Try again.");
+  await expect(editor).toHaveValue(draft);
+  const retry =
+    layout === "survey" ? page.getByRole("button", { name: "Retry", exact: true }) : send;
+  await expect(retry).toBeEnabled();
+  expect(await retry.boundingBox()).toEqual(origin);
+  expect(await answer.boundingBox()).toEqual(readingPosition);
+  if (frames) {
+    await capture(page, `${frames}-failure`);
+  }
+  if (layout === "survey") {
+    await expect(status).toBeInViewport({ ratio: 1 });
+    await page.clock.resume();
+    await inspect(page);
+  }
+  await expect(retry).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.clock.runFor(1200);
+  await expect(status).toHaveText("Sent");
+  await expect(page.getByText(draft)).toHaveCount(1);
+  await expect(send).toBeDisabled();
+  await expect(editor).toHaveValue("");
+  await expect(editor).toBeFocused();
+  if (frames) {
+    await capture(page, `${frames}-sent`);
+  }
+}
+
 for (const input of ["keyboard", "pointer", "touch"] as const) {
   test.describe(input, () => {
     test.use({ hasTouch: input === "touch", viewport: input === "touch" ? phone : desktop });
-    for (const layout of layouts) {
+    for (const layout of trials) {
       test(`renders both directions and completes the task · ${layout}`, async ({ page }) => {
         await openStudy(page, layout);
-        const { unread, editor, preferences, timestamps, done, send, status } = controls(page);
-        const keyboard = input === "keyboard";
-        async function activate(target: Locator) {
-          if (keyboard) {
-            await page.keyboard.press("Tab");
-            await expect(target).toBeFocused();
-            await page.keyboard.press("Space");
-          } else if (input === "touch") {
-            await target.tap();
-          } else {
-            await target.click();
-          }
-        }
-        await activate(unread);
-        await expect(page.getByText(/The east pier opens at 06:40/)).toBeInViewport();
-        await expect(editor).toBeFocused();
-        await expect(page.locator("article time").first()).toBeVisible();
-        await expect(send).toBeDisabled();
-        await page.keyboard.insertText(draft);
-        await activate(preferences);
-        await expect(page.getByRole("dialog", { name: "Preferences" })).toBeVisible();
-        await expect(timestamps).toBeFocused();
-        if (keyboard) {
-          await page.keyboard.press("Space");
-          await page.keyboard.press("Escape");
-        } else {
-          await activate(timestamps);
-          await activate(done);
-        }
-        await expect(editor).toBeFocused();
-        await expect(editor).toHaveValue(draft);
-        await expect(page.locator("article time:visible")).toHaveCount(0);
-        await page.clock.install();
-        await page.clock.pauseAt(new Date(Date.now() + 60000));
-        if (keyboard) {
-          await page.keyboard.press("Tab");
-        }
-        const origin = await send.boundingBox();
-        await activate(send);
-        expect(await send.boundingBox()).toEqual(origin);
-        if (keyboard) {
-          await capture(page, `${sheet[layout]}-sending`);
-        }
-        await expect(status).toHaveText("Sending…");
-        await expect(send).toBeDisabled();
-        await expect(send).toBeFocused();
-        await page.keyboard.press("Enter");
-        await page.clock.runFor(1200);
-        await expect(status).toHaveText("Send failed. Try again.");
-        await expect(editor).toHaveValue(draft);
-        await expect(send).toBeEnabled();
-        expect(await send.boundingBox()).toEqual(origin);
-        if (keyboard) {
-          await capture(page, `${sheet[layout]}-failure`);
-        }
-        await expect(send).toBeFocused();
-        await page.keyboard.press("Enter");
-        await page.clock.runFor(1200);
-        await expect(status).toHaveText("Sent");
-        await expect(page.getByText(draft)).toHaveCount(1);
-        await expect(editor).toHaveValue("");
-        await expect(editor).toBeFocused();
-        if (keyboard) {
-          await capture(page, `${sheet[layout]}-sent`);
-        }
+        await completeTask(page, input, layout, input === "keyboard" ? sheet[layout] : undefined);
       });
     }
   });
@@ -347,6 +368,9 @@ for (const layout of trials) {
           await page.emulateMedia({ colorScheme });
           await openStudy(page, layout, density);
           const { unread, editor, preferences, send, timestamps } = controls(page);
+          if (candidate && density === "short") {
+            await inspect(page);
+          }
           await unread.click();
           await editor.fill(draft);
           if (density === "dense") {
@@ -392,6 +416,20 @@ for (const layout of trials) {
           await capture(page, `${pair}-preferences`);
         });
       }
+    }
+  }
+}
+
+for (const viewport of [phone, desktop]) {
+  for (const colorScheme of ["light", "dark"] as const) {
+    for (const layout of trials) {
+      const pair = `${sheet[layout]}-${viewport.width}-${colorScheme}-dense`;
+      test(`recovers once without losing the reading position · ${pair}`, async ({ page }) => {
+        await page.setViewportSize(viewport);
+        await page.emulateMedia({ colorScheme });
+        await openStudy(page, layout, "dense");
+        await completeTask(page, "keyboard", layout, pair);
+      });
     }
   }
 }

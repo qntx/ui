@@ -420,6 +420,16 @@ body:has(#survey:target) {
   #preferences {
     color: var(--muted);
   }
+  #send {
+    min-inline-size: 4.5em;
+  }
+  [role="status"] {
+    text-align: end;
+    margin-block-start: 8px;
+  }
+  section:has(#send:enabled:not([aria-disabled])) [role="status"] {
+    color: light-dark(#931c24, #ffbabc);
+  }
   #preferences img {
     opacity: 0.7;
   }

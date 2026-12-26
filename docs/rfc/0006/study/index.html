@@ -161,6 +161,7 @@
       preferences.onclose = () => editor.focus();
 
       editor.oninput = () => {
+        send.textContent = "Send";
         send.disabled = editor.value.trim() === "";
         feedback.textContent = "";
       };
@@ -179,6 +180,9 @@
           send.removeAttribute("aria-disabled");
           if (failNext) {
             failNext = false;
+            if (survey.matches(":target")) {
+              send.textContent = "Retry";
+            }
             feedback.textContent = "Send failed. Try again.";
             return;
           }
@@ -194,6 +198,7 @@
           if (send.matches(":focus")) {
             editor.focus();
           }
+          send.textContent = "Send";
           send.disabled = true;
           feedback.textContent = "Sent";
         }, 1200);
