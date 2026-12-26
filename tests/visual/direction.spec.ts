@@ -550,7 +550,13 @@ for (const order of [["timestamps"], ["timestamps", "notes"], ["notes", "timesta
       scrollTo(0, document.documentElement.scrollHeight - innerHeight - 32),
     );
     const { preferences, done, editor } = controls(page);
+    const end = () =>
+      page
+        .locator("article")
+        .last()
+        .evaluate((node) => node.getBoundingClientRect().bottom);
     for (const changes of [order, order.toReversed()]) {
+      const anchor = await end();
       await preferences.click();
       await checkContext(page, rtlDraft);
       for (const id of changes) {
@@ -565,6 +571,7 @@ for (const order of [["timestamps"], ["timestamps", "notes"], ["notes", "timesta
       }
       await (changes === order ? page.keyboard.press("Escape") : done.click());
       await expect(editor).toBeFocused();
+      expect(await end()).toBe(anchor);
     }
   });
 }
@@ -582,3 +589,74 @@ test("keeps the short viewport scrollable when only part of the answer fits", as
     await expect(target).toBeInViewport({ ratio: 1 });
   }
 });
+
+async function centre(target: Locator) {
+  return target.evaluate((node) => {
+    const box = node.getBoundingClientRect();
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  });
+}
+
+for (const viewport of [phone, desktop]) {
+  for (const history of histories) {
+    test(`restores the draft and reading anchor across the history boundary · ${viewport.width} · ${history}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await compose(page, history);
+      const { editor, preferences, timestamps, done } = controls(page);
+      const notes = page.getByRole("checkbox", { name: "显示调查记录中的中文地名和注释" });
+      for (const dismissal of ["Done", "Escape"]) {
+        await editor.evaluate((field: HTMLTextAreaElement) =>
+          field.setSelectionRange(4, 13, "backward"),
+        );
+        await page.keyboard.press("Tab");
+        await expect(preferences).toBeFocused();
+        const start = await centre(preferences);
+        const answer = page.locator("article").last();
+        const anchor = await answer.boundingBox();
+        await page.keyboard.press("Enter");
+        await expect(timestamps).toBeFocused();
+        if (viewport === phone) {
+          const end = await centre(timestamps);
+          expect(
+            Number(Math.hypot(start.x - end.x, start.y - end.y).toFixed(2)),
+          ).toBeLessThanOrEqual(317.8);
+          expect(
+            await page.locator("dialog").evaluate((d) => d.getBoundingClientRect().bottom),
+          ).toBe(phone.height);
+          for (const target of [
+            page.locator("#preferences"),
+            done,
+            ...(await page.locator("dialog label").all()),
+          ]) {
+            expect(
+              await target.evaluate((node) => Math.min(node.clientWidth, node.clientHeight)),
+            ).toBeGreaterThanOrEqual(48);
+          }
+        }
+        await expect(timestamps).toHaveAccessibleDescription(
+          "Include the local time beside each author.",
+        );
+        await expect(notes).toHaveAccessibleDescription("Include Chinese notes in the transcript.");
+        await page.keyboard.press("Shift+Tab");
+        await expect(done).toBeFocused();
+        await page.keyboard.press("Tab");
+        await expect(timestamps).toBeFocused();
+        await page.keyboard.press("Space");
+        await checkContext(page, draft);
+        await (dismissal === "Escape" ? page.keyboard.press("Escape") : done.click());
+        await expect(editor).toBeFocused();
+        await expect(editor).toHaveValue(draft);
+        expect(
+          await editor.evaluate((field: HTMLTextAreaElement) => [
+            field.selectionStart,
+            field.selectionEnd,
+            field.selectionDirection,
+          ]),
+        ).toEqual([4, 13, "backward"]);
+        expect(await answer.boundingBox()).toEqual(anchor);
+      }
+    });
+  }
+}

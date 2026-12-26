@@ -81,12 +81,12 @@
       <label>
         <input type="checkbox" id="timestamps" aria-labelledby="times-label" checked />
         <span id="times-label">Show timestamps</span>
-        <small>Include the local time beside each author.</small>
+        <small id="times-detail">Include the local time beside each author.</small>
       </label>
       <label>
         <input type="checkbox" id="notes" checked />
-        <span lang="zh">显示调查记录中的中文地名和注释</span>
-        <small>Include Chinese notes in the transcript.</small>
+        <span id="notes-label" lang="zh">显示调查记录中的中文地名和注释</span>
+        <small id="notes-detail">Include Chinese notes in the transcript.</small>
       </label>
       <form method="dialog"><button>Done</button></form>
     </dialog>
@@ -147,6 +147,23 @@
       };
 
       const pair = location.hash === "#pair";
+      if (pair) {
+        const first = document.querySelector("#timestamps");
+        const notes = document.querySelector("#notes");
+        const last = preferences.querySelector("button");
+        first.setAttribute("aria-describedby", "times-detail");
+        notes.setAttribute("aria-labelledby", "notes-label");
+        notes.setAttribute("aria-describedby", "notes-detail");
+        preferences.onkeydown = (event) => {
+          if (event.key !== "Tab") {
+            return;
+          }
+          if (event.target === (event.shiftKey ? first : last)) {
+            event.preventDefault();
+            (event.shiftKey ? last : first).focus();
+          }
+        };
+      }
       const survey = document.querySelector("#survey");
       document.querySelector("#preferences").onclick = () => {
         if (survey.matches(":target")) {
@@ -182,7 +199,7 @@
         }
         preferences.showModal();
       };
-      preferences.onclose = () => editor.focus();
+      preferences.onclose = () => editor.focus({ preventScroll: pair });
 
       editor.oninput = () => {
         send.textContent = "Send";
