@@ -195,12 +195,15 @@
           message.append(author, body);
           document.querySelector("#transcript").append(message);
           editor.value = "";
+          feedback.textContent = "Sent";
           if (send.matches(":focus")) {
             editor.focus();
+            if (survey.matches(":target")) {
+              feedback.scrollIntoView({ block: "nearest" });
+            }
           }
           send.textContent = "Send";
           send.disabled = true;
-          feedback.textContent = "Sent";
         }, 1200);
       };
     </script>

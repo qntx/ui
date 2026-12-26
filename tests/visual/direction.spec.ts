@@ -126,6 +126,10 @@ async function completeTask(page: Page, input: Input, layout: Layout, frames?: s
   await page.keyboard.press("Enter");
   await page.clock.runFor(1200);
   await expect(status).toHaveText("Sent");
+  if (layout === "survey") {
+    await expect(status).toBeInViewport({ ratio: 1 });
+    await expect(send).toBeInViewport({ ratio: 1 });
+  }
   await expect(page.getByText(draft)).toHaveCount(1);
   await expect(send).toBeDisabled();
   await expect(editor).toHaveValue("");
