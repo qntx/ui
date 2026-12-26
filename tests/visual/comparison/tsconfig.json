@@ -1,0 +1,15 @@
+{
+  "extends": "../../../apps/gallery/tsconfig.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "types": ["vite/client"],
+    "checkJs": true,
+    "paths": {
+      "react": ["../../../apps/gallery/node_modules/@types/react"],
+      "react/*": ["../../../apps/gallery/node_modules/@types/react/*"],
+      "react-dom/*": ["../../../apps/gallery/node_modules/@types/react-dom/*"],
+      "@qntx/ui": ["../../../packages/ui/dist/web/index.d.mts"]
+    }
+  },
+  "include": ["main.jsx"]
+}

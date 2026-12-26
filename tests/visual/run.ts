@@ -13,7 +13,7 @@ import { join } from "node:path";
 
 import { spawn } from "bun";
 
-import { GALLERY_PORT, VISUAL_RUN_SERVER_PORT } from "../../tools/ports.ts";
+import { COMPARISON_PORT, GALLERY_PORT, VISUAL_RUN_SERVER_PORT } from "../../tools/ports.ts";
 import { busyPort, run, runMain, spawnTracked, stopChildren, waitForPort } from "./dev-env.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
@@ -50,7 +50,7 @@ export async function main(): Promise<number> {
     );
     return 1;
   }
-  const busy = await busyPort([WEB_PORT, WS_PORT]);
+  const busy = await busyPort([WEB_PORT, WS_PORT, COMPARISON_PORT]);
   if (busy !== undefined) {
     console.error(`port ${busy} is already in use — stop the process using it first`);
     return 1;
@@ -103,13 +103,19 @@ export async function main(): Promise<number> {
   try {
     // A cold image pull can take minutes, so the container gets a longer budget.
     await waitForRunServer(containerId);
+    spawnTracked(
+      ["bunx", "vp", "dev", "--host", "127.0.0.1", "--port", String(COMPARISON_PORT)],
+      undefined,
+      { cwd: join(ROOT, "tests/visual/comparison"), detached: true },
+    );
+    await waitForPort(COMPARISON_PORT, "comparison fixture");
     return await run(
       [
         "bunx",
         "playwright",
         "test",
         "-c",
-        "tests/visual/playwright.config.ts",
+        "tests/visual/comparison/playwright.config.ts",
         ...process.argv.slice(2),
       ],
       { PW_TEST_CONNECT_WS_ENDPOINT: `ws://127.0.0.1:${WS_PORT}/` },

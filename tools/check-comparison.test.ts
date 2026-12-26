@@ -20,9 +20,6 @@ import {
 } from "./check-comparison";
 import { COMPARATOR_LEDGER } from "./comparator-ledger";
 
-const isRecordValue = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const readStudy = (): Record<string, unknown> => {
@@ -51,7 +48,9 @@ it("validates comparator ledger metadata, license restrictions, exclusions and u
   ]) {
     const study = readStudy();
     const rows = study["comparatorFindings"];
-    if (!Array.isArray(rows)) throw new TypeError("missing findings");
+    if (!Array.isArray(rows)) {
+      throw new TypeError("missing findings");
+    }
     rows.push({ ...finding, finding: "unsupported claim", strongestResult: "unsupported result" });
     expect
       .soft(validateButtonBaselineStudy(study).join("\n"))
@@ -115,6 +114,24 @@ it("validates comparator ledger metadata, license restrictions, exclusions and u
 it("validates Button baseline study and preserves adverse findings without claiming candidate pass", () => {
   expect(validateButtonBaselineStudy(readStudy())).toStrictEqual([]);
 
+  for (const cell of ["press-feedback", "long-text", "target-size", "cancellation"]) {
+    const study = readStudy();
+    const rows = study["currentBehavior"];
+    if (!Array.isArray(rows)) {
+      throw new TypeError("missing behavior");
+    }
+    const row = requiredRecord(
+      rows.find((r) => isRecord(r) && r["cell"] === cell),
+      cell,
+    );
+    row["outcome"] = "win";
+    delete row["loss"];
+    expect.soft(validateButtonBaselineStudy(study).join("\n")).toMatch(/unpaired/);
+    study["currentBehavior"] = rows.filter((r) => r !== row);
+    expect
+      .soft(validateButtonBaselineStudy(study).join("\n"))
+      .toContain(`missing behavior for ${cell}`);
+  }
   const passing = readStudy();
   requiredRecord(passing["verdict"], "verdict")["candidatePass"] = true;
   expect(validateButtonBaselineStudy(passing).join("\n")).toMatch(/candidate pass/);
@@ -200,18 +217,6 @@ it("validates Button baseline study and preserves adverse findings without claim
 
 it("binds baseline evidence and observations to the pinned implementation", () => {
   const root = fileURLToPath(new URL("..", import.meta.url));
-  const readStudy = (): Record<string, unknown> => {
-    const parsed: unknown = JSON.parse(
-      readFileSync(
-        new URL("../evidence/comparisons/button-baseline.json", import.meta.url),
-        "utf8",
-      ),
-    );
-    if (!isRecordValue(parsed)) {
-      throw new Error("button baseline evidence is not an object");
-    }
-    return structuredClone(parsed);
-  };
   const rows = (study: Record<string, unknown>): unknown[] => {
     const behavior = study["currentBehavior"];
     if (!Array.isArray(behavior)) {
@@ -234,7 +239,7 @@ it("binds baseline evidence and observations to the pinned implementation", () =
   // Substituting unrelated evidence: a readable commit that does not observe the pinned implementation.
   const unrelated = readStudy();
   const [first] = evidenceRows(unrelated);
-  if (!isRecordValue(first)) {
+  if (!isRecord(first)) {
     throw new Error("evidence row is not an object");
   }
   first["head"] = "b83d16e99c2bbafe0f642a0fdf101374badbe60c";
@@ -243,7 +248,7 @@ it("binds baseline evidence and observations to the pinned implementation", () =
   // Forty zeros pass the SHA shape but are not a readable commit.
   const zeros = readStudy();
   const [zerosFirst] = evidenceRows(zeros);
-  if (!isRecordValue(zerosFirst)) {
+  if (!isRecord(zerosFirst)) {
     throw new Error("evidence row is not an object");
   }
   zerosFirst["head"] = "0000000000000000000000000000000000000000";
@@ -251,10 +256,8 @@ it("binds baseline evidence and observations to the pinned implementation", () =
 
   // A behavior row whose metrics do not match the recorded observations is not derived evidence.
   const tampered = readStudy();
-  const pendingRow = rows(tampered).find(
-    (row) => isRecordValue(row) && row["cell"] === "pending-focus",
-  );
-  if (!isRecordValue(pendingRow) || !isRecordValue(pendingRow["metrics"])) {
+  const pendingRow = rows(tampered).find((row) => isRecord(row) && row["cell"] === "pending-focus");
+  if (!isRecord(pendingRow) || !isRecord(pendingRow["metrics"])) {
     throw new Error("pending-focus row has no metrics");
   }
   pendingRow["metrics"]["recoveryActions"] = 0;
@@ -269,7 +272,7 @@ it("passes valid candidate proof and fails closed across the named negative gate
       "utf8",
     ),
   );
-  if (!isRecordValue(parsed)) {
+  if (!isRecord(parsed)) {
     throw new Error("candidate gate fixtures are not an object");
   }
   const fixtures = structuredClone(parsed);
@@ -283,7 +286,7 @@ it("passes valid candidate proof and fails closed across the named negative gate
   expect(validateCandidateProof(positive, { trustedHead, root })).toStrictEqual([]);
 
   const { negatives } = fixtures;
-  if (!isRecordValue(negatives)) {
+  if (!isRecord(negatives)) {
     throw new Error("negative fixtures are not an object");
   }
   const cases = NEGATIVE_FIXTURE_CASES;
@@ -321,7 +324,7 @@ it("passes valid candidate proof and fails closed across the named negative gate
     path: ["subject", "head"],
     value: checkoutHead,
   });
-  if (!isRecordValue(checkoutCandidate)) {
+  if (!isRecord(checkoutCandidate)) {
     throw new Error("checkout candidate mutation failed");
   }
   for (const mutation of [
@@ -329,7 +332,7 @@ it("passes valid candidate proof and fails closed across the named negative gate
     { op: "set", path: ["independentRepeat", "head"], value: checkoutHead },
   ]) {
     const mutated = materializeCandidateFixture(checkoutCandidate, mutation);
-    if (!isRecordValue(mutated)) {
+    if (!isRecord(mutated)) {
       throw new Error("checkout candidate mutation failed");
     }
     Object.assign(checkoutCandidate, mutated);

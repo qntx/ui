@@ -4,7 +4,6 @@ import type { ReactElement } from "react";
 import { appHref, EmptyState, NavigationContext, ThemeSync, ToastHost, UiProvider } from "@qntx/ui";
 import type { AppHref, BrandName, Navigation, ResolvedTheme } from "@qntx/ui";
 
-import { ComparisonScreen } from "./comparison";
 import { GalleryScreen } from "./screen";
 import { LARGEST_TEXT_SCALE_VARS } from "./text-scale-vars";
 
@@ -156,19 +155,13 @@ export function App(): ReactElement {
         ) : (
           <>
             <ThemeSync theme={route.theme} brand={route.brand} accent="green" textSize="default" />
-            {route.group === "comparison" &&
-            route.component !== undefined &&
-            route.state !== undefined ? (
-              <ComparisonScreen component={route.component} state={route.state} />
-            ) : (
-              <GalleryScreen
-                group={route.group}
-                component={route.component}
-                state={route.state}
-                theme={route.theme}
-                search={route.search}
-              />
-            )}
+            <GalleryScreen
+              group={route.group}
+              component={route.component}
+              state={route.state}
+              theme={route.theme}
+              search={route.search}
+            />
             <ToastHost />
           </>
         )}

@@ -2,32 +2,74 @@
   "schema": "qntx-ui-button-observations/v1",
   "component": "Button",
   "scenario": "slow-validation-dialog",
-  "capturedHead": "8c222b21947a647340b15eaa4b357090c5cb6278",
+  "capturedHead": "f7104affb500ca0fba86b86031eae81803ea345d",
   "diagnostics": {
-    "pressVisuals": {
-      "rest": {
-        "background-color": "rgb(10, 10, 10)",
-        "color": "rgb(0, 0, 0)",
-        "opacity": "1",
-        "transform": "none",
-        "box-shadow": "none",
-        "border-color": "rgb(0, 0, 0)"
-      },
-      "hover": {
-        "background-color": "rgb(10, 10, 10)",
-        "color": "rgb(0, 0, 0)",
-        "opacity": "0.9",
-        "transform": "none",
-        "box-shadow": "none",
-        "border-color": "rgb(0, 0, 0)"
-      },
-      "pressed": {
-        "background-color": "rgb(10, 10, 10)",
-        "color": "rgb(0, 0, 0)",
-        "opacity": "0.9",
-        "transform": "none",
-        "box-shadow": "none",
-        "border-color": "rgb(0, 0, 0)"
+    "light": {
+      "recoveryPath": [
+        "INPUT",
+        "Abbrechen",
+        "Einstellungen für Benachrichtigungen auf diesem Gerät speichern"
+      ],
+      "liveUpdates": [],
+      "pressVisuals": {
+        "rest": {
+          "background-color": "rgb(10, 10, 10)",
+          "color": "rgb(10, 10, 10)",
+          "opacity": "1",
+          "transform": "none",
+          "box-shadow": "none",
+          "border-color": "rgb(10, 10, 10)"
+        },
+        "hover": {
+          "background-color": "rgb(10, 10, 10)",
+          "color": "rgb(10, 10, 10)",
+          "opacity": "0.9",
+          "transform": "none",
+          "box-shadow": "none",
+          "border-color": "rgb(10, 10, 10)"
+        },
+        "pressed": {
+          "background-color": "rgb(10, 10, 10)",
+          "color": "rgb(10, 10, 10)",
+          "opacity": "0.9",
+          "transform": "none",
+          "box-shadow": "none",
+          "border-color": "rgb(10, 10, 10)"
+        }
+      }
+    },
+    "dark": {
+      "recoveryPath": [
+        "INPUT",
+        "Abbrechen",
+        "Einstellungen für Benachrichtigungen auf diesem Gerät speichern"
+      ],
+      "liveUpdates": [],
+      "pressVisuals": {
+        "rest": {
+          "background-color": "rgb(243, 245, 247)",
+          "color": "rgb(243, 245, 247)",
+          "opacity": "1",
+          "transform": "none",
+          "box-shadow": "none",
+          "border-color": "rgb(243, 245, 247)"
+        },
+        "hover": {
+          "background-color": "rgb(243, 245, 247)",
+          "color": "rgb(243, 245, 247)",
+          "opacity": "0.9",
+          "transform": "none",
+          "box-shadow": "none",
+          "border-color": "rgb(243, 245, 247)"
+        },
+        "pressed": {
+          "background-color": "rgb(243, 245, 247)",
+          "color": "rgb(243, 245, 247)",
+          "opacity": "0.9",
+          "transform": "none",
+          "box-shadow": "none",
+          "border-color": "rgb(243, 245, 247)"
+        }
       }
     }
   },
@@ -36,20 +78,20 @@
     "locale": "de-DE",
     "motion": "default",
     "latencyMs": 1200,
-    "saveLabel": "Einstellungen für Benachrichtigungen auf diesem Gerät speichern"
+    "saveLabel": "Einstellungen für Benachrichtigungen auf diesem Gerät speichern",
+    "cancelLabel": "Abbrechen"
   },
   "metrics": {
     "pendingDisabled": true,
     "focusLostDuringPending": true,
-    "recoveryActions": 4,
+    "recoveryActions": 3,
     "repeatedActivations": 0,
     "wrongActivations": 0,
     "lostInputCount": 0,
-    "usefulAnnouncementCount": 0,
+    "liveUpdateCount": 0,
     "nameContinuity": true,
     "labelFullyVisible": true,
     "adjacentMovementPx": 0,
-    "addedNavigationActions": 4,
     "saveTargetWidthPx": 286,
     "saveTargetHeightPx": 72,
     "dragOutsideActivations": 0,

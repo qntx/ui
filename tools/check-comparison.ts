@@ -56,13 +56,6 @@ const CRITERION_KINDS = new Set([
 ]);
 const RUN_ORDERS = new Set(["candidate-first", "reference-first"]);
 const COMMIT_SHA = /^[0-9a-f]{40}$/;
-const REQUIRED_BASELINE_CELLS = [
-  "pending-focus",
-  "keyboard",
-  "target-size",
-  "cancellation",
-  "announcements",
-];
 const REQUIRED_GAP_IDS = [
   "web-pending-focus-disabled",
   "web-pending-state-not-exposed",
@@ -264,50 +257,21 @@ type ComparisonLock = {
   readonly criteria: ReadonlyArray<LockedCriterion>;
 };
 
-const BEHAVIOR_METRIC_RULES: Readonly<Record<string, Record<string, "boolean" | "number">>> = {
+// Nonzero numeric targets are floors. Counts of errors and movement must be zero.
+const behaviorTargets: Readonly<Record<string, Record<string, boolean | number>>> = {
   "pending-focus": {
-    pendingDisabled: "boolean",
-    focusLostDuringPending: "boolean",
-    recoveryActions: "number",
-    repeatedActivations: "number",
+    pendingDisabled: false,
+    focusLostDuringPending: false,
+    recoveryActions: 0,
+    repeatedActivations: 0,
   },
-  keyboard: { wrongActivations: "number", lostInputCount: "number" },
-  "target-size": { saveTargetWidthPx: "number", saveTargetHeightPx: "number" },
-  cancellation: { dragOutsideActivations: "number" },
-  announcements: {
-    usefulAnnouncementCount: "number",
-    nameContinuity: "boolean",
-  },
-  "long-text": { labelFullyVisible: "boolean", adjacentMovementPx: "number" },
-  "press-feedback": { pressFeedbackDistinct: "boolean" },
+  keyboard: { wrongActivations: 0, lostInputCount: 0 },
+  "target-size": { saveTargetWidthPx: 24, saveTargetHeightPx: 24 },
+  cancellation: { dragOutsideActivations: 0 },
+  announcements: { liveUpdateCount: 1, nameContinuity: true },
+  "long-text": { labelFullyVisible: true, adjacentMovementPx: 0 },
+  "press-feedback": { pressFeedbackDistinct: true },
 };
-
-function behaviorAdverse(cell: string, metrics: Record<string, unknown>): boolean {
-  const number = (key: string): number => (typeof metrics[key] === "number" ? metrics[key] : 0);
-  switch (cell) {
-    case "pending-focus":
-      return (
-        metrics["pendingDisabled"] === true ||
-        metrics["focusLostDuringPending"] === true ||
-        number("recoveryActions") > 0 ||
-        number("repeatedActivations") > 0
-      );
-    case "keyboard":
-      return number("wrongActivations") > 0 || number("lostInputCount") > 0;
-    case "target-size":
-      return number("saveTargetWidthPx") < 24 || number("saveTargetHeightPx") < 24;
-    case "cancellation":
-      return number("dragOutsideActivations") > 0;
-    case "announcements":
-      return number("usefulAnnouncementCount") === 0 || metrics["nameContinuity"] === false;
-    case "long-text":
-      return metrics["labelFullyVisible"] === false || number("adjacentMovementPx") > 0;
-    case "press-feedback":
-      return metrics["pressFeedbackDistinct"] === false;
-    default:
-      return false;
-  }
-}
 
 const COMPARATIVE_KINDS = new Set(["candidate-margin-lower", "candidate-not-above-reference"]);
 
@@ -603,7 +567,7 @@ export function validateButtonBaselineStudy(input: unknown): string[] {
       requiredCells.add(cell);
     }
   }
-  for (const cell of REQUIRED_BASELINE_CELLS) {
+  for (const cell of Object.keys(behaviorTargets)) {
     if (!requiredCells.has(cell)) {
       errors.push(`button baseline.task: missing required cell ${cell}`);
     }
@@ -671,7 +635,7 @@ export function validateButtonBaselineStudy(input: unknown): string[] {
         evidence !== coverage.evidence ||
         (evidence === "observed" && entry.access !== "runnable")
       ) {
-        errors.push(`${prefix}: unsupported evidence for ${id}/${cell}`);
+        errors.push(`${prefix}: unsupported evidence for ${String(id)}/${String(cell)}`);
       } else {
         findingCells.add(coverage.cell);
       }
@@ -705,31 +669,48 @@ export function validateButtonBaselineStudy(input: unknown): string[] {
       }
       stringField(value, "observation", prefix, errors);
       stringArrayField(value, "evidence", prefix, errors);
+      if (value["outcome"] === "win" || value["outcome"] === "tie") {
+        errors.push(`${prefix}: unpaired baseline cannot establish a win or tie`);
+      }
       if (value["outcome"] === "loss") {
         stringField(value, "loss", prefix, errors);
       } else if (value["loss"] !== undefined) {
         errors.push(`${prefix}: loss text requires outcome loss`);
       }
-      const rule = cell === undefined ? undefined : BEHAVIOR_METRIC_RULES[cell];
-      if (rule !== undefined && cell !== undefined) {
-        const { metrics } = value;
-        if (isRecord(metrics)) {
-          for (const [key, type] of Object.entries(rule)) {
-            if (typeof metrics[key] !== type) {
-              errors.push(`${prefix}: metric ${key} must be a ${type}`);
-            }
-          }
-          if (behaviorAdverse(cell, metrics) && value["outcome"] !== "loss") {
-            errors.push(
-              `${prefix}: adverse observations derive a loss, not outcome ${String(value["outcome"])}`,
-            );
-          }
-        } else {
-          errors.push(`${prefix}: behavior must carry raw observation metrics`);
+      if (!cell || cell === "bundle-size") {
+        continue;
+      }
+      const targets = behaviorTargets[cell];
+      const metrics = recordField(value, "metrics", prefix, errors);
+      if (!targets || !Object.hasOwn(behaviorTargets, cell)) {
+        errors.push(`${prefix}: unknown behavior cell ${cell}`);
+        continue;
+      }
+      if (!metrics) {
+        continue;
+      }
+      if (value["coverage"] !== "observed") {
+        errors.push(`${prefix}: measured web behavior must be observed`);
+      }
+      for (const [key, target] of Object.entries(targets)) {
+        const actual = metrics[key];
+        if (
+          typeof actual !== typeof target ||
+          (typeof actual === "number" && (!Number.isFinite(actual) || actual < 0))
+        ) {
+          errors.push(`${prefix}: invalid metric ${key}`);
+          continue;
+        }
+        const adverse =
+          typeof target === "number" && target > 0 && typeof actual === "number"
+            ? actual < target
+            : actual !== target;
+        if (adverse && value["outcome"] !== "loss") {
+          errors.push(`${prefix}: adverse observation ${key} requires a loss`);
         }
       }
     }
-    for (const cell of REQUIRED_BASELINE_CELLS) {
+    for (const cell of requiredCells) {
       if (!cells.has(cell)) {
         errors.push(`button baseline: missing behavior for ${cell}`);
       }
@@ -1720,7 +1701,11 @@ export function checkCandidateArtifact(
 
 function gitOutput(root: string, args: string[]): string | undefined {
   try {
-    return execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+    return execFileSync("git", args, {
+      cwd: root,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    }).trim();
   } catch {
     return undefined;
   }
@@ -1786,11 +1771,7 @@ export function checkObservationsBinding(root: string, study: unknown): string[]
   if (!isRecord(study)) {
     return errors;
   }
-  const component = typeof study["component"] === "string" ? study["component"] : "";
-  if (component === "") {
-    return errors;
-  }
-  const path = `evidence/comparisons/${component.toLowerCase()}-observations.json`;
+  const path = "evidence/comparisons/button-observations.json";
   const loaded = readJsonAt(join(root, path), path);
   if (loaded.errors.length > 0) {
     return [`[comparison/missing-observations] baseline observations are missing: ${path}`];
@@ -1812,27 +1793,16 @@ export function checkObservationsBinding(root: string, study: unknown): string[]
     errors.push(
       "[comparison/unrelated-evidence] observations capturedHead must be a full commit SHA",
     );
-  } else if (typeof subject === "string" && COMMIT_SHA.test(subject)) {
-    if (gitOutput(root, ["cat-file", "-e", `${captured}^{commit}`]) === undefined) {
-      errors.push(
-        `[comparison/unrelated-evidence] captured head ${captured} is not a readable commit`,
-      );
-    } else {
-      const matches = implementationMatchesPin(root, subject, captured);
-      if (matches === undefined) {
-        errors.push("[comparison/unreadable-git] captured head is not comparable to the subject");
-      } else if (!matches) {
-        errors.push(
-          "[comparison/unrelated-evidence] observations do not measure the pinned implementation",
-        );
-      }
-    }
+  } else if (subject !== captured || observations["component"] !== study["component"]) {
+    errors.push("[comparison/unrelated-evidence] capture must name the pinned subject");
   }
 
   const task = isRecord(study["task"]) ? study["task"] : undefined;
   const settings = isRecord(observations["settings"]) ? observations["settings"] : undefined;
-  if (task !== undefined && settings !== undefined) {
-    for (const field of ["viewport", "locale", "motion", "saveLabel"] as const) {
+  if (!settings) {
+    errors.push("[comparison/malformed-observations] missing task settings");
+  } else if (task) {
+    for (const field of ["viewport", "locale", "motion", "saveLabel", "cancelLabel"] as const) {
       if (settings[field] !== task[field]) {
         errors.push(
           `[comparison/mismatch-scenario] observed ${field} does not match the locked task`,
