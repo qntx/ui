@@ -454,21 +454,19 @@ for (const viewport of [phone, desktop]) {
   }
 }
 
-const histories = ["short", "fit", "over", "dense"] as const;
+const histories = ["short", "fit", "over", "next", "dense"] as const;
 type HistorySize = (typeof histories)[number];
 const rtlDraft = "المرفأ الشرقي\n东码头";
 
 async function compose(page: Page, history: HistorySize, enlarged = false) {
   await openStudy(page, "pair", history === "short" ? "short" : "dense");
-  if (history === "fit" || history === "over") {
-    await page.locator("article").evaluateAll(
-      (turns, count) => {
-        for (const turn of turns.slice(0, count)) {
-          turn.remove();
-        }
-      },
-      history === "fit" ? 6 : 5,
-    );
+  const remove = { short: 0, fit: 6, over: 5, next: 4, dense: 0 }[history];
+  if (remove) {
+    await page.locator("article").evaluateAll((turns, count) => {
+      for (const turn of turns.slice(0, count)) {
+        turn.remove();
+      }
+    }, remove);
   }
   if (enlarged) {
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -526,7 +524,14 @@ async function checkContext(page: Page, value: string) {
   const field = page.locator("#reply");
   await expect(field).toHaveValue(value);
   await readable(field);
-  await readable(page.locator("article").last());
+  const answer = page.locator("article").last();
+  await expect(answer.locator("h3")).toContainText("Alexandra Montgomery-Westbrook");
+  await expect(answer.locator("p")).toContainText("The east pier opens at 06:40.");
+  await readable(answer);
+  const heading = page.locator("main h2");
+  expect(await answer.evaluate((node) => node.getBoundingClientRect().top)).toBeGreaterThanOrEqual(
+    await heading.evaluate((node) => node.getBoundingClientRect().bottom),
+  );
   if (page.viewportSize()?.width === desktop.width) {
     await readable(page.locator("#pier[aria-current=true]"));
   }
@@ -539,6 +544,11 @@ for (const viewport of [phone, desktop]) {
     }) => {
       await page.setViewportSize(viewport);
       await compose(page, history);
+      if (viewport === phone) {
+        expect(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight)).toBe(
+          history === "next" || history === "dense",
+        );
+      }
       const { preferences, timestamps } = controls(page);
       await preferences.click();
       await expect(timestamps).toBeFocused();
@@ -572,6 +582,7 @@ for (const order of [["timestamps"], ["timestamps", "notes"], ["notes", "timesta
       const anchor = await end();
       await preferences.click();
       await checkContext(page, rtlDraft);
+      await expect(controls(page).timestamps).toBeInViewport({ ratio: 1 });
       if (order.length === 1) {
         await inspect(page);
       }
@@ -598,6 +609,7 @@ test("keeps the short viewport scrollable when only part of the answer fits", as
   await controls(page).preferences.click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toHaveCSS("overflow-y", "auto");
+  await expect(controls(page).timestamps).toBeInViewport({ ratio: 1 });
   expect(await answerCovered(page)).toBe(true);
   for (const target of [page.locator("#notes"), controls(page).done]) {
     await page.keyboard.press("Tab");
@@ -721,13 +733,16 @@ for (const viewport of [
   desktop,
   ...[323, 324, 325].map((width) => ({ width, height: phone.height })),
 ]) {
-  const actions = ["stay", "back", "open", "dismiss"] as const;
+  const actions = ["stay", "back", "open", "dismiss", "normal"] as const;
   for (const move of viewport.width < phone.width ? actions.slice(0, 1) : actions) {
+    if (viewport === desktop && move === "normal") {
+      continue;
+    }
     test(`recovers once without losing the reading position · near end · ${viewport.width} · ${move}`, async ({
       page,
     }) => {
       await page.setViewportSize(viewport);
-      const enlarged = viewport !== desktop;
+      const enlarged = viewport !== desktop && move !== "normal";
       const value = enlarged ? rtlDraft : draft;
       await compose(page, "dense", enlarged);
       const { editor, preferences, send, status, timestamps } = controls(page);
@@ -756,6 +771,7 @@ for (const viewport of [
         }
         await expect(status).toHaveText(cue);
         await readable(status);
+        await readable(editor);
         await readable(action);
         await expect(action).toBeFocused();
         await expect(editor).toHaveValue(value);
@@ -770,7 +786,7 @@ for (const viewport of [
       await expect(action).toHaveAccessibleName("Retry");
       await page.keyboard.press("Enter");
       await page.keyboard.press("Enter");
-      if (move !== "stay") {
+      if (move !== "stay" && move !== "normal") {
         await page.keyboard.press("Shift+Tab");
       }
       if (move === "open" || move === "dismiss") {

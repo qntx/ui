@@ -237,6 +237,7 @@
             );
             const shift = Math.min(bottom - anchor, top - heading - 12);
             scrollBy(0, Math.max(shift, end + 12 - preferences.getBoundingClientRect().top));
+            document.activeElement.scrollIntoView({ block: "nearest" });
           };
           preferences.showModal();
           preferences.onchange = fit;
@@ -245,7 +246,9 @@
             "close",
             () => {
               preferences.onchange = null;
-              scrollBy(0, answer.getBoundingClientRect().bottom - anchor);
+              if (answer.matches(":last-child")) {
+                scrollBy(0, answer.getBoundingClientRect().bottom - anchor);
+              }
             },
             { once: true },
           );

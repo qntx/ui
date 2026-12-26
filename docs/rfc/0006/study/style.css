@@ -502,6 +502,7 @@ body:has(#pair:target) {
   }
   @media (max-width: 1199px) {
     &:has(dialog[open]) {
+      overflow: hidden;
       padding-block-end: 100dvh;
     }
     dialog {
@@ -511,6 +512,7 @@ body:has(#pair:target) {
       grid-template-columns: auto 1fr;
     }
     input {
+      scroll-margin-block: 4px;
       grid-column: 1;
     }
   }
@@ -555,6 +557,12 @@ body:has(#pair:target) {
   .workspace {
     padding-block-end: 36px;
   }
+  article p,
+  article p span,
+  dialog small,
+  [role="status"] {
+    unicode-bidi: plaintext;
+  }
   .self {
     text-align: end;
   }
@@ -579,7 +587,7 @@ body:has(#pair:target) {
   }
   .tools {
     grid-row: 3;
-    padding-inline: 8px;
+    padding-inline: 4px;
   }
   #send {
     border-radius: 24px;
