@@ -693,3 +693,51 @@ for (const viewport of [phone, desktop]) {
     });
   }
 }
+
+for (const viewport of [phone, desktop]) {
+  test(`recovers once without losing the reading position · near end · ${viewport.width}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await compose(page, "reach", "dense");
+    await page.evaluate(
+      (offset) => scrollTo(0, document.documentElement.scrollHeight - innerHeight - offset),
+      viewport === phone ? 32 : 48,
+    );
+    const { editor, send, status } = controls(page);
+    const answer = page.locator("article").last();
+    const position = await answer.boundingBox();
+    await reach(page);
+    await page.keyboard.press("Space");
+    await page.keyboard.press("Escape");
+    await expect(editor).toBeFocused();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await expect(send).toBeFocused();
+    const origin = await send.boundingBox();
+    await page.clock.install();
+    await page.clock.pauseAt(new Date(Date.now() + 60000));
+    await page.keyboard.press("Enter");
+    await expect(status).toHaveText("Sending…");
+    await expect(status).toBeInViewport({ ratio: 1 });
+    expect(await send.boundingBox()).toEqual(origin);
+    expect(await answer.boundingBox()).toEqual(position);
+    await page.clock.runFor(1200);
+    await expect(status).toHaveText("Send failed. Choose Retry.");
+    await expect(status).toBeInViewport({ ratio: 1 });
+    const retry = page.getByRole("button", { name: "Retry" });
+    expect(await retry.boundingBox()).toEqual(origin);
+    await expect(retry).toBeInViewport({ ratio: 1 });
+    await capture(page, `42-${viewport.width}-light-near-end-failure`);
+    await page.clock.resume();
+    await inspect(page);
+    expect(await answer.boundingBox()).toEqual(position);
+    await expect(editor).toHaveValue(draft);
+    await page.keyboard.press("Enter");
+    await page.clock.runFor(1200);
+    await expect(status).toHaveText("Sent");
+    await expect(status).toBeInViewport({ ratio: 1 });
+    await expect(editor).toBeFocused();
+    await expect(page.getByText(draft)).toHaveCount(1);
+  });
+}

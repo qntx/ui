@@ -196,6 +196,12 @@
         }
         editor.readOnly = true;
         send.setAttribute("aria-disabled", "true");
+        if (reach.matches(":target")) {
+          feedback.classList.toggle(
+            "inline",
+            feedback.parentElement.getBoundingClientRect().bottom > innerHeight,
+          );
+        }
         feedback.textContent = "Sending…";
 
         setTimeout(() => {
@@ -220,6 +226,7 @@
           message.append(author, body);
           document.querySelector("#transcript").append(message);
           editor.value = "";
+          feedback.classList.remove("inline");
           feedback.textContent = "Sent";
           const returnFocus = send.matches(":focus");
           if (returnFocus) {

@@ -507,3 +507,25 @@ body:has(#survey:target, #reach:target) {
     max-height: min(70dvh, max(8rem, var(--room)));
   }
 }
+
+body:has(#reach:target) section:has(.inline:not(:empty)) {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  padding-block-end: calc(1rem + 8px);
+
+  label,
+  textarea {
+    grid-column: 1 / -1;
+  }
+  .tools {
+    display: contents;
+  }
+  #send {
+    grid-area: 3 / 3;
+  }
+  [role="status"] {
+    margin: 0 12px;
+    text-wrap: balance;
+  }
+}
