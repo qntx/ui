@@ -4,7 +4,9 @@ import { isDeepStrictEqual } from "node:util";
 import pixelmatch from "pixelmatch";
 import { PNG } from "pngjs";
 
+import config from "../../../apps/gallery-native/app.json";
 import { PIXEL_THRESHOLD } from "../../visual/threshold.ts";
+import type { NativeGalleryPlatform } from "./cases.ts";
 
 type Node = {
   label?: string;
@@ -42,6 +44,7 @@ function bounds(value: unknown): Box {
 export function projectHierarchy(
   raw: unknown,
   marker: string,
+  platform: NativeGalleryPlatform,
 ): { nodes: Node[]; masks: Box[] } | undefined {
   let ready: Box | undefined;
   let loadingButton: Box | undefined;
@@ -58,6 +61,10 @@ export function projectHierarchy(
     const attrs = input["attributes"];
     const id = attrs["resource-id"];
     const label = attrs["accessibilityText"];
+    // iOS exposes the live status bar in a separate window without resource IDs.
+    if (platform === "ios" && depth === 1 && label !== config.expo.name) {
+      return [];
+    }
     if (
       typeof id === "string" &&
       /^(com\.android\.systemui:|com\.google\.android\.inputmethod\.|StatusBar)/.test(id)

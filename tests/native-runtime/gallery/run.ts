@@ -15,18 +15,27 @@ import type { Device } from "./device.ts";
 const root = join(import.meta.dirname, "../../..");
 const output = join(root, ".logs/native-gallery");
 
-function waitForHierarchy(id: string, marker: string, deadline: number) {
+function waitForHierarchy(
+  id: string,
+  marker: string,
+  deadline: number,
+  platform: NativeGalleryPlatform,
+) {
   for (;;) {
     const remaining = deadline - Date.now();
     if (remaining <= 0) {
       throw new Error(`timed out waiting for ${marker}`);
     }
-    const json = execFileSync("maestro", ["--device", id, "hierarchy"], {
+    const args = ["--device", id, "hierarchy"];
+    if (platform === "ios") {
+      args.push("--no-reinstall-driver");
+    }
+    const json = execFileSync("maestro", args, {
       timeout: remaining,
       maxBuffer: 16 * 1024 * 1024,
       encoding: "utf8",
     });
-    const tree = projectHierarchy(JSON.parse(json), marker);
+    const tree = projectHierarchy(JSON.parse(json), marker, platform);
     if (tree) {
       return tree;
     }
@@ -49,15 +58,22 @@ function capture(
   writeFileSync(`${log}.log`, `${url}\n`);
   try {
     device.launch(url);
-    const { nodes, masks } = waitForHierarchy(
-      device.id,
-      `specimen-ready ${identity} ${theme}`,
-      started + 60000,
-    );
-    const raw = device.screenshot();
-    writeFileSync(`${log}.png`, raw);
-    const logs = device.logs(started);
-    appendFileSync(`${log}.log`, `${logs}\n`);
+    let tree, raw, logs;
+    try {
+      tree = waitForHierarchy(
+        device.id,
+        `specimen-ready ${identity} ${theme}`,
+        started + 60_000,
+        platform,
+      );
+    } finally {
+      // A timeout or malformed hierarchy still needs a screenshot and device log for diagnosis.
+      raw = device.screenshot();
+      writeFileSync(`${log}.png`, raw);
+      logs = device.logs(started);
+      appendFileSync(`${log}.log`, `${logs}\n`);
+    }
+    const { nodes, masks } = tree;
     const png = PNG.sync.read(raw);
     if (isErrorScreen(png)) {
       throw new Error("React Native error screen");

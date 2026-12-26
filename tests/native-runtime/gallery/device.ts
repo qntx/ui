@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 
@@ -88,6 +88,8 @@ function ios(visit: (device: Device) => void): void {
       "-bool",
       "YES",
     );
+    sim("shutdown", id);
+    sim("bootstatus", id, "-b");
     sim("spawn", id, "launchctl", "setenv", "TZ", "UTC");
     sim("ui", id, "content_size", "large");
     sim("ui", id, "appearance", "light");
@@ -109,16 +111,27 @@ function ios(visit: (device: Device) => void): void {
       "100",
     );
     sim("install", id, join(derived, "Build/Products/Release-iphonesimulator", `${scheme}.app`));
-    let launched = false;
+    // iOS asks once before the first external URL can open the app.
+    sim("openurl", id, "qntxgallery://specimen/unknown/Unknown/Unknown");
+    command("maestro", ["--device", id, "test", join(import.meta.dirname, "first-link.yaml")]);
     visit({
       id,
       launch(url) {
-        if (launched) {
-          sim("terminate", id, appId);
+        // The previous specimen may have exited before this cold start.
+        const stop = spawnSync("xcrun", ["simctl", "terminate", id, appId], {
+          encoding: "utf8",
+          timeout: minute,
+        });
+        if (stop.error) {
+          throw stop.error;
         }
-        launched = false;
+        if (
+          stop.status !== 0 &&
+          !(stop.status === 3 && stop.stderr.includes("found nothing to terminate"))
+        ) {
+          throw new Error(`simctl terminate failed: ${stop.stderr}`);
+        }
         sim("openurl", id, url);
-        launched = true;
       },
       logs: (started) =>
         sim(
@@ -177,6 +190,8 @@ async function android(visit: (device: Device) => void): Promise<void> {
         "-no-audio",
         "-no-snapshot",
         "-no-boot-anim",
+        "-accel",
+        "on",
         "-gpu",
         "swiftshader_indirect",
         "-timezone",

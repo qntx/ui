@@ -18,12 +18,9 @@ bun run check
 ```
 
 The gate builds UI dependencies, checks both app targets and validates the complete
-[golden inventory](../../tests/native-runtime/gallery/goldens). A platform run also needs
-Maestro CLI 2.14.0 and the matching toolchain from [CI](../../.github/workflows/ci.yml).
-
-- iOS uses Xcode 26.5, CocoaPods and an iPhone 17 simulator running iOS 26.5.
-- Android uses the SDK command-line tools, KVM, a Pixel 6 API 35 Google APIs x86_64
-  image and SwiftShader. Leave emulator port 5554 free.
+[golden inventory](../../tests/native-runtime/gallery/cases.ts). For device runs, match the
+toolchain in [CI](../../.github/workflows/ci.yml). Android needs existing access to hardware
+acceleration and a free emulator port 5554. Local runs never change device permissions.
 
 The runner creates its own device, builds the release app once, cold-starts each link
 and removes the device. It needs no Metro server, physical device or signing credentials.
@@ -46,7 +43,8 @@ gh run download "$RUN_ID" -n native-gallery-android -D review/android
 ```
 
 Inspect the case logs, raw images, diffs and paired JSON in each artifact's
-`native-gallery` directory. For `overlays/Sheet/Scoped`, compare the light-root capture
+`native-gallery` directory. A screenshot under `logs/` can show a failed launch and
+must never be used as a golden. For `overlays/Sheet/Scoped`, compare the light-root capture
 with the dark-root image under `dark/`. The card, body and footer must all remain dark.
 Reject missing controls, readiness failures and error screens. Copy only reviewed pairs
 from `native-gallery/goldens/<platform>/` into `tests/native-runtime/gallery/goldens/<platform>/`

@@ -70,13 +70,38 @@ jobs:
       - name: Select Xcode 26.5
         if: steps.selection.outputs.count != '0' && matrix.platform == 'ios'
         run: echo 'DEVELOPER_DIR=/Applications/Xcode_26.5.app/Contents/Developer' >> "$GITHUB_ENV"
-      - name: Install Pixel 6 emulator image
-        if: steps.selection.outputs.count != '0' && matrix.platform == 'android'
+      - name: Check hosted Android KVM access
+        if: matrix.platform == 'android' && fromJSON(steps.selection.outputs.count) > 0
+        id: kvm
+        shell: bash
         run: |
-          test -w /dev/kvm
+          if [[ "${{ runner.environment }}" != github-hosted || "${{ matrix.runner }}" != ubuntu-24.04 || "$UID" == 0 ]]; then
+            echo "::error::Expected an unprivileged GitHub-hosted Ubuntu 24.04 runner"
+            exit 1
+          fi
+          if [[ ! -c /dev/kvm ]]; then
+            echo "::error::Missing /dev/kvm character device"
+            exit 1
+          fi
+          if [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then
+            sudo -n setfacl -m "u:$UID:rw" /dev/kvm
+            echo "granted=true" >> "$GITHUB_OUTPUT"
+          fi
+          if [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then
+            echo "::error::Runner needs read and write access to /dev/kvm"
+            exit 1
+          fi
+      - name: Install Pixel 6 emulator image
+        if: matrix.platform == 'android' && fromJSON(steps.selection.outputs.count) > 0
+        run: |
           sdkmanager "emulator" "system-images;android-35;google_apis;x86_64"
+          "$ANDROID_HOME/emulator/emulator" -accel-check
           echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
       - run: bun run check --only native-gallery
+      - name: Remove temporary KVM access
+        if: always() && steps.kvm.outputs.granted == 'true'
+        shell: bash
+        run: sudo -n setfacl -x "u:$UID" /dev/kvm
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

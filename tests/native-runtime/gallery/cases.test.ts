@@ -234,6 +234,48 @@ describe("native launch URLs", () => {
   });
 });
 
+it("keeps the iOS app window and ignores the clock in its unnamed sibling", () => {
+  const marker = "specimen-ready overlays/Sheet/Scoped light";
+  const label = (accessibilityText: string) => ({
+    attributes: { accessibilityText },
+    children: [],
+  });
+  const app = {
+    attributes: { accessibilityText: "qntx gallery" },
+    children: [
+      label("Scoped sheet body"),
+      {
+        attributes: {
+          "resource-id": "specimen-ready",
+          accessibilityText: marker,
+          bounds: "[32,721][48,737]",
+        },
+        children: [],
+      },
+      label("Footer action"),
+    ],
+  };
+  const system = {
+    attributes: { "resource-id": "" },
+    children: [label("12:35 AM"), label("Cellular")],
+  };
+  for (const children of [
+    [app, system],
+    [system, app],
+  ]) {
+    const tree = projectHierarchy({ attributes: {}, children }, marker, "ios");
+    expect(tree?.nodes).toStrictEqual([
+      {
+        label: "qntx gallery",
+        children: [
+          { label: "Scoped sheet body", children: [] },
+          { label: "Footer action", children: [] },
+        ],
+      },
+    ]);
+  }
+});
+
 it("matches specimen pixels and accessibility tree", () => {
   const marker = "specimen-ready actions/Button/Variants light";
   const raw = (label: string) => ({
@@ -266,7 +308,7 @@ it("matches specimen pixels and accessibility tree", () => {
       },
     ],
   });
-  const tree = projectHierarchy(raw("Save"), marker);
+  const tree = projectHierarchy(raw("Save"), marker, "android");
   expect(tree?.nodes).toStrictEqual([
     {
       label: "Save",
@@ -278,8 +320,8 @@ it("matches specimen pixels and accessibility tree", () => {
       children: [],
     },
   ]);
-  expect(projectHierarchy(raw("Save"), `${marker}x`)).toBeUndefined();
-  expect(() => projectHierarchy({ children: [3] }, marker)).toThrow(/hierarchy/);
+  expect(projectHierarchy(raw("Save"), `${marker}x`, "android")).toBeUndefined();
+  expect(() => projectHierarchy({ children: [3] }, marker, "android")).toThrow(/hierarchy/);
   const image = new PNG({ width: 4, height: 4 });
   image.data.fill(255);
   const root = mkdtempSync(join(tmpdir(), "native-gallery-compare-"));
@@ -288,7 +330,12 @@ it("matches specimen pixels and accessibility tree", () => {
   writeFileSync(`${base}.png`, PNG.sync.write(image));
   writeFileSync(`${base}.json`, JSON.stringify(tree?.nodes));
   const compare = (label: string) =>
-    compareCapture(base, join(root, "diff"), image, projectHierarchy(raw(label), marker)!.nodes);
+    compareCapture(
+      base,
+      join(root, "diff"),
+      image,
+      projectHierarchy(raw(label), marker, "android")!.nodes,
+    );
   expect(compare("Save")).toStrictEqual([]);
   expect(compare("Send")).toStrictEqual(["accessibility tree differs"]);
   image.data.fill(0, 0, 3);
