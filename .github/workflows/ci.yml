@@ -94,9 +94,10 @@ jobs:
       - name: Install Pixel 6 emulator image
         if: matrix.platform == 'android' && fromJSON(steps.selection.outputs.count) > 0
         run: |
-          sdkmanager "emulator" "system-images;android-35;google_apis;x86_64"
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          "$tools/sdkmanager" "emulator" "system-images;android-35;google_apis;x86_64"
           "$ANDROID_HOME/emulator/emulator" -accel-check
-          echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+          printf '%s\n' "$tools" "$ANDROID_HOME/platform-tools" "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
       - run: bun run check --only native-gallery
       - name: Remove temporary KVM access
         if: always() && steps.kvm.outputs.granted == 'true'
