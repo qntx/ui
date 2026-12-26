@@ -634,12 +634,11 @@
         "value": 24
       },
       {
-        "id": "cancellation-normalized",
+        "id": "zero-accidental-activation",
         "cell": "cancellation",
         "metric": "dragOutsideActivations",
-        "kind": "candidate-not-above-reference",
-        "tolerance": 0,
-        "comparator": "react-aria-components"
+        "kind": "candidate-equals",
+        "value": 0
       },
       {
         "id": "press-feedback-present",
@@ -647,7 +646,26 @@
         "metric": "pressFeedbackDistinct",
         "kind": "candidate-equals",
         "value": true
+      },
+      {
+        "id": "retain-pending-focus",
+        "cell": "pending-focus",
+        "metric": "focusLostDuringPending",
+        "kind": "candidate-equals",
+        "value": false
+      },
+      {
+        "id": "no-added-latency",
+        "cell": "pending-focus",
+        "metric": "latencyMs",
+        "kind": "candidate-not-above-reference",
+        "tolerance": 0,
+        "comparator": "react-aria-components"
       }
-    ]
+    ],
+    "reference": {
+      "comparator": "react-aria-components",
+      "implementation": "React Aria Button with isPending and a labelled progress indicator"
+    }
   }
 }

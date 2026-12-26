@@ -2,12 +2,12 @@
   "schema": "qntx-ui-candidate-gate-fixtures/v2",
   "date": "2026-12-25",
   "note": "Offline contract for the candidate comparison gate. The positive artifact passes; every named negative mutation must fail closed. Task and criteria are not part of the artifact: they come from the trusted baseline lock.",
-  "trustedHead": "f7104affb500ca0fba86b86031eae81803ea345d",
+  "trustedHead": "dddddddddddddddddddddddddddddddddddddddd",
   "positive": {
-    "schema": "qntx-ui-comparison-proof/v2",
+    "schema": "qntx-ui-comparison-proof/v3",
     "component": "Button",
     "subject": {
-      "head": "f7104affb500ca0fba86b86031eae81803ea345d",
+      "head": "dddddddddddddddddddddddddddddddddddddddd",
       "implementation": "packages/ui/src/components/button.tsx"
     },
     "execution": {
@@ -20,74 +20,53 @@
         "latencyMs": 1200,
         "firstResult": "reject",
         "retryResult": "accept"
-      }
+      },
+      "saveLabel": "Einstellungen für Benachrichtigungen auf diesem Gerät speichern",
+      "cancelLabel": "Abbrechen",
+      "implementationChoice": "Use each library's documented recommended pending or loading button implementation, with no deliberately incomplete sample."
     },
     "references": [
       {
         "comparator": "react-aria-components",
         "version": "react-aria-components@1.23.0",
-        "implementation": "React Aria Button with the documented usePendingButton pattern",
-        "artifacts": [
-          "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Variants-375-light-meowl-ltr-default-press-1.png"
-        ]
+        "implementation": "React Aria Button with isPending and a labelled progress indicator"
       }
     ],
     "cellProofs": [
       {
         "cell": "pending-focus",
         "coverage": "observed",
-        "platform": "web",
-        "artifacts": [
-          "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Loading-375-light.png"
-        ]
+        "platform": "web"
       },
       {
         "cell": "keyboard",
         "coverage": "observed",
-        "platform": "web",
-        "artifacts": [
-          "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Loading-375-light.png"
-        ]
+        "platform": "web"
       },
       {
         "cell": "target-size",
         "coverage": "observed",
-        "platform": "web",
-        "artifacts": [
-          "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Loading-375-light.png"
-        ]
+        "platform": "web"
       },
       {
         "cell": "cancellation",
         "coverage": "observed",
-        "platform": "web",
-        "artifacts": [
-          "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Loading-375-light.png"
-        ]
+        "platform": "web"
       },
       {
         "cell": "announcements",
         "coverage": "observed",
-        "platform": "web",
-        "artifacts": [
-          "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Loading-375-light.png"
-        ]
+        "platform": "web"
       },
       {
         "cell": "long-text",
         "coverage": "observed",
-        "platform": "web",
-        "artifacts": [
-          "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Loading-375-light.png"
-        ]
+        "platform": "web"
       },
       {
         "cell": "press-feedback",
         "coverage": "observed",
-        "platform": "web",
-        "artifacts": [
-          "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Loading-375-light.png"
-        ]
+        "platform": "web"
       }
     ],
     "runs": [
@@ -95,6 +74,23 @@
         "repeat": 1,
         "order": "candidate-first",
         "candidate": {
+          "recoveryActions": 0,
+          "repeatedActivations": 0,
+          "wrongActivations": 0,
+          "lostInputCount": 0,
+          "usefulAnnouncementCount": 2,
+          "nameContinuity": true,
+          "labelFullyVisible": true,
+          "adjacentMovementPx": 0,
+          "addedNavigationActions": 0,
+          "saveTargetWidthPx": 44,
+          "saveTargetHeightPx": 44,
+          "dragOutsideActivations": 0,
+          "pressFeedbackDistinct": true,
+          "focusLostDuringPending": false,
+          "latencyMs": 1201
+        },
+        "reference": {
           "recoveryActions": 1,
           "repeatedActivations": 0,
           "wrongActivations": 0,
@@ -107,31 +103,40 @@
           "saveTargetWidthPx": 44,
           "saveTargetHeightPx": 44,
           "dragOutsideActivations": 0,
-          "pressFeedbackDistinct": true
+          "pressFeedbackDistinct": true,
+          "focusLostDuringPending": true,
+          "latencyMs": 1203
         },
-        "reference": {
-          "recoveryActions": 2,
-          "repeatedActivations": 0,
-          "wrongActivations": 0,
-          "lostInputCount": 0,
-          "usefulAnnouncementCount": 2,
-          "nameContinuity": true,
-          "labelFullyVisible": true,
-          "adjacentMovementPx": 0,
-          "addedNavigationActions": 0,
-          "saveTargetWidthPx": 44,
-          "saveTargetHeightPx": 44,
-          "dragOutsideActivations": 0,
-          "pressFeedbackDistinct": true
-        },
-        "artifacts": [
-          "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Loading-375-light.png"
-        ]
+        "capture": {
+          "producer": "author",
+          "id": "capture-1",
+          "capturedAt": "2026-12-25T10:01:00.000Z",
+          "head": "dddddddddddddddddddddddddddddddddddddddd",
+          "component": "Button",
+          "scenario": "slow-validation-dialog"
+        }
       },
       {
         "repeat": 2,
         "order": "reference-first",
         "candidate": {
+          "recoveryActions": 0,
+          "repeatedActivations": 0,
+          "wrongActivations": 0,
+          "lostInputCount": 0,
+          "usefulAnnouncementCount": 2,
+          "nameContinuity": true,
+          "labelFullyVisible": true,
+          "adjacentMovementPx": 0,
+          "addedNavigationActions": 0,
+          "saveTargetWidthPx": 44,
+          "saveTargetHeightPx": 44,
+          "dragOutsideActivations": 0,
+          "pressFeedbackDistinct": true,
+          "focusLostDuringPending": false,
+          "latencyMs": 1202
+        },
+        "reference": {
           "recoveryActions": 1,
           "repeatedActivations": 0,
           "wrongActivations": 0,
@@ -144,31 +149,40 @@
           "saveTargetWidthPx": 44,
           "saveTargetHeightPx": 44,
           "dragOutsideActivations": 0,
-          "pressFeedbackDistinct": true
+          "pressFeedbackDistinct": true,
+          "focusLostDuringPending": true,
+          "latencyMs": 1204
         },
-        "reference": {
-          "recoveryActions": 2,
-          "repeatedActivations": 0,
-          "wrongActivations": 0,
-          "lostInputCount": 0,
-          "usefulAnnouncementCount": 2,
-          "nameContinuity": true,
-          "labelFullyVisible": true,
-          "adjacentMovementPx": 0,
-          "addedNavigationActions": 0,
-          "saveTargetWidthPx": 44,
-          "saveTargetHeightPx": 44,
-          "dragOutsideActivations": 0,
-          "pressFeedbackDistinct": true
-        },
-        "artifacts": [
-          "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Loading-375-light.png"
-        ]
+        "capture": {
+          "producer": "author",
+          "id": "capture-2",
+          "capturedAt": "2026-12-25T10:02:00.000Z",
+          "head": "dddddddddddddddddddddddddddddddddddddddd",
+          "component": "Button",
+          "scenario": "slow-validation-dialog"
+        }
       },
       {
         "repeat": 3,
         "order": "candidate-first",
         "candidate": {
+          "recoveryActions": 0,
+          "repeatedActivations": 0,
+          "wrongActivations": 0,
+          "lostInputCount": 0,
+          "usefulAnnouncementCount": 2,
+          "nameContinuity": true,
+          "labelFullyVisible": true,
+          "adjacentMovementPx": 0,
+          "addedNavigationActions": 0,
+          "saveTargetWidthPx": 44,
+          "saveTargetHeightPx": 44,
+          "dragOutsideActivations": 0,
+          "pressFeedbackDistinct": true,
+          "focusLostDuringPending": false,
+          "latencyMs": 1203
+        },
+        "reference": {
           "recoveryActions": 1,
           "repeatedActivations": 0,
           "wrongActivations": 0,
@@ -181,31 +195,40 @@
           "saveTargetWidthPx": 44,
           "saveTargetHeightPx": 44,
           "dragOutsideActivations": 0,
-          "pressFeedbackDistinct": true
+          "pressFeedbackDistinct": true,
+          "focusLostDuringPending": true,
+          "latencyMs": 1205
         },
-        "reference": {
-          "recoveryActions": 2,
-          "repeatedActivations": 0,
-          "wrongActivations": 0,
-          "lostInputCount": 0,
-          "usefulAnnouncementCount": 2,
-          "nameContinuity": true,
-          "labelFullyVisible": true,
-          "adjacentMovementPx": 0,
-          "addedNavigationActions": 0,
-          "saveTargetWidthPx": 44,
-          "saveTargetHeightPx": 44,
-          "dragOutsideActivations": 0,
-          "pressFeedbackDistinct": true
-        },
-        "artifacts": [
-          "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Loading-375-light.png"
-        ]
+        "capture": {
+          "producer": "author",
+          "id": "capture-3",
+          "capturedAt": "2026-12-25T10:03:00.000Z",
+          "head": "dddddddddddddddddddddddddddddddddddddddd",
+          "component": "Button",
+          "scenario": "slow-validation-dialog"
+        }
       },
       {
         "repeat": 4,
         "order": "reference-first",
         "candidate": {
+          "recoveryActions": 0,
+          "repeatedActivations": 0,
+          "wrongActivations": 0,
+          "lostInputCount": 0,
+          "usefulAnnouncementCount": 2,
+          "nameContinuity": true,
+          "labelFullyVisible": true,
+          "adjacentMovementPx": 0,
+          "addedNavigationActions": 0,
+          "saveTargetWidthPx": 44,
+          "saveTargetHeightPx": 44,
+          "dragOutsideActivations": 0,
+          "pressFeedbackDistinct": true,
+          "focusLostDuringPending": false,
+          "latencyMs": 1204
+        },
+        "reference": {
           "recoveryActions": 1,
           "repeatedActivations": 0,
           "wrongActivations": 0,
@@ -218,31 +241,40 @@
           "saveTargetWidthPx": 44,
           "saveTargetHeightPx": 44,
           "dragOutsideActivations": 0,
-          "pressFeedbackDistinct": true
+          "pressFeedbackDistinct": true,
+          "focusLostDuringPending": true,
+          "latencyMs": 1206
         },
-        "reference": {
-          "recoveryActions": 2,
-          "repeatedActivations": 0,
-          "wrongActivations": 0,
-          "lostInputCount": 0,
-          "usefulAnnouncementCount": 2,
-          "nameContinuity": true,
-          "labelFullyVisible": true,
-          "adjacentMovementPx": 0,
-          "addedNavigationActions": 0,
-          "saveTargetWidthPx": 44,
-          "saveTargetHeightPx": 44,
-          "dragOutsideActivations": 0,
-          "pressFeedbackDistinct": true
-        },
-        "artifacts": [
-          "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Loading-375-light.png"
-        ]
+        "capture": {
+          "producer": "author",
+          "id": "capture-4",
+          "capturedAt": "2026-12-25T10:04:00.000Z",
+          "head": "dddddddddddddddddddddddddddddddddddddddd",
+          "component": "Button",
+          "scenario": "slow-validation-dialog"
+        }
       },
       {
         "repeat": 5,
         "order": "candidate-first",
         "candidate": {
+          "recoveryActions": 0,
+          "repeatedActivations": 0,
+          "wrongActivations": 0,
+          "lostInputCount": 0,
+          "usefulAnnouncementCount": 2,
+          "nameContinuity": true,
+          "labelFullyVisible": true,
+          "adjacentMovementPx": 0,
+          "addedNavigationActions": 0,
+          "saveTargetWidthPx": 44,
+          "saveTargetHeightPx": 44,
+          "dragOutsideActivations": 0,
+          "pressFeedbackDistinct": true,
+          "focusLostDuringPending": false,
+          "latencyMs": 1205
+        },
+        "reference": {
           "recoveryActions": 1,
           "repeatedActivations": 0,
           "wrongActivations": 0,
@@ -255,57 +287,88 @@
           "saveTargetWidthPx": 44,
           "saveTargetHeightPx": 44,
           "dragOutsideActivations": 0,
-          "pressFeedbackDistinct": true
+          "pressFeedbackDistinct": true,
+          "focusLostDuringPending": true,
+          "latencyMs": 1207
         },
-        "reference": {
-          "recoveryActions": 2,
-          "repeatedActivations": 0,
-          "wrongActivations": 0,
-          "lostInputCount": 0,
-          "usefulAnnouncementCount": 2,
-          "nameContinuity": true,
-          "labelFullyVisible": true,
-          "adjacentMovementPx": 0,
-          "addedNavigationActions": 0,
-          "saveTargetWidthPx": 44,
-          "saveTargetHeightPx": 44,
-          "dragOutsideActivations": 0,
-          "pressFeedbackDistinct": true
-        },
-        "artifacts": [
-          "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Loading-375-light.png"
-        ]
+        "capture": {
+          "producer": "author",
+          "id": "capture-5",
+          "capturedAt": "2026-12-25T10:05:00.000Z",
+          "head": "dddddddddddddddddddddddddddddddddddddddd",
+          "component": "Button",
+          "scenario": "slow-validation-dialog"
+        }
       }
     ],
     "visualReview": {
       "blinded": true,
       "orderSwapped": true,
-      "reviewedHead": "f7104affb500ca0fba86b86031eae81803ea345d",
+      "reviewedHead": "dddddddddddddddddddddddddddddddddddddddd",
       "comparisons": [
         {
-          "order": "candidate-first",
           "artifacts": [
-            "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Loading-375-light.png"
-          ]
+            "ff31de61607e0a78766ef3789802fc74ac54e40704c577a01f8f97721987caa9",
+            "9c98942de82144dabb48192c62736827bf5a530aa6e53a4b765176969ef66e3b"
+          ],
+          "leftScore": 1,
+          "observation": "Synthetic left preference"
         },
         {
-          "order": "reference-first",
           "artifacts": [
-            "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Variants-375-light-meowl-ltr-default-press-1.png"
-          ]
+            "9c98942de82144dabb48192c62736827bf5a530aa6e53a4b765176969ef66e3b",
+            "ff31de61607e0a78766ef3789802fc74ac54e40704c577a01f8f97721987caa9"
+          ],
+          "leftScore": -1,
+          "observation": "Synthetic right preference"
         }
       ],
-      "labelsAfterReview": ["old", "new", "reference"]
+      "labelsAfterReview": {
+        "old": {
+          "component": "Button",
+          "scenario": "slow-validation-dialog",
+          "identity": "f7104affb500ca0fba86b86031eae81803ea345d",
+          "png": "iVBORw0KGgoAAAANSUhEUgAAAXcAAAMsCAAAAACKfb0/AAAGDElEQVR4Ae3BQQEAMAyEMHb+LdbLZPAheUcEI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4jhAy+xBzVntsewAAAAAElFTkSuQmCC"
+        },
+        "new": {
+          "component": "Button",
+          "scenario": "slow-validation-dialog",
+          "identity": "dddddddddddddddddddddddddddddddddddddddd",
+          "png": "iVBORw0KGgoAAAANSUhEUgAAAXcAAAMsCAAAAACKfb0/AAAGDElEQVR4Ae3BQQEAMAyEMHb+RVXaZPAheUcEI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4jhAw3FBxjEOoIjAAAAAElFTkSuQmCC"
+        },
+        "reference": {
+          "component": "Button",
+          "scenario": "slow-validation-dialog",
+          "identity": "react-aria-components@1.23.0",
+          "png": "iVBORw0KGgoAAAANSUhEUgAAAXcAAAMsCAAAAACKfb0/AAAGDElEQVR4Ae3BQQEAMAyEMHb+lVXVZPAheUcEI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4hhxDBiGDGMGEYMI4YRw4jhA6atByL8awaEAAAAAElFTkSuQmCC"
+        }
+      }
     },
     "independentRepeat": {
-      "performed": true,
-      "head": "f7104affb500ca0fba86b86031eae81803ea345d",
-      "result": "reproduced",
+      "producer": "reviewer",
+      "head": "dddddddddddddddddddddddddddddddddddddddd",
       "runs": [
         {
           "repeat": 1,
           "order": "candidate-first",
           "candidate": {
+            "recoveryActions": 0,
+            "repeatedActivations": 0,
+            "wrongActivations": 0,
+            "lostInputCount": 0,
+            "usefulAnnouncementCount": 2,
+            "nameContinuity": true,
+            "labelFullyVisible": true,
+            "adjacentMovementPx": 0,
+            "addedNavigationActions": 0,
+            "saveTargetWidthPx": 44,
+            "saveTargetHeightPx": 44,
+            "dragOutsideActivations": 0,
+            "pressFeedbackDistinct": true,
+            "focusLostDuringPending": false,
+            "latencyMs": 1206
+          },
+          "reference": {
             "recoveryActions": 1,
             "repeatedActivations": 0,
             "wrongActivations": 0,
@@ -318,31 +381,40 @@
             "saveTargetWidthPx": 44,
             "saveTargetHeightPx": 44,
             "dragOutsideActivations": 0,
-            "pressFeedbackDistinct": true
+            "pressFeedbackDistinct": true,
+            "focusLostDuringPending": true,
+            "latencyMs": 1208
           },
-          "reference": {
-            "recoveryActions": 2,
-            "repeatedActivations": 0,
-            "wrongActivations": 0,
-            "lostInputCount": 0,
-            "usefulAnnouncementCount": 2,
-            "nameContinuity": true,
-            "labelFullyVisible": true,
-            "adjacentMovementPx": 0,
-            "addedNavigationActions": 0,
-            "saveTargetWidthPx": 44,
-            "saveTargetHeightPx": 44,
-            "dragOutsideActivations": 0,
-            "pressFeedbackDistinct": true
-          },
-          "artifacts": [
-            "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Loading-375-light.png"
-          ]
+          "capture": {
+            "producer": "reviewer",
+            "id": "capture-6",
+            "capturedAt": "2026-12-25T10:06:00.000Z",
+            "head": "dddddddddddddddddddddddddddddddddddddddd",
+            "component": "Button",
+            "scenario": "slow-validation-dialog"
+          }
         },
         {
           "repeat": 2,
           "order": "reference-first",
           "candidate": {
+            "recoveryActions": 0,
+            "repeatedActivations": 0,
+            "wrongActivations": 0,
+            "lostInputCount": 0,
+            "usefulAnnouncementCount": 2,
+            "nameContinuity": true,
+            "labelFullyVisible": true,
+            "adjacentMovementPx": 0,
+            "addedNavigationActions": 0,
+            "saveTargetWidthPx": 44,
+            "saveTargetHeightPx": 44,
+            "dragOutsideActivations": 0,
+            "pressFeedbackDistinct": true,
+            "focusLostDuringPending": false,
+            "latencyMs": 1207
+          },
+          "reference": {
             "recoveryActions": 1,
             "repeatedActivations": 0,
             "wrongActivations": 0,
@@ -355,31 +427,40 @@
             "saveTargetWidthPx": 44,
             "saveTargetHeightPx": 44,
             "dragOutsideActivations": 0,
-            "pressFeedbackDistinct": true
+            "pressFeedbackDistinct": true,
+            "focusLostDuringPending": true,
+            "latencyMs": 1209
           },
-          "reference": {
-            "recoveryActions": 2,
-            "repeatedActivations": 0,
-            "wrongActivations": 0,
-            "lostInputCount": 0,
-            "usefulAnnouncementCount": 2,
-            "nameContinuity": true,
-            "labelFullyVisible": true,
-            "adjacentMovementPx": 0,
-            "addedNavigationActions": 0,
-            "saveTargetWidthPx": 44,
-            "saveTargetHeightPx": 44,
-            "dragOutsideActivations": 0,
-            "pressFeedbackDistinct": true
-          },
-          "artifacts": [
-            "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Loading-375-light.png"
-          ]
+          "capture": {
+            "producer": "reviewer",
+            "id": "capture-7",
+            "capturedAt": "2026-12-25T10:07:00.000Z",
+            "head": "dddddddddddddddddddddddddddddddddddddddd",
+            "component": "Button",
+            "scenario": "slow-validation-dialog"
+          }
         },
         {
           "repeat": 3,
           "order": "candidate-first",
           "candidate": {
+            "recoveryActions": 0,
+            "repeatedActivations": 0,
+            "wrongActivations": 0,
+            "lostInputCount": 0,
+            "usefulAnnouncementCount": 2,
+            "nameContinuity": true,
+            "labelFullyVisible": true,
+            "adjacentMovementPx": 0,
+            "addedNavigationActions": 0,
+            "saveTargetWidthPx": 44,
+            "saveTargetHeightPx": 44,
+            "dragOutsideActivations": 0,
+            "pressFeedbackDistinct": true,
+            "focusLostDuringPending": false,
+            "latencyMs": 1208
+          },
+          "reference": {
             "recoveryActions": 1,
             "repeatedActivations": 0,
             "wrongActivations": 0,
@@ -392,31 +473,40 @@
             "saveTargetWidthPx": 44,
             "saveTargetHeightPx": 44,
             "dragOutsideActivations": 0,
-            "pressFeedbackDistinct": true
+            "pressFeedbackDistinct": true,
+            "focusLostDuringPending": true,
+            "latencyMs": 1210
           },
-          "reference": {
-            "recoveryActions": 2,
-            "repeatedActivations": 0,
-            "wrongActivations": 0,
-            "lostInputCount": 0,
-            "usefulAnnouncementCount": 2,
-            "nameContinuity": true,
-            "labelFullyVisible": true,
-            "adjacentMovementPx": 0,
-            "addedNavigationActions": 0,
-            "saveTargetWidthPx": 44,
-            "saveTargetHeightPx": 44,
-            "dragOutsideActivations": 0,
-            "pressFeedbackDistinct": true
-          },
-          "artifacts": [
-            "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Loading-375-light.png"
-          ]
+          "capture": {
+            "producer": "reviewer",
+            "id": "capture-8",
+            "capturedAt": "2026-12-25T10:08:00.000Z",
+            "head": "dddddddddddddddddddddddddddddddddddddddd",
+            "component": "Button",
+            "scenario": "slow-validation-dialog"
+          }
         },
         {
           "repeat": 4,
           "order": "reference-first",
           "candidate": {
+            "recoveryActions": 0,
+            "repeatedActivations": 0,
+            "wrongActivations": 0,
+            "lostInputCount": 0,
+            "usefulAnnouncementCount": 2,
+            "nameContinuity": true,
+            "labelFullyVisible": true,
+            "adjacentMovementPx": 0,
+            "addedNavigationActions": 0,
+            "saveTargetWidthPx": 44,
+            "saveTargetHeightPx": 44,
+            "dragOutsideActivations": 0,
+            "pressFeedbackDistinct": true,
+            "focusLostDuringPending": false,
+            "latencyMs": 1209
+          },
+          "reference": {
             "recoveryActions": 1,
             "repeatedActivations": 0,
             "wrongActivations": 0,
@@ -429,31 +519,40 @@
             "saveTargetWidthPx": 44,
             "saveTargetHeightPx": 44,
             "dragOutsideActivations": 0,
-            "pressFeedbackDistinct": true
+            "pressFeedbackDistinct": true,
+            "focusLostDuringPending": true,
+            "latencyMs": 1211
           },
-          "reference": {
-            "recoveryActions": 2,
-            "repeatedActivations": 0,
-            "wrongActivations": 0,
-            "lostInputCount": 0,
-            "usefulAnnouncementCount": 2,
-            "nameContinuity": true,
-            "labelFullyVisible": true,
-            "adjacentMovementPx": 0,
-            "addedNavigationActions": 0,
-            "saveTargetWidthPx": 44,
-            "saveTargetHeightPx": 44,
-            "dragOutsideActivations": 0,
-            "pressFeedbackDistinct": true
-          },
-          "artifacts": [
-            "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Loading-375-light.png"
-          ]
+          "capture": {
+            "producer": "reviewer",
+            "id": "capture-9",
+            "capturedAt": "2026-12-25T10:09:00.000Z",
+            "head": "dddddddddddddddddddddddddddddddddddddddd",
+            "component": "Button",
+            "scenario": "slow-validation-dialog"
+          }
         },
         {
           "repeat": 5,
           "order": "candidate-first",
           "candidate": {
+            "recoveryActions": 0,
+            "repeatedActivations": 0,
+            "wrongActivations": 0,
+            "lostInputCount": 0,
+            "usefulAnnouncementCount": 2,
+            "nameContinuity": true,
+            "labelFullyVisible": true,
+            "adjacentMovementPx": 0,
+            "addedNavigationActions": 0,
+            "saveTargetWidthPx": 44,
+            "saveTargetHeightPx": 44,
+            "dragOutsideActivations": 0,
+            "pressFeedbackDistinct": true,
+            "focusLostDuringPending": false,
+            "latencyMs": 1210
+          },
+          "reference": {
             "recoveryActions": 1,
             "repeatedActivations": 0,
             "wrongActivations": 0,
@@ -466,36 +565,26 @@
             "saveTargetWidthPx": 44,
             "saveTargetHeightPx": 44,
             "dragOutsideActivations": 0,
-            "pressFeedbackDistinct": true
+            "pressFeedbackDistinct": true,
+            "focusLostDuringPending": true,
+            "latencyMs": 1212
           },
-          "reference": {
-            "recoveryActions": 2,
-            "repeatedActivations": 0,
-            "wrongActivations": 0,
-            "lostInputCount": 0,
-            "usefulAnnouncementCount": 2,
-            "nameContinuity": true,
-            "labelFullyVisible": true,
-            "adjacentMovementPx": 0,
-            "addedNavigationActions": 0,
-            "saveTargetWidthPx": 44,
-            "saveTargetHeightPx": 44,
-            "dragOutsideActivations": 0,
-            "pressFeedbackDistinct": true
-          },
-          "artifacts": [
-            "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Loading-375-light.png"
-          ]
+          "capture": {
+            "producer": "reviewer",
+            "id": "capture-10",
+            "capturedAt": "2026-12-25T10:10:00.000Z",
+            "head": "dddddddddddddddddddddddddddddddddddddddd",
+            "component": "Button",
+            "scenario": "slow-validation-dialog"
+          }
         }
-      ],
-      "artifacts": [
-        "tests/visual/__screenshots__/gallery.spec.ts/gallery-actions-Button-Loading-375-light.png"
       ]
     },
     "review": {
       "state": "reviewed",
       "blockingFindings": 0
-    }
+    },
+    "producer": "author"
   },
   "negatives": {
     "absent-comparator": {
@@ -543,46 +632,42 @@
       "value": "refs/pull/75/merge"
     },
     "regression": {
-      "op": "set-run-metric",
-      "side": "candidate",
-      "metric": "addedNavigationActions",
+      "op": "set",
+      "path": ["runs", "0", "candidate", "addedNavigationActions"],
       "value": 5
     },
     "tie": {
-      "op": "set-run-metric",
-      "side": "candidate",
-      "metric": "recoveryActions",
-      "value": 2
+      "op": "set",
+      "path": ["runs", "0", "candidate", "recoveryActions"],
+      "value": 1
     },
     "incomplete-proof": {
-      "op": "remove-cell-proof",
-      "cell": "pending-focus"
+      "op": "delete",
+      "path": ["cellProofs", "0"]
     },
     "uncovered-proof": {
-      "op": "set-cell-proof-coverage",
-      "cell": "pending-focus",
-      "coverage": "uncovered"
+      "op": "set",
+      "path": ["cellProofs", "0", "coverage"],
+      "value": "uncovered"
     },
     "missing-locked-metric": {
       "op": "delete",
       "path": ["runs", "0", "candidate", "recoveryActions"]
     },
     "null-reference-metric": {
-      "op": "set-run-metric",
-      "side": "reference",
-      "metric": "recoveryActions",
+      "op": "set",
+      "path": ["runs", "0", "reference", "recoveryActions"],
       "value": null
     },
     "wrong-type-boolean": {
-      "op": "set-run-metric",
-      "side": "candidate",
-      "metric": "nameContinuity",
+      "op": "set",
+      "path": ["runs", "0", "candidate", "nameContinuity"],
       "value": "yes"
     },
     "directory-artifact": {
       "op": "set",
-      "path": ["references", "0", "artifacts", "0"],
-      "value": "."
+      "path": ["runs", "0", "artifacts"],
+      "value": ["."]
     },
     "unblinded-visual-review": {
       "op": "set",
@@ -624,6 +709,66 @@
       "op": "set",
       "path": ["review", "state"],
       "value": "unreviewed"
+    },
+    "negative-count": {
+      "op": "set",
+      "path": ["runs", "0", "candidate", "recoveryActions"],
+      "value": -1
+    },
+    "fractional-count": {
+      "op": "set",
+      "path": ["independentRepeat", "runs", "0", "reference", "lostInputCount"],
+      "value": 0.5
+    },
+    "lost-focus": {
+      "op": "set",
+      "path": ["runs", "0", "candidate", "focusLostDuringPending"],
+      "value": true
+    },
+    "latency-regression": {
+      "op": "set",
+      "path": ["independentRepeat", "runs", "0", "candidate", "latencyMs"],
+      "value": 1250
+    },
+    "accidental-action": {
+      "op": "set",
+      "path": ["runs", "0", "candidate", "dragOutsideActivations"],
+      "value": 1
+    },
+    "replay": {
+      "op": "set",
+      "path": ["independentRepeat", "runs", "0", "capture", "id"],
+      "value": "capture-1"
+    },
+    "visual-loss": {
+      "op": "set",
+      "path": ["visualReview", "comparisons", "0", "leftScore"],
+      "value": -1
+    },
+    "wrong-pair": {
+      "op": "set",
+      "path": ["visualReview", "comparisons", "1", "artifacts", "0"],
+      "value": "28946e7e88e81f65d60fe7dbb6065f69c5723894d65bafc9807794f6520ecbc1"
+    },
+    "wrong-reveal": {
+      "op": "set",
+      "path": ["visualReview", "labelsAfterReview", "new", "identity"],
+      "value": "f7104affb500ca0fba86b86031eae81803ea345d"
+    },
+    "wrong-label": {
+      "op": "set",
+      "path": ["execution", "saveLabel"],
+      "value": "X"
+    },
+    "wrong-component": {
+      "op": "set",
+      "path": ["component"],
+      "value": "../comparisons/button"
+    },
+    "wrong-implementation": {
+      "op": "set",
+      "path": ["subject", "implementation"],
+      "value": "packages/ui/src/components/avatar.tsx"
     }
   }
 }

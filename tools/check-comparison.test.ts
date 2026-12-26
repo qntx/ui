@@ -1,20 +1,17 @@
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { expect, it } from "vite-plus/test";
+import { expect, it, onTestFinished } from "vite-plus/test";
 
 import {
-  NEGATIVE_FIXTURE_CASES,
   checkCandidateArtifact,
   checkEvidenceHeads,
   checkObservationsBinding,
   validateButtonBaselineStudy,
-  validateCandidateGateFixtures,
-  validateCandidateProof,
-  materializeCandidateFixture,
+  checkComparison,
   validateComparatorLedger,
   validateCoverageOutcomes,
 } from "./check-comparison";
@@ -276,30 +273,12 @@ it("passes valid candidate proof and fails closed across the named negative gate
     throw new Error("candidate gate fixtures are not an object");
   }
   const fixtures = structuredClone(parsed);
-  expect(validateCandidateGateFixtures(fixtures, root)).toStrictEqual([]);
+  expect(checkComparison(root)).toStrictEqual([]);
 
   const { positive } = fixtures;
   const { trustedHead } = fixtures;
   if (typeof trustedHead !== "string") {
     throw new TypeError("fixture trustedHead is not a string");
-  }
-  expect(validateCandidateProof(positive, { trustedHead, root })).toStrictEqual([]);
-
-  const { negatives } = fixtures;
-  if (!isRecord(negatives)) {
-    throw new Error("negative fixtures are not an object");
-  }
-  const cases = NEGATIVE_FIXTURE_CASES;
-  for (const [name, pattern] of cases) {
-    const mutation = negatives[name];
-    if (mutation === undefined) {
-      throw new Error(`missing negative fixture ${name}`);
-    }
-    const candidate = materializeCandidateFixture(positive, mutation);
-    if (candidate === undefined) {
-      throw new Error(`invalid negative fixture ${name}`);
-    }
-    expect(validateCandidateProof(candidate, { trustedHead, root }).join("\n")).toMatch(pattern);
   }
 
   const checkoutHead = execFileSync("git", ["rev-parse", "HEAD"], {
@@ -309,36 +288,88 @@ it("passes valid candidate proof and fails closed across the named negative gate
   expect(checkCandidateArtifact(root, "missing-candidate.json", checkoutHead).join("\n")).toMatch(
     /missing-file/,
   );
-  expect(checkCandidateArtifact(root, "missing-candidate.json", trustedHead).join("\n")).toMatch(
-    /stale-head/,
-  );
+  expect(
+    checkCandidateArtifact(
+      root,
+      "missing-candidate.json",
+      execFileSync("git", ["rev-parse", "HEAD^"], { encoding: "utf8" }).trim(),
+    ).join("\n"),
+  ).toMatch(/stale-head/);
   const temporary = mkdtempSync(join(tmpdir(), "ui-candidate-gate-"));
+  onTestFinished(() => {
+    rmSync(temporary, { recursive: true });
+  });
   const malformed = join(temporary, "malformed.json");
   writeFileSync(malformed, "{");
   expect(checkCandidateArtifact(root, malformed, checkoutHead).join("\n")).toMatch(
     /malformed-json/,
   );
   const artifact = join(temporary, "candidate.json");
-  const checkoutCandidate = materializeCandidateFixture(positive, {
-    op: "set",
-    path: ["subject", "head"],
-    value: checkoutHead,
-  });
+  writeFileSync(artifact, Buffer.alloc(8 * 1024 * 1024 + 1));
+  expect(checkCandidateArtifact(root, artifact, checkoutHead).join("\n")).toMatch(
+    /comparison\/size/,
+  );
+  const checkoutCandidate: unknown = JSON.parse(
+    JSON.stringify(positive).replaceAll(trustedHead, checkoutHead),
+  );
   if (!isRecord(checkoutCandidate)) {
-    throw new Error("checkout candidate mutation failed");
+    throw new Error("missing positive candidate");
   }
-  for (const mutation of [
-    { op: "set", path: ["visualReview", "reviewedHead"], value: checkoutHead },
-    { op: "set", path: ["independentRepeat", "head"], value: checkoutHead },
-  ]) {
-    const mutated = materializeCandidateFixture(checkoutCandidate, mutation);
-    if (!isRecord(mutated)) {
-      throw new Error("checkout candidate mutation failed");
+  const cli = (proof: unknown) => {
+    writeFileSync(artifact, JSON.stringify(proof));
+    return spawnSync(
+      "bun",
+      ["tools/check-comparison.ts", "--candidate", artifact, "--trusted-head", checkoutHead],
+      { cwd: root, encoding: "utf8", timeout: 10000 },
+    );
+  };
+  expect(cli(checkoutCandidate).status).toBe(0);
+  const rejects = (path: string[], value: unknown, pattern: RegExp) => {
+    const proof = structuredClone(checkoutCandidate);
+    let target: unknown = proof;
+    for (const key of path.slice(0, -1)) {
+      if (!isRecord(target) && !Array.isArray(target)) {
+        throw new Error("invalid test path");
+      }
+      target = Reflect.get(target, key);
     }
-    Object.assign(checkoutCandidate, mutated);
+    if (!isRecord(target) && !Array.isArray(target)) {
+      throw new Error("missing test target");
+    }
+    Reflect.set(target, path.at(-1)!, value);
+    const result = cli(proof);
+    expect.soft(result.status, path.join(".")).toBe(1);
+    expect.soft(result.stderr, path.join(".")).toMatch(pattern);
+  };
+  rejects(["visualReview", "comparisons", "0", "leftScore"], -1, /visual/);
+  rejects(["visualReview", "comparisons", "1", "leftScore"], 0, /visual/);
+  rejects(["visualReview", "comparisons", "0", "artifacts"], ["README.md"], /visual/);
+  rejects(["visualReview", "labelsAfterReview", "reference", "identity"], "x", /visual/);
+  rejects(["criteria"], [], /self-declared/);
+  rejects(["component"], "../comparisons/button", /component/);
+  rejects(["subject", "implementation"], "packages/ui/src/components/avatar.tsx", /implementation/);
+  for (const field of ["saveLabel", "cancelLabel", "implementationChoice"]) {
+    rejects(["execution", field], "X", /mismatch/);
   }
-  writeFileSync(artifact, JSON.stringify(checkoutCandidate));
-  expect(checkCandidateArtifact(root, artifact, checkoutHead)).toStrictEqual([]);
+  for (const path of [
+    ["runs", "0"],
+    ["independentRepeat", "runs", "0"],
+  ]) {
+    for (const [metric, value] of [
+      ["recoveryActions", -1],
+      ["wrongActivations", 0.5],
+      ["dragOutsideActivations", 1],
+      ["lostInputCount", 1],
+      ["focusLostDuringPending", true],
+      ["latencyMs", 1700],
+    ] as const) {
+      rejects([...path, "candidate", metric], value, /blocker|regression|count/);
+    }
+    rejects([...path, "reference", "recoveryActions"], -1, /count/);
+  }
+  rejects(["independentRepeat", "runs"], checkoutCandidate["runs"], /replay/);
+  rejects(["runs", "0", "artifacts"], ["README.md"], /artifact/);
+  rejects(["visualReview", "comparisons", "0", "verdict"], "loss", /visual/);
   expect(
     checkCandidateArtifact(root, artifact, "0000000000000000000000000000000000000000").join("\n"),
   ).toMatch(/unreadable-git/);

@@ -135,6 +135,12 @@ bun tools/check-comparison.ts --candidate <untracked-artifact> --trusted-head <f
 
 Candidate mode rejects a missing or malformed artifact, a tracked artifact, a merge ref, a stale head, unreadable git history, a missing comparator, a lock/execution mismatch, a regression, a tie, incomplete or uncovered proof, unblinded or unswapped visual review, a missing independent repeat and an unreviewed state. A later unrelated merge of `main` does not invalidate this historical baseline because the baseline names its own pinned subject commit rather than the moving PR head.
 
+The CLI accepts one untracked UTF-8 JSON file up to 8 MiB, including three inline PNGs. The inventory and ledger must match the trusted checkout. The component name resolves to a tracked study at that revision. Labels, implementation choice, service, platform, locale, motion and viewport must match its task exactly. External paths are never resolved from the proof.
+
+Each paired capture records its producer, ID, timestamp, component, scenario and head. The second producer repeats all five pairs with fresh captures. Counts are nonnegative integers. Both sides must avoid accidental actions and lost input. The candidate must keep pending focus. Each pair measures latency in milliseconds from activation to visible validation feedback with the same 1,200 ms service. No added latency is allowed. One tie or regression fails the proof.
+
+The reviewer scores the anonymous left frame against the right in both orders. Each record gives the two PNG SHA-256 digests, an observation and a signed score (+1 for left, −1 for right). Both must favor the candidate. The reveal identifies the old main revision, candidate head and pinned reference version. The gate checks the PNG envelope, dimensions, distinct hashes and order. The synthetic solid frames in the fixture only exercise the schema. A maintainer still needs to inspect actual pixels, verify authorship and reproduce behavior before accepting a component.
+
 ## Explicitly uncovered
 
 - iOS rendered geometry, focus, VoiceOver and cancellation.
