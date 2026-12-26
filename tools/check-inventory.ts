@@ -47,7 +47,7 @@ function barrelRuntimeModules(
 // RFC 0005 R4 names the wallet and shell steps partly in prose. These phrases resolve to the
 // barrel modules that implement them: "the coin logos", "the tab bar accessory", "and suppression"
 // and "the scroll chrome" (both live in scroll-chrome), "the shell gestures" and "the leave guard".
-// Every other outgoing name is backticked in the R4 steps and resolved to its own module instead.
+
 const RFC0005_R4_PROSE_MODULES = [
   "./generated/asset-logos.gen",
   "./platform/tab-bar-accessory",
@@ -57,6 +57,20 @@ const RFC0005_R4_PROSE_MODULES = [
   "./gestures/shell-gesture-context",
   "./gestures/use-shell-gesture-blocker",
 ] as const;
+
+// #72 names these exports individually, including one from the shared blur-target module.
+const shellExports = new Set([
+  "TopBarScreen",
+  "TabPager",
+  "TabPagerHeader",
+  "ScrollToTopScope",
+  "ShellGestureBlocker",
+  "StreamTap",
+  "GlassPillButton",
+  "SheetHeader",
+  "SheetTitle",
+  "ChromeBlurTargetProvider",
+]);
 
 function parseRfc0005Outgoing(markdown: string, modules: Map<string, string[]>): string[] {
   const section = /### R4\.[\s\S]*?(?=\n### |\n## |$)/.exec(markdown)?.[0];
@@ -92,7 +106,13 @@ function parseRfc0005Outgoing(markdown: string, modules: Map<string, string[]>):
     }
     outgoingModules.add(moduleName);
   }
-  const outgoing = new Set<string>();
+  const outgoing = new Set(shellExports);
+  const exported = new Set([...modules.values()].flat());
+  for (const name of shellExports) {
+    if (!exported.has(name)) {
+      throw new Error(`#72 shell export ${name} is missing from the barrel`);
+    }
+  }
   for (const moduleName of outgoingModules) {
     const names = modules.get(moduleName);
     if (names === undefined) {
@@ -222,6 +242,9 @@ export function validateInventory(
     }
     if (item.disposition === "outgoing" && !inOutgoing) {
       errors.push(`${item.name}: outgoing disposition without an RFC 0005 R4 outgoing source`);
+    }
+    if (shellExports.has(item.name) && item.ownerIssue !== 72) {
+      errors.push(`${item.name}: #72 owns outgoing shell exports`);
     }
     if (inOutgoing && item.disposition !== "outgoing") {
       errors.push(`${item.name}: RFC 0005 R4 outgoing source has non-outgoing disposition`);

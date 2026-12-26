@@ -11,6 +11,28 @@ it("partitions exports, planned, outgoing and deferred items and rejects omitted
   const sources = readInventorySources(root);
   expect(validateInventory(sources, componentInventory)).toStrictEqual([]);
 
+  for (const name of [
+    "TopBarScreen",
+    "TabPager",
+    "TabPagerHeader",
+    "ScrollToTopScope",
+    "ShellGestureBlocker",
+    "StreamTap",
+    "GlassPillButton",
+    "SheetHeader",
+    "SheetTitle",
+    "ChromeBlurTargetProvider",
+  ]) {
+    expect.soft(componentInventory.find((item) => item.name === name)).toMatchObject({
+      disposition: "outgoing",
+      ownerIssue: 72,
+    });
+    const reassigned = componentInventory.map((item) =>
+      item.name === name ? { ...item, ownerIssue: 73 } : item,
+    );
+    expect.soft(validateInventory(sources, reassigned).join("\n")).toContain(`${name}: #72`);
+  }
+
   const [first] = componentInventory;
   if (first === undefined) {
     throw new Error("component inventory is empty");
