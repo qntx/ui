@@ -238,3 +238,211 @@ inventory classification. Compare direct importer and resolved shell path per ho
 against the merge base. Reject a new facade, a same-count swap or a reintroduced
 edge. Keep shell-internal imports legal. #72 requires zero remaining crossings,
 including mixed symbols, even when the incremental check passes.
+
+## Cross-platform decisions
+
+### decision_replay
+
+Trace a long localized Save action inside a dialog. Start focused on Save with an
+edited draft. Activate, attempt again while pending, reject, open and dismiss a
+nested help layer, retry successfully and close. Repeat with the original invoker
+removed. Compare the proposed transitions below with these source observations.
+
+```sh
+git grep -nE 'inactive|type="button"|disabled=|aria-label=|onPress|onDidDismiss|useOverlayBackPress|onOpenChange|onClosed' -- packages/ui/src/components/button.tsx packages/ui/src/primitives/{pressable.web,pressable.native,dialog.web,dialog.native,sheet.native}.tsx
+git grep -nE 'aria-busy|\bbusy:' -- packages/ui/src/components/button.tsx packages/ui/src/primitives/pressable.{web,native}.tsx
+```
+
+**Expected and observed at the base.** Button collapses loading and disabled into
+`inactive`. Web Pressable sets native button disabled and routes owned clicks to
+onPress. Native passes disabled and a press callback to its host. The second search
+returns 1, no busy mapping on either path. Web Dialog conditionally registers
+history back via `platform/navigation.ts` and observes close. Native Dialog passes
+open, onOpenChange and onClosed to Sheet. TrueSheet's onDidDismiss distinguishes
+a requested close from a gesture and handles reopening during teardown.
+These facts cannot prove focus, announcement, keyboard, dismissal or retry results.
+[#66](https://github.com/qntx/ui/issues/66#button-outcome-ruling-for-ui-gate-and-ui-decision)
+records a three-Tab loss and a documented reference expectation. Neither is a new
+measurement here.
+
+### Ownership and tradeoffs
+
+Apply [RFC 0002 §8](0002-design-system-v2.md#8-component-conventions-definition-of-done)
+with the amendments below. The last column identifies the first proof and the
+failure that reopens a decision. Reject the affected change until it passes.
+
+| Decision | Rejected alternative and concrete cost | First consumer, proof owner and reason to revisit |
+| --- | --- | --- |
+| Keep three packages. Tokens own primitives → semantic roles → component decisions, validation and deterministic generation. UI owns generic composition and rendering. Emoji owns catalogue, licensed art and platform resolution. | A fourth package, product adapter registry or plugin API adds resolution and release edges. Eager art imports charge a text-only screen for the picker. | #25 and #26, `tests/consumer/run.ts` and `tools/check-notices.ts`. Fail on art in an unrelated entry or absent provenance. Reconsider a split only with a second consumer and measured isolation benefit in packed bytes. |
+| The product supplies its complete theme when overriding neutral, language, product glyphs and business rules. Follow [0006's build API](0006-design-direction.md#public-theme-api). | Parallel loaders can paint different backgrounds on launch and hydration. UI copy can give a spinner the wrong language. | Theme consumer and #48, `tests/consumer/run.ts`, `primitives/theme-sync.{web,native}.test.tsx`, #31 `tools/check-boundaries.ts`. Reject missing roles, any mismatched frame, runtime build import or embedded product copy. |
+| Keep two host trees. Share intent, part names, types, token recipes and deterministic transforms. Share a transition only for identical inputs, lifetime and failure. | A universal renderer would reimplement browser form, focus and portal semantics over gesture and keyboard APIs. Independent libraries duplicate vocabulary and let the same cancellation commit on only one host. A second styling compiler doubles recipe checks. | #48 Button, `tools/check-conformance.ts` and `packages/ui/conformance`. Reject a missing part, divergent state attribute or extra activation. Extract common logic only on identical traces. |
+| A single interactive host owns the ref, accessible role, name and feedback. Keep form actions and task state outside the control. | A focusable wrapper plus inner button creates two stops. Key listeners plus native click submit twice. | #48, `components/button.{web,native}.test.tsx` and `tests/visual/gallery.spec.ts`. Reject an unnamed host, a second stop, a moved neighbor or any late press. |
+| Preserve the editor's native text session. The task keeps the draft and validation outcome. | Re-keying on rejection discards the selection. Submitting Enter during composition sends partial text. | #39 and #64, TextField and TextArea host interaction suites beside their implementations. Reject one lost composition, changed selection or unrequested submit. |
+| Each open overlay owns one focus lifecycle and one effective back handler. The host stack routes only to its top. | A global close broadcast loses the parent draft. A stale completion steals focus from a reopened sheet. | #42, `primitives/dialog.web.test.tsx` and `primitives/sheet.native.test.tsx`. Reject two dismissals, an escaped tab or a focus jump to a dead invoker. |
+| Keep grouped rows separate from virtualization. One scrolling viewport owns vertical clearance. The product supplies measured occlusion and gesture priority. | A fixed bar height double counts a safe area. A private pager bridge breaks a standalone slider. | #63 packed row isolation in `tests/consumer/run.ts`, #65 List and ScrollView host suites, #40 Slider and #68 ChipRow disposition. Reject a bundled virtualizer in grouped rows, a moved anchor or one competing pan commit. |
+| Keep Glass, GlassSurface and BlurTarget responsible for material. Use native glass only on supported controls. | A shader dependency or duplicate control tree risks blurred ink, duplicate hit targets and changed bounds. | #71 comparison and #73 foundations, `tests/visual/gallery.spec.ts` and #34 native gallery. Revisit on one contrast, focus, geometry or target loss. An optical experiment alone cannot ship. |
+| Keep the public entry and its subpath on one implementation and provider graph per host. | A barrel-wide client directive pulls pure formatting into the client. Independent bundles can give a portal a second context. | #48 packed Button and #35 glyphs, `tools/check-api.ts`, `tools/check-dist-deps.ts` and `tests/consumer/run.ts`. Reject one mismatched declaration, lost style, duplicate identity or unrelated module. |
+
+### State and event order
+
+For fields, selection and overlays, a controlled value, checked state or open state
+comes only from the caller. Request a change once and wait for its prop. A refused
+change leaves the old state visible. Uncontrolled state takes its default at mount,
+updates once per accepted transition and reports that next value once. Never mirror
+props into local state, switch modes mid-session or fire callbacks on prop updates.
+Test a changed default, refused change and remount in the owning host suite.
+
+Button has no independent task state. The caller controls disabled and loading.
+The host owns transient press, hover and focus. Disabled wins over loading, then
+pressed, then hover. Focus visibility is independent. Merge caller classes last.
+Give Button.Root one visible Label, keep that text in the accessible name during
+loading and hide decorative slots from assistive technology. Require a name by
+type for an action without visible text. Reject blank labels. Independent controls
+are siblings. Forward the ref to the actual button or native focusable host.
+
+| Proposed step | Web | iOS | Android |
+| --- | --- | --- | --- |
+| Open and activate | Move focus inside the named dialog. Tab stays inside. Enter, Space, click or assistive activation uses one button activation. Base UI render forwards props and ref. | Focus inside the presented layer. A completed touch or VoiceOver activation gives one onPress. | Focus inside the presented layer. A completed touch or TalkBack activation gives one onPress. |
+| Block repeats | Keep pending focus with focusableWhenDisabled and aria-busy. Suppress activation including form submission. Give keyboard focus a visible 2 px offset outline. | Expose busy and disabled on the same named control. Cancel on drag-out, interruption or disable. | Same state on the accessible node. A stolen pan or cancelled touch cannot activate. |
+| Reject, then retry | Clear busy, keep Save focused, announce the error. Preserve draft, DOM selection and IME composition. No recovery Tab. | Keep draft, selection and marked text in the same editor session. Announce failure without resetting VoiceOver focus. | Preserve selection and composing span through keyboard changes. Announce failure without losing TalkBack focus. |
+| Close help, then finish | Escape or history back dismisses help only. Restore its trigger inside the dialog. After successful retry close the dialog and focus its invoker. | Dismiss the top presentation via allowed gesture or accessibility escape. Restore help trigger, then original invoker on final close. | Route back once to the top eligible layer. Restore help trigger, then original invoker on final close. |
+
+Press start gives feedback. Release inside or host assistive activation checks current
+eligibility, clears press and dispatches once. Explicit disable, loading, cancellation,
+release outside or unmount dispatches zero. Use a non-submitting button by default.
+When submitting a form, use one submit path owned by the form. Do not duplicate it
+in onPress. The editor owns composition and selection, including Enter to commit IME.
+The task owns the request, blocks a second dispatch immediately and permits a new
+attempt only on intentional retry after rejection. Apply results only to the still
+current task and draft revision. Closing or switching tasks cannot redirect a late
+reply. A new mount starts at rest.
+
+A non-dismissible top layer consumes the dismissal attempt without closing its parent.
+On actual close release registration, finish teardown once and restore focus only if
+that layer still owns the return. If the trigger disappeared, the task names the next
+logical target (for example the next surviving row). No hidden duplicate controls.
+Remove listeners, refs, handles and animations on unmount. Cancel stale callbacks
+on close or reopen. Verify with a nested layer, simultaneous back and close, and
+close followed by reopen before the native dismissal callback.
+
+### Value and effect lifetimes
+
+- **Build and launch.** In `packages/ui-tokens/src/build.ts`, use one result of
+  extendTokens with core for emitTailwindCss, emitUniwindCss and emitModule. Reject
+  incomplete light or dark tables before generation. Generate twice and compare
+  bytes. Runtime imports values from the root. At the app root feed the same
+  generated data and persisted preference to first paint and ThemeSync. Resolve
+  system before display and on changes. Explicit choices remain pinned. Check web
+  dataset, canvas, hydration and ScopedThemePortal together, and native Appearance,
+  Uniwind, status bar, keyboard, SwiftUI scheme and Compose colours on relaunch.
+  A portal inherits the caller's scope. One document or native appearance owner
+  must coordinate roots sharing global settings.
+- **Scrolling.** #65 ScrollInset conveys current vertical clearance in host logical
+  units (CSS px, iOS pt, Android dp). The product reports shell obstruction. The
+  viewport combines it with keyboard and safe area once, counting overlapping
+  space once. Preserve visible item key and offset through prepends, resize and
+  keyboard changes. Horizontal rows add no vertical inset. GestureBoundary gives
+  a child priority against the supplied competing gestures only for the claimed
+  interaction. Test a horizontal scrub inside a pager and vertical list, reversed
+  RTL direction, cancellation, parent takeover and reduced motion. Keep the
+  contract to those demonstrated needs.
+- **Appearance.** `glass-surface.native` checks isLiquidGlassAvailable. Android blur
+  requires a valid target and API 31 or later. Keep sharp foreground ink and one
+  stable frame across web, supported native material, opaque high-contrast and
+  reduced-transparency states. Reduce Motion removes spatial travel. Compare the
+  same hit area, focus indication and text against each background.
+
+Test the following shared effects with two roots and alternating mount order.
+These are source lifetimes and failure probes, not observed isolation failures.
+Keep existing ownership until a failing case demonstrates the need to change it.
+
+| Source under UI src | Authority and lifetime today | First proof and counterexample |
+| --- | --- | --- |
+| `media/playback.ts`, `hooks/use-exclusive-playback.ts` | Module playback arbitrates target identity, manual claim before ranked offers. Release on stop or unmount and withdraw invisible offers. | #45 `media/playback.test.ts`. A stale release from root A must not pause the newer claimant in B. Check whether cross-root preemption is intended. |
+| `media/aspect-cache.ts` | Session map by URL, up to 1,000 finite positive ratios, shared across roots. Eviction or module disposal ends reuse. | #45 `media/aspect-cache.test.ts`. Check remount, eviction and two sources reusing one URL. A wrong-sized first frame reopens the key or scope decision. |
+| `platform/haptics.native.ts` | One replaceable enabled reader at fire time, shared 80 ms gap. No per-root unbind. Web has no native effect. | #73 `platform/haptics.native.test.tsx`. Check a settings change, competing bindings and teardown. Reject feedback after disable or a reader retained from a disposed owner. |
+| `primitives/overlay-portal.ts`, `primitives/overlay-presence.ts` | Viewer mount node belongs to its subtree. Presence count and subscriptions are module-wide. Unmount releases presence and subscription. | #42 and #45 `primitives/overlay-presence.web.test.tsx` and viewer tests. Close A with B open. Reject a stale host, lost presence or focus restored across roots. |
+
+### Packed and visual floors
+
+Use the packed tarballs in `tests/consumer/run.ts`. Extend the existing fixtures,
+keeping the Vite Button equality assertion in `vite/src/main.tsx`. Exercise mixed
+imports in one provider and read its distinctive value through the other path.
+Check isolated Vite without native peers, Next server formatting beside interactive
+Button, Astro CSS and asset resolution, and Expo iOS and Android exports and native
+declarations. Compare each resolved file against the manifest, check ESM names
+against declarations and render the imported CSS in production builds despite
+tree shaking. Keep `packages/ui/scripts/client-directive.ts` selective. A native
+dependency in browser output, DOM code in native, server formatting crossing the
+client boundary or two instances of one context fails. Builds alone cannot prove
+runtime identity on devices.
+
+Button imports Icon → `primitives/icon.{web,native}.tsx` → resolveIcon in
+`icon-spec.ts` → ICON_DATA in `generated/icons.gen.ts`. Legacy packedEntries
+records **100,170 gzip bytes** including that generated module. This is a budget,
+not a fresh measurement. Before and after #35 run `bun run test:consumer vite`
+on matching packed production builds. Record the isolated `vite/src/button.tsx`
+chunk graph and summed gzip bytes per build. Repeat glyph isolation in Expo.
+Require home alone with no explore path or aggregate table, no unrelated component,
+no increase beyond the existing 1.05 multiplier, and retain every other size
+and first-screen limit. Explain growth in the PR. #35 must prove consumer migration
+before retiring public iconNames and its declaration dependencies.
+
+Keep [0005 §4.2](0005-rebuild.md#42-gates-all-in-bun-run-check) and
+[0006 §5](0006-design-direction.md#5-the-look-gate) in full. Check 24 CSS px web,
+44 pt iOS and 48 dp Android actual non-overlapping targets, 2 px visible web focus,
+text 4.5:1 and APCA pairs, identifying edges 3:1, zero serious or critical axe
+findings with layers open, keyboard and actual assistive announcements. A tree
+snapshot cannot establish speech. Cover light and dark, dynamic and long text,
+both scripts, RTL, reduced effects, motion interruption and failure recovery.
+No changed web pixels without review. Capture changed native components on both
+platforms and the full family at completion.
+
+Judge the complete task first, then full-resolution regions. Keep production,
+fixed benchmark scenes and study fixtures separate. [#58](https://github.com/qntx/ui/issues/58)
+owns the seven workbench scenes including the additional matched full-window Muse
+pair. Keep R2's seven static rules, every assigned reference region, state and
+motion strips and independent maintainer review. Record first reading target,
+next action, preserved context under keyboard or layer, and recovery. Compare
+short and dense content in both orders blind before revealing identities. Keep
+dissent and adverse observations. A closed study cannot select a direction.
+
+For every component apply [#66](https://github.com/qntx/ui/issues/66) and its
+family study. Lock the task, versions, licences, content, state, viewport, locale,
+appearance, platform, input, noise bound and meaningful margin before measurement.
+Compare to the strongest applicable reference on each dimension. Require every
+floor, no material loss, a reproducible meaningful win on at least one outcome,
+favourable independent judgments and an independent repeat. No averaging. A tie
+on the intended win, dissent, uncovered target or stale head blocks selection.
+Bind raw evidence, counterexamples and independent verification to the actual PR
+head. Recheck on every revision.
+
+[#67](https://github.com/qntx/ui/issues/67) owns Button protocol validation.
+Preserve its full comparator set, controls, independent review requirements and
+bounded event model through five events. Compare the same German rejection cue
+and 1,200 ms service, keeping 400 ms separate. Both sides retain pending focus
+and need zero recovery actions. Require zero unintended activations and at least
+500 ms faster intentional retry from visible rejection in **each** of five pairs
+and five fresh independent pairs, both orders in each set. A single 499 ms margin
+fails. Scripted delays cannot prove the benefit. #66 owns the comparison checker
+and baseline, #48 alone can prove the candidate. No visual, device or timing
+outcome is inferred from these replays.
+
+### Reference assessment
+
+Consulted 2026-12-26. Versions identify the repository integration where the page
+is rolling. These are design inputs, separate from measured evidence.
+
+- [React Native platform code](https://reactnative.dev/docs/platform-specific-code)
+  (0.88.1 here) supports host files and local platform branches. [Metro exports](https://metrobundler.dev/docs/package-exports/)
+  (0.88.1 here, default since 0.82) resolves a matched target without suffix probing.
+  Publish explicit host targets and test them separately from source resolution.
+- [React 19.3 client boundaries](https://react.dev/reference/rsc/use-client)
+  include transitive dependencies. Mark the interactive leaf. [Base UI composition](https://base-ui.com/react/handbook/composition)
+  (1.9.0 here) depends on forwarding props and refs. Check the composed DOM node.
+- [WAI APG modal dialog](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/)
+  (living pattern) informs keyboard containment and logical focus return. Native
+  announcements still require host evidence.
+- [DTCG Format 2025.10](https://www.designtokens.org/tr/2025.10/format/) distinguishes
+  typed values, groups and references. Preserve those distinctions in the typed
+  source. No additional interchange parser is needed for the existing emitters.
