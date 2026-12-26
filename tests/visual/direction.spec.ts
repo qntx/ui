@@ -14,10 +14,14 @@ const trials = [...layouts, "survey"] as const;
 const sheet = { index: "27", reader: "14", survey: "63" };
 type Layout = (typeof trials)[number];
 
-async function openStudy(page: Page, layout: Layout, density: "short" | "dense" = "short") {
+async function openStudy(
+  page: Page,
+  layout: Layout | "pair",
+  density: "short" | "dense" | "group" = "short",
+) {
   const root = new URL("../../", import.meta.url);
   const study = "docs/rfc/0006/study/";
-  const query = density === "dense" ? "?dense" : "";
+  const query = density === "short" ? "" : `?${density}`;
   for (const asset of [
     `${study}index.html`,
     `${study}style.css`,
@@ -52,7 +56,7 @@ function controls(page: Page) {
 
 type Input = "keyboard" | "pointer" | "touch";
 
-async function completeTask(page: Page, input: Input, layout: Layout, frames?: string) {
+async function completeTask(page: Page, input: Input, layout: Layout | "pair", frames?: string) {
   const { unread, editor, preferences, timestamps, done, send, status } = controls(page);
   const keyboard = input === "keyboard";
   async function activate(target: Locator) {
@@ -107,10 +111,14 @@ async function completeTask(page: Page, input: Input, layout: Layout, frames?: s
   await expect(send).toBeFocused();
   await page.keyboard.press("Enter");
   await page.clock.runFor(1200);
-  await expect(status).toHaveText("Send failed. Try again.");
+  await expect(status).toHaveText(
+    layout === "pair" ? "Send failed. Choose Retry." : "Send failed. Try again.",
+  );
   await expect(editor).toHaveValue(draft);
   const retry =
-    layout === "survey" ? page.getByRole("button", { name: "Retry", exact: true }) : send;
+    layout === "survey" || layout === "pair"
+      ? page.getByRole("button", { name: "Retry", exact: true })
+      : send;
   await expect(retry).toBeEnabled();
   expect(await retry.boundingBox()).toEqual(origin);
   expect(await answer.boundingBox()).toEqual(readingPosition);
@@ -142,6 +150,10 @@ async function completeTask(page: Page, input: Input, layout: Layout, frames?: s
 for (const input of ["keyboard", "pointer", "touch"] as const) {
   test.describe(input, () => {
     test.use({ hasTouch: input === "touch", viewport: input === "touch" ? phone : desktop });
+    test("recovers once without losing the reading position · pair", async ({ page }) => {
+      await openStudy(page, "pair", "dense");
+      await completeTask(page, input, "pair");
+    });
     for (const layout of trials) {
       test(`renders both directions and completes the task · ${layout}`, async ({ page }) => {
         await openStudy(page, layout);
@@ -342,21 +354,23 @@ for (const viewport of [phone, desktop]) {
   }
 }
 
-async function reading(page: Page) {
-  return page.locator("article").evaluateAll((turns) =>
-    turns.map((turn) => {
-      const range = document.createRange();
-      range.selectNodeContents(turn);
-      const box = range.getBoundingClientRect();
-      const body = turn.querySelector("p");
-      if (!body) {
-        throw new Error("Missing message");
-      }
-      return {
-        visible: box.top >= 0 && box.bottom <= innerHeight,
-        lines: body.clientHeight / 24,
-      };
-    }),
+async function reading(page: Page, start = 0) {
+  return page.locator("article").evaluateAll(
+    (turns, edge) =>
+      turns.map((turn) => {
+        const range = document.createRange();
+        range.selectNodeContents(turn);
+        const box = range.getBoundingClientRect();
+        const body = turn.querySelector("p");
+        if (!body) {
+          throw new Error("Missing message");
+        }
+        return {
+          visible: box.top >= edge && box.bottom <= innerHeight,
+          lines: body.clientHeight / 24,
+        };
+      }),
+    start,
   );
 }
 
@@ -437,5 +451,540 @@ for (const viewport of [phone, desktop]) {
         await completeTask(page, "keyboard", layout, pair);
       });
     }
+  }
+}
+
+const histories = ["short", "fit", "over", "next", "dense"] as const;
+type HistorySize = (typeof histories)[number];
+const rtlDraft = "المرفأ الشرقي\n东码头";
+
+async function compose(page: Page, history: HistorySize, enlarged = false) {
+  await openStudy(page, "pair", history === "short" ? "short" : "dense");
+  const remove = { short: 0, fit: 6, over: 5, next: 4, dense: 0 }[history];
+  if (remove) {
+    await page.locator("article").evaluateAll((turns, count) => {
+      for (const turn of turns.slice(0, count)) {
+        turn.remove();
+      }
+    }, remove);
+  }
+  if (enlarged) {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.evaluate(() => {
+      document.documentElement.dir = "rtl";
+      document.documentElement.style.fontSize = "200%";
+    });
+  }
+  const { unread, editor } = controls(page);
+  await unread.click();
+  await expect(editor).toBeFocused();
+  await page.keyboard.insertText(enlarged ? rtlDraft : draft);
+}
+
+async function readable(target: Locator) {
+  const problems = await target.evaluate((node) => {
+    const box = node.getBoundingClientRect();
+    const layer = document.querySelector("dialog[open]")?.getBoundingClientRect();
+    const lines = [box];
+    const text = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    while (text.nextNode()) {
+      const range = document.createRange();
+      range.selectNodeContents(text.currentNode);
+      lines.push(...range.getClientRects());
+    }
+    return {
+      clipped: lines.some(
+        (r) =>
+          r.width && (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight),
+      ),
+      covered: lines.some(
+        (r) =>
+          layer &&
+          r.right > layer.left &&
+          r.left < layer.right &&
+          r.bottom > layer.top &&
+          r.top < layer.bottom,
+      ),
+      overflow:
+        node.scrollHeight > node.clientHeight ||
+        node.scrollWidth > node.clientWidth ||
+        node.scrollTop !== 0,
+      empty: !box.width || !box.height,
+    };
+  });
+  expect(problems, target.toString()).toEqual({
+    clipped: false,
+    covered: false,
+    overflow: false,
+    empty: false,
+  });
+}
+
+async function checkContext(page: Page, value: string) {
+  const field = page.locator("#reply");
+  await expect(field).toHaveValue(value);
+  await readable(field);
+  const answer = page.locator("article").last();
+  await expect(answer.locator("h3")).toContainText("Alexandra Montgomery-Westbrook");
+  await expect(answer.locator("p")).toContainText("The east pier opens at 06:40.");
+  await readable(answer);
+  const heading = page.locator("main h2");
+  expect(await answer.evaluate((node) => node.getBoundingClientRect().top)).toBeGreaterThanOrEqual(
+    await heading.evaluate((node) => node.getBoundingClientRect().bottom),
+  );
+  if (page.viewportSize()?.width === desktop.width) {
+    await readable(page.locator("#pier[aria-current=true]"));
+  }
+}
+
+for (const viewport of [phone, desktop]) {
+  for (const history of histories) {
+    test(`keeps both the answer and the real draft readable with preferences open · ${viewport.width} · ${history}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await compose(page, history);
+      if (viewport === phone) {
+        expect(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight)).toBe(
+          history === "next" || history === "dense",
+        );
+      }
+      const { preferences, timestamps } = controls(page);
+      await preferences.click();
+      await expect(timestamps).toBeFocused();
+      await checkContext(page, draft);
+      await timestamps.click();
+      await expect(page.locator("article time:visible")).toHaveCount(0);
+      await checkContext(page, draft);
+    });
+  }
+}
+
+for (const order of [["timestamps"], ["timestamps", "notes"], ["notes", "timestamps"]]) {
+  test(`keeps both the answer and the real draft readable with preferences open · enlarged RTL · ${order.join("-")}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(phone);
+    await compose(page, "dense", true);
+    if (order.length === 1) {
+      await inspect(page);
+    }
+    await page.evaluate(() =>
+      scrollTo(0, document.documentElement.scrollHeight - innerHeight - 32),
+    );
+    const { preferences, done, editor } = controls(page);
+    const end = async () =>
+      page
+        .locator("article")
+        .last()
+        .evaluate((node) => node.getBoundingClientRect().bottom);
+    for (const changes of [order, order.toReversed()]) {
+      const anchor = await end();
+      await preferences.click();
+      await checkContext(page, rtlDraft);
+      await expect(controls(page).timestamps).toBeInViewport({ ratio: 1 });
+      if (order.length === 1) {
+        await inspect(page);
+      }
+      for (const id of changes) {
+        const toggle = page.locator(`#${id}`);
+        await toggle.click();
+        const part = page
+          .locator("article")
+          .last()
+          .locator(id === "notes" ? '[lang="zh"]' : "time");
+        await expect(part).toBeVisible({ visible: changes !== order });
+        await checkContext(page, rtlDraft);
+      }
+      await (changes === order ? page.keyboard.press("Escape") : done.click());
+      await expect(editor).toBeFocused();
+      expect(await end()).toBe(anchor);
+    }
+  });
+}
+
+test("keeps the short viewport scrollable when only part of the answer fits", async ({ page }) => {
+  await page.setViewportSize({ ...phone, height: 480 });
+  await compose(page, "dense", true);
+  await controls(page).preferences.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toHaveCSS("overflow-y", "auto");
+  await expect(controls(page).timestamps).toBeInViewport({ ratio: 1 });
+  expect(await answerCovered(page)).toBe(true);
+  for (const target of [page.locator("#notes"), controls(page).done]) {
+    await page.keyboard.press("Tab");
+    await expect(target).toBeFocused();
+    await expect(target).toBeInViewport({ ratio: 1 });
+  }
+});
+
+async function centre(target: Locator) {
+  return target.evaluate((node) => {
+    const box = node.getBoundingClientRect();
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  });
+}
+
+for (const viewport of [phone, desktop]) {
+  for (const history of histories) {
+    test(`restores the draft and reading anchor across the history boundary · ${viewport.width} · ${history}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await compose(page, history);
+      const { editor, preferences, timestamps, done } = controls(page);
+      const notes = page.getByRole("checkbox", { name: "显示调查记录中的中文地名和注释" });
+      for (const dismissal of ["Done", "Escape"]) {
+        await editor.evaluate((field: HTMLTextAreaElement) =>
+          field.setSelectionRange(4, 13, "backward"),
+        );
+        await page.keyboard.press("Tab");
+        await expect(preferences).toBeFocused();
+        const start = await centre(preferences);
+        const answer = page.locator("article").last();
+        const anchor = await answer.boundingBox();
+        await page.keyboard.press("Enter");
+        await expect(timestamps).toBeFocused();
+        if (viewport === phone) {
+          const end = await centre(timestamps);
+          expect(
+            Number(Math.hypot(start.x - end.x, start.y - end.y).toFixed(2)),
+          ).toBeLessThanOrEqual(317.8);
+          expect(
+            await page.locator("dialog").evaluate((d) => d.getBoundingClientRect().bottom),
+          ).toBe(phone.height);
+          for (const target of [
+            page.locator("#preferences"),
+            done,
+            ...(await page.locator("dialog label").all()),
+          ]) {
+            expect(
+              await target.evaluate((node) => Math.min(node.clientWidth, node.clientHeight)),
+            ).toBeGreaterThanOrEqual(48);
+          }
+        }
+        await expect(timestamps).toHaveAccessibleDescription(
+          "Include the local time beside each author.",
+        );
+        await expect(notes).toHaveAccessibleDescription("Include Chinese notes in the transcript.");
+        await page.keyboard.press("Shift+Tab");
+        await expect(done).toBeFocused();
+        await page.keyboard.press("Tab");
+        await expect(timestamps).toBeFocused();
+        await page.keyboard.press("Space");
+        await checkContext(page, draft);
+        await (dismissal === "Escape" ? page.keyboard.press("Escape") : done.click());
+        await expect(editor).toBeFocused();
+        await expect(editor).toHaveValue(draft);
+        expect(
+          await editor.evaluate((field: HTMLTextAreaElement) => [
+            field.selectionStart,
+            field.selectionEnd,
+            field.selectionDirection,
+          ]),
+        ).toEqual([4, 13, "backward"]);
+        expect(await answer.boundingBox()).toEqual(anchor);
+      }
+    });
+  }
+}
+
+for (const viewport of [phone, desktop]) {
+  for (const history of ["short", "dense"] as const) {
+    for (const colorScheme of ["light", "dark"] as const) {
+      test(`preserves the reading measure and keyboard focus · ${viewport.width} · ${colorScheme} · ${history}`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(viewport);
+        await page.emulateMedia({ colorScheme });
+        await compose(page, history);
+        const { editor, send } = controls(page);
+        await page.keyboard.press("Tab");
+        await page.keyboard.press("Shift+Tab");
+        await expect(editor).toBeFocused();
+        await expect(editor).toHaveCSS("outline-style", "solid");
+        await expect(editor).toHaveCSS("outline-width", "2px");
+        await checkContext(page, draft);
+        await readable(send);
+        const thread = page.getByRole("heading", { name: /East pier/ });
+        await readable(thread);
+        const turns = await reading(
+          page,
+          await thread.evaluate((node) => node.getBoundingClientRect().bottom),
+        );
+        const small = viewport === phone;
+        const visible = turns.filter((turn) => turn.visible);
+        expect(visible.length).toBeGreaterThanOrEqual(history === "short" ? 3 : small ? 8 : 10);
+        if (history === "dense") {
+          await readable(page.getByText("Unread", { exact: true }));
+        }
+        expect(visible.slice(-3).map((turn) => turn.lines)).toEqual(small ? [2, 1, 3] : [1, 1, 2]);
+        const body = page.locator("article p").last();
+        await expect(body).toHaveCSS("font-size", small ? "16px" : "15px");
+        await expect(body).toHaveCSS("line-height", "24px");
+        await inspect(page);
+      });
+    }
+  }
+}
+
+async function finishInPreferences(
+  page: Page,
+  move: "open" | "dismiss",
+  outcome: "Send failed. Choose Retry." | "Sent",
+) {
+  const { editor, status, timestamps } = controls(page);
+  const message = await editor.inputValue();
+  const updates = await status.evaluateHandle((node) => {
+    const exposed: Array<string | null> = [];
+    const observer = new MutationObserver((records) => {
+      if (!document.querySelector(":modal")) {
+        for (const record of records) {
+          exposed.push(record.target.textContent);
+        }
+      }
+    });
+    observer.observe(node, { childList: true, characterData: true, subtree: true });
+    return () => {
+      observer.disconnect();
+      return exposed;
+    };
+  });
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Enter");
+  await expect(timestamps).toBeFocused();
+  await page.clock.runFor(1199);
+  if (move === "dismiss") {
+    await page.keyboard.press("Escape");
+  }
+  await page.clock.runFor(1);
+  const sent = outcome === "Sent";
+  await expect(page.locator("#send")).toHaveText(sent ? "Send" : "Retry");
+  await expect(page.locator("article p").filter({ hasText: message })).toHaveCount(sent ? 1 : 0);
+  if (move === "open") {
+    await expect(timestamps).toBeFocused();
+    await page.keyboard.press("Escape");
+  }
+  await expect(editor).toBeFocused();
+  await expect(status).toHaveText(outcome);
+  await expect(status).toMatchAriaSnapshot(`- status: ${outcome}`);
+  const observed = await updates.evaluate((finish) => finish());
+  await updates.dispose();
+  expect(observed).toEqual([outcome]);
+}
+
+for (const { viewport, theme } of [
+  { viewport: phone, theme: "light" },
+  { viewport: desktop, theme: "light" },
+  ...[322, 323, 324, 325].flatMap((width) =>
+    (["light", "dark"] as const).map((theme) => ({
+      viewport: { width, height: phone.height },
+      theme,
+    })),
+  ),
+] as const) {
+  const actions = ["stay", "back", "open", "dismiss", "normal"] as const;
+  for (const move of viewport.width < phone.width ? actions.slice(0, 1) : actions) {
+    if (viewport === desktop && move === "normal") {
+      continue;
+    }
+    test(`recovers once without losing the reading position · near end · ${viewport.width} · ${move} · ${theme}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await page.emulateMedia({ colorScheme: theme });
+      const enlarged = viewport !== desktop && move !== "normal";
+      const value = enlarged ? rtlDraft : draft;
+      await compose(page, "dense", enlarged);
+      const { editor, preferences, send, status, timestamps } = controls(page);
+      await page.evaluate(() =>
+        scrollTo(0, document.documentElement.scrollHeight - innerHeight - 32),
+      );
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Enter");
+      await expect(timestamps).toBeFocused();
+      await page.keyboard.press("Space");
+      await page.keyboard.press("Escape");
+      await expect(editor).toBeFocused();
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Tab");
+      const answer = page.locator("article").last();
+      const action = page.locator("#send");
+      const origin = await send.boundingBox();
+      const position = await answer.boundingBox();
+      await page.clock.install();
+      await page.clock.pauseAt(new Date(Date.now() + 60000));
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Enter");
+      for (const cue of ["Sending…", "Send failed. Choose Retry."] as const) {
+        if (cue !== "Sending…") {
+          if (move === "open" || move === "dismiss") {
+            await finishInPreferences(page, move, cue);
+            await page.keyboard.press("Tab");
+            await page.keyboard.press("Tab");
+          } else {
+            await page.clock.runFor(1200);
+          }
+        }
+        await expect(status).toHaveText(cue);
+        await readable(status);
+        await readable(editor);
+        await readable(action);
+        await expect(action).toBeFocused();
+        await expect(editor).toHaveValue(value);
+        expect(await action.boundingBox()).toEqual(origin);
+        expect(await answer.boundingBox()).toEqual(position);
+      }
+      if (viewport.width < phone.width) {
+        const cue = await status.evaluate((node) => {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          const row = node.getBoundingClientRect();
+          const rects = [...range.getClientRects()];
+          return {
+            height: row.height,
+            lines: new Set(rects.map((rect) => rect.top)).size,
+            contained: rects.every(
+              (rect) =>
+                rect.width > 0 &&
+                rect.left >= row.left &&
+                rect.right <= row.right &&
+                rect.top >= row.top &&
+                rect.bottom <= row.bottom,
+            ),
+          };
+        });
+        expect(cue).toEqual({
+          height: viewport.width <= 323 ? 64 : 32,
+          lines: viewport.width === 322 ? 2 : 1,
+          contained: true,
+        });
+      }
+      await expect(action).toHaveAccessibleName("Retry");
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Enter");
+      if (move === "open" || move === "dismiss") {
+        await finishInPreferences(page, move, "Sent");
+      } else {
+        if (move === "back") {
+          await page.keyboard.press("Shift+Tab");
+        }
+        await page.clock.runFor(1200);
+      }
+      await page.clock.resume();
+      const focus = move === "back" ? preferences : editor;
+      await expect(focus).toBeFocused();
+      await expect(focus).toBeInViewport({ ratio: 1 });
+      await expect(status).toHaveText("Sent");
+      await readable(status);
+      await expect(editor).toHaveValue("");
+      await expect(send).toBeDisabled();
+      await expect(page.locator("article p").last()).toHaveJSProperty("textContent", value);
+      await expect(page.getByText(value)).toHaveCount(1);
+    });
+  }
+}
+
+for (const viewport of [phone, desktop]) {
+  for (const colorScheme of ["light", "dark"] as const) {
+    test(`keeps thread identity and reply actions clear without decorative effects · ${viewport.width} · ${colorScheme}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+      await compose(page, "dense");
+      await page.addStyleTag({
+        content: "body { filter:grayscale(1) } dialog::backdrop { background:transparent }",
+      });
+      const { editor, preferences, send, timestamps } = controls(page);
+      await expect(page.locator("#pier")).toHaveAttribute("aria-current", "true");
+      await readable(page.getByRole("heading", { name: "East pier 东码头" }));
+      await expect(
+        page.getByRole("region", { name: "Composer" }).getByRole("textbox", { name: "Reply" }),
+      ).toHaveValue(draft);
+      const self = page.locator("article").filter({ hasText: "Check the new timetable" });
+      await expect(self.locator("h3")).toHaveCSS("justify-content", "end");
+      await expect(page.locator("article h3").last()).toHaveCSS("justify-content", "start");
+      await expect(editor).toBeFocused();
+      await checkContext(page, draft);
+      for (const target of [preferences, send]) {
+        await page.keyboard.press("Tab");
+        await expect(target).toBeFocused();
+        await expect(target).toHaveCSS("outline-style", "solid");
+        await readable(target);
+      }
+      await page.keyboard.press("Shift+Tab");
+      await page.keyboard.press("Space");
+      await expect(timestamps).toBeFocused();
+      await checkContext(page, draft);
+      await inspect(page);
+    });
+  }
+}
+
+for (const viewport of [phone, desktop]) {
+  for (const colorScheme of ["light", "dark"] as const) {
+    test(`keeps grouped authors and message metadata unambiguous · ${viewport.width} · ${colorScheme}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await page.emulateMedia({ colorScheme });
+      await openStudy(page, "pair", "group");
+      await controls(page).unread.click();
+      const deck = page.getByRole("article", { name: "Lin Wei · Deck" });
+      await expect(deck).toHaveCount(3);
+      await expect(deck.nth(1).getByRole("heading")).toHaveCount(0);
+      await expect(page.getByRole("article", { name: "Lin Wei · Dispatch" })).toHaveCount(1);
+      await expect(page.getByRole("article", { name: "Tide watch · Bot" })).toContainText(
+        "High water",
+      );
+      await expect(page.getByRole("blockquote")).toContainText("Lin Wei · Dispatch");
+      const failure = page.getByRole("article", { name: "You" });
+      await expect(failure).toContainText("Not sent");
+      await inspect(page);
+      const last = failure.locator("p");
+      const limit = await last.evaluate((p) => {
+        p.style.width = "max-content";
+        const width = Math.ceil(p.getBoundingClientRect().width);
+        p.style.removeProperty("width");
+        return width;
+      });
+      for (const offset of [-1, 0, 1]) {
+        await last.evaluate((p, width) => {
+          p.style.width = `${width}px`;
+        }, limit + offset);
+        const placement = await page.locator("article p").evaluateAll((messages) =>
+          messages.map((message) => {
+            const meta = message.querySelector("small");
+            if (!meta) {
+              throw new Error("Missing message time");
+            }
+            const box = meta.getBoundingClientRect();
+            const range = document.createRange();
+            range.selectNodeContents(message);
+            range.setEndBefore(meta);
+            const lines = [...range.getClientRects()].filter((r) => r.width);
+            return {
+              overlap: lines.some(
+                (r) =>
+                  r.left < box.right &&
+                  r.right > box.left &&
+                  r.bottom > box.top &&
+                  r.top < box.bottom,
+              ),
+              wrap: box.top >= range.getBoundingClientRect().bottom,
+            };
+          }),
+        );
+        expect(placement.some((result) => result.overlap)).toBe(false);
+        expect(placement.at(-1)?.wrap).toBe(offset < 0);
+        await readable(last);
+      }
+      await controls(page).preferences.click();
+      await controls(page).timestamps.click();
+      await controls(page).done.click();
+      await expect(page.locator("article time:visible")).toHaveCount(0);
+      await expect(failure.getByText("Not sent")).toBeVisible();
+    });
   }
 }

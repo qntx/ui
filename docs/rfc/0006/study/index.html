@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="style.css" />
   </head>
   <body id="reader">
-    <header>
+    <header id="pair">
       <h1>Tide atlas <span lang="zh">潮汐图</span></h1>
       <span>Harbour survey &nbsp; / &nbsp; 14 May</span>
     </header>
@@ -44,7 +44,7 @@
               ferry?
             </p>
           </article>
-          <article>
+          <article class="self">
             <h3>You <time>09:21</time></h3>
             <p>Check the new timetable. <span lang="zh">旧地名也要留吗？</span></p>
           </article>
@@ -81,12 +81,12 @@
       <label>
         <input type="checkbox" id="timestamps" aria-labelledby="times-label" checked />
         <span id="times-label">Show timestamps</span>
-        <small>Include the local time beside each author.</small>
+        <small id="times-detail">Include the local time beside each author.</small>
       </label>
       <label>
         <input type="checkbox" id="notes" checked />
-        <span lang="zh">显示调查记录中的中文地名和注释</span>
-        <small>Include Chinese notes in the transcript.</small>
+        <span id="notes-label" lang="zh">显示调查记录中的中文地名和注释</span>
+        <small id="notes-detail">Include Chinese notes in the transcript.</small>
       </label>
       <form method="dialog"><button>Done</button></form>
     </dialog>
@@ -95,7 +95,7 @@
         <h3>周明 · Ming Zhou <time>08:08</time></h3>
         <p>The survey boat is back. <span lang="zh">今天风小。</span></p>
       </article>
-      <article>
+      <article class="self">
         <h3>You <time>08:12</time></h3>
         <p>Are the old steps still visible at high tide?</p>
       </article>
@@ -107,7 +107,7 @@
         <h3>Lin Wei <time>08:35</time></h3>
         <p>I have the new soundings. <span lang="zh">水深四米。</span></p>
       </article>
-      <article>
+      <article class="self">
         <h3>You <time>08:42</time></h3>
         <p>Keep the steps on the chart for people walking from the market.</p>
       </article>
@@ -119,7 +119,7 @@
         <h3>陈静 · Alexandra Montgomery-Westbrook <time>08:54</time></h3>
         <p>Both signs still point west. <span lang="zh">路牌还没换。</span></p>
       </article>
-      <article>
+      <article class="self">
         <h3>You <time>09:02</time></h3>
         <p>Which pier is on the summer timetable?</p>
       </article>
@@ -128,6 +128,45 @@
         <p>Let me check the first crossing.</p>
       </article>
       <small>Unread</small>
+    </template>
+    <template id="group">
+      <article aria-labelledby="deck">
+        <h3 id="deck">Lin Wei · Deck</h3>
+        <p>
+          We’re at the east pier. <small><time>09:23</time></small>
+        </p>
+      </article>
+      <article aria-labelledby="deck">
+        <p>
+          Both ramps are clear. <small><time>09:24</time></small>
+        </p>
+      </article>
+      <article aria-labelledby="dispatch">
+        <h3 id="dispatch">Lin Wei · Dispatch</h3>
+        <p>
+          Can we board early? <span lang="zh">可以提前登船吗？</span>
+          <small><time>09:25</time></small>
+        </p>
+      </article>
+      <article aria-labelledby="watch">
+        <h3 id="watch">Tide watch · Bot</h3>
+        <p>
+          High water at 09:50. <small><time>09:27</time></small>
+        </p>
+      </article>
+      <article aria-labelledby="return">
+        <h3 id="return">Lin Wei · Deck</h3>
+        <blockquote><b>Lin Wei · Dispatch</b> Can we board early?</blockquote>
+        <p>
+          Yes, use the north ramp. <small><time>09:30</time></small>
+        </p>
+      </article>
+      <article class="self" aria-labelledby="mine">
+        <h3 id="mine">You</h3>
+        <p>
+          I’ll update the map. <small><time>09:32</time> <strong>Not sent</strong></small>
+        </p>
+      </article>
     </template>
     <script>
       if (location.search === "?dense") {
@@ -144,8 +183,37 @@
         pier.querySelector("small").textContent = "Reading";
         pier.setAttribute("aria-current", "true");
         editor.focus();
+        if (pair) {
+          composer.scrollIntoView({ block: "nearest" });
+        }
       };
 
+      const pair = location.hash === "#pair";
+      const failure = pair ? "Send failed. Choose Retry." : "Send failed. Try again.";
+      const composer = document.querySelector("section");
+      if (pair && location.search === "?group") {
+        document
+          .querySelector("#transcript")
+          .replaceChildren(document.querySelector("#group").content);
+      }
+      if (pair) {
+        composer.dataset.failure = failure;
+        const first = document.querySelector("#timestamps");
+        const notes = document.querySelector("#notes");
+        const last = preferences.querySelector("button");
+        first.setAttribute("aria-describedby", "times-detail");
+        notes.setAttribute("aria-labelledby", "notes-label");
+        notes.setAttribute("aria-describedby", "notes-detail");
+        preferences.onkeydown = (event) => {
+          if (event.key !== "Tab") {
+            return;
+          }
+          if (event.target === (event.shiftKey ? first : last)) {
+            event.preventDefault();
+            (event.shiftKey ? last : first).focus();
+          }
+        };
+      }
       const survey = document.querySelector("#survey");
       document.querySelector("#preferences").onclick = () => {
         if (survey.matches(":target")) {
@@ -156,14 +224,52 @@
           preferences.classList.toggle("above", top > below);
           preferences.style.setProperty("--room", `${Math.max(top, below)}px`);
         }
+        if (pair && matchMedia("(max-width: 1199px)").matches) {
+          const answer = document.querySelector("#transcript article:last-child");
+          const anchor = answer.getBoundingClientRect().bottom;
+          const fit = () => {
+            const { top, bottom } = answer.getBoundingClientRect();
+            const end = editor.getBoundingClientRect().bottom;
+            const heading = document.querySelector("main h2").offsetHeight;
+            preferences.style.setProperty(
+              "--room",
+              `${innerHeight - heading - (end - top) - 24}px`,
+            );
+            const shift = Math.min(bottom - anchor, top - heading - 12);
+            scrollBy(0, Math.max(shift, end + 12 - preferences.getBoundingClientRect().top));
+            document.activeElement.scrollIntoView({ block: "nearest" });
+          };
+          preferences.showModal();
+          preferences.onchange = fit;
+          fit();
+          preferences.addEventListener(
+            "close",
+            () => {
+              preferences.onchange = null;
+              if (answer.matches(":last-child")) {
+                scrollBy(0, answer.getBoundingClientRect().bottom - anchor);
+              }
+            },
+            { once: true },
+          );
+          return;
+        }
         preferences.showModal();
       };
-      preferences.onclose = () => editor.focus();
+      preferences.onclose = () => editor.focus({ preventScroll: pair });
 
       editor.oninput = () => {
         send.textContent = "Send";
         send.disabled = editor.value.trim() === "";
         feedback.textContent = "";
+      };
+
+      const whenExposed = (publish) => {
+        if (pair && preferences.open) {
+          preferences.addEventListener("close", publish, { once: true });
+        } else {
+          publish();
+        }
       };
 
       let failNext = true;
@@ -180,10 +286,12 @@
           send.removeAttribute("aria-disabled");
           if (failNext) {
             failNext = false;
-            if (survey.matches(":target")) {
+            if (pair || survey.matches(":target")) {
               send.textContent = "Retry";
             }
-            feedback.textContent = "Send failed. Try again.";
+            whenExposed(() => {
+              feedback.textContent = failure;
+            });
             return;
           }
           const message = document.createElement("article");
@@ -192,10 +300,16 @@
           const body = document.createElement("p");
           body.dir = "auto";
           body.textContent = editor.value;
+          message.className = "self";
           message.append(author, body);
           document.querySelector("#transcript").append(message);
           editor.value = "";
-          feedback.textContent = "Sent";
+          whenExposed(() => {
+            feedback.textContent = "Sent";
+            if (pair) {
+              composer.scrollIntoView({ block: "nearest" });
+            }
+          });
           if (send.matches(":focus")) {
             editor.focus();
             if (survey.matches(":target")) {

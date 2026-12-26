@@ -364,7 +364,7 @@ body:has(#notes:not(:checked)) article [lang="zh"] {
   }
 }
 
-body:has(#survey:target) {
+body:has(:is(#survey, #pair):target) {
   max-inline-size: 1440px;
 
   header h1,
@@ -394,12 +394,12 @@ body:has(#survey:target) {
     align-items: baseline;
     font-weight: 600;
   }
-  #transcript small {
+  #transcript > small {
     display: flex;
     align-items: center;
     gap: 12px;
   }
-  #transcript small::after {
+  #transcript > small::after {
     content: "";
     flex: 1;
     border-block-start: 1px solid var(--line);
@@ -486,5 +486,140 @@ body:has(#survey:target) {
       margin-inline: auto max(32px, (100% - 1376px) / 2);
       border-radius: 16px;
     }
+  }
+}
+
+body:has(#pair:target) {
+  overflow-anchor: none;
+  dialog h3 {
+    display: none;
+  }
+  dialog label {
+    padding-block: 8px;
+  }
+  dialog::backdrop {
+    background: light-dark(#0001, #0002);
+  }
+  @media (max-width: 1199px) {
+    &:has(dialog[open]) {
+      overflow: hidden;
+      padding-block-end: 100dvh;
+    }
+    dialog {
+      max-height: max(128px, var(--room));
+    }
+    dialog label {
+      grid-template-columns: auto 1fr;
+    }
+    input {
+      scroll-margin-block: 4px;
+      grid-column: 1;
+    }
+  }
+  main h2 {
+    position: sticky;
+    inset-block-start: 0;
+    background: var(--paper);
+    font-size: 1.125rem;
+    line-height: 1.5rem;
+    padding-block: 8px;
+    border-block-end: 1px solid var(--line);
+  }
+  #transcript {
+    gap: 12px;
+  }
+  article h3 {
+    justify-content: start;
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    color: var(--ink);
+  }
+  textarea:focus {
+    outline-offset: 0;
+    outline-color: light-dark(#767676, #898989);
+  }
+  article time {
+    font-weight: 400;
+    flex-shrink: 0;
+  }
+  #send:enabled:not([aria-disabled]) {
+    background: var(--selected);
+    color: var(--ink);
+    font-weight: 600;
+  }
+  @media (min-width: 1200px) {
+    .workspace {
+      grid-template-columns: 256px minmax(0, 656px) 304px;
+      gap: 32px;
+      padding-inline-start: max(0px, 100% - 1280px);
+    }
+  }
+  .workspace {
+    padding-block-end: 36px;
+  }
+  article p,
+  article p span,
+  dialog small,
+  [role="status"] {
+    unicode-bidi: plaintext;
+  }
+  .self {
+    text-align: end;
+  }
+  .self h3 {
+    justify-content: end;
+  }
+  section {
+    display: grid;
+    background: var(--floor);
+    margin-block-start: 16px;
+    padding-block-end: 4px;
+  }
+  section label {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  textarea {
+    grid-row: 1;
+    margin: 0;
+    border-radius: 12px 12px 4px 4px;
+    resize: none;
+  }
+  .tools {
+    grid-row: 3;
+    padding-inline: 4px;
+  }
+  #send {
+    border-radius: 24px;
+  }
+  section::before,
+  [role="status"] {
+    grid-area: 2 / 1;
+    font:
+      500 0.75rem/1rem Inter,
+      sans-serif;
+    margin: 0;
+    text-align: start;
+  }
+  section::before {
+    content: attr(data-failure);
+    visibility: hidden;
+  }
+  article:not(:has(h3)) {
+    margin-block-start: -8px;
+  }
+  #transcript p small {
+    display: inline-block;
+    white-space: nowrap;
+    vertical-align: baseline;
+  }
+  blockquote {
+    margin: 4px 0;
+    padding-inline-start: 8px;
+    border-inline-start: 2px solid var(--edge);
+    color: var(--muted);
+  }
+  blockquote b {
+    display: block;
   }
 }
