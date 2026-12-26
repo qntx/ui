@@ -390,8 +390,8 @@ on matching packed production builds. Record the isolated `vite/src/button.tsx`
 chunk graph and summed gzip bytes per build. Repeat glyph isolation in Expo.
 Require home alone with no explore path or aggregate table, no unrelated component,
 no increase beyond the existing 1.05 multiplier, and retain every other size
-and first-screen limit. Explain growth in the PR. #35 must prove consumer migration
-before retiring public iconNames and its declaration dependencies.
+and first-screen limit. Explain growth in the PR. The [removal decision](#release-boundary)
+for public iconNames and its declaration dependencies also requires consumer evidence.
 
 Keep [0005 §4.2](0005-rebuild.md#42-gates-all-in-bun-run-check) and
 [0006 §5](0006-design-direction.md#5-the-look-gate) in full. Check 24 CSS px web,
@@ -422,16 +422,12 @@ on the intended win, dissent, uncovered target or stale head blocks selection.
 Bind raw evidence, counterexamples and independent verification to the actual PR
 head. Recheck on every revision.
 
-[#67](https://github.com/qntx/ui/issues/67) owns Button protocol validation.
-Preserve its full comparator set, controls, independent review requirements and
-bounded event model through five events. Compare the same German rejection cue
-and 1,200 ms service, keeping 400 ms separate. Both sides retain pending focus
-and need zero recovery actions. Require zero unintended activations and at least
-500 ms faster intentional retry from visible rejection in **each** of five pairs
-and five fresh independent pairs, both orders in each set. A single 499 ms margin
-fails. Scripted delays cannot prove the benefit. #66 owns the comparison checker
-and baseline, #48 alone can prove the candidate. No visual, device or timing
-outcome is inferred from these replays.
+For Button, [#66](https://github.com/qntx/ui/issues/66#button-outcome-ruling-for-ui-gate-and-ui-decision)
+owns the comparison checker, baseline and outcome ruling.
+[#67](https://github.com/qntx/ui/issues/67) validates the protocol.
+Only [#48](https://github.com/qntx/ui/issues/48) can prove the candidate.
+Apply the linked criteria in full. These source replays establish no visual,
+device or timing outcome.
 
 ### Reference assessment
 
@@ -462,10 +458,16 @@ first query reports direct blockers, including closed ones. Use the repository
 name as well as the issue number. Stop on unavailable data.
 
 ```sh
-for n in 86 87 85 79 34 66 58 67 68 69 70 71 73 48 51 35 31 36 37 38 63 39 40 41 64 42 43 44 65 45 72 25 26 46 30; do
-  printf '%s ' "$n"
-  gh api repos/qntx/ui/issues/$n/dependencies/blocked_by --jq 'map((.repository_url|split("/")|last)+"#"+(.number|tostring)+" "+.state) |join(", ")' || exit 1
-done
+blockers() {
+  repo=$1
+  shift
+  for n in "$@"; do
+    printf '%s#%s ' "$repo" "$n"
+    gh api "repos/qntx/$repo/issues/$n/dependencies/blocked_by" --jq 'map((.repository_url|split("/")|last)+"#"+(.number|tostring)+" "+.state) |join(", ")' || exit 1
+  done
+}
+blockers ui 86 87 85 79 34 66 58 67 68 69 70 71 73 48 51 35 31 36 37 38 63 39 40 41 64 42 43 44 65 45 72 25 26 46 30
+blockers social 635 636 637 638 639 640 641 658 708
 bun -e '
 import {componentInventory as rows} from "./tools/component-inventory"
 for (const dir of ["ui-tokens","ui-emoji","ui"]) {
@@ -477,14 +479,24 @@ for (const [owner,list] of Object.entries(Object.groupBy(rows,r => r.ownerIssue)
 const button = rows.find(r => r.name === "Button")
 const coverage = ["web","ios"]
 console.log("uncovered",button.platforms.filter(p => !coverage.includes(p)))
+import {readInventorySources,validateInventory} from "./tools/check-inventory"
+const source = readInventorySources(".")
+const catalogue = {...source,r6:new Set([...source.r6,"ListGroup"])}
+const planned = [...rows,{...rows.find(r => r.name === "ListItem"),name:"ListGroup"}]
+for (const [input,items] of [[source,planned],[catalogue,rows],[catalogue,planned]])
+  console.log(validateInventory(input,items))
 '
 git grep -n 'PagerGestureContext' -- packages/ui/src/primitives/slider.native.tsx
 test "$(git rev-parse HEAD)" = "$(git rev-parse HEAD^)"
 ```
 
 **Expected and observed, 2026-12-26.** All manifests agree on 0.1.0 and UI pins
-tokens exactly. The graph includes #42 before #41 and #45 before #72. The owner
-listing includes ListItem under #63 and List under #65, with no ListGroup yet.
+tokens exactly. The graph includes #42 before #41, #45 before #72 and #35
+before social#637. The owner listing includes ListItem under #63 and List under
+#65, with no ListGroup yet. Using ListItem’s ownership and targets for a planned
+ListGroup, the row alone produces orphan and missing R6 source errors. R6 alone
+reports an omitted inventory entry. Both together yield no errors.
+
 Three independent negative controls reject handoff.
 
 1. Try to retire the pager while Slider remains. The grep finds its import and
@@ -508,7 +520,7 @@ imports and earlier evidence. Recheck the failed requirement on the new head.
 | 0002 D4 and §§9–12 tiers, adoption and stable cut                                    | R4, R6–R8 and §4 govern actual scope, lifecycle and release. Deferred controls wait for demand after 1.0. Keep type-derived pages, lifecycle badges and breaking-change notes. Tier completion alone never triggers release.                                                                                                    |
 | [0003](0003-motion-interaction.md) §§5–12                                            | Keep interaction, motion budgets, reduced effects and optical corrections. Bind roles to the selected theme. #71 studies Entrance and Reveal, #73 verifies foundations.                                                                                                                                                         |
 | [0004](0004-emoji.md) §§3–9 package list and waves                                   | R3 and R7 replace extra packages and waves. Keep data separate from UI rendering, product protocol, recents and reactions. The feature-only optional peer and dedicated entries are a design for #25 and #26, absent from today's UI manifest. Prove isolation before exposing them and reconcile the root-based checker there. |
-| R4 row replacement and R6's ambiguous List                                           | #63 owns semantic ListGroup and ListItem. #65 alone owns virtualized List and ScrollView in U5. Keep R6 parser inputs intact here. #68 must reconcile ListGroup as planned with #63 ownership in R6 and the inventory before export. Missing or duplicate membership fails `tools/check-inventory.test.ts`.                     |
+| R4 row replacement and R6's ambiguous List                                           | #63 owns semantic ListGroup and ListItem. #65 alone owns virtualized List and ScrollView in U5. [#68](https://github.com/qntx/ui/issues/68) studies ListGroup. [#63](https://github.com/qntx/ui/issues/63) owns its coordinated R6 and inventory addition before export.                                                        |
 | Earlier visual judge wording and historical captures                                 | #58 governs scene review under 0006 §5. Keep source captures and scores as dated evidence. #66 and #67 retain all component-specific requirements. #85 is research until a separate decision selects a direction.                                                                                                               |
 
 ### Dependency order and shared files
@@ -526,6 +538,20 @@ A prerequisite implementation can precede its family's **product** step.
 | U5 and shell             | #48 and #70 → #42 → #43 menus → #44 toast, tabs and combobox. #48 and #70 → #65 scrollers. #42 and #71 → #45 media before shell retirement. #40, #42, #45, #65 and [social#641](https://github.com/qntx/social/issues/641) must all precede #72.                                                                                                                                         |
 | U6 and stable cut        | #35 and #71 → #25 emoji → #26 picker with #39 and #40. #46 pages and release requires #26, #45, #67, #71, #72, #73, [social#639](https://github.com/qntx/social/issues/639) and [social#708](https://github.com/qntx/social/issues/708). Require one shipped Meowl release of every family and ovo running the finished library.                                                         |
 
+Product adoption follows [social#636](https://github.com/qntx/social/issues/636)
+(tokens after #30 and social#658) → [social#637](https://github.com/qntx/social/issues/637)
+(U3 after #35, #36, #37, #38 and #63) → [social#638](https://github.com/qntx/social/issues/638)
+(U4 after #39, #40, #41 and #64) → [social#639](https://github.com/qntx/social/issues/639)
+(U5 after #42, #43 and #44). Then social#641 takes the shell after #44 and #65.
+U6 adoption in social#708 requires social#639, social#641, #26 and #45.
+The wallet handoff runs separately, social#635 before social#640.
+
+#68 may update U3 study metadata but cannot edit R6. If its comparison checker
+requires the planned ListGroup row to run the study, stop before #68 and obtain
+a scope decision for the paired prerequisite. Waiting for #63 would create a
+cycle because #63 depends on #68. Otherwise #63 adds both inputs together, then
+changes the planned row to rebuild when exporting. Keep virtualized List intact.
+
 Serialize edits by fact. #58 owns the reference map and scene fixtures after
 this RFC. #30 extends the gallery after that. #66 owns the comparison schema
 and lint entry, #67 the Button protocol, family studies their own inventory
@@ -539,6 +565,17 @@ outputs from source and repeat the checks. Freeze competing directory edits
 during each product handoff.
 
 ### Release boundary
+
+**Blocked removal in [#35](https://github.com/qntx/ui/issues/35).** It removes
+string lookup and iconNames, excludes product edits and blocks social#637.
+That downstream merge cannot be a prerequisite for #35. First recount consumers.
+For a surviving caller, a separately authorized product change can rehearse
+direct glyph imports against the candidate tarballs, regenerate tab images and
+prove zero stale uses on its tested revision. That proves packed migration only.
+The installed consumer still depends on the old API until its adoption merges.
+Keep #35 blocked in that case until the owners settle an earlier consumer
+handoff and removal order on GitHub. Do not reverse the dependency, infer
+adoption from a fixture or retain compatibility exports.
 
 1. Follow R7 in product order U3 → U4 → U5 → U6. Prove a pilot on all three
    hosts before expanding its family. Stop for any missing comparison, failed
