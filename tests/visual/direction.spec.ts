@@ -655,3 +655,41 @@ test("keeps the sheet scrollable when the answer only partly fits", async ({ pag
   await expect(editor).toHaveValue("المرفأ الشرقي\n东码头");
   expect(await anchor.boundingBox()).toEqual(position);
 });
+
+for (const viewport of [phone, desktop]) {
+  for (const action of ["focus", "open", "dismiss"] as const) {
+    test(`keeps confirmation visible when focus moves · ${viewport.width} · ${action}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await openStudy(page, "reach", "dense");
+      const { editor, preferences, timestamps, status } = controls(page);
+      await rejectSend(page, "keyboard", "reach");
+      await page.keyboard.press("Enter");
+      await expect(status).toHaveText("Sending…");
+      await page.keyboard.press("Shift+Tab");
+      await expect(preferences).toBeFocused();
+      if (action !== "focus") {
+        await page.keyboard.press("Enter");
+        await expect(timestamps).toBeFocused();
+      }
+      if (action === "dismiss") {
+        await page.keyboard.press("Escape");
+        await expect(editor).toBeFocused();
+      }
+      await page.clock.runFor(1200);
+      if (action === "open") {
+        await expect(timestamps).toBeFocused();
+        await page.keyboard.press("Escape");
+      }
+      const target = action === "focus" ? preferences : editor;
+      await expect(target).toBeFocused();
+      await expect(status).toHaveText("Sent");
+      await expect(status).toBeInViewport({ ratio: 1 });
+      await expect(target).toBeInViewport({ ratio: 1 });
+      await expect(page.getByText(draft)).toHaveCount(1);
+      expect(await page.locator("article p").last().textContent()).toBe(draft);
+      await expect(editor).toHaveValue("");
+    });
+  }
+}

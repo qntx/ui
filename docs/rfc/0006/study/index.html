@@ -139,13 +139,15 @@
       const send = document.querySelector("#send");
       const feedback = document.querySelector('[role="status"]');
 
+      const revealStatus = () => feedback.scrollIntoView({ block: "nearest" });
+
       pier.onclick = () => {
         document.querySelector("main").hidden = false;
         pier.querySelector("small").textContent = "Reading";
         pier.setAttribute("aria-current", "true");
         editor.focus();
         if (reach.matches(":target")) {
-          feedback.scrollIntoView({ block: "nearest" });
+          revealStatus();
         }
       };
 
@@ -219,10 +221,15 @@
           document.querySelector("#transcript").append(message);
           editor.value = "";
           feedback.textContent = "Sent";
-          if (send.matches(":focus")) {
+          const returnFocus = send.matches(":focus");
+          if (returnFocus) {
             editor.focus();
-            if (survey.matches(":target") || reach.matches(":target")) {
-              feedback.scrollIntoView({ block: "nearest" });
+          }
+          if (reach.matches(":target") || (returnFocus && survey.matches(":target"))) {
+            if (preferences.open) {
+              preferences.addEventListener("close", revealStatus, { once: true });
+            } else {
+              revealStatus();
             }
           }
           send.textContent = "Send";
