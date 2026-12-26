@@ -110,3 +110,131 @@ checks registration and required files. Specimens supply runnable states,
 judge outcomes. Neither a study nor a gallery exemption registers a component.
 Keep interactive controls classified as controls through migration. No second list
 of component rows belongs here.
+
+## Dependency direction
+
+### dependency_replay
+
+From the retained value modules in `packages/ui/src/index.ts`, resolve local literal
+edges in each UI tsconfig's suffix order. Print the reverse closure up to the first
+shell crossing (one edge per line). Separately inspect the symbols, including
+same-file reads. To test a premature deletion, run again with `DROP=pager` before
+`bun`, hiding only the pager context from the retained graph.
+
+```sh
+bun -e '
+import {existsSync} from "node:fs"
+import {dirname,join} from "node:path"
+import {parseBarrel} from "./tools/check-gallery"
+import {moduleSpecifiersInProgram as imports} from "./tools/module-specifiers"
+import {readInventorySources} from "./tools/check-inventory"
+const {outgoing} = readInventorySources(".")
+const root = "packages/ui/src/"
+const load = file => imports(parseBarrel(root+file)).filter(r => !r.typeOnly && r.spec.startsWith("."))
+const entries = load("index.ts")
+const shell = name => outgoing.get(name) === "shell"
+const leaving = new Set(entries.filter(r => r.names.length && r.names.every(shell)).map(r => join(r.spec)))
+for (const host of ["web","ios","android"]) {
+  const suffix = host === "web" ? [".web",""] : ["."+host,".native",""]
+  const graph = new Set(), affected = new Set(), edges = []
+  function visit(from, spec) {
+    const base = join(dirname(from),spec)
+    const file = suffix.flatMap(s => [base+s+".ts",base+s+".tsx"]).find(p => existsSync(root+p))
+    if (!file || (process.env.DROP === "pager" && base === "gestures/pager-gesture-context"))
+      throw Error(from+" -> "+base)
+    if (from !== "index.ts") edges.push([from,file])
+    if (leaving.has(base)) affected.add(file)
+    else if (!graph.has(file)) {
+      graph.add(file)
+      for (const ref of load(file)) visit(file,ref.spec)
+    }
+  }
+  for (const r of entries) if (r.names.some(n => !shell(n))) visit("index.ts",r.spec)
+  let size
+  do {
+    size = affected.size
+    for (const [a,b] of edges) if (affected.has(b)) affected.add(a)
+  } while (affected.size !== size)
+  console.log(host,graph.size)
+  console.log(edges.filter(([,b]) => affected.has(b)).map(e => e.join(" -> ")).sort().join("\n"))
+}
+'
+git grep -nE 'ShellGesture|PagerGesture|TopBarScroll|ChromeBlurTarget|useRegisterScrollToTop|useFloatingTabBarInset|ScrollChromeContext|TabBarAccessoryContext|SheetTitle' -- packages/ui/src ':!*.test.*' ':!*.specimen.*' ':!*.gen.*'
+```
+
+**Expected and observed.** 148 web, 147 iOS and 146 Android non-shell modules
+visited, with 15, 23 and 26 edges respectively on the paths below. No unresolved
+local import. The deletion run fails at
+`primitives/slider.native.tsx -> gestures/pager-gesture-context`.
+The ordinary boundary gate passes on the intact tree. It checks platform pairs,
+package isolation and merge rules, without proving that shell removal is safe.
+
+```mermaid
+flowchart TD
+    Product["Product shell and gallery"] --> Public["Public entries"]
+    Public --> Features["Feature compositions"]
+    Public --> Controls["Generic controls"]
+    Features --> Controls
+    Controls --> Services["Providers and host services"]
+    Services --> Values["Tokens, types and pure transforms"]
+    Controls --> Values
+    Product --> Inputs["Insets and gesture priority"]
+    Inputs --> Controls
+```
+
+Arrows show permitted use or supplied inputs. A product imports public paths only.
+Within UI use relative owner modules, never the public barrel. No provider imports a
+feature. Keep factories, hooks and effects with their owner. Tools can inspect source.
+Production modules cannot depend on tools, specimens or fixtures. Gallery and testing
+entries stay outside the production graph. A folder name cannot determine direction.
+`primitives/audio-row.tsx` and both viewer implementations compose
+`components/icon-button.{web,native}.tsx` legitimately. A folder-wide ban would break both.
+
+### Read the host paths
+
+Paths below are under `packages/ui/src`. Unless qualified, renderer filenames
+are in `primitives/` with a `.tsx` extension. Native applies to both iOS and Android
+unless split. The final column gives required exit evidence, still outstanding.
+
+| Entry and source | Web value path | iOS and Android value paths | Owner and proof before retirement |
+| --- | --- | --- | --- |
+| `components/button.tsx` Button | `pressable.web` onClick on a button calls onPress | `pressable.native` passes onPress to RNPressable or AnimatedPressable | #48 verifies single dispatch and cancellation. Neither tree reaches shell. |
+| Dialog | `dialog.web` calls useOverlayBackPress for history entries and resets TopBarScrollContext inside BaseDialog.Portal | `dialog.native` delegates to `sheet.native` → TrueSheet, resets that context and renders outgoing SheetTitle | #42 removes both resets and the title dependency, proves nested close and focus with no shell. `sheet.web` also resets inside BaseDialog.Portal. |
+| ScrollView and List | `scroll-view.web` (div, document for vertical flow) and `list.web` (LegendList) call useRegisterScrollToTop | `scroll-view.native` (Animated.ScrollView or keyboard-aware host) and `list.native` (AnimatedLegendList) register too, read and mask TopBarScrollContext, consume ScrollChromeContext, scrollChromeStep and useFloatingTabBarInset | #65 replaces registration and chrome coupling. Verify live insets, single scroll-to-top and stable anchors through prepend and keyboard changes. |
+| ImageViewer | `image-viewer.web` → LazyLightbox → `image-viewer-impl.web` ImageViewerImpl → Lightbox, scoped portal and TopBarScrollContext reset | `image-viewer.native` → `image-viewer-impl.native` ImageViewerImpl → Modal and same reset | #45 removes the resets. Verify viewer paging, nested menu location, back and focus outside a shell. |
+| Slider | `slider.web` BaseSlider.Root maps onValueCommitted to onValueCommit | `slider.native` uses IosSlider → Host → UiSlider for ordinary iOS. CustomSlider handles both scrubbers and ordinary Android. Its usePanGesture block list reads ShellGestureContext and PagerGestureContext. | #40 removes both reads. Verify a scrub beats pager and parent pan, cancellation releases both and assistive adjustment still works. |
+
+Follow the less obvious edges before changing any export.
+
+- `components/confirm-dialog-slot.*` → ConfirmDialog → Dialog. ActionSheetSlot →
+  ActionSheet → Sheet. The slots load lazily on web. ContextMenu and MenuButton reach
+  ActionSheet via the slot on web and directly on Android. ImageViewerImpl also reaches
+  MenuButton there. #43 and #45 must retest these callers after #42.
+- `platform/floating-tab-bar-inset.native.ts` reads safe area, ScrollChromeContext
+  and TabBarAccessoryContext. `components/chip-row.tsx` imports ScrollView even for
+  horizontal content (zero native bottom inset still calls the hook). It also imports
+  ShellGestureBlocker, a web pass-through. Native `gestures/shell-gesture-blocker.native.tsx`
+  calls useShellGestureBlocker → ShellGestureContext. #68 records the ChipRow
+  disposition, U3 must remove its blocker dependency or retire the row with the product.
+  Exercise horizontal pan inside a vertical scroller before and after #65.
+- `audio.native` → AudioRow → Slider with `variant="scrubber"` reaches CustomSlider
+  even on iOS. Deleting only the pager module leaves a dangling import on both hosts.
+  Removing just that read would also drop pager priority while retaining shell pan.
+  #45 replays seeking after #40.
+- A module search alone misses retained ScreenBlurTarget in `blur-target.native`.
+  It registers a focused target with ChromeBlurTargetContext from
+  `blur-target-context.ts`. #73 verifies Android scope and #72 must separate that
+  registration before deleting the chrome provider and hook. Prove focus switches
+  and unmount cannot leave a stale target. Keep ordinary BlurTargetContext,
+  useBlurTarget and the generic glass consumers.
+
+This is a source reachability check. It includes literal lazy imports, stops at
+shell-only barrel modules and conservatively follows mixed modules. It does not
+evaluate branches, infer a symbol's live bindings, check computed imports, prove
+tree shaking or find external clients. Audit private helpers, declarations and
+downstream imports again at deletion. [#87](https://github.com/qntx/ui/issues/87)
+should extend `tools/check-boundaries.ts` with the existing specifier scanner and
+inventory classification. Compare direct importer and resolved shell path per host
+against the merge base. Reject a new facade, a same-count swap or a reintroduced
+edge. Keep shell-internal imports legal. #72 requires zero remaining crossings,
+including mixed symbols, even when the incremental check passes.
