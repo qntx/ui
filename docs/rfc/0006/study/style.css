@@ -498,3 +498,12 @@ body:has(#survey:target, #reach:target) {
     outline-offset: 0;
   }
 }
+
+@media (max-width: 1199px) {
+  body:has(#reach:target):has(dialog[open]) {
+    padding-block-end: 70dvh;
+  }
+  body:has(#reach:target) dialog {
+    max-height: 70dvh;
+  }
+}

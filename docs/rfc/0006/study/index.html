@@ -147,6 +147,7 @@
       };
 
       const survey = document.querySelector("#survey");
+      const reach = document.querySelector("#reach");
       document.querySelector("#preferences").onclick = () => {
         if (survey.matches(":target")) {
           const answer = document.querySelector("#transcript article:last-child");
@@ -157,8 +158,21 @@
           preferences.style.setProperty("--room", `${Math.max(top, below)}px`);
         }
         preferences.showModal();
+        if (reach.matches(":target") && matchMedia("(max-width: 1199px)").matches) {
+          const answer = document.querySelector("#transcript article:last-child");
+          const { bottom } = answer.getBoundingClientRect();
+          const sheet = preferences.getBoundingClientRect();
+          scrollBy(0, Math.max(0, bottom + 16 - sheet.top));
+          preferences.addEventListener(
+            "close",
+            () => {
+              scrollBy(0, answer.getBoundingClientRect().bottom - bottom);
+            },
+            { once: true },
+          );
+        }
       };
-      preferences.onclose = () => editor.focus();
+      preferences.onclose = () => editor.focus({ preventScroll: reach.matches(":target") });
 
       editor.oninput = () => {
         send.textContent = "Send";

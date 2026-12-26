@@ -483,19 +483,26 @@ async function reach(page: Page) {
   return { bottom, distance: Math.hypot(end.x - start.x, end.y - start.y) };
 }
 
-for (const history of histories) {
-  test(`exposes the changing phone edge in 63 · ${history}`, async ({ page }) => {
-    await page.setViewportSize(phone);
-    await compose(page, "survey", history);
-    const height = await page.evaluate(() => document.body.scrollHeight);
-    expect(height > phone.height).toBe(history === "over" || history === "dense");
-    const result = await reach(page);
-    if (history === "dense") {
-      expect(result.distance).toBeCloseTo(740.55, 2);
-    }
-    expect(result.bottom).toBe(history === "short");
-    expect(await answerCovered(page)).toBe(false);
-  });
+const surveyDistance = { short: 317.8, fit: 682.42, over: 740.55, dense: 740.55 };
+for (const colorScheme of ["light", "dark"] as const) {
+  for (const history of histories) {
+    test(`exposes the changing phone edge in 63 · ${colorScheme} · ${history}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(phone);
+      await page.emulateMedia({ colorScheme });
+      await compose(page, "survey", history);
+      const height = await page.evaluate(() => document.body.scrollHeight);
+      expect(height > phone.height).toBe(history === "over" || history === "dense");
+      const result = await reach(page);
+      expect(result.distance).toBeCloseTo(surveyDistance[history], 2);
+      expect(result.bottom).toBe(history === "short");
+      expect(await answerCovered(page)).toBe(false);
+      if (history === "fit" || history === "over") {
+        await capture(page, `63-375-${colorScheme}-${history}-preferences`);
+      }
+    });
+  }
 }
 
 for (const viewport of [phone, desktop]) {
@@ -549,3 +556,95 @@ for (const viewport of [phone, desktop]) {
     }
   }
 }
+
+for (const viewport of [phone, desktop]) {
+  for (const colorScheme of ["light", "dark"] as const) {
+    for (const history of histories) {
+      const threshold = history === "fit" || history === "over";
+      if (threshold && viewport === desktop) {
+        continue;
+      }
+      const pair = `42-${viewport.width}-${colorScheme}-${history}`;
+      test(`keeps preferences in reach across the history boundary · ${pair}`, async ({ page }) => {
+        await page.setViewportSize(viewport);
+        await page.emulateMedia({ colorScheme });
+        await compose(page, "reach", history);
+        const { editor, timestamps, done } = controls(page);
+        if (threshold) {
+          await capture(page, `${pair}-conversation`);
+        }
+        const anchor = page.locator("article").last();
+        const position = await anchor.boundingBox();
+        await editor.evaluate((field: HTMLTextAreaElement) =>
+          field.setSelectionRange(4, 13, "backward"),
+        );
+        const result = await reach(page);
+        expect(await answerCovered(page)).toBe(false);
+        if (viewport === phone) {
+          expect(result.bottom).toBe(true);
+          expect(result.distance).toBeLessThanOrEqual(
+            Math.max(...Object.values(surveyDistance)) - 48,
+          );
+        } else {
+          await expect(page.locator("#pier")).toBeInViewport({ ratio: 1 });
+        }
+        await expect(done).toBeInViewport({ ratio: 1 });
+        await inspect(page);
+        await capture(page, `${pair}-preferences`);
+        await page.keyboard.press("Space");
+        await expect(timestamps).not.toBeChecked();
+        expect(await answerCovered(page)).toBe(false);
+        await (colorScheme === "dark" ? page.keyboard.press("Escape") : done.click());
+        await expect(editor).toBeFocused();
+        await expect(editor).toHaveValue(draft);
+        expect(
+          await editor.evaluate((field: HTMLTextAreaElement) => [
+            field.selectionStart,
+            field.selectionEnd,
+            field.selectionDirection,
+          ]),
+        ).toEqual([4, 13, "backward"]);
+        expect(await anchor.boundingBox()).toEqual(position);
+      });
+    }
+  }
+}
+
+test("keeps the sheet scrollable when the answer only partly fits", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 480 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openStudy(page, "reach", "dense");
+  await page.evaluate(() => {
+    document.documentElement.dir = "rtl";
+    document.documentElement.style.fontSize = "200%";
+  });
+  const { unread, editor, preferences, timestamps, done } = controls(page);
+  await unread.click();
+  await editor.fill("المرفأ الشرقي\n东码头");
+  await inspect(page);
+  await preferences.scrollIntoViewIfNeeded();
+  const anchor = page.locator("article").last();
+  const position = await anchor.boundingBox();
+  await preferences.click();
+  await expect(timestamps).toBeFocused();
+  expect(await answerCovered(page)).toBe(true);
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toHaveCSS("overflow-y", "auto");
+  const top = await dialog.evaluate((node) => node.getBoundingClientRect().top);
+  expect(await anchor.evaluate((node) => node.getBoundingClientRect().bottom)).toBeGreaterThan(0);
+  expect(await anchor.evaluate((node) => node.getBoundingClientRect().bottom)).toBeLessThanOrEqual(
+    top,
+  );
+  await inspect(page);
+  await page.keyboard.press("Tab");
+  const notes = page.getByRole("checkbox", { name: /显示调查记录/ });
+  await expect(notes).toBeFocused();
+  await expect(notes).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Tab");
+  await expect(done).toBeFocused();
+  await expect(done).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Enter");
+  await expect(editor).toBeFocused();
+  await expect(editor).toHaveValue("المرفأ الشرقي\n东码头");
+  expect(await anchor.boundingBox()).toEqual(position);
+});
