@@ -728,20 +728,71 @@ for (const viewport of [phone, desktop]) {
   }
 }
 
-for (const viewport of [
-  phone,
-  desktop,
-  ...[323, 324, 325].map((width) => ({ width, height: phone.height })),
-]) {
+async function finishInPreferences(
+  page: Page,
+  move: "open" | "dismiss",
+  outcome: "Send failed. Choose Retry." | "Sent",
+) {
+  const { editor, status, timestamps } = controls(page);
+  const message = await editor.inputValue();
+  const updates = await status.evaluateHandle((node) => {
+    const exposed: Array<string | null> = [];
+    const observer = new MutationObserver((records) => {
+      if (!document.querySelector(":modal")) {
+        for (const record of records) {
+          exposed.push(record.target.textContent);
+        }
+      }
+    });
+    observer.observe(node, { childList: true, characterData: true, subtree: true });
+    return () => {
+      observer.disconnect();
+      return exposed;
+    };
+  });
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Enter");
+  await expect(timestamps).toBeFocused();
+  await page.clock.runFor(1199);
+  if (move === "dismiss") {
+    await page.keyboard.press("Escape");
+  }
+  await page.clock.runFor(1);
+  const sent = outcome === "Sent";
+  await expect(page.locator("#send")).toHaveText(sent ? "Send" : "Retry");
+  await expect(page.locator("article p").filter({ hasText: message })).toHaveCount(sent ? 1 : 0);
+  if (move === "open") {
+    await expect(timestamps).toBeFocused();
+    await page.keyboard.press("Escape");
+  }
+  await expect(editor).toBeFocused();
+  await expect(status).toHaveText(outcome);
+  await expect(status).toMatchAriaSnapshot(`- status: ${outcome}`);
+  const observed = await updates.evaluate((finish) => finish());
+  await updates.dispose();
+  expect(observed).toEqual([outcome]);
+}
+
+for (const { viewport, theme } of [
+  { viewport: phone, theme: "light" },
+  { viewport: desktop, theme: "light" },
+  ...[322, 323, 324, 325].flatMap((width) =>
+    (["light", "dark"] as const).map((theme) => ({
+      viewport: { width, height: phone.height },
+      theme,
+    })),
+  ),
+] as const) {
   const actions = ["stay", "back", "open", "dismiss", "normal"] as const;
   for (const move of viewport.width < phone.width ? actions.slice(0, 1) : actions) {
     if (viewport === desktop && move === "normal") {
       continue;
     }
-    test(`recovers once without losing the reading position · near end · ${viewport.width} · ${move}`, async ({
+    test(`recovers once without losing the reading position · near end · ${viewport.width} · ${move} · ${theme}`, async ({
       page,
     }) => {
       await page.setViewportSize(viewport);
+      await page.emulateMedia({ colorScheme: theme });
       const enlarged = viewport !== desktop && move !== "normal";
       const value = enlarged ? rtlDraft : draft;
       await compose(page, "dense", enlarged);
@@ -765,9 +816,15 @@ for (const viewport of [
       await page.clock.pauseAt(new Date(Date.now() + 60000));
       await page.keyboard.press("Enter");
       await page.keyboard.press("Enter");
-      for (const cue of ["Sending…", "Send failed. Choose Retry."]) {
+      for (const cue of ["Sending…", "Send failed. Choose Retry."] as const) {
         if (cue !== "Sending…") {
-          await page.clock.runFor(1200);
+          if (move === "open" || move === "dismiss") {
+            await finishInPreferences(page, move, cue);
+            await page.keyboard.press("Tab");
+            await page.keyboard.press("Tab");
+          } else {
+            await page.clock.runFor(1200);
+          }
         }
         await expect(status).toHaveText(cue);
         await readable(status);
@@ -779,27 +836,40 @@ for (const viewport of [
         expect(await answer.boundingBox()).toEqual(position);
       }
       if (viewport.width < phone.width) {
-        expect(await status.evaluate((node) => node.clientHeight)).toBe(
-          viewport.width === 323 ? 64 : 32,
-        );
+        const cue = await status.evaluate((node) => {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          const row = node.getBoundingClientRect();
+          const rects = [...range.getClientRects()];
+          return {
+            height: row.height,
+            lines: new Set(rects.map((rect) => rect.top)).size,
+            contained: rects.every(
+              (rect) =>
+                rect.width > 0 &&
+                rect.left >= row.left &&
+                rect.right <= row.right &&
+                rect.top >= row.top &&
+                rect.bottom <= row.bottom,
+            ),
+          };
+        });
+        expect(cue).toEqual({
+          height: viewport.width <= 323 ? 64 : 32,
+          lines: viewport.width === 322 ? 2 : 1,
+          contained: true,
+        });
       }
       await expect(action).toHaveAccessibleName("Retry");
       await page.keyboard.press("Enter");
       await page.keyboard.press("Enter");
-      if (move !== "stay" && move !== "normal") {
-        await page.keyboard.press("Shift+Tab");
-      }
       if (move === "open" || move === "dismiss") {
-        await page.keyboard.press("Enter");
-        await expect(timestamps).toBeFocused();
-      }
-      if (move === "dismiss") {
-        await page.keyboard.press("Escape");
-      }
-      await page.clock.runFor(1200);
-      if (move === "open") {
-        await expect(timestamps).toBeFocused();
-        await page.keyboard.press("Escape");
+        await finishInPreferences(page, move, "Sent");
+      } else {
+        if (move === "back") {
+          await page.keyboard.press("Shift+Tab");
+        }
+        await page.clock.runFor(1200);
       }
       await page.clock.resume();
       const focus = move === "back" ? preferences : editor;

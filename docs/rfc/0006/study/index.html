@@ -264,6 +264,14 @@
         feedback.textContent = "";
       };
 
+      const whenExposed = (publish) => {
+        if (pair && preferences.open) {
+          preferences.addEventListener("close", publish, { once: true });
+        } else {
+          publish();
+        }
+      };
+
       let failNext = true;
       send.onclick = () => {
         if (editor.readOnly) {
@@ -281,7 +289,9 @@
             if (pair || survey.matches(":target")) {
               send.textContent = "Retry";
             }
-            feedback.textContent = failure;
+            whenExposed(() => {
+              feedback.textContent = failure;
+            });
             return;
           }
           const message = document.createElement("article");
@@ -294,19 +304,16 @@
           message.append(author, body);
           document.querySelector("#transcript").append(message);
           editor.value = "";
-          feedback.textContent = "Sent";
+          whenExposed(() => {
+            feedback.textContent = "Sent";
+            if (pair) {
+              composer.scrollIntoView({ block: "nearest" });
+            }
+          });
           if (send.matches(":focus")) {
             editor.focus();
             if (survey.matches(":target")) {
               feedback.scrollIntoView({ block: "nearest" });
-            }
-          }
-          if (pair) {
-            const reveal = () => composer.scrollIntoView({ block: "nearest" });
-            if (preferences.open) {
-              preferences.addEventListener("close", reveal, { once: true });
-            } else {
-              reveal();
             }
           }
           send.textContent = "Send";
