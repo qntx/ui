@@ -18,7 +18,7 @@ function git(root: string, ...args: string[]) {
   execFileSync("git", args, { cwd: root, stdio: "pipe", timeout: 10_000 });
 }
 
-function commitBase(root: string) {
+function commit(root: string) {
   git(root, "add", ".");
   git(
     root,
@@ -30,7 +30,6 @@ function commitBase(root: string) {
     "-qm",
     "test: baseline",
   );
-  git(root, "update-ref", "refs/remotes/origin/main", "HEAD");
 }
 
 function fixture(files: Record<string, string>): string {
@@ -45,7 +44,8 @@ function fixture(files: Record<string, string>): string {
     writeFileSync(join(root, path), text);
   }
   git(root, "init", "-q");
-  commitBase(root);
+  commit(root);
+  git(root, "update-ref", "refs/remotes/origin/main", "HEAD");
   return root;
 }
 
@@ -83,6 +83,85 @@ describe("checkBoundaries", () => {
         message: `${host}: new dependency on ${pager}`,
       })),
     );
+  });
+
+  it("rejects new and reintroduced shell edges by identity", () => {
+    const original = "packages/ui/src/primitives/original.ts";
+    const renamed = "packages/ui/src/primitives/renamed.ts";
+    const other = 'import "../gestures/shell-gesture-context";';
+    const root = fixture({
+      "packages/ui/package.json": "{}",
+      [pager]: "export const PagerGestureContext = {};",
+      "packages/ui/src/gestures/shell-gesture-context.ts": "export {};",
+      [original]: readPager + other,
+    });
+    const write = (file: string, text: string) => writeFileSync(join(root, file), text);
+    const crossings = () =>
+      checkBoundaries(root)
+        .map(({ file, message }) => `${file} ${message}`)
+        .toSorted();
+    const hosts = ["web", "ios", "android"];
+    const targets = [pager, "packages/ui/src/gestures/shell-gesture-context.ts"];
+    const added = hosts
+      .flatMap((host) => targets.map((target) => `${renamed} ${host}: new dependency on ${target}`))
+      .toSorted();
+    const repeated = 'import "../gestures/./pager-gesture-context.ts";';
+    for (const declarations of [
+      [readPager, other, repeated],
+      [other, repeated, readPager],
+    ]) {
+      for (const keep of [false, true]) {
+        write(original, keep ? declarations.join("\n") : "");
+        write(renamed, "");
+        expect(crossings()).toStrictEqual([]);
+        write(renamed, declarations.join("\n"));
+        expect(crossings()).toStrictEqual(added);
+      }
+    }
+    write(renamed, "");
+    write(original, "");
+    commit(root);
+    write(original, readPager);
+    expect(crossings()).toStrictEqual([]);
+    git(root, "update-ref", "refs/remotes/origin/main", "HEAD");
+    expect(crossings()).toStrictEqual(
+      hosts.map((host) => `${original} ${host}: new dependency on ${pager}`).toSorted(),
+    );
+  });
+
+  it("compares resolved targets even when the importer is unchanged", () => {
+    const control = "packages/ui/src/primitives/probe.ts";
+    const root = fixture({
+      "packages/ui/package.json": "{}",
+      [pager]: "export const PagerGestureContext = {};",
+      [control]: readPager,
+    });
+    for (const platform of ["web", "ios", "android"]) {
+      writeFileSync(
+        join(root, pager.replace(".ts", `.${platform}.ts`)),
+        'import type {} from "./pager-gesture-context.types";\nexport const PagerGestureContext = {};',
+      );
+    }
+    expect(checkBoundaries(root).map(({ message }) => message)).toStrictEqual(
+      ["web", "ios", "android"].map(
+        (host) =>
+          `${host}: new dependency on packages/ui/src/gestures/pager-gesture-context.${host}.ts`,
+      ),
+    );
+  });
+
+  it("fails visibly on unreadable history and malformed current or base sources", () => {
+    const control = "packages/ui/src/primitives/probe.ts";
+    const root = fixture({
+      "packages/ui/package.json": "{}",
+      [pager]: "export const PagerGestureContext = {};",
+      [control]: "import {",
+    });
+    expect(() => checkBoundaries(root)).toThrow(/probe\.ts/);
+    writeFileSync(join(root, control), readPager);
+    expect(() => checkBoundaries(root)).toThrow(/merge base with origin\/main/);
+    git(root, "update-ref", "-d", "refs/remotes/origin/main");
+    expect(() => checkBoundaries(root)).toThrow(/Fetch origin\/main/);
   });
 
   it("flags a component that merges through the imported core cn", () => {
