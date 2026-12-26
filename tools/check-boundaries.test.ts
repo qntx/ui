@@ -164,6 +164,53 @@ describe("checkBoundaries", () => {
     expect(() => checkBoundaries(root)).toThrow(/Fetch origin\/main/);
   });
 
+  it("reports the crossing at a local facade", () => {
+    const facade = "packages/ui/src/components/facade.native.ts";
+    const lazy = "packages/ui/src/components/lazy.native.ts";
+    const root = fixture({
+      "packages/ui/package.json": JSON.stringify({ dependencies: { "react-native": "*" } }),
+      [pager]: "export const PagerGestureContext = {};",
+      "packages/ui/src/components/icon-button.ts": "export const IconButton = {};",
+      "packages/ui/src/gestures/helper.ts": "export const helper = {};",
+      "packages/ui/src/gestures/shell-gesture-context.ts": "export {};",
+      "packages/ui/src/components/facade.web.ts": 'import type {} from "./facade.types";',
+      "packages/ui/src/components/lazy.web.ts": 'import type {} from "./lazy.types";',
+    });
+    const write = (file: string, text: string) => writeFileSync(join(root, file), text);
+    write(
+      "packages/ui/src/components/consumer.ts",
+      [
+        'import { IconButton } from "./icon-button";',
+        'import { helper } from "../gestures/helper";',
+        'import type { PagerGestureContext } from "../gestures/pager-gesture-context";',
+        'export type { PagerGestureContext } from "../gestures/pager-gesture-context";',
+        'export * from "./facade";',
+        'export * from "./lazy";',
+      ].join("\n"),
+    );
+    write("packages/ui/src/gestures/shell-gesture-context.ts", readPager);
+    write(
+      facade,
+      'import type {} from "./facade.types";\nexport { PagerGestureContext } from "../gestures/pager-gesture-context";',
+    );
+    write(
+      lazy,
+      'import type {} from "./lazy.types";\nimport "react-native";\nexport const load = () => import("../gestures/pager-gesture-context");',
+    );
+    expect(checkBoundaries(root)).toStrictEqual(
+      [
+        { file: facade, line: 2 },
+        { file: lazy, line: 3 },
+      ].flatMap((location) =>
+        ["ios", "android"].map((host) => ({
+          ...location,
+          rule: "shell-dependency",
+          message: `${host}: new dependency on ${pager}`,
+        })),
+      ),
+    );
+  });
+
   it("flags a component that merges through the imported core cn", () => {
     const root = fixture({
       "packages/ui/package.json": JSON.stringify({ dependencies: {}, peerDependencies: {} }),

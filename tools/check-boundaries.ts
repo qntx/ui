@@ -1,12 +1,17 @@
-import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 /**
  * Repository boundary rules for packages/ui, packages/ui-tokens and packages/ui-emoji: platform
  * isolation, DOM-free shared/native JSX, platform-pair contracts, primitive ownership, dependency
  * declaration, forbidden package/import escapes, token-purity, emoji-package purity, and the
  * consumer class-merge rule (components and hooks must merge through useCn(), never the imported
  * core cn).
+ *
+ * A retained UI source may drop direct runtime dependencies on shell-only modules, but may not add
+ * any relative to the merge base with origin/main. Compare importer and resolved file per host,
+ * including literal lazy imports and re-exports at the facade. Inventory owns the public barrel.
+ * Mixed symbols and downstream consumers still need review before removal.
  */
+import { execFileSync } from "node:child_process";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { builtinModules } from "node:module";
 import { basename, dirname, join, posix, relative, resolve, sep } from "node:path";
 
