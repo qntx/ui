@@ -115,7 +115,7 @@ export async function main(): Promise<number> {
         "playwright",
         "test",
         "-c",
-        "tests/visual/comparison/playwright.config.ts",
+        "tests/visual/comparison.config.ts",
         ...process.argv.slice(2),
       ],
       { PW_TEST_CONNECT_WS_ENDPOINT: `ws://127.0.0.1:${WS_PORT}/` },
