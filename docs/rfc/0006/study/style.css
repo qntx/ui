@@ -394,12 +394,12 @@ body:has(:is(#survey, #pair):target) {
     align-items: baseline;
     font-weight: 600;
   }
-  #transcript small {
+  #transcript > small {
     display: flex;
     align-items: center;
     gap: 12px;
   }
-  #transcript small::after {
+  #transcript > small::after {
     content: "";
     flex: 1;
     border-block-start: 1px solid var(--line);
@@ -596,5 +596,22 @@ body:has(#pair:target) {
   section::before {
     content: attr(data-failure);
     visibility: hidden;
+  }
+  article:not(:has(h3)) {
+    margin-block-start: -8px;
+  }
+  #transcript p small {
+    display: inline-block;
+    white-space: nowrap;
+    vertical-align: baseline;
+  }
+  blockquote {
+    margin: 4px 0;
+    padding-inline-start: 8px;
+    border-inline-start: 2px solid var(--edge);
+    color: var(--muted);
+  }
+  blockquote b {
+    display: block;
   }
 }

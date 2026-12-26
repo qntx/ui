@@ -17,11 +17,11 @@ type Layout = (typeof trials)[number];
 async function openStudy(
   page: Page,
   layout: Layout | "pair",
-  density: "short" | "dense" = "short",
+  density: "short" | "dense" | "group" = "short",
 ) {
   const root = new URL("../../", import.meta.url);
   const study = "docs/rfc/0006/study/";
-  const query = density === "dense" ? "?dense" : "";
+  const query = density === "short" ? "" : `?${density}`;
   for (const asset of [
     `${study}index.html`,
     `${study}style.css`,
@@ -832,6 +832,73 @@ for (const viewport of [phone, desktop]) {
       await expect(timestamps).toBeFocused();
       await checkContext(page, draft);
       await inspect(page);
+    });
+  }
+}
+
+for (const viewport of [phone, desktop]) {
+  for (const colorScheme of ["light", "dark"] as const) {
+    test(`keeps grouped authors and message metadata unambiguous · ${viewport.width} · ${colorScheme}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await page.emulateMedia({ colorScheme });
+      await openStudy(page, "pair", "group");
+      await controls(page).unread.click();
+      const deck = page.getByRole("article", { name: "Lin Wei · Deck" });
+      await expect(deck).toHaveCount(3);
+      await expect(deck.nth(1).getByRole("heading")).toHaveCount(0);
+      await expect(page.getByRole("article", { name: "Lin Wei · Dispatch" })).toHaveCount(1);
+      await expect(page.getByRole("article", { name: "Tide watch · Bot" })).toContainText(
+        "High water",
+      );
+      await expect(page.getByRole("blockquote")).toContainText("Lin Wei · Dispatch");
+      const failure = page.getByRole("article", { name: "You" });
+      await expect(failure).toContainText("Not sent");
+      await inspect(page);
+      const last = failure.locator("p");
+      const limit = await last.evaluate((p) => {
+        p.style.width = "max-content";
+        const width = Math.ceil(p.getBoundingClientRect().width);
+        p.style.removeProperty("width");
+        return width;
+      });
+      for (const offset of [-1, 0, 1]) {
+        await last.evaluate((p, width) => {
+          p.style.width = `${width}px`;
+        }, limit + offset);
+        const placement = await page.locator("article p").evaluateAll((messages) =>
+          messages.map((message) => {
+            const meta = message.querySelector("small");
+            if (!meta) {
+              throw new Error("Missing message time");
+            }
+            const box = meta.getBoundingClientRect();
+            const range = document.createRange();
+            range.selectNodeContents(message);
+            range.setEndBefore(meta);
+            const lines = [...range.getClientRects()].filter((r) => r.width);
+            return {
+              overlap: lines.some(
+                (r) =>
+                  r.left < box.right &&
+                  r.right > box.left &&
+                  r.bottom > box.top &&
+                  r.top < box.bottom,
+              ),
+              wrap: box.top >= range.getBoundingClientRect().bottom,
+            };
+          }),
+        );
+        expect(placement.some((result) => result.overlap)).toBe(false);
+        expect(placement.at(-1)?.wrap).toBe(offset < 0);
+        await readable(last);
+      }
+      await controls(page).preferences.click();
+      await controls(page).timestamps.click();
+      await controls(page).done.click();
+      await expect(page.locator("article time:visible")).toHaveCount(0);
+      await expect(failure.getByText("Not sent")).toBeVisible();
     });
   }
 }

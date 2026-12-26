@@ -129,6 +129,45 @@
       </article>
       <small>Unread</small>
     </template>
+    <template id="group">
+      <article aria-labelledby="deck">
+        <h3 id="deck">Lin Wei · Deck</h3>
+        <p>
+          We’re at the east pier. <small><time>09:23</time></small>
+        </p>
+      </article>
+      <article aria-labelledby="deck">
+        <p>
+          Both ramps are clear. <small><time>09:24</time></small>
+        </p>
+      </article>
+      <article aria-labelledby="dispatch">
+        <h3 id="dispatch">Lin Wei · Dispatch</h3>
+        <p>
+          Can we board early? <span lang="zh">可以提前登船吗？</span>
+          <small><time>09:25</time></small>
+        </p>
+      </article>
+      <article aria-labelledby="watch">
+        <h3 id="watch">Tide watch · Bot</h3>
+        <p>
+          High water at 09:50. <small><time>09:27</time></small>
+        </p>
+      </article>
+      <article aria-labelledby="return">
+        <h3 id="return">Lin Wei · Deck</h3>
+        <blockquote><b>Lin Wei · Dispatch</b> Can we board early?</blockquote>
+        <p>
+          Yes, use the north ramp. <small><time>09:30</time></small>
+        </p>
+      </article>
+      <article class="self" aria-labelledby="mine">
+        <h3 id="mine">You</h3>
+        <p>
+          I’ll update the map. <small><time>09:32</time> <strong>Not sent</strong></small>
+        </p>
+      </article>
+    </template>
     <script>
       if (location.search === "?dense") {
         document.querySelector("#transcript").prepend(document.querySelector("#history").content);
@@ -152,6 +191,11 @@
       const pair = location.hash === "#pair";
       const failure = pair ? "Send failed. Choose Retry." : "Send failed. Try again.";
       const composer = document.querySelector("section");
+      if (pair && location.search === "?group") {
+        document
+          .querySelector("#transcript")
+          .replaceChildren(document.querySelector("#group").content);
+      }
       if (pair) {
         composer.dataset.failure = failure;
         const first = document.querySelector("#timestamps");
