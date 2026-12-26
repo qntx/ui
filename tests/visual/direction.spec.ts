@@ -12,7 +12,7 @@ const desktop = { width: 1440, height: 900 };
 const layouts = ["index", "reader"] as const;
 const trials = [...layouts, "survey"] as const;
 const sheet = { index: "27", reader: "14", survey: "63" };
-type Layout = (typeof trials)[number];
+type Layout = (typeof trials)[number] | "reach";
 
 async function openStudy(page: Page, layout: Layout, density: "short" | "dense" = "short") {
   const root = new URL("../../", import.meta.url);
@@ -435,6 +435,116 @@ for (const viewport of [phone, desktop]) {
         await page.emulateMedia({ colorScheme });
         await openStudy(page, layout, "dense");
         await completeTask(page, "keyboard", layout, pair);
+      });
+    }
+  }
+}
+
+const histories = ["short", "fit", "over", "dense"] as const;
+type HistorySize = (typeof histories)[number];
+
+async function compose(page: Page, layout: Layout, history: HistorySize) {
+  await openStudy(page, layout, history === "short" ? "short" : "dense");
+  if (history === "fit" || history === "over") {
+    await page.locator("article").evaluateAll(
+      (articles, count) => {
+        for (const turn of articles.slice(0, count)) {
+          turn.remove();
+        }
+      },
+      history === "fit" ? 6 : 5,
+    );
+  }
+  const { unread, editor } = controls(page);
+  await unread.click();
+  await editor.fill(draft);
+  await page.locator("section").evaluate((node) => node.scrollIntoView({ block: "end" }));
+}
+
+async function center(target: Locator) {
+  return target.evaluate((node) => {
+    const box = node.getBoundingClientRect();
+    return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+  });
+}
+
+async function reach(page: Page) {
+  const { preferences, timestamps } = controls(page);
+
+  const start = await center(preferences);
+  await page.keyboard.press("Tab");
+  await expect(preferences).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(timestamps).toBeFocused();
+  const end = await center(timestamps);
+  const bottom = await page
+    .getByRole("dialog")
+    .evaluate((node) => node.getBoundingClientRect().bottom === innerHeight);
+  return { bottom, distance: Math.hypot(end.x - start.x, end.y - start.y) };
+}
+
+for (const history of histories) {
+  test(`exposes the changing phone edge in 63 · ${history}`, async ({ page }) => {
+    await page.setViewportSize(phone);
+    await compose(page, "survey", history);
+    const height = await page.evaluate(() => document.body.scrollHeight);
+    expect(height > phone.height).toBe(history === "over" || history === "dense");
+    const result = await reach(page);
+    if (history === "dense") {
+      expect(result.distance).toBeCloseTo(740.55, 2);
+    }
+    expect(result.bottom).toBe(history === "short");
+    expect(await answerCovered(page)).toBe(false);
+  });
+}
+
+for (const viewport of [phone, desktop]) {
+  for (const colorScheme of ["light", "dark"] as const) {
+    for (const history of ["short", "dense"] as const) {
+      const pair = `42-${viewport.width}-${colorScheme}-${history}`;
+      test(`keeps the answer above a focused reply · ${pair}`, async ({ page }) => {
+        await page.setViewportSize(viewport);
+        await page.emulateMedia({ colorScheme });
+        await compose(page, "reach", history);
+        const { editor, preferences, send } = controls(page);
+        await expect(editor).toBeFocused();
+        await expect(editor).toHaveCSS("outline-style", "solid");
+        expect(await editor.evaluate((field: HTMLTextAreaElement) => field.scrollHeight)).toEqual(
+          await editor.evaluate((node) => node.clientHeight),
+        );
+        await expect(editor).toHaveCSS("outline-width", "2px");
+        await expect(editor).toHaveCSS("border-color", "rgba(0, 0, 0, 0)");
+        await expect(editor).toBeInViewport({ ratio: 1 });
+        await expect(preferences).toBeInViewport({ ratio: 1 });
+        await expect(send).toBeInViewport({ ratio: 1 });
+        const measured = await reading(page);
+        const turns = measured.filter((turn) => turn.visible);
+        expect(turns.length).toBeGreaterThanOrEqual(
+          history === "short" ? 3 : viewport === phone ? 8 : 10,
+        );
+        expect(turns.slice(-3).map((turn) => turn.lines)).toEqual(
+          viewport === phone ? [2, 1, 3] : [1, 1, 2],
+        );
+        const answer = page.locator("article").last();
+        await expect(answer.locator("time")).toHaveText("09:32");
+        await expect(answer.locator("p")).toHaveCSS(
+          "font-size",
+          viewport === phone ? "16px" : "15px",
+        );
+        await expect(answer.locator("p")).toHaveCSS("line-height", "24px");
+        await expect(answer).toBeInViewport({ ratio: 1 });
+        if (history === "dense") {
+          await expect(page.getByText("Unread", { exact: true })).toBeInViewport({ ratio: 1 });
+        }
+        if (viewport === desktop) {
+          await expect(page.locator("#pier")).toHaveAttribute("aria-current", "true");
+          await expect(page.locator("#pier")).toBeInViewport({ ratio: 1 });
+          expect(
+            await editor.evaluate((node) => node.getBoundingClientRect().width),
+          ).toBeLessThanOrEqual(656);
+        }
+        await inspect(page);
+        await capture(page, `${pair}-conversation`);
       });
     }
   }

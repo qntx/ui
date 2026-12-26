@@ -364,7 +364,7 @@ body:has(#notes:not(:checked)) article [lang="zh"] {
   }
 }
 
-body:has(#survey:target) {
+body:has(#survey:target, #reach:target) {
   max-inline-size: 1440px;
 
   header h1,
@@ -486,5 +486,15 @@ body:has(#survey:target) {
       margin-inline: auto max(32px, (100% - 1376px) / 2);
       border-radius: 16px;
     }
+  }
+}
+
+@media (min-width: 1200px) {
+  #reach:target {
+    max-inline-size: 656px;
+  }
+  body:has(#reach:target) textarea:focus {
+    outline-color: light-dark(#777, #858585);
+    outline-offset: 0;
   }
 }
