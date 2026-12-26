@@ -114,7 +114,7 @@ export function Sheet({
   const card = useResolveClassNames("bg-card");
   const { theme: activeTheme } = useUniwind();
   // Android TrueSheet windows can drop the surrounding Uniwind scope (RFC 0002 D2). Read the
-  // selected pair before that boundary, then reapply it inside both window boundaries. A portal
+  // selected theme before that boundary, then reapply it inside both window boundaries. A portal
   // component inside the window would read the theme only after the context was already lost.
   const themed = (content: ReactElement): ReactElement => (
     <UniwindScopedTheme theme={activeTheme}>{textRoot(content)}</UniwindScopedTheme>

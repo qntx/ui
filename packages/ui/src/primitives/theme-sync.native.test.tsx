@@ -1,15 +1,19 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { act, render, waitFor } from "@testing-library/react-native";
 import { useEffect } from "react";
+import type { ReactElement } from "react";
 import type * as ReactModule from "react";
 import { Appearance, StatusBar } from "react-native";
 import { useUniwind } from "uniwind";
+
+import { breakpoints, colors, wide } from "@qntx/ui-tokens";
 
 import type * as UniwindMock from "../../testing/uniwind";
 import { UiProvider } from "../provider/ui-provider";
 import { ActionSheet } from "./action-sheet";
 import { ScopedTheme } from "./scoped-theme.native";
 import { ThemeSync } from "./theme-sync.native";
+import type { ThemeSyncTokens } from "./theme-sync.types";
 
 const mockSetTheme = jest.fn<(theme: string) => void>();
 const mockRenderScopedTheme = jest.fn<(theme: string) => void>();
@@ -62,6 +66,21 @@ jest.mock("uniwind", () => {
   };
 });
 
+const customTokens: ThemeSyncTokens = {
+  colors: {
+    ...colors,
+    native: {
+      light: { ...colors.native.light, primary: "#5936B8" },
+      dark: { ...colors.native.dark, primary: "#C7B8FF" },
+    },
+  },
+  wide,
+  breakpoints,
+  accents: {
+    copper: { light: "#8A4B16", dark: "#F2A35E" },
+  },
+};
+
 describe("ThemeSync (native)", () => {
   // A faithful stand-in for the real modules: Appearance keeps an override that shadows the OS
   // scheme until "unspecified" clears it, and Uniwind.setTheme forces the override for adaptive
@@ -76,6 +95,7 @@ describe("ThemeSync (native)", () => {
     override = undefined;
     events = [];
     listeners = [];
+    seenThemes = {};
     mockSetTheme.mockReset();
     mockRenderScopedTheme.mockReset();
     mockUpdateCSSVariables.mockReset();
@@ -107,29 +127,13 @@ describe("ThemeSync (native)", () => {
     });
   });
 
-  it("system + dark OS clears the override around the read", async () => {
-    osScheme = "dark";
-    await render(<ThemeSync accent="green" textSize="default" theme="system" />);
-    await waitFor(() => {
-      expect(events).toStrictEqual([
-        "appearance:set:unspecified",
-        "appearance:get",
-        "uniwind:dark",
-        "appearance:set:dark",
-        "appearance:set:unspecified",
-        "statusbar:light-content",
-      ]);
-    });
-    expect(listeners).toHaveLength(1);
-  });
-
-  it("system + light OS resolves light and still follows a later OS change", async () => {
-    await render(<ThemeSync accent="green" textSize="default" theme="system" />);
+  it("follows system until pinned", async () => {
+    const { rerender } = await render(<ThemeSync textSize="default" theme="system" />);
     await waitFor(() => {
       expect(events).toContain("uniwind:light");
     });
-    // uniwind:light forced the override to "light"; our code must have released it for the next
-    // OS change to be observable.
+    expect(listeners).toHaveLength(1);
+
     osScheme = "dark";
     events = [];
     for (const listener of listeners) {
@@ -143,14 +147,42 @@ describe("ThemeSync (native)", () => {
       "appearance:set:unspecified",
       "statusbar:light-content",
     ]);
+
+    events = [];
+    await rerender(<ThemeSync textSize="default" theme="light" />);
+    await waitFor(() => {
+      expect(events).toContain("uniwind:light");
+    });
+    expect(listeners).toHaveLength(0);
+    osScheme = "light";
+    events = [];
+    for (const listener of listeners) {
+      listener();
+    }
+    expect(events).toStrictEqual([]);
+  });
+
+  it("system + dark OS clears the override around the read", async () => {
+    osScheme = "dark";
+    await render(<ThemeSync textSize="default" theme="system" />);
+    await waitFor(() => {
+      expect(events).toStrictEqual([
+        "appearance:set:unspecified",
+        "appearance:get",
+        "uniwind:dark",
+        "appearance:set:dark",
+        "appearance:set:unspecified",
+        "statusbar:light-content",
+      ]);
+    });
+    expect(listeners).toHaveLength(1);
   });
 
   it("explicit dark pins the override to dark and does not subscribe", async () => {
-    await render(<ThemeSync accent="green" textSize="default" theme="dark" />);
+    await render(<ThemeSync textSize="default" theme="dark" />);
     await waitFor(() => {
       expect(events).toStrictEqual([
         "uniwind:dark",
-        "appearance:set:dark",
         "appearance:set:dark",
         "statusbar:light-content",
       ]);
@@ -160,11 +192,10 @@ describe("ThemeSync (native)", () => {
 
   it("explicit light pins the override to light", async () => {
     osScheme = "dark";
-    await render(<ThemeSync accent="green" textSize="default" theme="light" />);
+    await render(<ThemeSync textSize="default" theme="light" />);
     await waitFor(() => {
       expect(events).toStrictEqual([
         "uniwind:light",
-        "appearance:set:light",
         "appearance:set:light",
         "statusbar:dark-content",
       ]);
@@ -172,12 +203,12 @@ describe("ThemeSync (native)", () => {
   });
 
   it("switching explicit -> system reads the real OS, not the stale override", async () => {
-    const { rerender } = await render(<ThemeSync accent="green" textSize="default" theme="dark" />);
+    const { rerender } = await render(<ThemeSync textSize="default" theme="dark" />);
     await waitFor(() => {
       expect(events).toContain("appearance:set:dark");
     });
     events = [];
-    await rerender(<ThemeSync accent="green" textSize="default" theme="system" />);
+    await rerender(<ThemeSync textSize="default" theme="system" />);
     await waitFor(() => {
       expect(events).toContain("uniwind:light");
     });
@@ -189,7 +220,7 @@ describe("ThemeSync (native)", () => {
       events.push("applied");
     });
     const { rerender } = await render(
-      <ThemeSync accent="green" textSize="default" theme="dark" onApplied={onApplied} />,
+      <ThemeSync textSize="default" theme="dark" onApplied={onApplied} />,
     );
     // The theme applies in the commit itself; the callback's task may or may not have drained
     // inside act(), so "applied" is only ever allowed as the tail of the event list.
@@ -200,9 +231,7 @@ describe("ThemeSync (native)", () => {
       expect(onApplied).toHaveBeenCalledTimes(1);
     });
     events = [];
-    await rerender(
-      <ThemeSync accent="green" textSize="default" theme="light" onApplied={onApplied} />,
-    );
+    await rerender(<ThemeSync textSize="default" theme="light" onApplied={onApplied} />);
     // act() may or may not drain the callback's task inside the await; the guarantee is that it
     // runs last, after the apply commit, not synchronously with it.
     await waitFor(() => {
@@ -211,46 +240,29 @@ describe("ThemeSync (native)", () => {
     expect(events).toStrictEqual([
       "uniwind:light",
       "appearance:set:light",
-      "appearance:set:light",
       "statusbar:dark-content",
       "applied",
     ]);
     expect(onApplied).toHaveBeenCalledTimes(2);
   });
 
-  it("cancels stale applied callbacks across brand changes and unmount", async () => {
+  it("cancels stale applied callbacks across input changes and unmount", async () => {
     jest.useFakeTimers();
     try {
       const stale = jest.fn();
       const current = jest.fn();
       const unmounted = jest.fn();
       const { rerender, unmount } = await render(
-        <ThemeSync accent="green" textSize="default" theme="light" onApplied={stale} />,
+        <ThemeSync textSize="default" theme="light" onApplied={stale} />,
       );
-      await rerender(
-        <ThemeSync
-          accent="green"
-          textSize="default"
-          theme="light"
-          brand="qntx"
-          onApplied={current}
-        />,
-      );
+      await rerender(<ThemeSync textSize="default" theme="light" onApplied={current} />);
       await act(() => {
         jest.advanceTimersByTime(0);
       });
       expect(stale).not.toHaveBeenCalled();
       expect(current).toHaveBeenCalledTimes(1);
 
-      await rerender(
-        <ThemeSync
-          accent="green"
-          textSize="default"
-          theme="dark"
-          brand="qntx"
-          onApplied={unmounted}
-        />,
-      );
+      await rerender(<ThemeSync textSize="default" theme="dark" onApplied={unmounted} />);
       await unmount();
       await act(() => {
         jest.advanceTimersByTime(0);
@@ -261,12 +273,10 @@ describe("ThemeSync (native)", () => {
     }
   });
 
-  it("removes the system listener when leaving QNTX system mode", async () => {
-    const { rerender } = await render(
-      <ThemeSync accent="green" textSize="default" theme="system" brand="qntx" />,
-    );
+  it("removes the system listener when the theme is pinned", async () => {
+    const { rerender } = await render(<ThemeSync textSize="default" theme="system" />);
     expect(listeners).toHaveLength(1);
-    await rerender(<ThemeSync accent="green" textSize="default" theme="dark" brand="meowl" />);
+    await rerender(<ThemeSync textSize="default" theme="dark" />);
     expect(listeners).toHaveLength(0);
 
     events = [];
@@ -278,40 +288,34 @@ describe("ThemeSync (native)", () => {
   });
 
   // @spec TOKENS-V2
-  it("switches four themes without leaking accent or scope", async () => {
+  it("switches root and scoped themes without leaking the scope into a sheet", async () => {
     const tree = ({
-      brand,
       theme,
-      outerBrand,
+      outerTheme,
       innerTheme,
-      accent = "green",
     }: {
-      brand?: "meowl" | "qntx" | undefined;
       theme: "light" | "dark";
-      outerBrand: "meowl" | "qntx";
+      outerTheme: "light" | "dark";
       innerTheme: "light" | "dark";
-      accent?: "green" | "graphite";
-    }) => {
-      return (
-        <UiProvider>
-          <ThemeSync accent={accent} textSize="default" theme={theme} brand={brand} />
-          <ScopedTheme theme={theme} brand={outerBrand}>
-            <ThemeProbe id="outer" />
-            <ScopedTheme theme={innerTheme}>
-              <ThemeProbe id="inner" />
-            </ScopedTheme>
-            <ActionSheet
-              open
-              onOpenChange={() => undefined}
-              title="Actions"
-              header={<ThemeProbe id="sheet" />}
-              items={[{ key: "reply", label: "Reply", onSelect: () => undefined }]}
-            />
+    }): ReactElement => (
+      <UiProvider>
+        <ThemeSync textSize="default" theme={theme} />
+        <ScopedTheme theme={outerTheme}>
+          <ThemeProbe id="outer" />
+          <ScopedTheme theme={innerTheme}>
+            <ThemeProbe id="inner" />
           </ScopedTheme>
-          <ThemeProbe id="after" />
-        </UiProvider>
-      );
-    };
+          <ActionSheet
+            open
+            onOpenChange={() => undefined}
+            title="Actions"
+            header={<ThemeProbe id="sheet" />}
+            items={[{ key: "reply", label: "Reply", onSelect: () => undefined }]}
+          />
+        </ScopedTheme>
+        <ThemeProbe id="after" />
+      </UiProvider>
+    );
     const waitForRootTheme = async (rootTheme: string): Promise<void> => {
       await waitFor(() => {
         expect(events).toContain(`uniwind:${rootTheme}`);
@@ -320,125 +324,65 @@ describe("ThemeSync (native)", () => {
     };
 
     const { rerender } = await render(
-      tree({ theme: "dark", outerBrand: "qntx", innerTheme: "light" }),
+      tree({ theme: "dark", outerTheme: "light", innerTheme: "dark" }),
     );
     await waitForRootTheme("dark");
 
-    for (const {
-      brand,
-      theme,
-      rootTheme,
-      outerBrand,
-      innerTheme,
-      outerScopedTheme,
-      innerScopedTheme,
-      statusBar,
-    } of [
+    for (const { theme, outerTheme, innerTheme, statusBar } of [
       {
-        brand: "meowl",
         theme: "light",
-        rootTheme: "light",
-        outerBrand: "qntx",
-        innerTheme: "dark",
-        outerScopedTheme: "qntx-light",
-        innerScopedTheme: "qntx-dark",
+        outerTheme: "dark",
+        innerTheme: "light",
         statusBar: "statusbar:dark-content",
       },
       {
-        brand: "meowl",
         theme: "dark",
-        rootTheme: "dark",
-        outerBrand: "qntx",
-        innerTheme: "light",
-        outerScopedTheme: "qntx-dark",
-        innerScopedTheme: "qntx-light",
-        statusBar: "statusbar:light-content",
-      },
-      {
-        brand: "qntx",
-        theme: "light",
-        rootTheme: "qntx-light",
-        outerBrand: "meowl",
+        outerTheme: "light",
         innerTheme: "dark",
-        outerScopedTheme: "light",
-        innerScopedTheme: "dark",
-        statusBar: "statusbar:dark-content",
-      },
-      {
-        brand: "qntx",
-        theme: "dark",
-        rootTheme: "qntx-dark",
-        outerBrand: "meowl",
-        innerTheme: "light",
-        outerScopedTheme: "dark",
-        innerScopedTheme: "light",
         statusBar: "statusbar:light-content",
       },
     ] as const) {
       events = [];
       seenThemes = {};
       mockRenderScopedTheme.mockClear();
-      await rerender(tree({ brand, theme, outerBrand, innerTheme }));
-      await waitForRootTheme(rootTheme);
+      await rerender(tree({ theme, outerTheme, innerTheme }));
+      await waitForRootTheme(theme);
       expect(events.findLast((event) => event.startsWith("appearance:set:"))).toBe(
         `appearance:set:${theme}`,
       );
       expect(events.findLast((event) => event.startsWith("statusbar:"))).toBe(statusBar);
       expect(seenThemes).toStrictEqual({
-        outer: outerScopedTheme,
-        inner: innerScopedTheme,
-        sheet: rootTheme,
-        after: rootTheme,
+        outer: outerTheme,
+        inner: innerTheme,
+        sheet: theme,
+        after: theme,
       });
       expect(
         mockRenderScopedTheme.mock.calls
           .map(([name]) => name)
           .slice(-4)
           .toSorted(),
-      ).toStrictEqual([outerScopedTheme, innerScopedTheme, rootTheme, rootTheme].toSorted());
+      ).toStrictEqual([outerTheme, innerTheme, theme, theme].toSorted());
     }
-
-    mockUpdateCSSVariables.mockClear();
-    await rerender(
-      tree({
-        brand: "qntx",
-        theme: "dark",
-        outerBrand: "meowl",
-        innerTheme: "light",
-        accent: "graphite",
-      }),
-    );
-    expect(mockUpdateCSSVariables.mock.calls).toStrictEqual([
-      ["light", { "--color-accent": "#6E6E73" }],
-      ["dark", { "--color-accent": "#98989D" }],
-    ]);
-    await rerender(
-      tree({
-        brand: "qntx",
-        theme: "dark",
-        outerBrand: "meowl",
-        innerTheme: "light",
-        accent: "green",
-      }),
-    );
-    expect(mockUpdateCSSVariables.mock.calls.slice(2)).toStrictEqual([
-      ["light", { "--color-accent": "#008932" }],
-      ["dark", { "--color-accent": "#30D158" }],
-    ]);
   });
 
   // @spec SET-ACCENT
-  it("writes the accent variable of both themes and rewrites it on change", async () => {
+  it("writes a known accent and falls back to the built theme primary", async () => {
     mockUpdateCSSVariables.mockReset();
-    const { rerender } = await render(<ThemeSync accent="green" textSize="default" theme="dark" />);
+    const { rerender } = await render(
+      <ThemeSync accent="copper" textSize="default" theme="dark" tokens={customTokens} />,
+    );
     expect(mockUpdateCSSVariables.mock.calls).toStrictEqual([
-      ["light", { "--color-accent": "#008932" }],
-      ["dark", { "--color-accent": "#30D158" }],
+      ["light", { "--color-accent": "#8A4B16" }],
+      ["dark", { "--color-accent": "#F2A35E" }],
     ]);
-    await rerender(<ThemeSync accent="graphite" textSize="default" theme="dark" />);
+
+    await rerender(
+      <ThemeSync accent="missing" textSize="default" theme="dark" tokens={customTokens} />,
+    );
     expect(mockUpdateCSSVariables.mock.calls.slice(2)).toStrictEqual([
-      ["light", { "--color-accent": "#6E6E73" }],
-      ["dark", { "--color-accent": "#98989D" }],
+      ["light", { "--color-accent": "#5936B8" }],
+      ["dark", { "--color-accent": "#C7B8FF" }],
     ]);
   });
 });

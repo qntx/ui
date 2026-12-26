@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "@qntx/ui/web.css";
+@import "./generated/theme.css";
 
 body {
   margin: 0;

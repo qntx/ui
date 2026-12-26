@@ -9,7 +9,7 @@ module.exports = {
     ...jestPreset.transform,
     [String.raw`\.mjs$`]: [babelJestPath, babelOptions],
   },
-  setupFiles: ["react-native-gesture-handler/jestSetup"],
+  setupFiles: ["react-native-gesture-handler/jestSetup", "<rootDir>/jest.setup.cjs"],
   transformIgnorePatterns: [
     "/node_modules/(?!((jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|uniwind|@qntx/ui|react-native-.*|@lodev09/react-native-true-sheet|@react-native-masked-view/.*))",
   ],
@@ -25,6 +25,6 @@ module.exports = {
     "^@expo/ui/jetpack-compose$": require.resolve("@qntx/ui/testing/expo-ui-jetpack"),
     "^@react-native-masked-view/masked-view$": require.resolve("@qntx/ui/testing/masked-view"),
     "^react-native-screens/experimental$": require.resolve("@qntx/ui/testing/react-native-screens"),
-    "^uniwind$": require.resolve("@qntx/ui/testing/uniwind"),
+    "^uniwind$": require.resolve("./src/testing-uniwind.ts"),
   },
 };

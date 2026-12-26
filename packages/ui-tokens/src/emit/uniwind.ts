@@ -9,8 +9,8 @@ import {
   HEADER,
   indent,
   colorStem,
+  shadowStem,
   motionVars,
-  px,
   radiusUtilities,
   scales,
   radiusVars,
@@ -35,7 +35,7 @@ const HAIRLINE_UTILITIES = [
 
 /**
  * The Uniwind stylesheet. Themeable colours register as `unset` placeholders so Tailwind emits
- * their utilities, and Uniwind resolves them from the per-theme `@variant` values at runtime. The
+ * their utilities, and Uniwind resolves them from the light/dark `@variant` values at runtime. The
  * consumer imports `tailwindcss` and `uniwind` itself, before this stylesheet.
  */
 export function emitUniwindCss(tokens: Tokens, scope: Scope = "all"): string {
@@ -44,72 +44,76 @@ export function emitUniwindCss(tokens: Tokens, scope: Scope = "all"): string {
   const all = scope === "all";
   const colorKeys = Object.keys(t.colors);
   const variants: string[] = [];
-  const custom: string[] = [];
-  for (const brand of t.brands) {
-    for (const theme of THEMES) {
-      const name = brand.name === "meowl" ? theme : `${brand.name}-${theme}`;
-      if (brand.full && name !== theme) {
-        custom.push(`@custom-variant ${name} (&:where(.${name}, .${name} *));`);
-      }
-      const lines = [
-        ...Object.entries(resolveTable(brand.colors, theme, "native")).map(
-          ([key, value]) => `--color-${colorStem(key)}: ${value};`,
-        ),
-        ...Object.entries(brand.shadows).map(
-          ([key, values]) => `--shadow-${key}: ${values[theme]};`,
-        ),
-        ...radiusVars(tokens, brand.radii, "native"),
-      ];
-      if (lines.length > 0) {
-        variants.push(`    @variant ${name} {`, ...indent(lines, "      "), "    }");
-      }
+  for (const theme of THEMES) {
+    const lines = [
+      ...Object.entries(resolveTable(t.colors, theme, "native")).map(
+        ([key, value]) => `--color-${colorStem(key)}: ${value};`,
+      ),
+      ...Object.entries(t.shadows).map(
+        ([key, values]) => `--${shadowStem(key)}: ${values[theme]};`,
+      ),
+      ...radiusVars(tokens, t.radii, "native"),
+    ];
+    if (lines.length > 0) {
+      variants.push(`    @variant ${theme} {`, ...indent(lines, "      "), "    }");
     }
   }
-  if (all) {
-    // Uniwind resolves platform @variants inside @layer theme — Android gets real families while
-    // the @theme default (iOS) stands.
-    variants.push(
-      "    @variant android {",
-      `      --font-sans: ${tokens.nativeFontFamily.sans.android};`,
-      `      --font-mono: ${tokens.nativeFontFamily.mono.android};`,
-      "    }",
+  const android = Object.fromEntries(
+    Object.entries({ ...t.typography, ...t.nativeTypography }).filter(
+      ([, step]) => step.android !== undefined || step.ios !== undefined,
+    ),
+  );
+  const overrides = textSizeVars(android, "android");
+  if (t.nativeFontFamily !== undefined) {
+    overrides.push(
+      `--font-sans: ${t.nativeFontFamily.sans.android};`,
+      `--font-mono: ${t.nativeFontFamily.mono.android};`,
     );
   }
+  variants.push(...block("@variant android", indent(overrides, "      "), "    "));
+  // RN takes a single fontFamily — emit a real family, not the CSS fallback stack.
+  const fontVars =
+    t.nativeFontFamily === undefined
+      ? []
+      : [
+          `--font-sans: ${t.nativeFontFamily.sans.ios};`,
+          `--font-mono: ${t.nativeFontFamily.mono.ios};`,
+        ];
   const themeVars = all
     ? [
         ...THEME_RESETS,
         "",
-        // RN takes a single fontFamily — emit a real family, not the CSS fallback stack.
-        `--font-sans: ${tokens.nativeFontFamily.sans.ios};`,
-        `--font-mono: ${tokens.nativeFontFamily.mono.ios};`,
+        ...fontVars,
         ...baseThemeVars(tokens, "native"),
-        ...textSizeVars(t.typography, px),
-        ...textSizeVars(t.nativeTypography, px),
+        ...textSizeVars(t.typography, "ios"),
+        ...textSizeVars(t.nativeTypography, "ios"),
         ...breakpointVars(tokens),
         ...motionVars(tokens),
         ...spacingVars(t.sizes, "native"),
       ]
     : [
-        ...textSizeVars(t.typography, px),
-        ...textSizeVars(t.nativeTypography, px),
+        ...fontVars,
+        ...textSizeVars(t.typography, "ios"),
+        ...textSizeVars(t.nativeTypography, "ios"),
         ...spacingVars(t.sizes, "native"),
       ];
   // Register the themeable colours after the namespace reset so Tailwind emits colour utilities.
   const placeholders = [
     ...colorKeys.map((key) => `--color-${colorStem(key)}: unset;`),
-    ...Object.keys(t.shadows).map((name) => `--shadow-${name}: unset;`),
+    ...Object.keys(t.shadows).map((name) => `--${shadowStem(name)}: unset;`),
     ...(all ? [`--color-white: ${white};`, `--color-black: ${black};`] : []),
   ];
   const zs = zUtilities(t.zIndex);
   const radii = radiusUtilities(tokens, t.radii, "native");
   return [
     `/* ${HEADER} */`,
-    ...custom,
     ...block("@theme", indent(themeVars)),
     ...block("@theme", indent(placeholders)),
     ...(zs.length > 0 ? [...zs, ""] : []),
     ...(radii.length > 0 ? [...radii, ""] : []),
-    ...(all ? [...HAIRLINE_UTILITIES, ""] : []),
+    ...(all
+      ? ["@utility text-code { font-family: var(--font-mono); }", ...HAIRLINE_UTILITIES, ""]
+      : []),
     ...(variants.length > 0 ? ["@layer theme {", "  :root {", ...variants, "  }", "}", ""] : []),
   ].join("\n");
 }

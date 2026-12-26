@@ -30,12 +30,13 @@ export function Root({ children }: { children: React.ReactNode }) {
 Missing string keys keep their English defaults; without `classes` only the core token classes
 participate in class merging; without `spinner` the neutral qntx arc is used.
 
-## Theme and brand
+## Theme
 
-The application owns the stored preferences. Render one `ThemeSync` at the root with those values;
-it returns no element. `theme` is `system`, `light` or `dark`, `brand` is `meowl` or `qntx` and
-defaults to `meowl`, `accent` is green, blue or graphite, and `textSize` is the web text scale
-(native text follows the operating system):
+The application owns the stored preferences. Render one `ThemeSync` before the root content.
+On web it renders an inline script so the server response applies those preferences before
+hydration. On native it renders no element. Choose `system`, `light` or `dark` for `theme`.
+Use a key of the built theme's `accents` table for `accent`. Missing and unknown choices use the
+current primary. Set `textSize` for web. Native text follows the operating system.
 
 ```tsx
 import { ThemeSync, UiProvider } from "@qntx/ui";
@@ -43,32 +44,28 @@ import { ThemeSync, UiProvider } from "@qntx/ui";
 export function Root({ children }: { children: React.ReactNode }) {
   return (
     <UiProvider>
-      <ThemeSync theme="system" brand="qntx" accent="green" textSize="default" />
+      <ThemeSync theme="system" textSize="default" />
       {children}
     </UiProvider>
   );
 }
 ```
 
-On web the root writes the brand, resolved theme, accent, text size, color scheme and theme-color
-before paint. On native Meowl uses Uniwind's `light` and `dark`; QNTX uses the `qntx-light` and
-`qntx-dark` themes registered in the [Expo setup](./getting-started/expo). QNTX always keeps its
-ink accent.
+On web the root writes the resolved theme, accent, text size, color scheme and theme-color before
+paint. Native uses Uniwind's `light` and `dark` themes. A product that generates a replacement
+theme passes its module as `tokens`; see [Tokens](./tokens#build-a-product-theme) for the complete
+recipe. Web font files are application assets: if the product theme names web fonts, the app installs
+and declares those faces once in its CSS. The token stylesheet supplies the metric-matched fallback
+faces.
 
-QNTX web font files are application assets. An app rendering that brand installs
-`@fontsource-variable/inter` and `@fontsource-variable/geist-mono` 5.3.1 and declares the Latin
-variable faces once in its CSS. `apps/gallery/src/index.css` is the reference. The token
-stylesheet supplies the metric-matched fallback faces, while Meowl uses the system stack and
-fetches no font files.
-
-Use `ScopedTheme` for a subtree in another combination. Its `brand` is optional and inherits the
-nearest enclosing brand; when the scope unmounts or the prop changes back, the surrounding value is
-restored. Scopes do not write document metadata, and portals opened inside them follow the scope:
+Use `ScopedTheme` for a subtree in another appearance. When the scope unmounts or the prop changes
+back, the surrounding value is restored. Scopes do not write document metadata, and portals opened
+inside them follow the scope:
 
 ```tsx
 import { ScopedTheme } from "@qntx/ui";
 
-<ScopedTheme theme="dark" brand="qntx">
+<ScopedTheme theme="dark">
   <PreviewCard />
 </ScopedTheme>;
 ```

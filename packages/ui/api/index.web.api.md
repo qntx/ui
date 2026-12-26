@@ -4,18 +4,18 @@
 
 ```ts
 
-import { BrandName } from '@qntx/ui-tokens';
+import { AccentChoices } from '@qntx/ui-tokens';
+import { Breakpoints } from '@qntx/ui-tokens';
 import { ClassRegistry } from '@qntx/ui-tokens/build';
 import { ClassValue } from 'clsx';
 import { ComponentType } from 'react';
 import { Context } from 'react';
+import { PlatformColors } from '@qntx/ui-tokens';
 import { ReactElement } from 'react';
 import { ReactNode } from 'react';
 import { Ref } from 'react';
 import { SFSymbol } from 'sf-symbols-typescript';
-
-// @public
-type AccentName = "green" | "blue" | "graphite";
+import { WideColors } from '@qntx/ui-tokens';
 
 // @public (undocumented)
 export function ActionSheet(input: ActionSheetProps): ReactElement;
@@ -230,8 +230,6 @@ type BlurTargetProviderProps = {
 
 // @public
 export type BlurTargetRef = HostRef;
-
-export { BrandName }
 
 // @public (undocumented)
 export type Breakpoint = "base" | "sm" | "md" | "lg" | "xl";
@@ -1586,7 +1584,6 @@ export function ScopedTheme(input: ScopedThemeProps): ReactElement;
 // @public (undocumented)
 export type ScopedThemeProps = {
     readonly theme: ResolvedTheme;
-    readonly brand?: BrandName | undefined;
     readonly children?: ReactNode;
 };
 
@@ -2104,10 +2101,18 @@ export function ThemeSync(input: ThemeSyncProps): ReactNode;
 // @public (undocumented)
 export type ThemeSyncProps = {
     theme: ThemePreference;
-    brand?: BrandName | undefined;
-    accent: AccentName;
+    accent?: string | undefined;
+    tokens?: ThemeSyncTokens | undefined;
     textSize: TextSize;
     onApplied?: (() => void) | undefined;
+};
+
+// @public
+export type ThemeSyncTokens = {
+    readonly colors: PlatformColors;
+    readonly wide: WideColors;
+    readonly breakpoints: Breakpoints;
+    readonly accents: AccentChoices;
 };
 
 // @public (undocumented)

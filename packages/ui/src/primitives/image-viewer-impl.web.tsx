@@ -254,7 +254,7 @@ export function ImageViewerImpl({
                   {overlays}
                 </ScopedThemePortal>
                 {/* The mount node is outside the scoped boundary: it is a stacking container only,
-                so root-owned overlays can inherit the document pair here. */}
+                so root-owned overlays can inherit the document theme here. */}
                 <div
                   ref={(element) => {
                     setOverlayPortal(element ?? undefined);

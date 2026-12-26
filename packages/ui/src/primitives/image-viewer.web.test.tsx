@@ -192,11 +192,10 @@ describe("ImageViewer (web)", () => {
 
   it("keeps viewer menu actions at the root while ordinary viewer sheets keep the scope", async () => {
     stubBreakpoint(375);
-    document.documentElement.dataset["brand"] = "qntx";
     document.documentElement.dataset["theme"] = "light";
     try {
       renderViewer(
-        <ScopedTheme theme="dark" brand="meowl">
+        <ScopedTheme theme="dark">
           <ImageViewer
             images={IMAGES}
             index={0}
@@ -232,10 +231,8 @@ describe("ImageViewer (web)", () => {
         const boundary = screen.getByTestId(testid).closest<HTMLElement>("[data-theme]");
         expect(boundary).not.toBe(document.documentElement);
         expect(boundary?.dataset["theme"]).toBe("dark");
-        expect(boundary?.dataset["brand"]).toBe("meowl");
       }
     } finally {
-      delete document.documentElement.dataset["brand"];
       delete document.documentElement.dataset["theme"];
     }
   });

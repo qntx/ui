@@ -2,13 +2,25 @@ export type ThemeName = "light" | "dark";
 
 export type Platform = "web" | "native";
 
-/** A colour value; a few tokens split per platform (`line`). */
+/** A colour value; a few tokens split per platform. */
 export type ColorValue = string | Readonly<Record<Platform, string>>;
 
 /** One semantic colour role: a value per theme. */
 export type ThemeColor = Readonly<Record<ThemeName, ColorValue>>;
 
 export type ThemedString = Readonly<Record<ThemeName, string>>;
+
+/** Wide web overrides of colour roles, per appearance. */
+export type WideColors = Readonly<Record<ThemeName, Readonly<Record<string, string>>>>;
+
+/** The responsive width steps in pixels. */
+export type Breakpoints = Readonly<Record<"sm" | "md" | "lg" | "xl", number>>;
+
+/** React Native's one installed family name per platform. */
+export type NativeFontFamily = {
+  readonly ios: string;
+  readonly android: string;
+};
 
 /** CSS font-metric overrides of a local fallback face, as percentages. */
 export type FontFallback = {
@@ -20,35 +32,50 @@ export type FontFallback = {
   readonly lineGapOverride: string;
 };
 
-export type TextStep = { readonly size: number; readonly lineHeight: number };
+/** One web font stack and its metric fallback, or `null` for system fonts only. */
+export type FontFamily = {
+  readonly stack: string;
+  // oxlint-disable-next-line typescript/no-restricted-types -- RFC 0006 requires null for system-font stacks.
+  readonly fallback: FontFallback | null;
+};
+
+/** The complete, replaceable theme of a product. */
+export type ThemeTokens = {
+  readonly colors: Readonly<Record<string, ThemeColor>>;
+  readonly wide: WideColors;
+  readonly accents: Readonly<Record<string, ThemedString>>;
+  readonly radii: Readonly<Record<string, number>>;
+  readonly shadows: Readonly<Record<string, ThemedString>>;
+  readonly fontFamily: Readonly<Record<"sans" | "mono", FontFamily>>;
+  readonly nativeFontFamily: Readonly<Record<"sans" | "mono", NativeFontFamily>>;
+};
+
+/** The colour roles runtime code may rely on, resolved per platform and appearance. */
+export type RuntimeColorValues = Readonly<Record<string, string>> & {
+  readonly primary: string;
+  readonly "bg.canvas": string;
+};
+
+export type PlatformColors = Readonly<
+  Record<Platform, Readonly<Record<ThemeName, RuntimeColorValues>>>
+>;
+
+export type AccentChoices = Readonly<Record<string, ThemedString>>;
+
+type TextMetrics = { readonly size: number; readonly lineHeight: number };
+
+export type TextStep = TextMetrics & {
+  readonly weight?: number;
+  readonly tracking?: number;
+  readonly ios?: TextMetrics;
+  readonly android?: TextMetrics;
+};
 
 /** A size in points; a few split per platform (`gutter`). */
 export type SizeValue = number | Readonly<Record<Platform, number>>;
 
 /** A foreground/background pair that must reach `min`:1 (WCAG 2.2) in both themes. */
 export type ContrastPair = readonly [foreground: string, background: string, min: number];
-
-export type Brand = {
-  readonly name: string;
-  readonly neutralHue: "mono" | number;
-  readonly accentHue: "ink" | number;
-  readonly radii: Readonly<Record<"card" | "block" | "nested", number>>;
-  readonly materials: {
-    readonly glass: ThemedString;
-    readonly glassHighlight: ThemedString;
-    readonly shadows: Readonly<Record<"float" | "popover", ThemedString>>;
-  };
-};
-
-export type BrandTokens = {
-  readonly colors: Readonly<Record<string, ThemeColor>>;
-  readonly wide: Readonly<Record<ThemeName, Readonly<Record<string, string>>>>;
-  readonly accents: Readonly<Record<string, ThemedString>>;
-  readonly radii: Readonly<Record<string, number>>;
-  readonly shadows: Brand["materials"]["shadows"];
-  readonly fontFamily: Readonly<Record<"sans" | "mono", string>>;
-  readonly fontFallback?: Readonly<Record<"sans" | "mono", FontFallback>> | undefined;
-};
 
 export type TokenScales = {
   readonly typography: Readonly<Record<string, TextStep>>;
@@ -68,16 +95,14 @@ export type IconButtonSize = {
 /** The tokens only the org core defines. */
 export type Foundation = {
   readonly fontWeights: Readonly<Record<string, number>>;
-  readonly nativeFontFamily: {
-    readonly sans: { readonly ios: string; readonly android: string };
-    readonly mono: { readonly ios: string; readonly android: string };
-  };
+  /** Desktop web type at 640 CSS pixels and above. */
+  readonly wideTypography: Readonly<Record<string, TextStep>>;
   readonly spacingUnit: number;
   readonly tracking: Readonly<Record<string, string>>;
   readonly aspect: Readonly<Record<string, string>>;
   readonly cornerRadiusFactor: number;
   readonly cornerShapeK: number;
-  readonly breakpoints: Readonly<Record<"sm" | "md" | "lg" | "xl", number>>;
+  readonly breakpoints: Breakpoints;
   readonly iconButton: {
     readonly hitArea: number;
     readonly sizes: Readonly<Record<string, IconButtonSize>>;
@@ -103,13 +128,13 @@ export type Foundation = {
 
 export type CoreTokens = Foundation &
   TokenScales & {
-    readonly brands: Readonly<Record<string, BrandTokens>> & { readonly meowl: BrandTokens };
+    readonly theme: ThemeTokens;
   };
 
 export type TokenExtension = Partial<
-  TokenScales & Pick<BrandTokens, "colors" | "wide" | "radii">
+  TokenScales & Pick<ThemeTokens, "colors" | "wide" | "radii">
 > & {
-  readonly brand?: Brand;
+  readonly theme?: ThemeTokens;
 };
 
 /** Core tokens merged with a product extension, which emitters can emit on its own. */

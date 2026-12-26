@@ -88,6 +88,11 @@ export const installFixture = (
   const source = join(ROOT, "tests", "consumer", fixture);
   const directory = mkdtempSync(join(temporaryRoot, `${fixture}-`));
   cpSync(source, directory, { recursive: true });
+  if (fixture === "vite" || fixture === "expo") {
+    cpSync(join(ROOT, "tests", "consumer", "theme"), join(temporaryRoot, "theme"), {
+      recursive: true,
+    });
+  }
   const manifestPath = join(directory, "package.json");
   const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as {
     dependencies?: Record<string, string>;

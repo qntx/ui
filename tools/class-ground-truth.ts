@@ -185,16 +185,28 @@ function stripAtProperty(css: string): string {
   }
 }
 
-function declarationProps(css: string): string[] {
+function declarations(css: string): Array<[string, string]> {
   const stripped = stripAtProperty(css);
-  const props: string[] = [];
-  for (const m of stripped.matchAll(/([a-zA-Z-][\w-]*)\s*:\s*[^;{}]+;/g)) {
-    const prop = m[1]!;
-    if (!prop.startsWith("--")) {
-      props.push(prop);
+  const props: Array<[string, string]> = [];
+  for (const [line] of stripped.matchAll(/[a-zA-Z-][\w-]*\s*:\s*[^;{}]+;/g)) {
+    if (!line.startsWith("--")) {
+      const colon = line.indexOf(":");
+      props.push([line.slice(0, colon).trim(), line.slice(colon + 1, -1).trim()]);
     }
   }
   return props;
+}
+
+/** Type roles may emit only their own Tailwind metadata and the code role's mono face. */
+function typeMetadata(utility: string, prop: string, value: string): boolean {
+  if (prop === "font-family") {
+    return utility === "text-code" && value === "var(--font-mono)";
+  }
+  if (prop !== "font-weight" && prop !== "letter-spacing") {
+    return false;
+  }
+  const variable = prop === "font-weight" ? "--tw-font-weight" : "--tw-tracking";
+  return value === `var(${variable}, var(--${utility}--${prop}))`;
 }
 
 function referencedVars(css: string): string[] {
@@ -348,8 +360,11 @@ export function checkOccurrences(
       }
       const family = utilityFamily(utility);
       if (family !== null) {
-        for (const prop of declarationProps(css)) {
-          if (!FAMILY_PROPS[family].test(prop)) {
+        for (const [prop, value] of declarations(css)) {
+          if (
+            !FAMILY_PROPS[family].test(prop) &&
+            !(family === "font-size" && typeMetadata(utility, prop, value))
+          ) {
             report(occs, `emits ${prop} on ${platform}, outside the ${family} family`);
           }
         }

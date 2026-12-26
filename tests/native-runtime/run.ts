@@ -211,6 +211,7 @@ export async function main(): Promise<number> {
   const directory = installFixture("expo", packs, CACHE);
   requireSuccess(execute(["git", "init", "-q"], directory), "git init fixture");
   requireSuccess(execute(["bun", "install"], directory), "bun install");
+  requireSuccess(execute(["bun", "run", "gen:theme"], directory), "consumer theme generation");
   console.log(`prepare: fixture ready at ${directory}`);
   if (prepareOnly) {
     console.log("native runtime: prepare-only complete");

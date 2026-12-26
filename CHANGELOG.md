@@ -6,16 +6,13 @@ Both packages, `@qntx/ui-tokens` and `@qntx/ui`, share one version.
 
 - Button and its existing types are available from `@qntx/ui/button` on web and native.
 
-- Breaking change to `@qntx/ui-tokens` and its generator. Select Meowl or QNTX with
-  `colors[brand][theme][role]` and `radii[brand]`. Use semantic roles in contrast pairs.
-  Accents and shadows belong to brands. Class metadata, breakpoints and icon geometry are
-  private to `@qntx/ui`. See [Tokens](docs/tokens.mdx) for the new API and utility names.
-- Register `qntx-light` and `qntx-dark` in Expo Metro. Meowl remains the default.
-- Add `brand` to `ThemeSync` and `ScopedTheme`. Root themes default to Meowl, scopes inherit the
-  nearest brand, web document metadata follows the resolved pair, and native uses the registered
-  Uniwind pair for QNTX.
-- Emit metric-adjusted Inter and Geist Mono fallback faces in the web token stylesheet. The gallery
-  bundles the Latin variable QNTX faces and accepts `?brand=meowl` or `?brand=qntx`.
+- Breaking change to `@qntx/ui-tokens` and `@qntx/ui`: the built-in Meowl and QNTX themes,
+  `BrandName`, brand props, `data-brand` and the `qntx-light`/`qntx-dark` Uniwind names are removed.
+  The default is one neutral theme with `light` and `dark`; runtime colours are platform-first
+  (`colors.web.light[role]`, `colors.native.dark[role]`) and radii are flat (`radii.card`).
+- Products supply one complete build-time theme with `extendTokens(core, { theme, ...extra })` and
+  pass the generated module to `UiProvider`/`ThemeSync`; see [Tokens](docs/tokens.mdx).
+  `ThemeSync` validates the saved accent against that theme and an unknown accent uses its primary.
 
 ## [0.1.0] - 2026-12-21
 

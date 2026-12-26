@@ -13,6 +13,8 @@ import {
 } from "@qntx/ui";
 import { Button } from "@qntx/ui/button";
 
+import * as themeTokens from "./generated/theme";
+
 // tests/native-runtime/states.ts keeps the harness copy. The fixture ships as a standalone package
 // and cannot import repo code; a drifted state name fails the real run with the ready timeout.
 const RUNTIME_STATES = ["screen", "sheet-open"] as const;
@@ -48,21 +50,35 @@ function ConsumerScreen() {
     };
   }, [stateIndex]);
   return (
-    <View className="flex-1 items-center justify-center gap-4 p-6">
-      <Text>Expo consumer screen</Text>
+    <View className="bg-base flex-1 items-center justify-center gap-4 p-6" testID="consumer-canvas">
+      <Text className="text-ink" testID="consumer-body">
+        Expo consumer screen
+      </Text>
+      <Text className="text-reading text-ink" testID="consumer-reading">
+        Reading
+      </Text>
+      <Text className="text-amount-hero text-ink" testID="consumer-amount">
+        123.45
+      </Text>
       <Button label="Native consumer button" onPress={() => setSheetOpen(true)} />
       <Pressable feedback="control" accessibilityLabel="Native pressable">
-        <Text>Pressable native control</Text>
+        <Text className="text-ink">Pressable native control</Text>
       </Pressable>
       <ContextMenu
         feedback="control"
         accessibilityLabel="Consumer menu"
         items={[{ key: "share", label: "Share", onSelect: () => undefined }]}
       >
-        <View className="bg-surface rounded-card p-3">
-          <Text>Context menu target</Text>
+        <View className="bg-card rounded-card p-3" testID="consumer-card">
+          <Text className="text-ink">Context menu target</Text>
         </View>
       </ContextMenu>
+      <View className="bg-accent h-2 w-2" testID="consumer-native-accent-probe" />
+      <View className="bg-product-fill rounded-card p-3" testID="consumer-native-product-surface">
+        <Text className="text-product font-sans" testID="consumer-native-product-text">
+          Native product token surface
+        </Text>
+      </View>
       <ActionSheet
         open={sheetOpen}
         onOpenChange={setSheetOpen}
@@ -80,13 +96,19 @@ function ConsumerScreen() {
   );
 }
 
-export function App() {
+export function App({
+  theme = "light",
+  accent,
+}: {
+  theme?: "light" | "dark";
+  accent?: string | undefined;
+}) {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <UiProvider>
-        <ThemeSync theme="dark" brand="qntx" accent="green" textSize="default" />
-        <ScopedTheme theme="dark" brand="meowl">
-          <ScopedTheme theme="light">
+      <UiProvider classes={themeTokens.classes}>
+        <ThemeSync accent={accent} textSize="default" theme={theme} tokens={themeTokens} />
+        <ScopedTheme theme={theme === "light" ? "dark" : "light"}>
+          <ScopedTheme theme={theme}>
             <ConsumerScreen />
           </ScopedTheme>
         </ScopedTheme>

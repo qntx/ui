@@ -20,7 +20,7 @@ describe("text-* namespace collisions", () => {
     );
   });
 
-  it("keeps base a color and body the 15px size", () => {
+  it("keeps base a color and body the text size", () => {
     const policy = classPolicy(core);
     expect(policy.semanticColorNames.has("base")).toBe(true);
     expect(policy.textSizes.has("base")).toBe(false);
@@ -29,15 +29,11 @@ describe("text-* namespace collisions", () => {
 });
 
 describe("the compiled default Text size", () => {
-  it("emits the 15px/20px font size for text-body and never a color, on web and native", async () => {
+  it("emits the phone and iOS font sizes for text-body and never a color, on web and native", async () => {
     for (const [entry, size, lineHeight] of [
       // Web sizes scale with the SET-FONT-SIZE multiplier; native follows the system text size.
-      [
-        WEB_ENTRY,
-        "calc(0.9375rem * var(--qntx-text-scale))",
-        "calc(1.25rem * var(--qntx-text-scale))",
-      ],
-      [NATIVE_ENTRY, "15px", "20px"],
+      [WEB_ENTRY, "calc(1rem * var(--qntx-text-scale))", "calc(1.5rem * var(--qntx-text-scale))"],
+      [NATIVE_ENTRY, "17px", "22px"],
     ] as const) {
       const css = await utilities(entry, ["text-body", "text-base"]);
       const body = declarations(css, "text-body");

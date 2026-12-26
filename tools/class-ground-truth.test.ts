@@ -2,7 +2,12 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vite-plus/test";
 
-import { checkGroundTruth, splitVariants, utilityFamily } from "./class-ground-truth.ts";
+import {
+  checkGroundTruth,
+  PLATFORM_ENTRIES,
+  splitVariants,
+  utilityFamily,
+} from "./class-ground-truth.ts";
 
 const root = resolve(import.meta.dirname, "..");
 const occurrence = (className: string) => ({
@@ -14,7 +19,29 @@ const occurrence = (className: string) => ({
 
 describe("class ground truth", () => {
   it("accepts a utility the real web and native entries compile", async () => {
-    await expect(checkGroundTruth(root, [occurrence("flex")])).resolves.toStrictEqual([]);
+    await expect(
+      checkGroundTruth(
+        root,
+        ["flex", "text-body", "text-code", "text-display", "text-body/5"].map(occurrence),
+      ),
+    ).resolves.toStrictEqual([]);
+  });
+
+  it("rejects arbitrary weight, tracking and family declarations on a type role", async () => {
+    const web = {
+      base: resolve(root, "packages/ui"),
+      css: `@import "tailwindcss"; @import "./css/web.css";
+        @utility text-body { font-weight: 900; letter-spacing: 8px; font-family: var(--font-mono); }`,
+    };
+    const violations = await checkGroundTruth(root, [occurrence("text-body")], {
+      ...PLATFORM_ENTRIES,
+      web,
+    });
+    expect(violations.map(({ reason }) => reason).toSorted()).toStrictEqual([
+      "emits font-family on web, outside the font-size family",
+      "emits font-weight on web, outside the font-size family",
+      "emits letter-spacing on web, outside the font-size family",
+    ]);
   });
 
   it("rejects a class neither platform compiles", async () => {

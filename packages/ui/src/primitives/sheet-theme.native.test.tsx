@@ -72,9 +72,9 @@ function ThemeProbe({ testID }: { testID: string }): ReactTypes.ReactNode {
 }
 
 describe("Sheet native theme window", () => {
-  it("reapplies the active pair inside the sheet body and footer", async () => {
+  it("reapplies the active theme inside the sheet body and footer", async () => {
     await render(
-      <ScopedTheme theme="dark" brand="qntx">
+      <ScopedTheme theme="dark">
         <Sheet
           open
           onOpenChange={() => undefined}
@@ -85,7 +85,7 @@ describe("Sheet native theme window", () => {
         </Sheet>
       </ScopedTheme>,
     );
-    expect(screen.getByTestId("body-theme")).toHaveTextContent("qntx-dark");
-    expect(screen.getByTestId("footer-theme")).toHaveTextContent("qntx-dark");
+    expect(screen.getByTestId("body-theme")).toHaveTextContent("dark");
+    expect(screen.getByTestId("footer-theme")).toHaveTextContent("dark");
   });
 });

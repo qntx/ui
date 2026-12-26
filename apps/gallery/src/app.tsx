@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
 
-import { appHref, EmptyState, NavigationContext, ThemeSync, ToastHost, UiProvider } from "@qntx/ui";
-import type { AppHref, BrandName, Navigation, ResolvedTheme } from "@qntx/ui";
+import { appHref, NavigationContext, ThemeSync, ToastHost, UiProvider } from "@qntx/ui";
+import type { AppHref, Navigation, ResolvedTheme } from "@qntx/ui";
 
 import { GalleryScreen } from "./screen";
 import { LARGEST_TEXT_SCALE_VARS } from "./text-scale-vars";
@@ -12,8 +12,6 @@ type Route = {
   component?: string | undefined;
   state?: string | undefined;
   theme: ResolvedTheme;
-  brand: BrandName;
-  unknownBrand: boolean;
   search: string;
   direction: "ltr" | "rtl";
   scale: "default" | "largest";
@@ -22,28 +20,17 @@ type Route = {
 const themeFrom = (search: string): ResolvedTheme =>
   new URLSearchParams(search).get("theme") === "dark" ? "dark" : "light";
 
-function brandFrom(search: string): { brand: BrandName; known: boolean } {
-  const explicit = new URLSearchParams(search).get("brand");
-  if (explicit === null) {
-    return { brand: "meowl", known: true };
-  }
-  if (explicit === "meowl" || explicit === "qntx") {
-    return { brand: explicit, known: true };
-  }
-  return { brand: "meowl", known: false };
-}
-
 const routeFrom = (pathname: string, search: string): Route => {
   const [group, component, state] = pathname.split("/").slice(1).map(decodeURIComponent);
-  const brand = brandFrom(search);
+  const parameters = new URLSearchParams(search);
+  parameters.delete("brand");
+  const canonicalSearch = parameters.size === 0 ? "" : `?${parameters.toString()}`;
   return {
     group: group === "" ? undefined : group,
     component: component === "" ? undefined : component,
     state: state === "" ? undefined : state,
     theme: themeFrom(search),
-    brand: brand.brand,
-    unknownBrand: !brand.known,
-    search,
+    search: canonicalSearch,
     direction: new URLSearchParams(search).get("dir") === "rtl" ? "rtl" : "ltr",
     scale: new URLSearchParams(search).get("scale") === "largest" ? "largest" : "default",
   };
@@ -148,23 +135,15 @@ export function App(): ReactElement {
   return (
     <NavigationContext value={navigation}>
       <UiProvider>
-        {route.unknownBrand ? (
-          <div className="bg-base min-h-screen">
-            <EmptyState title="Unknown brand" description="Use ?brand=meowl or ?brand=qntx." />
-          </div>
-        ) : (
-          <>
-            <ThemeSync theme={route.theme} brand={route.brand} accent="green" textSize="default" />
-            <GalleryScreen
-              group={route.group}
-              component={route.component}
-              state={route.state}
-              theme={route.theme}
-              search={route.search}
-            />
-            <ToastHost />
-          </>
-        )}
+        <ThemeSync theme={route.theme} textSize="default" />
+        <GalleryScreen
+          group={route.group}
+          component={route.component}
+          state={route.state}
+          theme={route.theme}
+          search={route.search}
+        />
+        <ToastHost />
       </UiProvider>
     </NavigationContext>
   );
