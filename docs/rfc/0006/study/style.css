@@ -421,7 +421,7 @@ body:has(#survey:target) {
     color: var(--muted);
   }
   #send {
-    min-inline-size: 4.5em;
+    inline-size: 4.5em;
   }
   [role="status"] {
     text-align: end;
