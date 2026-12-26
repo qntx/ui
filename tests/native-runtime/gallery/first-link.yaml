@@ -1,0 +1,10 @@
+appId: org.qntx.gallery
+---
+- runFlow:
+    when:
+      visible: ".*qntx gallery.*"
+    commands:
+      - tapOn: "Open"
+- assertVisible: "Unknown specimen"
+- assertNotVisible:
+    id: "specimen-ready"

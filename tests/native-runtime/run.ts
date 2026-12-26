@@ -46,7 +46,7 @@ const READY_TIMEOUT_MS = 120_000;
 
 type Preflight = { readonly name: string; readonly ok: boolean; readonly detail: string };
 
-const preflight = async (): Promise<Preflight[]> => {
+export const iosPreflight = (): Preflight[] => {
   const checks: Preflight[] = [];
   const xcodebuild = execute(["xcodebuild", "-checkFirstLaunchStatus"], ROOT);
   checks.push({
@@ -58,19 +58,22 @@ const preflight = async (): Promise<Preflight[]> => {
         : `xcodebuild first launch pending (exit ${xcodebuild.code})`,
   });
   const pod = execute(["pod", "--version"], ROOT);
+  checks.push({
+    name: "pod --version",
+    ok: pod.code === 0,
+    detail: pod.code === 0 ? pod.output.trim().split("\n")[0]! : `exit ${pod.code}`,
+  });
+  return checks;
+};
+
+const preflight = async (): Promise<Preflight[]> => {
+  const checks = iosPreflight();
   const metroFree = await portFree(METRO_PORT);
-  checks.push(
-    {
-      name: "pod --version",
-      ok: pod.code === 0,
-      detail: pod.code === 0 ? pod.output.trim().split("\n")[0]! : `exit ${pod.code}`,
-    },
-    {
-      name: `port ${METRO_PORT} free`,
-      ok: metroFree,
-      detail: metroFree ? "free" : "in use",
-    },
-  );
+  checks.push({
+    name: `port ${METRO_PORT} free`,
+    ok: metroFree,
+    detail: metroFree ? "free" : "in use",
+  });
   return checks;
 };
 
@@ -169,7 +172,7 @@ const selectAndBootSimulator = (): { udid: string; name: string } => {
   return { udid, name };
 };
 
-const iosProject = (directory: string): { workspace: string; scheme: string } => {
+export const iosProject = (directory: string): { workspace: string; scheme: string } => {
   const ios = join(directory, "ios");
   const workspaceName = readdirSync(ios).find((entry) => entry.endsWith(".xcworkspace"));
   if (workspaceName === undefined) {

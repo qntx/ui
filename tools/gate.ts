@@ -19,6 +19,7 @@ export const STEPS: ReadonlyArray<Step> = [
   { name: "typecheck", command: ["bun", "run", "typecheck"] },
   { name: "test", command: ["bun", "run", "test"] },
   { name: "build", command: ["bun", "run", "build"] },
+  { name: "native-gallery", command: ["bun", "tests/native-runtime/gallery/run.ts"] },
   { name: "check-pkg", command: ["bun", "run", "check:pkg"] },
   { name: "visual", command: ["bun", "run", "test:visual"] },
   { name: "consumer", command: ["bun", "run", "test:consumer"] },

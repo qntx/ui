@@ -1,8 +1,12 @@
 name: CI
 on:
+  workflow_dispatch:
   pull_request:
   push:
     branches: [main]
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:
@@ -23,3 +27,87 @@ jobs:
       fetch-depth: 0
       timeout-minutes: 120
       scripts: "check"
+
+  native-gallery:
+    if: github.event_name != 'push'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: ios
+            runner: macos-26
+          - platform: android
+            runner: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    env:
+      GALLERY_PLATFORM: ${{ matrix.platform }}
+      GALLERY_BASE: ${{ github.event.pull_request.base.sha }}
+      GALLERY_HEAD: ${{ github.event.pull_request.head.sha }}
+      MAESTRO_CLI_NO_ANALYTICS: "1"
+      EXPO_NO_TELEMETRY: "1"
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.5"
+      - run: bun install --frozen-lockfile
+      - id: selection
+        run: bun tests/native-runtime/gallery/cases.ts >> "$GITHUB_OUTPUT"
+      - name: Install Maestro 2.14.0
+        if: steps.selection.outputs.count != '0'
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --max-time 180 --max-filesize 524288000 https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.14.0/maestro.zip -o maestro.zip
+          echo '8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500  maestro.zip' | shasum -a 256 -c -
+          unzip -q maestro.zip
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+      - name: Select Xcode 26.5
+        if: steps.selection.outputs.count != '0' && matrix.platform == 'ios'
+        run: echo 'DEVELOPER_DIR=/Applications/Xcode_26.5.app/Contents/Developer' >> "$GITHUB_ENV"
+      - name: Check hosted Android KVM access
+        if: matrix.platform == 'android' && fromJSON(steps.selection.outputs.count) > 0
+        id: kvm
+        shell: bash
+        run: |
+          if [[ "${{ runner.environment }}" != github-hosted || "${{ matrix.runner }}" != ubuntu-24.04 || "$UID" == 0 ]]; then
+            echo "::error::Expected an unprivileged GitHub-hosted Ubuntu 24.04 runner"
+            exit 1
+          fi
+          if [[ ! -c /dev/kvm ]]; then
+            echo "::error::Missing /dev/kvm character device"
+            exit 1
+          fi
+          if [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then
+            sudo -n setfacl -m "u:$UID:rw" /dev/kvm
+            echo "granted=true" >> "$GITHUB_OUTPUT"
+          fi
+          if [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then
+            echo "::error::Runner needs read and write access to /dev/kvm"
+            exit 1
+          fi
+      - name: Install Pixel 6 emulator image
+        if: matrix.platform == 'android' && fromJSON(steps.selection.outputs.count) > 0
+        run: |
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          "$tools/sdkmanager" "emulator" "system-images;android-35;google_apis;x86_64"
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+          printf '%s\n' "$tools" "$ANDROID_HOME/platform-tools" "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+      - run: bun run check --only native-gallery
+      - name: Remove temporary KVM access
+        if: always() && steps.kvm.outputs.granted == 'true'
+        shell: bash
+        run: sudo -n setfacl -x "u:$UID" /dev/kvm
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: native-gallery-${{ matrix.platform }}
+          path: |
+            .logs/native-gallery/
+            .logs/native-gallery.log
+          if-no-files-found: error
