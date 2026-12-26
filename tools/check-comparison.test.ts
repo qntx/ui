@@ -346,6 +346,9 @@ it("passes valid candidate proof and fails closed across the named negative gate
   rejects(["visualReview", "comparisons", "0", "artifacts"], ["README.md"], /visual/);
   rejects(["visualReview", "labelsAfterReview", "reference", "identity"], "x", /visual/);
   rejects(["criteria"], [], /self-declared/);
+  rejects(["independentRepeat", "producer"], "author", /independent-repeat/);
+  rejects(["visualReview", "labelsAfterReview", "new", "png"], "README.md", /visual/);
+  rejects(["visualReview", "comparisons", "0", "observation"], "", /observation/);
   rejects(["component"], "../comparisons/button", /component/);
   rejects(["subject", "implementation"], "packages/ui/src/components/avatar.tsx", /implementation/);
   for (const field of ["saveLabel", "cancelLabel", "implementationChoice"]) {
@@ -362,10 +365,13 @@ it("passes valid candidate proof and fails closed across the named negative gate
       ["lostInputCount", 1],
       ["focusLostDuringPending", true],
       ["latencyMs", 1700],
+      ["latencyMs", 0],
     ] as const) {
       rejects([...path, "candidate", metric], value, /blocker|regression|count/);
     }
     rejects([...path, "reference", "recoveryActions"], -1, /count/);
+    rejects([...path, "reference", "lostInputCount"], 1, /blocker/);
+    rejects([...path, "reference", "dragOutsideActivations"], 1, /blocker/);
   }
   rejects(["independentRepeat", "runs"], checkoutCandidate["runs"], /replay/);
   rejects(["runs", "0", "artifacts"], ["README.md"], /artifact/);

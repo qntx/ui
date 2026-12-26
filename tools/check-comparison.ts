@@ -267,6 +267,7 @@ type ComparisonLock = {
   readonly implementation: string;
   readonly baselineHead: string;
   readonly repeatCount: number;
+  readonly serviceLatencyMs: number;
   readonly taskId: string;
   readonly task: Record<string, unknown>;
   readonly requiredCells: ReadonlySet<string>;
@@ -357,16 +358,51 @@ function parseLockedCriteria(input: unknown, prefix: string, errors: string[]): 
   return criteria;
 }
 
-function parseComparisonLock(study: unknown, errors: string[]): ComparisonLock | undefined {
-  if (!isRecord(study)) {
-    errors.push("[comparison/missing-lock] baseline study is not an object");
+function parseComparisonLock(
+  study: Record<string, unknown>,
+  errors: string[],
+): ComparisonLock | undefined {
+  const task = recordField(study, "task", "button baseline", errors);
+  const lock = recordField(study, "lock", "button baseline", errors);
+  const subject = recordField(study, "subject", "button baseline", errors);
+  if (!task || !lock || !subject) {
     return undefined;
   }
-  const task = isRecord(study["task"]) ? study["task"] : undefined;
-  const lock = isRecord(study["lock"]) ? study["lock"] : undefined;
-  if (task === undefined || lock === undefined) {
-    errors.push("[comparison/missing-lock] baseline study has no predeclared task and lock");
+  const service = recordField(task, "service", "button baseline.task", errors);
+  if (!service) {
     return undefined;
+  }
+  const serviceLatencyMs = service["latencyMs"];
+  if (
+    typeof serviceLatencyMs !== "number" ||
+    !Number.isSafeInteger(serviceLatencyMs) ||
+    serviceLatencyMs <= 0
+  ) {
+    errors.push("button baseline: invalid service latency");
+    return undefined;
+  }
+  exactField(service, "firstResult", "reject", "service", errors);
+  exactField(service, "retryResult", "accept", "service", errors);
+  stringField(subject, "revisionNote", "button baseline.subject", errors);
+  exactField(
+    task,
+    "source",
+    "https://github.com/qntx/ui/issues/66#issuecomment-8058919297",
+    "button baseline.task",
+    errors,
+  );
+  for (const field of [
+    "summary",
+    "locale",
+    "viewport",
+    "motion",
+    "saveLabel",
+    "cancelLabel",
+    "implementationChoice",
+    "primaryOutcome",
+    "meaningfulMargin",
+  ]) {
+    stringField(task, field, "button baseline.task", errors);
   }
   const reference = recordField(lock, "reference", "lock", errors);
   if (!reference) {
@@ -377,10 +413,6 @@ function parseComparisonLock(study: unknown, errors: string[]): ComparisonLock |
   const choice = stringField(reference, "implementation", "reference", errors);
   if (!entry || !choice || entry.access !== "runnable") {
     errors.push("baseline.lock: invalid reference");
-    return undefined;
-  }
-  const subject = recordField(study, "subject", "baseline", errors);
-  if (!subject) {
     return undefined;
   }
   const component = stringField(study, "component", "baseline", errors);
@@ -405,18 +437,34 @@ function parseComparisonLock(study: unknown, errors: string[]): ComparisonLock |
     errors.push("baseline.lock: invalid meaningful margin or paired repeat count");
     return undefined;
   }
-  const requiredCells = new Set<string>();
-  if (Array.isArray(task["requiredCells"])) {
-    for (const cell of task["requiredCells"]) {
-      if (typeof cell === "string") {
-        requiredCells.add(cell);
-      }
+  if (
+    component !== "Button" ||
+    implementation !== "packages/ui/src/components/button.tsx" ||
+    taskId !== "slow-validation-dialog" ||
+    platform !== "web" ||
+    !COMMIT_SHA.test(baselineHead)
+  ) {
+    errors.push("button baseline: wrong component, implementation, head, platform or task");
+  }
+  const cells = stringArrayField(task, "requiredCells", "button baseline.task", errors);
+  const requiredCells = new Set(cells);
+  if (requiredCells.size !== cells.length) {
+    errors.push("button baseline.task: duplicate cell");
+  }
+  for (const cell of Object.keys(behaviorTargets)) {
+    if (!requiredCells.has(cell)) {
+      errors.push(`button baseline.task: missing required cell ${cell}`);
     }
   }
   const criteria = parseLockedCriteria(lock["criteria"], "baseline.lock.criteria", errors);
   for (const criterion of criteria) {
-    if ("comparator" in criterion && criterion.comparator !== entry.id) {
-      errors.push(`baseline.lock: unbound comparator ${criterion.comparator}`);
+    if ("comparator" in criterion) {
+      const covered = entry.coverage.some(
+        (row) => row.cell === criterion.cell && row.evidence !== "uncovered",
+      );
+      if (criterion.comparator !== entry.id || !covered) {
+        errors.push(`baseline.lock: unbound or uncovered comparator ${criterion.comparator}`);
+      }
     }
     if (!requiredCells.has(criterion.cell)) {
       errors.push(
@@ -447,6 +495,7 @@ function parseComparisonLock(study: unknown, errors: string[]): ComparisonLock |
     implementation,
     baselineHead,
     repeatCount,
+    serviceLatencyMs,
     taskId,
     task,
     requiredCells,
@@ -533,18 +582,6 @@ function stringArrayField(
   return result;
 }
 
-function positiveIntegerField(
-  record: Record<string, unknown>,
-  field: string,
-  prefix: string,
-  errors: string[],
-): void {
-  const value = record[field];
-  if (typeof value !== "number" || !Number.isInteger(value) || value <= 0) {
-    errors.push(`${prefix}: ${field} must be a positive integer`);
-  }
-}
-
 export function validateButtonBaselineStudy(input: unknown): string[] {
   const errors: string[] = [];
   parseStudy(input, errors);
@@ -558,65 +595,11 @@ function parseStudy(input: unknown, errors: string[]): ComparisonLock | undefine
   }
   exactField(input, "schema", "qntx-ui-button-baseline/v1", "button baseline", errors);
   exactField(input, "date", "2026-12-25", "button baseline", errors);
-  exactField(input, "component", "Button", "button baseline", errors);
-
-  const subject = recordField(input, "subject", "button baseline", errors);
-  if (subject !== undefined) {
-    const head = stringField(subject, "head", "button baseline.subject", errors);
-    if (head !== undefined && !COMMIT_SHA.test(head)) {
-      errors.push("button baseline.subject: head must be a full lowercase commit SHA");
-    }
-    exactField(
-      subject,
-      "implementation",
-      "packages/ui/src/components/button.tsx",
-      "button baseline.subject",
-      errors,
-    );
-    stringField(subject, "revisionNote", "button baseline.subject", errors);
+  const lock = parseComparisonLock(input, errors);
+  if (!lock) {
+    return undefined;
   }
-
-  const task = recordField(input, "task", "button baseline", errors);
-  const requiredCells = new Set<string>();
-  if (task !== undefined) {
-    exactField(task, "id", "slow-validation-dialog", "button baseline.task", errors);
-    exactField(
-      task,
-      "source",
-      "https://github.com/qntx/ui/issues/66#issuecomment-8058919297",
-      "button baseline.task",
-      errors,
-    );
-    for (const field of [
-      "summary",
-      "locale",
-      "viewport",
-      "motion",
-      "saveLabel",
-      "cancelLabel",
-      "implementationChoice",
-      "primaryOutcome",
-      "meaningfulMargin",
-    ]) {
-      stringField(task, field, "button baseline.task", errors);
-    }
-    positiveIntegerField(task, "repeatCount", "button baseline.task", errors);
-    const service = recordField(task, "service", "button baseline.task", errors);
-    if (service !== undefined) {
-      positiveIntegerField(service, "latencyMs", "button baseline.task.service", errors);
-      stringField(service, "firstResult", "button baseline.task.service", errors);
-      stringField(service, "retryResult", "button baseline.task.service", errors);
-    }
-    for (const cell of stringArrayField(task, "requiredCells", "button baseline.task", errors)) {
-      requiredCells.add(cell);
-    }
-  }
-  for (const cell of Object.keys(behaviorTargets)) {
-    if (!requiredCells.has(cell)) {
-      errors.push(`button baseline.task: missing required cell ${cell}`);
-    }
-  }
-
+  const { requiredCells } = lock;
   const { platforms } = input;
   if (!Array.isArray(platforms) || platforms.length === 0) {
     errors.push("button baseline: missing platforms");
@@ -869,32 +852,6 @@ function parseStudy(input: unknown, errors: string[]): ComparisonLock | undefine
     }
   }
 
-  const lock = parseComparisonLock(input, errors);
-  if (lock !== undefined && lock.criteria.length > 0) {
-    const ledgerById = new Map(COMPARATOR_LEDGER.map((entry) => [entry.id, entry]));
-    for (const criterion of lock.criteria) {
-      if (!("comparator" in criterion)) {
-        continue;
-      }
-      const entry = ledgerById.get(criterion.comparator);
-      if (entry === undefined) {
-        errors.push(`baseline.lock: bound comparator ${criterion.comparator} is not in the ledger`);
-        continue;
-      }
-      if (entry.access !== "runnable") {
-        errors.push(
-          `baseline.lock: bound comparator ${criterion.comparator} is ${entry.access}, not runnable`,
-        );
-      }
-      const coverage = entry.coverage.find((row) => row.cell === criterion.cell);
-      if (coverage === undefined || coverage.evidence === "uncovered") {
-        errors.push(
-          `baseline.lock: comparator ${criterion.comparator} is uncovered for locked cell ${criterion.cell}`,
-        );
-      }
-    }
-  }
-
   const verdict = recordField(input, "verdict", "button baseline", errors);
   if (verdict !== undefined) {
     if (verdict["candidatePass"] !== false) {
@@ -986,7 +943,7 @@ const counts = new Set([
 
 function validateRunMetrics(
   run: Record<string, unknown>,
-  criteria: ReadonlyArray<LockedCriterion>,
+  lock: ComparisonLock,
   prefix: string,
   errors: string[],
 ) {
@@ -995,7 +952,7 @@ function validateRunMetrics(
   if (!candidate || !reference) {
     return;
   }
-  for (const criterion of criteria) {
+  for (const criterion of lock.criteria) {
     const { metric, id, kind } = criterion;
     const actual = candidate[metric];
     const other = reference[metric];
@@ -1033,6 +990,8 @@ function validateRunMetrics(
       errors.push(`[comparison/blocker] ${id} fails in ${prefix}`);
     } else if (kind === "candidate-at-least" && actual < criterion.value) {
       errors.push(`[comparison/blocker] ${id} fails in ${prefix}`);
+    } else if (metric === "latencyMs" && Math.min(actual, other) < lock.serviceLatencyMs) {
+      errors.push(`[comparison/blocker] ${prefix} finished before the locked service`);
     } else if (kind === "candidate-not-above-reference" && actual > other + criterion.tolerance) {
       errors.push(`[comparison/regression] ${id} regresses in ${prefix}`);
     } else if (kind === "candidate-margin-lower" && other - actual < criterion.margin) {
@@ -1040,7 +999,7 @@ function validateRunMetrics(
     }
   }
   for (const side of [candidate, reference]) {
-    if (Object.keys(side).length !== criteria.length) {
+    if (Object.keys(side).length !== lock.criteria.length) {
       errors.push(`[comparison/incomplete-proof] ${prefix} metrics differ from the lock`);
     }
   }
@@ -1115,7 +1074,7 @@ function validateRuns(
         seen.add(at);
       }
     }
-    validateRunMetrics(run, lock.criteria, row, errors);
+    validateRunMetrics(run, lock, row, errors);
   }
   if (orders.size !== RUN_ORDERS.size) {
     errors.push("[comparison/unswapped-visual-review] run order did not reverse");
@@ -1126,7 +1085,6 @@ function validateVisualReview(
   review: Record<string, unknown>,
   lock: ComparisonLock,
   head: string,
-  reference: string,
   errors: string[],
 ) {
   checkFields(
@@ -1149,7 +1107,7 @@ function validateVisualReview(
     return;
   }
   const frames = new Map<string, string>();
-  const identities = { old: lock.baselineHead, new: head, reference };
+  const identities = { old: lock.baselineHead, new: head, reference: lock.reference.version };
   checkFields(labels, Object.keys(identities), "visual review", errors);
   for (const [role, identity] of Object.entries(identities)) {
     const frame = recordField(labels, role, "visual review", errors);
@@ -1307,7 +1265,7 @@ function validateCandidateProof(input: unknown, lock: ComparisonLock, head: stri
   }
   const visual = recordField(input, "visualReview", "candidate", errors);
   if (visual) {
-    validateVisualReview(visual, lock, head, lock.reference.version, errors);
+    validateVisualReview(visual, lock, head, errors);
   }
   if (!isDeepStrictEqual(input["review"], { state: "reviewed", blockingFindings: 0 })) {
     errors.push("[comparison/unreviewed-state] unreviewed or blocking findings");
@@ -1381,9 +1339,6 @@ function materializeCandidateFixture(positive: unknown, mutation: unknown): unkn
         parent.splice(index, 1);
       }
       return materialized;
-    }
-    if (!isRecord(parent)) {
-      return undefined;
     }
     if (op === "set") {
       parent[leaf] = structuredClone(mutation["value"]);

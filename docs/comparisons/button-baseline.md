@@ -1,7 +1,9 @@
 # Button baseline study — slow-validation dialog
 
-Date: 2026-12-25  
-Subject: `Button` at `f7104affb500ca0fba86b86031eae81803ea345d` (`origin/main` when the study was pinned)  
+Date: 2026-12-25
+
+Subject: `Button` at `f7104affb500ca0fba86b86031eae81803ea345d` (`origin/main` when the study was pinned)
+
 Evidence record: [`evidence/comparisons/button-baseline.json`](../../evidence/comparisons/button-baseline.json)
 
 This is a baseline and decision study only. It does **not** approve, clear or accept `Button`; every component acceptance remains deferred to #48 and the family studies. Native iOS and Android renders are explicitly `uncovered` until #34 and #48. Restricted and commercial references are documentation-only.
@@ -137,7 +139,7 @@ Candidate mode rejects a missing or malformed artifact, a tracked artifact, a me
 
 The CLI accepts one untracked UTF-8 JSON file up to 8 MiB, including three inline PNGs. The inventory and ledger must match the trusted checkout. The component name resolves to a tracked study at that revision. Labels, implementation choice, service, platform, locale, motion and viewport must match its task exactly. External paths are never resolved from the proof.
 
-Each paired capture records its producer, ID, timestamp, component, scenario and head. The second producer repeats all five pairs with fresh captures. Counts are nonnegative integers. Both sides must avoid accidental actions and lost input. The candidate must keep pending focus. Each pair measures latency in milliseconds from activation to visible validation feedback with the same 1,200 ms service. No added latency is allowed. One tie or regression fails the proof.
+Each paired capture records its producer, ID, timestamp, component, scenario and head. The second producer repeats all five pairs with fresh captures. Counts are nonnegative integers. Both sides must avoid accidental actions and lost input. The candidate must keep pending focus. Each pair measures latency in milliseconds from activation to visible validation feedback with the same 1,200 ms service. A value below the service duration or above the paired reference latency fails. One tie or regression fails the proof.
 
 The reviewer scores the anonymous left frame against the right in both orders. Each record gives the two PNG SHA-256 digests, an observation and a signed score (+1 for left, −1 for right). Both must favor the candidate. The reveal identifies the old main revision, candidate head and pinned reference version. The gate checks the PNG envelope, dimensions, distinct hashes and order. The synthetic solid frames in the fixture only exercise the schema. A maintainer still needs to inspect actual pixels, verify authorship and reproduce behavior before accepting a component.
 
