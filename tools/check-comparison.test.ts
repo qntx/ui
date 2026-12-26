@@ -199,14 +199,25 @@ it("validates Button baseline study and preserves adverse findings without claim
   criterionById(uncoveredBinding, "no-added-navigation-cost")["comparator"] = "daisyui";
   expect(validateButtonBaselineStudy(uncoveredBinding).join("\n")).toMatch(/daisyui/);
 
+  const retained = readStudy();
+  const policy = requiredRecord(retained["lock"], "lock");
+  expect.soft(policy["primaryMetric"]).toBe("timeToRetryMs");
+  expect.soft(policy["meaningfulMargin"]).toBe(500);
+  const control = readStudy();
+  const task = requiredRecord(control["task"], "task");
+  requiredRecord(task["service"], "service")["latencyMs"] = 400;
+  expect.soft(validateButtonBaselineStudy(control).join("\n")).toMatch(/service latency/);
+  const fewerPairs = readStudy();
+  requiredRecord(fewerPairs["task"], "task")["repeatCount"] = 4;
+  expect.soft(validateButtonBaselineStudy(fewerPairs).join("\n")).toMatch(/repeat count/);
   const noWin = readStudy();
-  criterionById(noWin, "meaningful-recovery-win")["predeclaredWin"] = false;
+  criterionById(noWin, "meaningful-retry-win")["predeclaredWin"] = false;
   expect(validateButtonBaselineStudy(noWin).join("\n")).toMatch(
     /exactly one predeclared meaningful win/,
   );
 
   const wrongWinMargin = readStudy();
-  criterionById(wrongWinMargin, "meaningful-recovery-win")["margin"] = 2;
+  criterionById(wrongWinMargin, "meaningful-retry-win")["margin"] = 499;
   expect(validateButtonBaselineStudy(wrongWinMargin).join("\n")).toMatch(
     /locked primary metric at the locked meaningful margin/,
   );
@@ -323,6 +334,16 @@ it("passes valid candidate proof and fails closed across the named negative gate
       { cwd: root, encoding: "utf8", timeout: 10000 },
     );
   };
+  const boundary = {
+    candidate: { timeToRetryMs: 800, recoveryActions: 0 },
+    reference: { timeToRetryMs: 1300, recoveryActions: 0 },
+  };
+  for (const source of [
+    checkoutCandidate,
+    requiredRecord(checkoutCandidate["independentRepeat"], "repeat"),
+  ]) {
+    expect(source["runs"]).toMatchObject([boundary, {}, {}, {}, {}]);
+  }
   expect(cli(checkoutCandidate).status).toBe(0);
   const rejects = (path: string[], value: unknown, pattern: RegExp) => {
     const proof = structuredClone(checkoutCandidate);
@@ -351,7 +372,14 @@ it("passes valid candidate proof and fails closed across the named negative gate
   rejects(["visualReview", "comparisons", "0", "observation"], "", /observation/);
   rejects(["component"], "../comparisons/button", /component/);
   rejects(["subject", "implementation"], "packages/ui/src/components/avatar.tsx", /implementation/);
-  for (const field of ["saveLabel", "cancelLabel", "implementationChoice"]) {
+  rejects(["execution", "service", "latencyMs"], 400, /mismatch-service/);
+  for (const field of [
+    "saveLabel",
+    "cancelLabel",
+    "implementationChoice",
+    "rejectionText",
+    "inputMethod",
+  ]) {
     rejects(["execution", field], "X", /mismatch/);
   }
   for (const path of [
@@ -363,12 +391,23 @@ it("passes valid candidate proof and fails closed across the named negative gate
       ["wrongActivations", 0.5],
       ["dragOutsideActivations", 1],
       ["lostInputCount", 1],
-      ["focusLostDuringPending", true],
       ["latencyMs", 1700],
       ["latencyMs", 0],
     ] as const) {
       rejects([...path, "candidate", metric], value, /blocker|regression|count/);
     }
+    for (const side of ["candidate", "reference"]) {
+      rejects([...path, side, "focusLostDuringPending"], true, /blocker/);
+      rejects([...path, side, "focusLostOnRejection"], true, /blocker/);
+      rejects([...path, side, "recoveryActions"], 1, /blocker/);
+      rejects([...path, side, "timeToRetryMs"], undefined, /incomplete-proof/);
+      rejects([...path, side, "timeToRetryMs"], null, /finite number/);
+      rejects([...path, side, "timeToRetryMs"], -1, /invalid-count/);
+      rejects([...path, side, "timeToRetryMs"], 0, /blocker/);
+    }
+    rejects([...path, "candidate", "timeToRetryMs"], 801, /tie/);
+    rejects([...path, "candidate", "timeToRetryMs"], 1300, /tie/);
+    rejects([...path, "candidate", "timeToRetryMs"], 1301, /regression/);
     rejects([...path, "reference", "recoveryActions"], -1, /count/);
     rejects([...path, "reference", "lostInputCount"], 1, /blocker/);
     rejects([...path, "reference", "dragOutsideActivations"], 1, /blocker/);

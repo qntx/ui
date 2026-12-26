@@ -46,6 +46,9 @@ const NEGATIVE_FIXTURE_CASES: ReadonlyArray<readonly [string, RegExp]> = [
   ["merge-ref-head", /merge-ref|full lowercase commit SHA/],
   ["regression", /regression/],
   ["tie", /tie/],
+  ["below-margin", /tie/],
+  ["reference-focus-loss", /blocker/],
+  ["reference-recovery", /blocker/],
   ["incomplete-proof", /incomplete-proof/],
   ["uncovered-proof", /uncovered/],
   ["missing-locked-metric", /incomplete-proof/],
@@ -256,7 +259,7 @@ export function validateComparatorLedger(input: unknown): string[] {
 type LockedCriterion = { id: string; cell: string; metric: string; predeclaredWin: boolean } & (
   | { kind: "candidate-margin-lower"; margin: number; comparator: string }
   | { kind: "candidate-not-above-reference"; tolerance: number; comparator: string }
-  | { kind: "candidate-equals"; value: boolean | number }
+  | { kind: "candidate-equals" | "both-equal"; value: boolean | number }
   | { kind: "candidate-at-least"; value: number }
 );
 
@@ -341,7 +344,7 @@ function parseLockedCriteria(input: unknown, prefix: string, errors: string[]): 
     }
     const target = value["value"];
     if (
-      kind === "candidate-equals" &&
+      (kind === "candidate-equals" || kind === "both-equal") &&
       (typeof target === "boolean" || (typeof target === "number" && Number.isFinite(target)))
     ) {
       criteria.push({ ...fields, kind, value: target });
@@ -373,16 +376,13 @@ function parseComparisonLock(
     return undefined;
   }
   const serviceLatencyMs = service["latencyMs"];
-  if (
-    typeof serviceLatencyMs !== "number" ||
-    !Number.isSafeInteger(serviceLatencyMs) ||
-    serviceLatencyMs <= 0
-  ) {
+  if (serviceLatencyMs !== 1200) {
     errors.push("button baseline: invalid service latency");
     return undefined;
   }
   exactField(service, "firstResult", "reject", "service", errors);
   exactField(service, "retryResult", "accept", "service", errors);
+  exactField(task, "inputMethod", "keyboard", "button baseline.task", errors);
   stringField(subject, "revisionNote", "button baseline.subject", errors);
   exactField(
     task,
@@ -398,6 +398,7 @@ function parseComparisonLock(
     "motion",
     "saveLabel",
     "cancelLabel",
+    "rejectionText",
     "implementationChoice",
     "primaryOutcome",
     "meaningfulMargin",
@@ -420,21 +421,14 @@ function parseComparisonLock(
   const baselineHead = stringField(subject, "head", "baseline.subject", errors);
   const taskId = stringField(task, "id", "baseline.task", errors);
   const platform = stringField(lock, "platform", "baseline.lock", errors);
-  const primaryMetric = stringField(lock, "primaryMetric", "baseline.lock", errors);
+  const { primaryMetric } = lock;
   const { meaningfulMargin } = lock;
   const { repeatCount } = task;
-  if (!component || !implementation || !baselineHead || !taskId || !platform || !primaryMetric) {
+  if (!component || !implementation || !baselineHead || !taskId || !platform) {
     return undefined;
   }
-  if (
-    typeof meaningfulMargin !== "number" ||
-    !Number.isFinite(meaningfulMargin) ||
-    meaningfulMargin <= 0 ||
-    typeof repeatCount !== "number" ||
-    !Number.isSafeInteger(repeatCount) ||
-    repeatCount < 2
-  ) {
-    errors.push("baseline.lock: invalid meaningful margin or paired repeat count");
+  if (primaryMetric !== "timeToRetryMs" || meaningfulMargin !== 500 || repeatCount !== 5) {
+    errors.push("baseline.lock: invalid primary metric, meaningful margin or paired repeat count");
     return undefined;
   }
   if (
@@ -960,10 +954,14 @@ function validateRunMetrics(
       errors.push(`[comparison/incomplete-proof] ${prefix} missing locked metric ${metric}`);
       continue;
     }
-    if (kind === "candidate-equals" && typeof criterion.value === "boolean") {
+    const equality = kind === "candidate-equals" || kind === "both-equal";
+    if (equality && typeof criterion.value === "boolean") {
       if (typeof actual !== "boolean" || typeof other !== "boolean") {
         errors.push(`${prefix}: ${metric} must be boolean on both sides`);
-      } else if (actual !== criterion.value) {
+      } else if (
+        actual !== criterion.value ||
+        (kind === "both-equal" && other !== criterion.value)
+      ) {
         errors.push(`[comparison/blocker] ${id} fails in ${prefix}`);
       }
       continue;
@@ -984,15 +982,20 @@ function validateRunMetrics(
     ) {
       errors.push(`[comparison/invalid-count] ${metric} in ${prefix}`);
     } else if (
-      kind === "candidate-equals" &&
-      (actual !== criterion.value || (counts.has(metric) && other !== criterion.value))
+      equality &&
+      (actual !== criterion.value || (kind === "both-equal" && other !== criterion.value))
     ) {
       errors.push(`[comparison/blocker] ${id} fails in ${prefix}`);
     } else if (kind === "candidate-at-least" && actual < criterion.value) {
       errors.push(`[comparison/blocker] ${id} fails in ${prefix}`);
+    } else if (metric === "timeToRetryMs" && (actual === 0 || other === 0)) {
+      errors.push(`[comparison/blocker] ${prefix} retry must follow visible rejection`);
     } else if (metric === "latencyMs" && Math.min(actual, other) < lock.serviceLatencyMs) {
       errors.push(`[comparison/blocker] ${prefix} finished before the locked service`);
-    } else if (kind === "candidate-not-above-reference" && actual > other + criterion.tolerance) {
+    } else if (
+      (kind === "candidate-not-above-reference" && actual > other + criterion.tolerance) ||
+      (kind === "candidate-margin-lower" && actual > other)
+    ) {
       errors.push(`[comparison/regression] ${id} regresses in ${prefix}`);
     } else if (kind === "candidate-margin-lower" && other - actual < criterion.margin) {
       errors.push(`[comparison/tie] ${id} has no meaningful win in ${prefix}`);
@@ -1220,6 +1223,8 @@ function validateCandidateProof(input: unknown, lock: ComparisonLock, head: stri
       service: lock.task["service"],
       saveLabel: lock.task["saveLabel"],
       cancelLabel: lock.task["cancelLabel"],
+      rejectionText: lock.task["rejectionText"],
+      inputMethod: lock.task["inputMethod"],
       implementationChoice: lock.task["implementationChoice"],
     };
     checkFields(execution, Object.keys(expected), "execution", errors);

@@ -82,9 +82,7 @@ export function Settings() {
           defaultValue="Tägliche Zusammenfassung"
         />
       </label>
-      {state === "rejected" && (
-        <p className="text-danger">Validierung fehlgeschlagen. Bitte erneut versuchen.</p>
-      )}
+      {state === "rejected" && <p className="text-danger">{task.rejectionText}</p>}
       {state === "saved" && <p>Gespeichert</p>}
       <div className="flex flex-wrap justify-end gap-2">
         <Button

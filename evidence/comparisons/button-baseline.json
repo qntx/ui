@@ -22,9 +22,9 @@
       "retryResult": "accept"
     },
     "implementationChoice": "Use each library's documented recommended pending or loading button implementation, with no deliberately incomplete sample.",
-    "primaryOutcome": "fewer focus-recovery actions after rejection",
+    "primaryOutcome": "Elapsed milliseconds from first visible rejection to the first correct intentional Save reactivation.",
     "repeatCount": 5,
-    "meaningfulMargin": "At least one fewer focus-recovery action in every paired run, with zero wrong or repeated actions, zero lost input, useful status announcement, visible text, and no additional navigation, adjacent-action movement, layout, latency or accessibility cost.",
+    "meaningfulMargin": "At least 500 ms faster to retry in every paired run. Both sides retain focus through pending and rejection and require zero recovery actions, with zero wrong or repeated actions, zero lost input, useful status feedback, visible text and no added navigation, adjacent movement, layout, service latency or accessibility cost.",
     "requiredCells": [
       "pending-focus",
       "keyboard",
@@ -33,7 +33,9 @@
       "announcements",
       "long-text",
       "press-feedback"
-    ]
+    ],
+    "inputMethod": "keyboard",
+    "rejectionText": "Validierung fehlgeschlagen. Bitte erneut versuchen."
   },
   "platforms": [
     {
@@ -64,7 +66,7 @@
       "cell": "pending-focus",
       "evidence": "documented",
       "finding": "A pending button remains focusable, blocks further activation and announces the pending state when its progress indicator stays in the accessibility tree.",
-      "strongestResult": "focus is retained with no repeat activation"
+      "strongestResult": "With isPending, expect retained focus and zero recovery actions through rejection, a tie for a focus-preserving candidate. Rendered behavior and retry timing are uncovered."
     },
     {
       "id": "base-ui",
@@ -426,7 +428,7 @@
     }
   ],
   "selectedChange": {
-    "summary": "For #48, implement a focusable pending Button state that blocks repeat activation, exposes busy state and an action-preserving accessible name, keeps layout stable, normalizes press feedback and cancellation on web, and supplies platform-correct target geometry without enlarging visual bounds.",
+    "summary": "For #48, implement a focusable pending Button state that blocks repeat activation, exposes busy state and an action-preserving accessible name, keeps layout stable, normalizes press feedback and cancellation on web, and supplies platform-correct target geometry without enlarging visual bounds. Test whether clearer feedback in Button as it returns to ready helps people retry sooner. Keep the surrounding dialog and rejection cue identical.",
     "ownerIssue": 48,
     "tradeoffs": [
       "aria-disabled style focusable pending controls need explicit activation guards on every input path.",
@@ -550,37 +552,44 @@
   },
   "lock": {
     "platform": "web",
-    "primaryMetric": "recoveryActions",
-    "meaningfulMargin": 1,
+    "primaryMetric": "timeToRetryMs",
+    "meaningfulMargin": 500,
     "criteria": [
       {
-        "id": "meaningful-recovery-win",
-        "cell": "pending-focus",
-        "metric": "recoveryActions",
+        "id": "meaningful-retry-win",
+        "cell": "keyboard",
+        "metric": "timeToRetryMs",
         "kind": "candidate-margin-lower",
-        "margin": 1,
+        "margin": 500,
         "comparator": "react-aria-components",
         "predeclaredWin": true
+      },
+      {
+        "id": "zero-recovery-actions",
+        "cell": "pending-focus",
+        "metric": "recoveryActions",
+        "kind": "both-equal",
+        "value": 0
       },
       {
         "id": "zero-repeated-activations",
         "cell": "pending-focus",
         "metric": "repeatedActivations",
-        "kind": "candidate-equals",
+        "kind": "both-equal",
         "value": 0
       },
       {
         "id": "zero-wrong-activations",
         "cell": "keyboard",
         "metric": "wrongActivations",
-        "kind": "candidate-equals",
+        "kind": "both-equal",
         "value": 0
       },
       {
         "id": "zero-lost-input",
         "cell": "keyboard",
         "metric": "lostInputCount",
-        "kind": "candidate-equals",
+        "kind": "both-equal",
         "value": 0
       },
       {
@@ -637,7 +646,7 @@
         "id": "zero-accidental-activation",
         "cell": "cancellation",
         "metric": "dragOutsideActivations",
-        "kind": "candidate-equals",
+        "kind": "both-equal",
         "value": 0
       },
       {
@@ -651,7 +660,14 @@
         "id": "retain-pending-focus",
         "cell": "pending-focus",
         "metric": "focusLostDuringPending",
-        "kind": "candidate-equals",
+        "kind": "both-equal",
+        "value": false
+      },
+      {
+        "id": "retain-rejection-focus",
+        "cell": "pending-focus",
+        "metric": "focusLostOnRejection",
+        "kind": "both-equal",
         "value": false
       },
       {

@@ -1,7 +1,7 @@
 {
   "schema": "qntx-ui-candidate-gate-fixtures/v2",
   "date": "2026-12-25",
-  "note": "Offline contract for the candidate comparison gate. The positive artifact passes; every named negative mutation must fail closed. Task and criteria are not part of the artifact: they come from the trusted baseline lock.",
+  "note": "Synthetic gate exercise only. The elapsed times and placeholder images are invented for threshold checks. No reference trial, timing result or component win is claimed.",
   "trustedHead": "dddddddddddddddddddddddddddddddddddddddd",
   "positive": {
     "schema": "qntx-ui-comparison-proof/v3",
@@ -23,7 +23,9 @@
       },
       "saveLabel": "Einstellungen für Benachrichtigungen auf diesem Gerät speichern",
       "cancelLabel": "Abbrechen",
-      "implementationChoice": "Use each library's documented recommended pending or loading button implementation, with no deliberately incomplete sample."
+      "implementationChoice": "Use each library's documented recommended pending or loading button implementation, with no deliberately incomplete sample.",
+      "inputMethod": "keyboard",
+      "rejectionText": "Validierung fehlgeschlagen. Bitte erneut versuchen."
     },
     "references": [
       {
@@ -88,10 +90,12 @@
           "dragOutsideActivations": 0,
           "pressFeedbackDistinct": true,
           "focusLostDuringPending": false,
-          "latencyMs": 1201
+          "latencyMs": 1201,
+          "timeToRetryMs": 800,
+          "focusLostOnRejection": false
         },
         "reference": {
-          "recoveryActions": 1,
+          "recoveryActions": 0,
           "repeatedActivations": 0,
           "wrongActivations": 0,
           "lostInputCount": 0,
@@ -104,8 +108,10 @@
           "saveTargetHeightPx": 44,
           "dragOutsideActivations": 0,
           "pressFeedbackDistinct": true,
-          "focusLostDuringPending": true,
-          "latencyMs": 1203
+          "focusLostDuringPending": false,
+          "latencyMs": 1203,
+          "timeToRetryMs": 1300,
+          "focusLostOnRejection": false
         },
         "capture": {
           "producer": "author",
@@ -134,10 +140,12 @@
           "dragOutsideActivations": 0,
           "pressFeedbackDistinct": true,
           "focusLostDuringPending": false,
-          "latencyMs": 1202
+          "latencyMs": 1202,
+          "timeToRetryMs": 810,
+          "focusLostOnRejection": false
         },
         "reference": {
-          "recoveryActions": 1,
+          "recoveryActions": 0,
           "repeatedActivations": 0,
           "wrongActivations": 0,
           "lostInputCount": 0,
@@ -150,8 +158,10 @@
           "saveTargetHeightPx": 44,
           "dragOutsideActivations": 0,
           "pressFeedbackDistinct": true,
-          "focusLostDuringPending": true,
-          "latencyMs": 1204
+          "focusLostDuringPending": false,
+          "latencyMs": 1204,
+          "timeToRetryMs": 1310,
+          "focusLostOnRejection": false
         },
         "capture": {
           "producer": "author",
@@ -180,10 +190,12 @@
           "dragOutsideActivations": 0,
           "pressFeedbackDistinct": true,
           "focusLostDuringPending": false,
-          "latencyMs": 1203
+          "latencyMs": 1203,
+          "timeToRetryMs": 820,
+          "focusLostOnRejection": false
         },
         "reference": {
-          "recoveryActions": 1,
+          "recoveryActions": 0,
           "repeatedActivations": 0,
           "wrongActivations": 0,
           "lostInputCount": 0,
@@ -196,8 +208,10 @@
           "saveTargetHeightPx": 44,
           "dragOutsideActivations": 0,
           "pressFeedbackDistinct": true,
-          "focusLostDuringPending": true,
-          "latencyMs": 1205
+          "focusLostDuringPending": false,
+          "latencyMs": 1205,
+          "timeToRetryMs": 1320,
+          "focusLostOnRejection": false
         },
         "capture": {
           "producer": "author",
@@ -226,10 +240,12 @@
           "dragOutsideActivations": 0,
           "pressFeedbackDistinct": true,
           "focusLostDuringPending": false,
-          "latencyMs": 1204
+          "latencyMs": 1204,
+          "timeToRetryMs": 830,
+          "focusLostOnRejection": false
         },
         "reference": {
-          "recoveryActions": 1,
+          "recoveryActions": 0,
           "repeatedActivations": 0,
           "wrongActivations": 0,
           "lostInputCount": 0,
@@ -242,8 +258,10 @@
           "saveTargetHeightPx": 44,
           "dragOutsideActivations": 0,
           "pressFeedbackDistinct": true,
-          "focusLostDuringPending": true,
-          "latencyMs": 1206
+          "focusLostDuringPending": false,
+          "latencyMs": 1206,
+          "timeToRetryMs": 1330,
+          "focusLostOnRejection": false
         },
         "capture": {
           "producer": "author",
@@ -272,10 +290,12 @@
           "dragOutsideActivations": 0,
           "pressFeedbackDistinct": true,
           "focusLostDuringPending": false,
-          "latencyMs": 1205
+          "latencyMs": 1205,
+          "timeToRetryMs": 840,
+          "focusLostOnRejection": false
         },
         "reference": {
-          "recoveryActions": 1,
+          "recoveryActions": 0,
           "repeatedActivations": 0,
           "wrongActivations": 0,
           "lostInputCount": 0,
@@ -288,8 +308,10 @@
           "saveTargetHeightPx": 44,
           "dragOutsideActivations": 0,
           "pressFeedbackDistinct": true,
-          "focusLostDuringPending": true,
-          "latencyMs": 1207
+          "focusLostDuringPending": false,
+          "latencyMs": 1207,
+          "timeToRetryMs": 1340,
+          "focusLostOnRejection": false
         },
         "capture": {
           "producer": "author",
@@ -366,10 +388,12 @@
             "dragOutsideActivations": 0,
             "pressFeedbackDistinct": true,
             "focusLostDuringPending": false,
-            "latencyMs": 1206
+            "latencyMs": 1206,
+            "timeToRetryMs": 800,
+            "focusLostOnRejection": false
           },
           "reference": {
-            "recoveryActions": 1,
+            "recoveryActions": 0,
             "repeatedActivations": 0,
             "wrongActivations": 0,
             "lostInputCount": 0,
@@ -382,8 +406,10 @@
             "saveTargetHeightPx": 44,
             "dragOutsideActivations": 0,
             "pressFeedbackDistinct": true,
-            "focusLostDuringPending": true,
-            "latencyMs": 1208
+            "focusLostDuringPending": false,
+            "latencyMs": 1208,
+            "timeToRetryMs": 1300,
+            "focusLostOnRejection": false
           },
           "capture": {
             "producer": "reviewer",
@@ -412,10 +438,12 @@
             "dragOutsideActivations": 0,
             "pressFeedbackDistinct": true,
             "focusLostDuringPending": false,
-            "latencyMs": 1207
+            "latencyMs": 1207,
+            "timeToRetryMs": 810,
+            "focusLostOnRejection": false
           },
           "reference": {
-            "recoveryActions": 1,
+            "recoveryActions": 0,
             "repeatedActivations": 0,
             "wrongActivations": 0,
             "lostInputCount": 0,
@@ -428,8 +456,10 @@
             "saveTargetHeightPx": 44,
             "dragOutsideActivations": 0,
             "pressFeedbackDistinct": true,
-            "focusLostDuringPending": true,
-            "latencyMs": 1209
+            "focusLostDuringPending": false,
+            "latencyMs": 1209,
+            "timeToRetryMs": 1310,
+            "focusLostOnRejection": false
           },
           "capture": {
             "producer": "reviewer",
@@ -458,10 +488,12 @@
             "dragOutsideActivations": 0,
             "pressFeedbackDistinct": true,
             "focusLostDuringPending": false,
-            "latencyMs": 1208
+            "latencyMs": 1208,
+            "timeToRetryMs": 820,
+            "focusLostOnRejection": false
           },
           "reference": {
-            "recoveryActions": 1,
+            "recoveryActions": 0,
             "repeatedActivations": 0,
             "wrongActivations": 0,
             "lostInputCount": 0,
@@ -474,8 +506,10 @@
             "saveTargetHeightPx": 44,
             "dragOutsideActivations": 0,
             "pressFeedbackDistinct": true,
-            "focusLostDuringPending": true,
-            "latencyMs": 1210
+            "focusLostDuringPending": false,
+            "latencyMs": 1210,
+            "timeToRetryMs": 1320,
+            "focusLostOnRejection": false
           },
           "capture": {
             "producer": "reviewer",
@@ -504,10 +538,12 @@
             "dragOutsideActivations": 0,
             "pressFeedbackDistinct": true,
             "focusLostDuringPending": false,
-            "latencyMs": 1209
+            "latencyMs": 1209,
+            "timeToRetryMs": 830,
+            "focusLostOnRejection": false
           },
           "reference": {
-            "recoveryActions": 1,
+            "recoveryActions": 0,
             "repeatedActivations": 0,
             "wrongActivations": 0,
             "lostInputCount": 0,
@@ -520,8 +556,10 @@
             "saveTargetHeightPx": 44,
             "dragOutsideActivations": 0,
             "pressFeedbackDistinct": true,
-            "focusLostDuringPending": true,
-            "latencyMs": 1211
+            "focusLostDuringPending": false,
+            "latencyMs": 1211,
+            "timeToRetryMs": 1330,
+            "focusLostOnRejection": false
           },
           "capture": {
             "producer": "reviewer",
@@ -550,10 +588,12 @@
             "dragOutsideActivations": 0,
             "pressFeedbackDistinct": true,
             "focusLostDuringPending": false,
-            "latencyMs": 1210
+            "latencyMs": 1210,
+            "timeToRetryMs": 840,
+            "focusLostOnRejection": false
           },
           "reference": {
-            "recoveryActions": 1,
+            "recoveryActions": 0,
             "repeatedActivations": 0,
             "wrongActivations": 0,
             "lostInputCount": 0,
@@ -566,8 +606,10 @@
             "saveTargetHeightPx": 44,
             "dragOutsideActivations": 0,
             "pressFeedbackDistinct": true,
-            "focusLostDuringPending": true,
-            "latencyMs": 1212
+            "focusLostDuringPending": false,
+            "latencyMs": 1212,
+            "timeToRetryMs": 1340,
+            "focusLostOnRejection": false
           },
           "capture": {
             "producer": "reviewer",
@@ -638,8 +680,8 @@
     },
     "tie": {
       "op": "set",
-      "path": ["runs", "0", "candidate", "recoveryActions"],
-      "value": 1
+      "path": ["runs", "0", "candidate", "timeToRetryMs"],
+      "value": 1300
     },
     "incomplete-proof": {
       "op": "delete",
@@ -769,6 +811,21 @@
       "op": "set",
       "path": ["subject", "implementation"],
       "value": "packages/ui/src/components/avatar.tsx"
+    },
+    "below-margin": {
+      "op": "set",
+      "path": ["independentRepeat", "runs", "0", "candidate", "timeToRetryMs"],
+      "value": 801
+    },
+    "reference-focus-loss": {
+      "op": "set",
+      "path": ["runs", "0", "reference", "focusLostDuringPending"],
+      "value": true
+    },
+    "reference-recovery": {
+      "op": "set",
+      "path": ["independentRepeat", "runs", "0", "reference", "recoveryActions"],
+      "value": 1
     }
   }
 }
