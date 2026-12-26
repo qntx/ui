@@ -346,21 +346,23 @@ for (const viewport of [phone, desktop]) {
   }
 }
 
-async function reading(page: Page) {
-  return page.locator("article").evaluateAll((turns) =>
-    turns.map((turn) => {
-      const range = document.createRange();
-      range.selectNodeContents(turn);
-      const box = range.getBoundingClientRect();
-      const body = turn.querySelector("p");
-      if (!body) {
-        throw new Error("Missing message");
-      }
-      return {
-        visible: box.top >= 0 && box.bottom <= innerHeight,
-        lines: body.clientHeight / 24,
-      };
-    }),
+async function reading(page: Page, start = 0) {
+  return page.locator("article").evaluateAll(
+    (turns, edge) =>
+      turns.map((turn) => {
+        const range = document.createRange();
+        range.selectNodeContents(turn);
+        const box = range.getBoundingClientRect();
+        const body = turn.querySelector("p");
+        if (!body) {
+          throw new Error("Missing message");
+        }
+        return {
+          visible: box.top >= edge && box.bottom <= innerHeight,
+          lines: body.clientHeight / 24,
+        };
+      }),
+    start,
   );
 }
 
@@ -658,5 +660,44 @@ for (const viewport of [phone, desktop]) {
         expect(await answer.boundingBox()).toEqual(anchor);
       }
     });
+  }
+}
+
+for (const viewport of [phone, desktop]) {
+  for (const history of ["short", "dense"] as const) {
+    for (const colorScheme of ["light", "dark"] as const) {
+      test(`preserves the reading measure and keyboard focus · ${viewport.width} · ${colorScheme} · ${history}`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(viewport);
+        await page.emulateMedia({ colorScheme });
+        await compose(page, history);
+        const { editor, send } = controls(page);
+        await page.keyboard.press("Tab");
+        await page.keyboard.press("Shift+Tab");
+        await expect(editor).toBeFocused();
+        await expect(editor).toHaveCSS("outline-style", "solid");
+        await expect(editor).toHaveCSS("outline-width", "2px");
+        await checkContext(page, draft);
+        await readable(send);
+        const thread = page.getByRole("heading", { name: /East pier/ });
+        await readable(thread);
+        const turns = await reading(
+          page,
+          await thread.evaluate((node) => node.getBoundingClientRect().bottom),
+        );
+        const small = viewport === phone;
+        const visible = turns.filter((turn) => turn.visible);
+        expect(visible.length).toBeGreaterThanOrEqual(history === "short" ? 3 : small ? 8 : 10);
+        if (history === "dense") {
+          await readable(page.getByText("Unread", { exact: true }));
+        }
+        expect(visible.slice(-3).map((turn) => turn.lines)).toEqual(small ? [2, 1, 3] : [1, 1, 2]);
+        const body = page.locator("article p").last();
+        await expect(body).toHaveCSS("font-size", small ? "16px" : "15px");
+        await expect(body).toHaveCSS("line-height", "24px");
+        await inspect(page);
+      });
+    }
   }
 }

@@ -144,6 +144,9 @@
         pier.querySelector("small").textContent = "Reading";
         pier.setAttribute("aria-current", "true");
         editor.focus();
+        if (pair) {
+          feedback.scrollIntoView({ block: "nearest" });
+        }
       };
 
       const pair = location.hash === "#pair";
@@ -180,8 +183,12 @@
           const fit = () => {
             const { top, bottom } = answer.getBoundingClientRect();
             const end = editor.getBoundingClientRect().bottom;
-            preferences.style.setProperty("--room", `${innerHeight - (end - top) - 24}px`);
-            const shift = Math.min(bottom - anchor, top - 12);
+            const heading = document.querySelector("main h2").offsetHeight;
+            preferences.style.setProperty(
+              "--room",
+              `${innerHeight - heading - (end - top) - 24}px`,
+            );
+            const shift = Math.min(bottom - anchor, top - heading - 12);
             scrollBy(0, Math.max(shift, end + 12 - preferences.getBoundingClientRect().top));
           };
           preferences.showModal();

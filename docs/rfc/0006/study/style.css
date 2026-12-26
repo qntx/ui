@@ -515,3 +515,44 @@ body:has(#pair:target) {
     }
   }
 }
+
+body:has(#pair:target) {
+  main h2 {
+    position: sticky;
+    inset-block-start: 0;
+    background: var(--paper);
+    font-size: 1.125rem;
+    line-height: 1.5rem;
+    padding-block: 8px;
+    border-block-end: 1px solid var(--line);
+  }
+  #transcript {
+    gap: 12px;
+  }
+  article h3 {
+    justify-content: start;
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    color: var(--ink);
+  }
+  textarea:focus {
+    outline-offset: 0;
+    outline-color: light-dark(#767676, #898989);
+  }
+  article time {
+    font-weight: 400;
+    flex-shrink: 0;
+  }
+  #send:enabled:not([aria-disabled]) {
+    background: var(--selected);
+    color: var(--ink);
+    font-weight: 600;
+  }
+  @media (min-width: 1200px) {
+    .workspace {
+      grid-template-columns: 256px minmax(0, 656px) 304px;
+      gap: 32px;
+      padding-inline-start: max(0px, 100% - 1280px);
+    }
+  }
+}
