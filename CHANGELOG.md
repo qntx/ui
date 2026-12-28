@@ -10,10 +10,13 @@ Both packages, `@qntx/ui-tokens` and `@qntx/ui`, share one version.
 - **Breaking:** `@qntx/ui-tokens` and `@qntx/ui` now default to one neutral theme with `light` and
   `dark` appearances. Read colours by platform and role: replace `colors.light.base` with
   `colors.web.light["bg.canvas"]` or `colors.native.light["bg.canvas"]`. Radii stay flat (`radii.card`).
+- On native, pass `useTokenColor` a built-in colour class such as `"bg-base"` instead of an
+  arbitrary string. Read custom roles from the generated module's `colors.native` table.
 - For a product theme, call `extendTokens(core, { theme, ...extra })` with a complete theme at build
-  time. Regenerate the module and stylesheets and import each sheet after its platform's core sheet.
-  Pass the generated module's `classes` to `UiProvider` and the module itself to `ThemeSync` as
-  `tokens`. See [Tokens](docs/tokens.mdx).
+  time. Move top-level `accents` and `shadows` into `theme`. Use `emitModule(tokens, "extension")`
+  to include `classes`. Regenerate both stylesheets in `"extension"` mode and import each after its
+  platform's core sheet. Pass the module's `classes` to `UiProvider` and the module itself to
+  `ThemeSync` as `tokens`. See [Tokens](docs/tokens.mdx).
 - `@qntx/ui-tokens` no longer exports `classes` or `ClassRegistry`. Import the type from
   `@qntx/ui-tokens/build`. Replace runtime imports of `shadows` with `core.theme.shadows` at build
   time and read `cornerShapeK`, `fontWeights`, `iconButton`, `nativeTypography`, `textScales` and
