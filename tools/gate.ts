@@ -1,7 +1,7 @@
 /**
  * `bun run check` — the gate. Runs every step in order from an empty cache, writes each step's
- * output to `.logs/<step>.log`, prints `<exit code> <step> <command>` per step, and fails at the
- * end when any step failed. A failing step does not stop the later ones, so one run reports every
+ * output to `.logs/<step>.log`, and prints a summary per step. Failed steps also print the last 200
+ * log lines. A failing step does not stop later ones; the gate exits 1 after reporting every
  * failure. `--from <step>` resumes at a step; `--only <step>` runs one.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -41,28 +41,36 @@ function select(argv: ReadonlyArray<string>): ReadonlyArray<Step> {
   return flag === "--only" ? STEPS.slice(index, index + 1) : STEPS.slice(index);
 }
 
-if (import.meta.main) {
+/** Save the complete step log and return the command's exit code and console report. */
+export function runStep(step: Step): { code: number; output: string } {
   mkdirSync(LOGS, { recursive: true });
-  const results: Array<{ step: Step; code: number }> = [];
+  const started = Date.now();
+  const run = Bun.spawnSync({
+    cmd: [...step.command],
+    cwd: ROOT,
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const code = run.exitCode;
+  const command = step.command.join(" ");
+  const log = join(".logs", `${step.name}.log`);
+  const text = `$ ${command}\n${run.stdout.toString()}${run.stderr.toString()}\nexit ${code}`;
+  writeFileSync(join(ROOT, log), `${text}\n`);
+  const seconds = Math.round((Date.now() - started) / 1000);
+  const summary = `${code} ${step.name} (${seconds}s) ${command} -> ${log}`;
+  const output = code === 0 ? summary : `${summary}\n${text.split("\n").slice(-200).join("\n")}`;
+  return { code, output };
+}
+
+if (import.meta.main) {
+  let failed = 0;
   for (const step of select(process.argv.slice(2))) {
-    const started = Date.now();
-    const run = Bun.spawnSync({
-      cmd: [...step.command],
-      cwd: ROOT,
-      stdout: "pipe",
-      stderr: "pipe",
-    });
-    const code = run.exitCode;
-    const log = join(".logs", `${step.name}.log`);
-    writeFileSync(
-      join(ROOT, log),
-      `$ ${step.command.join(" ")}\n${run.stdout.toString()}${run.stderr.toString()}\nexit ${code}\n`,
-    );
-    results.push({ step, code });
-    const seconds = Math.round((Date.now() - started) / 1000);
-    console.log(`${code} ${step.name} (${seconds}s) ${step.command.join(" ")} -> ${log}`);
+    const { code, output } = runStep(step);
+    console.log(output);
+    if (code !== 0) {
+      failed += 1;
+    }
   }
-  const failed = results.filter((r) => r.code !== 0);
-  console.log(failed.length === 0 ? "gate: ok" : `gate: ${failed.length} step(s) failed`);
-  process.exitCode = failed.length === 0 ? 0 : 1;
+  console.log(failed === 0 ? "gate: ok" : `gate: ${failed} step(s) failed`);
+  process.exitCode = failed === 0 ? 0 : 1;
 }
