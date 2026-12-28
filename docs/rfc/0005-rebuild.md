@@ -1,5 +1,7 @@
 # RFC 0005: the rebuild of qntx/ui
 
+> **Partly replaced on 2026-12-28.** [RFC 0008](0008-product-led-look.md) replaces the workbench-first plan, the values referenced in R1, R2, the proposed component renames in R4, R5 to R8, §4.3 and §5. The ownership rules in R4 stay.
+
 - Status: accepted, amended by [RFC 0006](0006-design-direction.md)
 - Author: QuantX
 - Date: 2026-12-23

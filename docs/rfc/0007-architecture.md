@@ -1,5 +1,7 @@
 # RFC 0007: package, platform and product boundaries
 
+> **Partly replaced on 2026-12-28.** [RFC 0008](0008-product-led-look.md) replaces the adoption and dependency orders, the comparison requirements and the older look and naming rules cited below. The package, host and product boundaries and checks for safe removal stay.
+
 Decision checkpoint for [#86](https://github.com/qntx/ui/issues/86), 2026-12-26.
 The source observations below are from [f49d8788](https://github.com/qntx/ui/tree/f49d8788e54be3e81058e05707d690f466c52c59),
 also the implementation base. Run the replays at the repository root on a clean checkout
