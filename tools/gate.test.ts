@@ -3,35 +3,48 @@ import {
   copyFileSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { expect, it } from "vite-plus/test";
+import { afterEach, expect, it } from "vite-plus/test";
 
-function runGate(script: string) {
-  const root = mkdtempSync(join(realpathSync(tmpdir()), "gate fixture-"));
-  try {
-    mkdirSync(join(root, "tools"));
-    copyFileSync(join(import.meta.dirname, "gate.ts"), join(root, "tools/gate.ts"));
-    writeFileSync(join(root, "tools/clean.ts"), script);
-    const result = spawnSync("bun", ["tools/gate.ts", "--only", "clean"], {
-      cwd: root,
-      encoding: "utf8",
-    });
-    return {
-      root,
-      code: result.status,
-      lines: result.stdout.trimEnd().split("\n"),
-      log: readFileSync(join(root, ".logs/clean.log"), "utf8"),
-    };
-  } finally {
+const roots: string[] = [];
+
+afterEach(() => {
+  for (const root of roots.splice(0)) {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+function fixture(script: string) {
+  const root = mkdtempSync(join(realpathSync(tmpdir()), "gate fixture-"));
+  roots.push(root);
+  mkdirSync(join(root, "tools"));
+  copyFileSync(join(import.meta.dirname, "gate.ts"), join(root, "tools/gate.ts"));
+  writeFileSync(join(root, "tools/clean.ts"), script);
+  const logs = join(root, ".logs");
+  const log = join(logs, "clean.log");
+  const run = () =>
+    spawnSync("bun", ["tools/gate.ts", "--only", "clean"], { cwd: root, encoding: "utf8" });
+  return { root, logs, log, run };
+}
+
+function runGate(script: string) {
+  const { root, log, run } = fixture(script);
+  const result = run();
+  return {
+    root,
+    code: result.status,
+    lines: result.stdout.trimEnd().split("\n"),
+    log: readFileSync(log, "utf8"),
+  };
 }
 
 it("prints the log of a failed step", () => {
@@ -45,6 +58,62 @@ it("prints the log of a failed step", () => {
     ...log.trimEnd().split("\n"),
     "gate: 1 step(s) failed",
   ]);
+});
+
+it("reports and publishes its own failure when another gate finishes first", () => {
+  const { log, lines } = runGate(`
+    import { execFileSync } from "node:child_process";
+    import { readFileSync } from "node:fs";
+    if (process.env.INNER_GATE === "1") {
+      for (let i = 1; i <= 300; i++) console.log("inner passed", i);
+      process.exit(0);
+    }
+    console.error("outer failed");
+    execFileSync("bun", ["tools/gate.ts", "--only", "clean"], {
+      env: { ...process.env, INNER_GATE: "1" },
+    });
+    const inner = readFileSync(".logs/clean.log", "utf8");
+    if (!inner.endsWith("inner passed 300\\n\\nexit 0\\n")) throw new Error("inner log incomplete");
+    process.exit(7);
+  `);
+  expect(log).toBe("$ bun tools/clean.ts\nouter failed\n\nexit 7\n");
+  expect(lines.slice(1, -1).join("\n")).toBe(log.trimEnd());
+});
+
+it("keeps the previous log visible until the next step finishes", () => {
+  const { logs, log, run } = fixture(`
+    import { readFileSync } from "node:fs";
+    console.log("partial");
+    console.log(readFileSync(".logs/clean.log", "utf8"));
+  `);
+  mkdirSync(logs);
+  writeFileSync(log, "previous");
+  expect(run().status).toBe(0);
+  expect(readFileSync(log, "utf8")).toBe("$ bun tools/clean.ts\npartial\nprevious\n\nexit 0\n");
+  expect(readdirSync(logs)).toStrictEqual(["clean.log"]);
+});
+
+it("replaces a write-only log without reading it for the report", () => {
+  const { logs, log, run } = fixture('console.error("new failure"); process.exit(7);');
+  mkdirSync(logs);
+  writeFileSync(log, "previous", { mode: 0o200 });
+  const result = run();
+  expect(result.status).toBe(1);
+  expect(result.stderr).toBe("");
+  expect(result.stdout).toContain("new failure\n\nexit 7\ngate: 1 step(s) failed");
+  expect(statSync(log).mode.toString(8)).toMatch(/600$/);
+  expect(readFileSync(log, "utf8")).toBe("$ bun tools/clean.ts\nnew failure\n\nexit 7\n");
+});
+
+it("cleans up and reports a refused publication without exposing the checkout", () => {
+  const { root, logs, log, run } = fixture('console.log("done");');
+  mkdirSync(log, { recursive: true });
+  const result = run();
+  expect(result.status).toBe(1);
+  expect(readdirSync(logs)).toStrictEqual(["clean.log"]);
+  expect(result.stderr).not.toContain(root);
+  expect(result.stderr).toContain("clean.log");
+  expect(result.stdout).toContain("gate: 1 step(s) failed");
 });
 
 it("keeps a late stdout failure after earlier stderr warnings", () => {

@@ -4,7 +4,15 @@
  * steps also print the last 200 log lines with checkout paths made relative. The gate runs all
  * steps and exits 1 if any fail. `--from <step>` resumes at a step; `--only <step>` runs one.
  */
-import { closeSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  mkdirSync,
+  mkdtempDisposableSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -42,14 +50,19 @@ function select(argv: ReadonlyArray<string>): ReadonlyArray<Step> {
   return flag === "--only" ? STEPS.slice(index, index + 1) : STEPS.slice(index);
 }
 
-/** Save the complete step log and return the command's exit code and console report. */
+function relativePaths(text: string): string {
+  return text.replaceAll(pathToFileURL(ROOT).href, ".").replaceAll(ROOT, ".");
+}
+
+/** Build the report from this run's private log, then atomically publish the completed log. */
 export function runStep(step: Step): { code: number; output: string } {
   mkdirSync(LOGS, { recursive: true });
   const started = Date.now();
   const command = step.command.join(" ");
   const log = join(".logs", `${step.name}.log`);
-  const path = join(ROOT, log);
-  const fd = openSync(path, "w");
+  using staging = mkdtempDisposableSync(join(LOGS, ".step-"));
+  const path = join(staging.path, "output");
+  const fd = openSync(path, "wx", 0o600);
   let code: number;
   try {
     writeFileSync(fd, `$ ${command}\n`);
@@ -65,17 +78,23 @@ export function runStep(step: Step): { code: number; output: string } {
     const lines = readFileSync(path, "utf8").trimEnd().split("\n");
     output += `\n${lines.slice(-200).join("\n")}`;
   }
-  return { code, output: output.replaceAll(pathToFileURL(ROOT).href, ".").replaceAll(ROOT, ".") };
+  renameSync(path, join(ROOT, log));
+  return { code, output: relativePaths(output) };
 }
 
 if (import.meta.main) {
   let failed = 0;
   for (const step of select(process.argv.slice(2))) {
-    const { code, output } = runStep(step);
-    console.log(output);
-    if (code !== 0) {
-      failed += 1;
+    try {
+      const { code, output } = runStep(step);
+      console.log(output);
+      if (code === 0) {
+        continue;
+      }
+    } catch (error) {
+      console.error(`${step.name}: ${relativePaths(String(error))}`);
     }
+    failed += 1;
   }
   console.log(failed === 0 ? "gate: ok" : `gate: ${failed} step(s) failed`);
   process.exitCode = failed === 0 ? 0 : 1;
