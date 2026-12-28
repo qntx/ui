@@ -18,11 +18,12 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterEach, expect, it } from "vite-plus/test";
+import { afterEach, expect, it, vi } from "vite-plus/test";
 
 const roots: string[] = [];
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   for (const root of roots.splice(0)) {
     rmSync(root, { recursive: true, force: true });
   }
@@ -37,7 +38,11 @@ function fixture(script: string) {
   const logs = join(root, ".logs");
   const log = join(logs, "clean.log");
   const run = () =>
-    spawnSync("bun", ["tools/gate.ts", "--only", "clean"], { cwd: root, encoding: "utf8" });
+    spawnSync("bun", ["tools/gate.ts", "--only", "clean"], {
+      cwd: root,
+      encoding: "utf8",
+      env: { ...process.env, FORCE_COLOR: "0" },
+    });
   return { root, logs, log, run };
 }
 
@@ -53,6 +58,7 @@ function runGate(script: string) {
 }
 
 it("prints the log of a failed step", () => {
+  vi.stubEnv("FORCE_COLOR", "1");
   const { code, lines, log } = runGate(
     'console.log("case 1"); console.error("failed"); process.exit(7);',
   );
