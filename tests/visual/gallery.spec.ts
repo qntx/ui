@@ -426,6 +426,34 @@ test.describe("gallery specimens", () => {
   }
 });
 
+test("a violation in a toast portal fails the scan", async ({ page }) => {
+  const shot = SHOTS.find((item) => item.specimen.component === "ToastHost" && item.overlay);
+  if (shot?.driver?.popup === undefined) {
+    throw new Error("Missing ToastHost overlay driver");
+  }
+  const frame = await prepareCase(page, shot);
+  try {
+    await performDriver(page, frame, shot.driver, caseName(shot));
+    await assertOverlay(page, frame, shot);
+    await popupLocator(page, shot.driver.popup).evaluate((portal) => {
+      const button = document.createElement("button");
+      button.id = "unnamed-toast-action";
+      portal.append(button);
+    });
+    await expect(axeCase(page, shot)).rejects.toThrow(
+      "button-name (critical): #unnamed-toast-action",
+    );
+  } finally {
+    await releaseDriver(page, shot);
+  }
+});
+
+test("a rejected toast scan preserves the axe error", async ({ page }) => {
+  await page.clock.pauseAt(FIXED_TIME);
+  const builder = new AxeBuilder({ page, axeSource: 'throw new Error("axe injection failed");' });
+  await expect(analyzeWithPausedClock(page, builder)).rejects.toThrow("axe injection failed");
+});
+
 test.describe("gallery theme runtime", () => {
   test("missing parameters select neutral light and both appearances reach html", async ({
     page,
