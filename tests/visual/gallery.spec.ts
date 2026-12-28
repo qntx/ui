@@ -41,7 +41,8 @@ async function prepareCase(page: Page, shot: VisualShot): Promise<Locator> {
   // exception: its four-second expiry must stay frozen across capture and the axe scan, which is
   // why the issue reserves install + pauseAt for it.
   if (shot.specimen.component === "ToastHost") {
-    await page.clock.install({ time: FIXED_TIME });
+    // Time advances between install and pauseAt, which cannot jump backwards.
+    await page.clock.install({ time: FIXED_TIME.getTime() - 60_000 });
     await page.clock.pauseAt(FIXED_TIME);
   } else {
     await page.clock.setFixedTime(FIXED_TIME);
@@ -338,10 +339,10 @@ async function pumpZeroTimers(page: Page): Promise<undefined> {
   return undefined;
 }
 
-async function analyzeWithPausedClock(page: Page): Promise<AxeResults> {
-  const completion = completeAxe(
-    new AxeBuilder({ page }).exclude("[data-base-ui-focus-guard]").analyze(),
-  );
+async function analyzeWithPausedClock(page: Page, builder: AxeBuilder): Promise<AxeResults> {
+  // The context clock also pauses axe's aggregation page. This gallery has no cross-origin
+  // frames, so axe can run entirely in the page whose timers we pump.
+  const completion = completeAxe(builder.setLegacyMode().analyze());
   // Axe resolves every rule through a zero-delay timer, which the paused clock never fires.
   // Pump one millisecond at a time: the whole scan needs only a few, so the toast's
   // four-second expiry still has almost its full budget left when the scan finishes.
@@ -358,10 +359,11 @@ async function analyzeWithPausedClock(page: Page): Promise<AxeResults> {
 }
 
 async function axeCase(page: Page, shot: VisualShot): Promise<void> {
+  const builder = new AxeBuilder({ page }).exclude("[data-base-ui-focus-guard]");
   const results =
     shot.specimen.component === "ToastHost"
-      ? await analyzeWithPausedClock(page)
-      : await new AxeBuilder({ page }).exclude("[data-base-ui-focus-guard]").analyze();
+      ? await analyzeWithPausedClock(page, builder)
+      : await builder.analyze();
   const violations = results.violations.filter(
     (violation) => violation.impact === "serious" || violation.impact === "critical",
   );
@@ -381,7 +383,7 @@ async function axeCase(page: Page, shot: VisualShot): Promise<void> {
 
 test.describe("gallery specimens", () => {
   for (const shot of SHOTS) {
-    test(caseName(shot), async ({ page }) => {
+    test(caseName(shot), async ({ page, context }) => {
       const frame = await prepareCase(page, shot);
       try {
         const overlayStep = async (): Promise<void> => {
@@ -404,13 +406,65 @@ test.describe("gallery specimens", () => {
           ? test.step("open overlays", overlayStep)
           : test.step("interaction states", interactionStep));
         await test.step("axe on every state", async () => {
-          await axeCase(page, shot);
+          if (shot.specimen.component !== "ToastHost") {
+            return axeCase(page, shot);
+          }
+          const opened: Page[] = [];
+          const recordPage = (other: Page) => opened.push(other);
+          context.once("page", recordPage);
+          try {
+            await axeCase(page, shot);
+          } finally {
+            context.off("page", recordPage);
+          }
+          expect(opened).toHaveLength(0);
+          if (shot.driver?.popup !== undefined) {
+            await expect(popupLocator(page, shot.driver.popup)).toBeVisible();
+          }
         });
       } finally {
         await releaseDriver(page, shot);
       }
     });
   }
+});
+
+test("a violation in a toast portal fails the scan", async ({ page }) => {
+  const shot = SHOTS.find((item) => item.specimen.component === "ToastHost" && item.overlay);
+  if (shot?.driver?.popup === undefined) {
+    throw new Error("Missing ToastHost overlay driver");
+  }
+  const frame = await prepareCase(page, shot);
+  try {
+    await performDriver(page, frame, shot.driver, caseName(shot));
+    await assertOverlay(page, frame, shot);
+    const portal = popupLocator(page, shot.driver.popup);
+    await portal.evaluate((element) => {
+      const button = document.createElement("button");
+      button.id = "toast-action-probe";
+      element.append(button);
+    });
+    await expect(axeCase(page, shot)).rejects.toThrow(
+      "button-name (critical): #toast-action-probe",
+    );
+
+    // Fix the critical violation so low contrast alone must fail the second scan.
+    await portal.locator("#toast-action-probe").evaluate((button) => {
+      button.textContent = "Retry";
+      button.style.cssText = "color: #eee; background: white";
+    });
+    await expect(axeCase(page, shot)).rejects.toThrow(
+      "color-contrast (serious): #toast-action-probe",
+    );
+  } finally {
+    await releaseDriver(page, shot);
+  }
+});
+
+test("a rejected toast scan preserves the axe error", async ({ page }) => {
+  await page.clock.pauseAt(FIXED_TIME);
+  const builder = new AxeBuilder({ page, axeSource: 'throw new Error("axe injection failed");' });
+  await expect(analyzeWithPausedClock(page, builder)).rejects.toThrow("axe injection failed");
 });
 
 test.describe("gallery theme runtime", () => {
