@@ -385,8 +385,6 @@ test.describe("gallery specimens", () => {
   for (const shot of SHOTS) {
     test(caseName(shot), async ({ page, context }) => {
       const frame = await prepareCase(page, shot);
-      const opened: Page[] = [];
-      const recordPage = (other: Page) => opened.push(other);
       try {
         const overlayStep = async (): Promise<void> => {
           if (shot.driver !== undefined) {
@@ -408,18 +406,23 @@ test.describe("gallery specimens", () => {
           ? test.step("open overlays", overlayStep)
           : test.step("interaction states", interactionStep));
         await test.step("axe on every state", async () => {
-          const toast = shot.specimen.component === "ToastHost";
-          if (toast) {
-            context.on("page", recordPage);
+          if (shot.specimen.component !== "ToastHost") {
+            return axeCase(page, shot);
           }
-          await axeCase(page, shot);
+          const opened: Page[] = [];
+          const recordPage = (other: Page) => opened.push(other);
+          context.once("page", recordPage);
+          try {
+            await axeCase(page, shot);
+          } finally {
+            context.off("page", recordPage);
+          }
           expect(opened).toHaveLength(0);
-          if (toast && shot.driver?.popup !== undefined) {
+          if (shot.driver?.popup !== undefined) {
             await expect(popupLocator(page, shot.driver.popup)).toBeVisible();
           }
         });
       } finally {
-        context.off("page", recordPage);
         await releaseDriver(page, shot);
       }
     });
