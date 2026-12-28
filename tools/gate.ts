@@ -6,11 +6,11 @@
  */
 import {
   closeSync,
+  fstatSync,
   mkdirSync,
-  mkdtempDisposableSync,
   openSync,
   readFileSync,
-  renameSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -54,32 +54,56 @@ function relativePaths(text: string): string {
   return text.replaceAll(pathToFileURL(ROOT).href, ".").replaceAll(ROOT, ".");
 }
 
-/** Build the report from this run's private log, then atomically publish the completed log. */
-export function runStep(step: Step): { code: number; output: string } {
-  mkdirSync(LOGS, { recursive: true });
-  const started = Date.now();
-  const command = step.command.join(" ");
-  const log = join(".logs", `${step.name}.log`);
-  using staging = mkdtempDisposableSync(join(LOGS, ".step-"));
-  const path = join(staging.path, "output");
-  const fd = openSync(path, "wx", 0o600);
-  let code: number;
+function writeStep(step: Step, path: string, reader: number): number {
+  const fd = openSync(path, "r+");
   try {
-    writeFileSync(fd, `$ ${command}\n`);
+    if (fstatSync(reader).nlink === 0) {
+      throw new Error("Another gate replaced the log before the step started");
+    }
+    writeFileSync(fd, `$ ${step.command.join(" ")}\n`);
     // A shared offset keeps early stderr warnings from burying later stdout failures.
-    code = Bun.spawnSync({ cmd: [...step.command], cwd: ROOT, stdout: fd, stderr: fd }).exitCode;
-    writeFileSync(fd, `\nexit ${code}\n`);
+    const { exitCode } = Bun.spawnSync({
+      cmd: [...step.command],
+      cwd: ROOT,
+      stdout: fd,
+      stderr: fd,
+    });
+    writeFileSync(fd, `\nexit ${exitCode}\n`);
+    return exitCode;
   } finally {
     closeSync(fd);
   }
-  const seconds = Math.round((Date.now() - started) / 1000);
-  let output = `${code} ${step.name} (${seconds}s) ${command} -> ${log}`;
-  if (code !== 0) {
-    const lines = readFileSync(path, "utf8").trimEnd().split("\n");
-    output += `\n${lines.slice(-200).join("\n")}`;
+}
+
+/** Write the step log directly and return the command's exit code and console report. */
+export function runStep(step: Step): { code: number; output: string } {
+  mkdirSync(LOGS, { recursive: true });
+  const started = Date.now();
+  const log = join(".logs", `${step.name}.log`);
+  const path = join(ROOT, log);
+  // A fresh file resets permissions without truncating another gate's open descriptor.
+  rmSync(path, { force: true });
+  const reader = openSync(path, "wx+", 0o600);
+  try {
+    const code = writeStep(step, path, reader);
+    const seconds = Math.round((Date.now() - started) / 1000);
+    let output = `${code} ${step.name} (${seconds}s) ${step.command.join(" ")} -> ${log}`;
+    const replaced = fstatSync(reader).nlink === 0;
+    if (code !== 0 || replaced) {
+      const contents = readFileSync(reader);
+      if (replaced) {
+        // The last finisher leaves its complete log, even when another run started later.
+        rmSync(path, { force: true });
+        writeFileSync(path, contents, { flag: "wx", mode: 0o600 });
+      }
+      if (code !== 0) {
+        output += `\n${contents.toString().trimEnd().split("\n").slice(-200).join("\n")}`;
+      }
+    }
+    return { code, output: relativePaths(output) };
+  } finally {
+    closeSync(reader);
   }
-  renameSync(path, join(ROOT, log));
-  return { code, output: relativePaths(output) };
 }
 
 if (import.meta.main) {
