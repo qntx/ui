@@ -1,5 +1,7 @@
 # RFC 0005: the rebuild of qntx/ui
 
+> **Partly replaced on 2026-12-28.** [RFC 0008](0008-product-led-look.md) replaces R2, R5 to R8, §4.3 and §5 of this document.
+
 - Status: accepted, amended by [RFC 0006](0006-design-direction.md)
 - Author: QuantX
 - Date: 2026-12-23
