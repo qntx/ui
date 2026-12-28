@@ -2,6 +2,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import {
   copyFileSync,
+  linkSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -9,6 +10,7 @@ import {
   realpathSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -157,6 +159,48 @@ it("replaces a write-only log without reading it for the report", () => {
   expect(result.stdout).toContain("new failure\n\nexit 7\ngate: 1 step(s) failed");
   expect(statSync(log).mode.toString(8)).toMatch(/600$/);
   expect(readFileSync(log, "utf8")).toBe("$ bun tools/clean.ts\nnew failure\n\nexit 7\n");
+});
+
+it.each(["0400", "0644"])("refuses a hard-linked log with mode %s", (mode) => {
+  const { root, logs, log, run } = fixture('console.log("done");');
+  mkdirSync(logs);
+  const saved = join(root, "saved");
+  writeFileSync(saved, "previous", { mode });
+  linkSync(saved, log);
+  const before = statSync(saved);
+  const result = run();
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain("hard links: .logs/clean.log");
+  expect(result.stderr).not.toContain(root);
+  expect(result.stdout).toContain("gate: 1 step(s) failed");
+  expect(readFileSync(saved, "utf8")).toBe("previous");
+  expect(statSync(saved).mode).toBe(before.mode);
+  expect(statSync(log).ino).toBe(before.ino);
+});
+
+it("refuses a symlinked log directory without changing its target", () => {
+  const { root, logs, run } = fixture('console.log("done");');
+  const saved = join(root, "clean.log");
+  writeFileSync(saved, "previous");
+  const { mode } = statSync(saved);
+  symlinkSync(root, logs);
+  const result = run();
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain(".logs");
+  expect(readFileSync(saved, "utf8")).toBe("previous");
+  expect(statSync(saved).mode).toBe(mode);
+});
+
+it("does not grant write permission to a read-only log", () => {
+  const { logs, log, run } = fixture('console.log("done");');
+  mkdirSync(logs);
+  writeFileSync(log, "previous", { mode: 0o400 });
+  const { mode } = statSync(log);
+  const result = run();
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain(".logs/clean.log");
+  expect(readFileSync(log, "utf8")).toBe("previous");
+  expect(statSync(log).mode).toBe(mode);
 });
 
 it("reports a refused log destination without exposing the checkout", () => {

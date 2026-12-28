@@ -4,7 +4,7 @@
  * steps also print the last 200 log lines with checkout paths made relative. The gate runs all
  * steps and exits 1 if any fail. `--from <step>` resumes at a step; `--only <step>` runs one.
  */
-import { chmodSync, lstatSync, mkdirSync, writeFileSync } from "node:fs";
+import { accessSync, chmodSync, constants, lstatSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -46,6 +46,27 @@ function relativePaths(text: string): string {
   return text.replaceAll(pathToFileURL(ROOT).href, ".").replaceAll(ROOT, ".");
 }
 
+function writeLog(log: string, contents: string): void {
+  mkdirSync(LOGS, { recursive: true });
+  if (!lstatSync(LOGS).isDirectory()) {
+    throw new Error("Expected a directory, not a link: .logs");
+  }
+  const path = join(ROOT, log);
+  const existing = lstatSync(path, { throwIfNoEntry: false });
+  if (existing) {
+    if (!existing.isFile()) {
+      throw new Error(`Not a regular file: ${log}`);
+    }
+    if (existing.nlink > 1) {
+      throw new Error(`Refusing to overwrite a log with multiple hard links: ${log}`);
+    }
+    // writeFileSync's mode only applies to new files. Don't grant ourselves write access.
+    accessSync(path, constants.W_OK);
+    chmodSync(path, 0o600);
+  }
+  writeFileSync(path, contents, { mode: 0o600 });
+}
+
 /** Publish the completed step log and report this invocation's exit code or signal and output. */
 export function runStep(step: Step): { code: number | NodeJS.Signals; output: string } {
   const started = Date.now();
@@ -59,17 +80,7 @@ export function runStep(step: Step): { code: number | NodeJS.Signals; output: st
   const command = step.command.join(" ");
   const contents = `$ ${command}\n${stdout.toString()}\nexit ${code}\n`;
   const log = join(".logs", `${step.name}.log`);
-  const path = join(ROOT, log);
-  mkdirSync(LOGS, { recursive: true });
-  // writeFileSync's mode only applies to new files.
-  const existing = lstatSync(path, { throwIfNoEntry: false });
-  if (existing) {
-    if (!existing.isFile()) {
-      throw new Error(`Not a regular file: ${log}`);
-    }
-    chmodSync(path, 0o600);
-  }
-  writeFileSync(path, contents, { mode: 0o600 });
+  writeLog(log, contents);
 
   const seconds = Math.round((Date.now() - started) / 1000);
   let output = `${code} ${step.name} (${seconds}s) ${command} -> ${log}`;
