@@ -1,6 +1,6 @@
 # RFC 0005: the rebuild of qntx/ui
 
-> **Partly replaced on 2026-12-28.** [RFC 0008](0008-product-led-look.md) replaces R2, R5 to R8, §4.3 and §5 of this document.
+> **Partly replaced on 2026-12-28.** [RFC 0008](0008-product-led-look.md) replaces R2, R5 to R8, §4.3 and §5. It also takes precedence over the values referenced in R1 and the naming rules in R4 and §4.1. Start with product screens, not the desktop workbench.
 
 - Status: accepted, amended by [RFC 0006](0006-design-direction.md)
 - Author: QuantX
