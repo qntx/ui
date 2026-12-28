@@ -41,7 +41,8 @@ async function prepareCase(page: Page, shot: VisualShot): Promise<Locator> {
   // exception: its four-second expiry must stay frozen across capture and the axe scan, which is
   // why the issue reserves install + pauseAt for it.
   if (shot.specimen.component === "ToastHost") {
-    await page.clock.install({ time: FIXED_TIME });
+    // Time advances between install and pauseAt, which cannot jump backwards.
+    await page.clock.install({ time: FIXED_TIME.getTime() - 60_000 });
     await page.clock.pauseAt(FIXED_TIME);
   } else {
     await page.clock.setFixedTime(FIXED_TIME);
@@ -338,10 +339,10 @@ async function pumpZeroTimers(page: Page): Promise<undefined> {
   return undefined;
 }
 
-async function analyzeWithPausedClock(page: Page): Promise<AxeResults> {
-  const completion = completeAxe(
-    new AxeBuilder({ page }).exclude("[data-base-ui-focus-guard]").analyze(),
-  );
+async function analyzeWithPausedClock(page: Page, builder: AxeBuilder): Promise<AxeResults> {
+  // The context clock also pauses axe's aggregation page. This gallery has no cross-origin
+  // frames, so axe can run entirely in the page whose timers we pump.
+  const completion = completeAxe(builder.setLegacyMode().analyze());
   // Axe resolves every rule through a zero-delay timer, which the paused clock never fires.
   // Pump one millisecond at a time: the whole scan needs only a few, so the toast's
   // four-second expiry still has almost its full budget left when the scan finishes.
@@ -358,10 +359,11 @@ async function analyzeWithPausedClock(page: Page): Promise<AxeResults> {
 }
 
 async function axeCase(page: Page, shot: VisualShot): Promise<void> {
+  const builder = new AxeBuilder({ page }).exclude("[data-base-ui-focus-guard]");
   const results =
     shot.specimen.component === "ToastHost"
-      ? await analyzeWithPausedClock(page)
-      : await new AxeBuilder({ page }).exclude("[data-base-ui-focus-guard]").analyze();
+      ? await analyzeWithPausedClock(page, builder)
+      : await builder.analyze();
   const violations = results.violations.filter(
     (violation) => violation.impact === "serious" || violation.impact === "critical",
   );
@@ -381,8 +383,10 @@ async function axeCase(page: Page, shot: VisualShot): Promise<void> {
 
 test.describe("gallery specimens", () => {
   for (const shot of SHOTS) {
-    test(caseName(shot), async ({ page }) => {
+    test(caseName(shot), async ({ page, context }) => {
       const frame = await prepareCase(page, shot);
+      const opened: Page[] = [];
+      const recordPage = (other: Page) => opened.push(other);
       try {
         const overlayStep = async (): Promise<void> => {
           if (shot.driver !== undefined) {
@@ -404,9 +408,18 @@ test.describe("gallery specimens", () => {
           ? test.step("open overlays", overlayStep)
           : test.step("interaction states", interactionStep));
         await test.step("axe on every state", async () => {
+          const toast = shot.specimen.component === "ToastHost";
+          if (toast) {
+            context.on("page", recordPage);
+          }
           await axeCase(page, shot);
+          expect(opened).toHaveLength(0);
+          if (toast && shot.driver?.popup !== undefined) {
+            await expect(popupLocator(page, shot.driver.popup)).toBeVisible();
+          }
         });
       } finally {
+        context.off("page", recordPage);
         await releaseDriver(page, shot);
       }
     });
