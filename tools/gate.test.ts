@@ -61,13 +61,19 @@ it("prints the log of a failed step", () => {
   ]);
 });
 
+it("names the signal when a child exits without a code", () => {
+  const { code, lines, log } = runGate('process.kill(process.pid, "SIGTERM");');
+  expect(code).toBe(1);
+  expect(lines[0]).toMatch(/^SIGTERM clean /);
+  expect(log).toBe("$ bun tools/clean.ts\n\nexit SIGTERM\n");
+  expect(lines.slice(1, -1).join("\n")).toBe(log.trimEnd());
+});
+
 it("runs every command when six gates start the same step together", async () => {
-  const { root, logs } = fixture(`
+  const { root } = fixture(`
     import { appendFileSync } from "node:fs";
     appendFileSync("started", "x");
-    console.log("passed");
   `);
-  mkdirSync(logs);
   writeFileSync(join(root, "ready.ts"), 'console.log("ready"); await Bun.stdin.text();');
   const gates = Array.from({ length: 6 }, () => {
     const args = ["--preload", "./ready.ts", "tools/gate.ts", "--only", "clean"];
@@ -108,23 +114,36 @@ it("reports and publishes its own failure when another gate finishes first", () 
   expect(lines.slice(1, -1).join("\n")).toBe(log.trimEnd());
 });
 
-it("leaves only the step log after a killed run and restart", () => {
-  const { root, logs, log, run } = fixture(`
-    if (process.argv[2]) {
-      console.log("x".repeat(1024 * 1024));
-      process.kill(Number(process.argv[2]), "SIGKILL");
-      process.exit(0);
-    }
-    console.log("restarted");
+it("keeps the previous log visible until the next step finishes", () => {
+  const { logs, log, run } = fixture(`
+    import { readFileSync } from "node:fs";
+    console.log("partial");
+    console.log(readFileSync(".logs/clean.log", "utf8"));
   `);
-  const firstRun = `
+  mkdirSync(logs);
+  writeFileSync(log, "previous");
+  expect(run().status).toBe(0);
+  expect(readFileSync(log, "utf8")).toBe("$ bun tools/clean.ts\npartial\nprevious\n\nexit 0\n");
+  expect(statSync(log).mode.toString(8)).toMatch(/600$/);
+  expect(readdirSync(logs)).toStrictEqual(["clean.log"]);
+});
+
+it("keeps the completed log when the gate is killed mid-step", () => {
+  const { root, logs, log } = fixture(`
+    import { writeSync } from "node:fs";
+    writeSync(1, Buffer.alloc(1024 * 1024, 120));
+    process.kill(Number(process.argv[2]), "SIGKILL");
+  `);
+  mkdirSync(logs);
+  writeFileSync(log, "completed");
+  const script = `
     import { runStep } from "./tools/gate.ts";
     runStep({ name: "clean", command: ["bun", "tools/clean.ts", String(process.pid)] });
   `;
-  const interrupted = spawnSync("bun", ["-e", firstRun], { cwd: root });
+  const interrupted = spawnSync("bun", ["-e", script], { cwd: root });
   expect(interrupted.signal).toBe("SIGKILL");
-  expect(run().status).toBe(0);
-  expect(readFileSync(log, "utf8")).toBe("$ bun tools/clean.ts\nrestarted\n\nexit 0\n");
+  expect(statSync(log).size).toBe("completed".length);
+  expect(readFileSync(log, "utf8")).toBe("completed");
   expect(readdirSync(logs)).toStrictEqual(["clean.log"]);
 });
 
@@ -143,8 +162,10 @@ it("replaces a write-only log without reading it for the report", () => {
 it("reports a refused log destination without exposing the checkout", () => {
   const { root, logs, log, run } = fixture('console.log("done");');
   mkdirSync(log, { recursive: true });
+  const { mode } = statSync(log);
   const result = run();
   expect(result.status).toBe(1);
+  expect(statSync(log).mode).toBe(mode);
   expect(readdirSync(logs)).toStrictEqual(["clean.log"]);
   expect(result.stderr).not.toContain(root);
   expect(result.stderr).toContain("clean.log");
