@@ -438,13 +438,23 @@ test("a violation in a toast portal fails the scan", async ({ page }) => {
   try {
     await performDriver(page, frame, shot.driver, caseName(shot));
     await assertOverlay(page, frame, shot);
-    await popupLocator(page, shot.driver.popup).evaluate((portal) => {
+    const portal = popupLocator(page, shot.driver.popup);
+    await portal.evaluate((element) => {
       const button = document.createElement("button");
-      button.id = "unnamed-toast-action";
-      portal.append(button);
+      button.id = "toast-action-probe";
+      element.append(button);
     });
     await expect(axeCase(page, shot)).rejects.toThrow(
-      "button-name (critical): #unnamed-toast-action",
+      "button-name (critical): #toast-action-probe",
+    );
+
+    // Fix the critical violation so low contrast alone must fail the second scan.
+    await portal.locator("#toast-action-probe").evaluate((button) => {
+      button.textContent = "Retry";
+      button.style.cssText = "color: #eee; background: white";
+    });
+    await expect(axeCase(page, shot)).rejects.toThrow(
+      "color-contrast (serious): #toast-action-probe",
     );
   } finally {
     await releaseDriver(page, shot);
