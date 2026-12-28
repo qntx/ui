@@ -67,8 +67,12 @@ function writeLog(log: string, contents: string): void {
   writeFileSync(path, contents, { mode: 0o600 });
 }
 
-/** Publish the completed step log and report this invocation's exit code or signal and output. */
-export function runStep(step: Step): { code: number | NodeJS.Signals; output: string } {
+/** Report the command's result even if saving its log also fails. */
+export function runStep(step: Step): {
+  code: number | NodeJS.Signals;
+  output: string;
+  logError: string | undefined;
+} {
   const started = Date.now();
   // Merge before capture so early stderr warnings cannot bury later stdout failures.
   const { exitCode, signalCode, stdout } = Bun.spawnSync({
@@ -80,23 +84,30 @@ export function runStep(step: Step): { code: number | NodeJS.Signals; output: st
   const command = step.command.join(" ");
   const contents = `$ ${command}\n${stdout.toString()}\nexit ${code}\n`;
   const log = join(".logs", `${step.name}.log`);
-  writeLog(log, contents);
-
   const seconds = Math.round((Date.now() - started) / 1000);
-  let output = `${code} ${step.name} (${seconds}s) ${command} -> ${log}`;
+  let output = `${code} ${step.name} (${seconds}s) ${command}`;
+  let logError: string | undefined;
+  try {
+    writeLog(log, contents);
+    output += ` -> ${log}`;
+  } catch (error) {
+    logError = relativePaths(String(error));
+  }
   if (code !== 0) {
     output += `\n${contents.trimEnd().split("\n").slice(-200).join("\n")}`;
   }
-  return { code, output: relativePaths(output) };
+  return { code, output: relativePaths(output), logError };
 }
 
 if (import.meta.main) {
   let failed = 0;
   for (const step of select(process.argv.slice(2))) {
     try {
-      const { code, output } = runStep(step);
+      const { code, output, logError } = runStep(step);
       console.log(output);
-      if (code === 0) {
+      if (logError !== undefined) {
+        console.error(`${step.name}: ${logError}`);
+      } else if (code === 0) {
         continue;
       }
     } catch (error) {

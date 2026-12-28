@@ -203,6 +203,26 @@ it("does not grant write permission to a read-only log", () => {
   expect(statSync(log).mode).toBe(mode);
 });
 
+it("prints the failed step even when its log cannot be written", () => {
+  const { root, log, run } = fixture(`
+    console.error(process.cwd() + "/case.ts:7 failed");
+    process.exit(7);
+  `);
+  mkdirSync(log, { recursive: true });
+  const result = run();
+  expect(result.status).toBe(1);
+  expect(result.stdout.trimEnd().split("\n")).toStrictEqual([
+    expect.stringMatching(/^7 clean \(\d+s\) bun tools\/clean.ts$/),
+    "$ bun tools/clean.ts",
+    "./case.ts:7 failed",
+    "",
+    "exit 7",
+    "gate: 1 step(s) failed",
+  ]);
+  expect(result.stderr).toContain(".logs/clean.log");
+  expect(result.stderr).not.toContain(root);
+});
+
 it("reports a refused log destination without exposing the checkout", () => {
   const { root, logs, log, run } = fixture('console.log("done");');
   mkdirSync(log, { recursive: true });
