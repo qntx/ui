@@ -1,10 +1,10 @@
 /**
  * `bun run check` — the gate. Runs every step in order from an empty cache, writes each step's
- * output to `.logs/<step>.log`, and prints a summary per step. Failed steps also print the last 200
- * log lines with checkout paths made relative. The gate runs all selected steps and exits 1 if any
- * fail. `--from <step>` resumes at a step; `--only <step>` runs one.
+ * stdout and stderr to `.logs/<step>.log` in write order, and prints a summary per step. Failed
+ * steps also print the last 200 log lines with checkout paths made relative. The gate runs all
+ * steps and exits 1 if any fail. `--from <step>` resumes at a step; `--only <step>` runs one.
  */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { closeSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -46,20 +46,25 @@ function select(argv: ReadonlyArray<string>): ReadonlyArray<Step> {
 export function runStep(step: Step): { code: number; output: string } {
   mkdirSync(LOGS, { recursive: true });
   const started = Date.now();
-  const run = Bun.spawnSync({
-    cmd: [...step.command],
-    cwd: ROOT,
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  const code = run.exitCode;
   const command = step.command.join(" ");
   const log = join(".logs", `${step.name}.log`);
-  const text = `$ ${command}\n${run.stdout.toString()}${run.stderr.toString()}\nexit ${code}`;
-  writeFileSync(join(ROOT, log), `${text}\n`);
+  const path = join(ROOT, log);
+  const fd = openSync(path, "w");
+  let code: number;
+  try {
+    writeFileSync(fd, `$ ${command}\n`);
+    // A shared offset keeps early stderr warnings from burying later stdout failures.
+    code = Bun.spawnSync({ cmd: [...step.command], cwd: ROOT, stdout: fd, stderr: fd }).exitCode;
+    writeFileSync(fd, `\nexit ${code}\n`);
+  } finally {
+    closeSync(fd);
+  }
   const seconds = Math.round((Date.now() - started) / 1000);
-  const summary = `${code} ${step.name} (${seconds}s) ${command} -> ${log}`;
-  const output = code === 0 ? summary : `${summary}\n${text.split("\n").slice(-200).join("\n")}`;
+  let output = `${code} ${step.name} (${seconds}s) ${command} -> ${log}`;
+  if (code !== 0) {
+    const lines = readFileSync(path, "utf8").trimEnd().split("\n");
+    output += `\n${lines.slice(-200).join("\n")}`;
+  }
   return { code, output: output.replaceAll(pathToFileURL(ROOT).href, ".").replaceAll(ROOT, ".") };
 }
 

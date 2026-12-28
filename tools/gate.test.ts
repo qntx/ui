@@ -47,6 +47,26 @@ it("prints the log of a failed step", () => {
   ]);
 });
 
+it("keeps a late stdout failure after earlier stderr warnings", () => {
+  const { lines, log } = runGate(`
+    console.log("building");
+    for (let i = 1; i <= 5000; i++) console.error("warning", i);
+    console.log("failed: toast scan");
+    console.error("preview stopped");
+    process.exit(1);
+  `);
+  expect(lines.slice(-6)).toStrictEqual([
+    "warning 5000",
+    "failed: toast scan",
+    "preview stopped",
+    "",
+    "exit 1",
+    "gate: 1 step(s) failed",
+  ]);
+  expect(log).toContain("building\nwarning 1\n");
+  expect(log.endsWith(`${lines.slice(1, -1).join("\n")}\n`)).toBe(true);
+});
+
 it("keeps checkout paths in the local log but out of the failed step report", () => {
   const { root, lines, log } = runGate(`
     const cwd = process.cwd();
