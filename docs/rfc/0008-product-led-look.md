@@ -3,23 +3,17 @@
 - Status: accepted in [#98](https://github.com/qntx/ui/issues/98)
 - Author: QuantX
 - Date: 2026-12-28
-- Replaces: RFC 0005 R2, R5 to R8, §4.3 and §5. RFC 0006 D2 to D4, the values of its §3 and its §§4 to 6. RFC 0007 "Adoption and removal", "Dependency order" and the comparison requirements. The public theme API of RFC 0006, the package and host boundaries of RFC 0007 and the component conventions of RFC 0002 §8 stay.
+- Replaces the look, proposed renames, delivery order and comparison rules identified at the top of [RFC 0005](0005-rebuild.md), [RFC 0006](0006-design-direction.md) and [RFC 0007](0007-architecture.md). The public theme API, package and host boundaries, removal checks and [component conventions](0002-design-system-v2.md#8-component-conventions-definition-of-done) stay.
 
 ## 1. Why the plan changed
 
-Between 2026-12-23 and 2026-12-28 this repository gained about 1,900 lines of component source and 10,400 lines of documents, tools and tests. The products still run `0.1.0`. No person saw a better screen.
-
-Three causes:
-
-1. **The look was studied outside the product.** Five offline studies had no faces, no bubbles and no color. They looked like a web form. The conversation in Meowl already followed the geometry of a leading messenger and never served as the base.
-2. **The values worked against the goal.** Achromatic surfaces, small radii and dense controls suit a code tool. The references that the owner chose have faces, soft shapes and controls that float above the content.
-3. **Nothing could finish.** Each component had to beat every leading library in blind comparisons before a product could use it.
+The offline study tested dense, neutral layouts without the faces, message bubbles or color that distinguish conversations in Meowl. Blind comparisons held up product work without settling the look. The rejected study and its captures stay in Git history only.
 
 ## 2. Decisions
 
-1. **The product is the canvas.** A look is decided on whole screens of a shipping product, with the production components and realistic content. The first screens are the inbox and the conversation of Meowl.
+1. **Real screens decide the look.** Start with the Meowl inbox and conversation in `qntx/social`. Judge whole screens with production components and realistic content.
 2. **The library follows.** A value or a shape enters the default theme after a product screen proved it. A component enters or changes when a product screen needs it.
-3. **Working behavior stays.** We restyle in place. A component gets a new interface only when a person or a caller gains something observable. A consistent name alone is not a gain, because each rename touches hundreds of files in the products.
+3. **Keep working behavior and names.** Restyle in place. Change an interface only when a caller gains something a person using the product or a developer can observe. Naming conventions guide new APIs; consistency alone does not justify a rename.
 4. **One reference per screen.** The contract of a change names the screen of one leading product that sets the level. Reach it, ship it, then improve it again. A screen does not have to beat every reference in every detail.
 5. **Ship often.** A `next` prerelease goes out when `main` has a change that a product needs. Exact versions, provenance, `latest` untouched. Stable releases keep their own approval.
 
@@ -27,9 +21,9 @@ Three causes:
 
 **Two layers.** Content is solid and lies on the page. Controls that stay in place, such as the top bar, the composer, the tab bar and menus, float above it as capsules or rounded panels. They use the glass of the platform where it exists, blur where that is cheap, and a solid surface everywhere else and when a person asks for less transparency. Apple gives the same rule: [no Liquid Glass in the content layer, and only on the most important controls](https://developer.apple.com/design/human-interface-guidelines/materials).
 
-**Color belongs to people.** Avatars and names carry color, for bots as well. The interface around them is neutral. One accent marks the main action, the own message, unread and what is on. Success, warning and danger appear only with that meaning and never as color alone.
+**Color belongs to people.** Avatars and names carry color, for bots as well. The interface around them is neutral. One accent marks the main action, your own messages, unread items and active controls. Success, warning and danger appear only with that meaning and never as color alone.
 
-**Shape.** Capsules for buttons, chips, search and the composer. An inner radius is never larger than the outer one minus the gap between them.
+**Shape.** Use capsules for buttons, chips, search and the composer. Keep nested corners concentric: subtract the gap from the outer radius to get the inner radius.
 
 | Part                           | Radius |
 | ------------------------------ | ------ |
@@ -60,12 +54,9 @@ These values are the start. The product screens may correct them, and the correc
 
 ## 4. The stack
 
-| Question                     | Decision                                                                         | Reason                                                                                                                                                                         |
-| ---------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Web behavior                 | Base UI                                                                          | In use and proven in the products. Four common controls cost 65 kB gzip against 81 kB for the same four of HeroUI 3.2.9, measured on 2026-12-28 with one minified bundle each. |
-| Native rendering             | Uniwind, Reanimated, native sheet, SwiftUI and Compose controls where they exist | Real platform behavior. A drawn copy of a switch or a menu is never as good.                                                                                                   |
-| HeroUI Native 1.1.2          | Reference                                                                        | It has the same base as we do and a mature look. Its interface differs from its own web version, so it would not give us one interface.                                        |
-| One source for all platforms | No                                                                               | Browser forms, focus and portals differ from gestures and system sheets. We share names, types, tokens and recipes.                                                            |
+Use Base UI for web behavior. On native, use Uniwind, Reanimated, system sheets and SwiftUI or Compose controls where available. HeroUI on web and native is a design reference, not a dependency.
+
+Share names, types, tokens and recipes. Keep rendering separate: browser forms, focus and portals differ from native gestures and system sheets.
 
 ## 5. How a change is accepted
 
