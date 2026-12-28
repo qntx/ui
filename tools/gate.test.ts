@@ -1,4 +1,5 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import {
   copyFileSync,
   mkdirSync,
@@ -58,6 +59,33 @@ it("prints the log of a failed step", () => {
     ...log.trimEnd().split("\n"),
     "gate: 1 step(s) failed",
   ]);
+});
+
+it("runs every command when six gates start the same step together", async () => {
+  const { root, logs } = fixture(`
+    import { appendFileSync } from "node:fs";
+    appendFileSync("started", "x");
+    console.log("passed");
+  `);
+  mkdirSync(logs);
+  writeFileSync(join(root, "ready.ts"), 'console.log("ready"); await Bun.stdin.text();');
+  const gates = Array.from({ length: 6 }, () => {
+    const args = ["--preload", "./ready.ts", "tools/gate.ts", "--only", "clean"];
+    const child = spawn("bun", args, { cwd: root });
+    const finished = once(child, "close");
+    const ready = Promise.race([once(child.stdout, "data"), finished]);
+    return { child, ready, finished };
+  });
+  try {
+    await Promise.all(gates.map(async ({ ready }) => ready));
+  } finally {
+    for (const { child } of gates) {
+      child.stdin.end();
+    }
+    await Promise.all(gates.map(async ({ finished }) => finished));
+  }
+  expect(readFileSync(join(root, "started"), "utf8")).toBe("xxxxxx");
+  expect(gates.map(({ child }) => child.exitCode)).toStrictEqual([0, 0, 0, 0, 0, 0]);
 });
 
 it("reports and publishes its own failure when another gate finishes first", () => {
