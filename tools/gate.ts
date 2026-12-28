@@ -4,7 +4,15 @@
  * steps also print the last 200 log lines with checkout paths made relative. The gate runs all
  * steps and exits 1 if any fail. `--from <step>` resumes at a step; `--only <step>` runs one.
  */
-import { accessSync, chmodSync, constants, lstatSync, mkdirSync, writeFileSync } from "node:fs";
+import {
+  accessSync,
+  constants,
+  lstatSync,
+  mkdirSync,
+  mkdtempDisposableSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -60,15 +68,25 @@ function writeLog(log: string, contents: string): void {
     if (existing.nlink > 1) {
       throw new Error(`Refusing to overwrite a log with multiple hard links: ${log}`);
     }
-    // writeFileSync's mode only applies to new files. Don't grant ourselves write access.
+    // Rename only requires directory permission. Respect the existing file's permissions too.
     accessSync(path, constants.W_OK);
-    chmodSync(path, 0o600);
   }
-  writeFileSync(path, contents, { mode: 0o600 });
+  // Readers and concurrent gates must see a complete log from one invocation.
+  using staging = mkdtempDisposableSync(join(LOGS, ".step-"));
+  const file = join(staging.path, "output");
+  writeFileSync(file, contents, { mode: 0o600 });
+  renameSync(file, path);
 }
 
-/** Publish the completed step log and report this invocation's exit code or signal and output. */
-export function runStep(step: Step): { code: number | NodeJS.Signals; output: string } {
+type StepResult = {
+  readonly code: number | NodeJS.Signals;
+  readonly output: string;
+  readonly log: string;
+  readonly contents: string;
+};
+
+/** Return the command result and console report independently of whether the log can be saved. */
+export function runStep(step: Step): StepResult {
   const started = Date.now();
   // Merge before capture so early stderr warnings cannot bury later stdout failures.
   const { exitCode, signalCode, stdout } = Bun.spawnSync({
@@ -80,22 +98,25 @@ export function runStep(step: Step): { code: number | NodeJS.Signals; output: st
   const command = step.command.join(" ");
   const contents = `$ ${command}\n${stdout.toString()}\nexit ${code}\n`;
   const log = join(".logs", `${step.name}.log`);
-  writeLog(log, contents);
 
   const seconds = Math.round((Date.now() - started) / 1000);
   let output = `${code} ${step.name} (${seconds}s) ${command} -> ${log}`;
   if (code !== 0) {
     output += `\n${contents.trimEnd().split("\n").slice(-200).join("\n")}`;
   }
-  return { code, output: relativePaths(output) };
+  return { code, output: relativePaths(output), log, contents };
 }
 
 if (import.meta.main) {
   let failed = 0;
   for (const step of select(process.argv.slice(2))) {
     try {
-      const { code, output } = runStep(step);
-      console.log(output);
+      const { code, output, log, contents } = runStep(step);
+      try {
+        writeLog(log, contents);
+      } finally {
+        console.log(output);
+      }
       if (code === 0) {
         continue;
       }

@@ -1,10 +1,12 @@
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import {
+  closeSync,
   copyFileSync,
   linkSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readdirSync,
   readFileSync,
   realpathSync,
@@ -124,26 +126,27 @@ it("keeps the previous log visible until the next step finishes", () => {
   `);
   mkdirSync(logs);
   writeFileSync(log, "previous");
-  expect(run().status).toBe(0);
+  const reader = openSync(log, "r");
+  try {
+    expect(run().status).toBe(0);
+    expect(readFileSync(reader, "utf8")).toBe("previous");
+  } finally {
+    closeSync(reader);
+  }
   expect(readFileSync(log, "utf8")).toBe("$ bun tools/clean.ts\npartial\nprevious\n\nexit 0\n");
   expect(statSync(log).mode.toString(8)).toMatch(/600$/);
   expect(readdirSync(logs)).toStrictEqual(["clean.log"]);
 });
 
 it("keeps the completed log when the gate is killed mid-step", () => {
-  const { root, logs, log } = fixture(`
+  const { logs, log, run } = fixture(`
     import { writeSync } from "node:fs";
     writeSync(1, Buffer.alloc(1024 * 1024, 120));
-    process.kill(Number(process.argv[2]), "SIGKILL");
+    process.kill(process.ppid, "SIGKILL");
   `);
   mkdirSync(logs);
   writeFileSync(log, "completed");
-  const script = `
-    import { runStep } from "./tools/gate.ts";
-    runStep({ name: "clean", command: ["bun", "tools/clean.ts", String(process.pid)] });
-  `;
-  const interrupted = spawnSync("bun", ["-e", script], { cwd: root });
-  expect(interrupted.signal).toBe("SIGKILL");
+  expect(run().signal).toBe("SIGKILL");
   expect(statSync(log).size).toBe("completed".length);
   expect(readFileSync(log, "utf8")).toBe("completed");
   expect(readdirSync(logs)).toStrictEqual(["clean.log"]);
@@ -201,6 +204,16 @@ it("does not grant write permission to a read-only log", () => {
   expect(result.stderr).toContain(".logs/clean.log");
   expect(readFileSync(log, "utf8")).toBe("previous");
   expect(statSync(log).mode).toBe(mode);
+});
+
+it("still prints the failed case when the log cannot be saved", () => {
+  const { log, run } = fixture('console.error("failed: toast scan"); process.exit(7);');
+  mkdirSync(log, { recursive: true });
+  const result = run();
+  expect(result.status).toBe(1);
+  expect(result.stdout).toMatch(/^7 clean /);
+  expect(result.stdout).toContain("\nfailed: toast scan\n\nexit 7\ngate: 1 step(s) failed\n");
+  expect(result.stderr).toContain(".logs/clean.log");
 });
 
 it("reports a refused log destination without exposing the checkout", () => {
