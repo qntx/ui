@@ -1,11 +1,12 @@
 /**
  * `bun run check` — the gate. Runs every step in order from an empty cache, writes each step's
  * output to `.logs/<step>.log`, and prints a summary per step. Failed steps also print the last 200
- * log lines. A failing step does not stop later ones; the gate exits 1 after reporting every
- * failure. `--from <step>` resumes at a step; `--only <step>` runs one.
+ * log lines with checkout paths made relative. The gate runs all selected steps and exits 1 if any
+ * fail. `--from <step>` resumes at a step; `--only <step>` runs one.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 
 export type Step = { readonly name: string; readonly command: ReadonlyArray<string> };
 
@@ -59,7 +60,7 @@ export function runStep(step: Step): { code: number; output: string } {
   const seconds = Math.round((Date.now() - started) / 1000);
   const summary = `${code} ${step.name} (${seconds}s) ${command} -> ${log}`;
   const output = code === 0 ? summary : `${summary}\n${text.split("\n").slice(-200).join("\n")}`;
-  return { code, output };
+  return { code, output: output.replaceAll(pathToFileURL(ROOT).href, ".").replaceAll(ROOT, ".") };
 }
 
 if (import.meta.main) {

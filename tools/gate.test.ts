@@ -1,12 +1,20 @@
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { expect, it } from "vite-plus/test";
 
 function runGate(script: string) {
-  const root = mkdtempSync(join(tmpdir(), "gate-fixture-"));
+  const root = mkdtempSync(join(realpathSync(tmpdir()), "gate fixture-"));
   try {
     mkdirSync(join(root, "tools"));
     copyFileSync(join(import.meta.dirname, "gate.ts"), join(root, "tools/gate.ts"));
@@ -16,6 +24,7 @@ function runGate(script: string) {
       encoding: "utf8",
     });
     return {
+      root,
       code: result.status,
       lines: result.stdout.trimEnd().split("\n"),
       log: readFileSync(join(root, ".logs/clean.log"), "utf8"),
@@ -36,6 +45,21 @@ it("prints the log of a failed step", () => {
     ...log.trimEnd().split("\n"),
     "gate: 1 step(s) failed",
   ]);
+});
+
+it("keeps checkout paths in the local log but out of the failed step report", () => {
+  const { root, lines, log } = runGate(`
+    const cwd = process.cwd();
+    console.log("RUN", cwd);
+    console.error(cwd + "/tools/clean.ts:7 failed in " + cwd);
+    console.error("at", import.meta.url);
+    process.exit(1);
+  `);
+  expect(log).toContain(`${root}/tools/clean.ts:7 failed in ${root}`);
+  expect(lines.join("\n")).not.toContain(root);
+  expect(lines).toContain("RUN .");
+  expect(lines).toContain("./tools/clean.ts:7 failed in .");
+  expect(lines).toContain("at ./tools/clean.ts");
 });
 
 it.each([196, 197, 198, 1000])("keeps the last 200 log lines for %i cases", (count) => {
