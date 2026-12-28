@@ -4,15 +4,26 @@ Both packages, `@qntx/ui-tokens` and `@qntx/ui`, share one version.
 
 ## [Unreleased]
 
-- Button and its existing types are available from `@qntx/ui/button` on web and native.
+## [0.2.0-next.0] - 2026-12-28
 
-- Breaking change to `@qntx/ui-tokens` and `@qntx/ui`: the built-in Meowl and QNTX themes,
-  `BrandName`, brand props, `data-brand` and the `qntx-light`/`qntx-dark` Uniwind names are removed.
-  The default is one neutral theme with `light` and `dark`; runtime colours are platform-first
-  (`colors.web.light[role]`, `colors.native.dark[role]`) and radii are flat (`radii.card`).
-- Products supply one complete build-time theme with `extendTokens(core, { theme, ...extra })` and
-  pass the generated module to `UiProvider`/`ThemeSync`; see [Tokens](docs/tokens.mdx).
-  `ThemeSync` validates the saved accent against that theme and an unknown accent uses its primary.
+- Button and its existing types are available from `@qntx/ui/button` on web and native.
+- **Breaking:** `@qntx/ui-tokens` and `@qntx/ui` now default to one neutral theme with `light` and
+  `dark` appearances. Read colours by platform and role: replace `colors.light.base` with
+  `colors.web.light["bg.canvas"]` or `colors.native.light["bg.canvas"]`. Radii stay flat (`radii.card`).
+- For a product theme, call `extendTokens(core, { theme, ...extra })` with a complete theme at build
+  time. Regenerate the module and stylesheets and import each sheet after its platform's core sheet.
+  Pass the generated module's `classes` to `UiProvider` and the module itself to `ThemeSync` as
+  `tokens`. See [Tokens](docs/tokens.mdx).
+- `@qntx/ui-tokens` no longer exports `classes` or `ClassRegistry`. Import the type from
+  `@qntx/ui-tokens/build`. Replace runtime imports of `shadows` with `core.theme.shadows` at build
+  time and read `cornerShapeK`, `fontWeights`, `iconButton`, `nativeTypography`, `textScales` and
+  `zIndex` from `core`.
+- Remove imports of `classRegistry`, `contrastRatio`, `deriveContrast`, `resolveThemeColors`,
+  `ResolvedColors` and `textColorCollisions` from `@qntx/ui-tokens/build`.
+- The default theme no longer includes `green`, `blue` or `graphite`. Define saved accent choices
+  in `theme.accents`; `ThemeSync` uses the theme's primary for missing or unknown choices.
+- If you used the unreleased Meowl and QNTX themes, remove `BrandName`, brand props and `data-brand`.
+  Replace the Uniwind names `qntx-light` and `qntx-dark` with `light` and `dark`.
 
 ## [0.1.0] - 2026-12-21
 
