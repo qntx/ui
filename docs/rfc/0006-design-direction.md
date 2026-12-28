@@ -1,5 +1,7 @@
 # RFC 0006: design direction
 
+> **Partly replaced on 2026-12-28.** [RFC 0008](0008-product-led-look.md) replaces D2 to D4, the values of §3 and §§4 to 6. The public theme API in §3 stays.
+
 - Status: accepted in [#55](https://github.com/qntx/ui/issues/55)
 - Author: QuantX
 - Date: 2026-12-24

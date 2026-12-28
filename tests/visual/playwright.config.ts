@@ -38,10 +38,5 @@ export default defineConfig({
       name: "gallery",
       testMatch: "gallery.spec.ts",
     },
-    {
-      name: "direction",
-      testMatch: "direction.spec.ts",
-      snapshotPathTemplate: "../../docs/rfc/0006/study/frames/{arg}{ext}",
-    },
   ],
 });
