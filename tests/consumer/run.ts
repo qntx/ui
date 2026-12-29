@@ -33,7 +33,7 @@ type FixtureName = (typeof FIXTURES)[number];
 
 const PREVIEW_PORT = CONSUMER_PREVIEW_PORT;
 const RUN_SERVER_PORT = CONSUMER_RUN_SERVER_PORT;
-const PLAYWRIGHT_VERSION = "1.65.1";
+const PLAYWRIGHT_VERSION = "1.66.1";
 const PLAYWRIGHT_IMAGE = `mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION}-noble`;
 
 const readTextFiles = (files: string[]): Array<{ path: string; text: string }> =>

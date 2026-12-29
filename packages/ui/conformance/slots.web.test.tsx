@@ -25,6 +25,7 @@ describe.each(cases)("$slot $state", ({ slot, state, part, State }) => {
     const view = render(<State />);
     expect(view.container.querySelector(selector)).not.toBeNull();
   });
+
   if (part.kind !== "content") {
     it(`${slot} has a named ${part.role} without nested controls in ${state}`, () => {
       const view = render(<State />);
