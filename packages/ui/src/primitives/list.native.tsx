@@ -188,6 +188,7 @@ export function List<ItemT>({
   }, [openingOffset]);
   useImperativeHandle(handleRef, () => ({
     scrollToIndex: (index, options) => {
+      openingOffsetPending.current = false;
       void ref.current?.scrollToIndex({
         index,
         viewPosition: options?.viewPosition ?? 0,
@@ -196,10 +197,12 @@ export function List<ItemT>({
       });
     },
     scrollToOffset: (offset, options) => {
+      openingOffsetPending.current = false;
       scrollNative(ref.current ?? undefined, offset, options?.animated ?? false);
     },
   }));
   useRegisterScrollToTop(() => {
+    openingOffsetPending.current = false;
     void ref.current?.scrollToOffset({ offset: 0, animated: true });
   });
   // ScrollViewMarker registers the list's scroll view with the enclosing native screen, which is

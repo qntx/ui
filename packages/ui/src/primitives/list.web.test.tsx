@@ -625,6 +625,27 @@ describe("List (web)", () => {
     expect(globalThis.scrollTo).toHaveBeenCalledWith({ top: 0 });
   });
 
+  it("releases an in-flight anchor when its owner jumps", async () => {
+    const controller = createScrollToTopController();
+    render(
+      <ScrollToTopScope controller={controller}>
+        <List
+          data={DATA}
+          keyExtractor={(row) => row.id}
+          renderItem={renderRow}
+          windowScroll
+          scrollAnchor={anchorStore({ key: "row-1", offset: 0 })}
+        />
+      </ScrollToTopScope>,
+    );
+    expect(globalThis.scrollY).toBe(20);
+    act(() => {
+      controller.scrollToTop();
+    });
+    await flushFrames();
+    expect(globalThis.scrollY).toBe(0);
+  });
+
   it("provides ItemVisibilityContext driven by the 50% viewability config", () => {
     function Row({ item }: { item: Row }): ReactElement {
       const { index, visible } = useItemVisible();

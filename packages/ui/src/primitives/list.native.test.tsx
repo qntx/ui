@@ -6,7 +6,9 @@ import type { ReactElement } from "react";
 import { Pressable, ScrollView as RNScrollView, StyleSheet, Text, View } from "react-native";
 
 import { useGrowInPlace } from "../scroll/grow-in-place";
+import { ScrollRegistrationContext } from "../scroll/scroll-context";
 import { ScrollInset } from "../scroll/scroll-inset";
+import { createScrollToTopController } from "../scroll/scroll-to-top";
 import { List } from "./list";
 import type { ListHandle } from "./list.types";
 
@@ -254,6 +256,35 @@ describe("List (native)", () => {
         await Promise.resolve();
       });
       expect(scrollTo).toHaveBeenCalledWith({ y: 150, animated: false });
+    } finally {
+      scrollTo.mockRestore();
+    }
+  });
+
+  it("does not replay an opening offset over a newer external jump", async () => {
+    const owner = createScrollToTopController();
+    const scrollTo = jest.spyOn(RNScrollView.prototype, "scrollTo").mockReturnValue(undefined);
+    try {
+      const utils = await render(
+        <ScrollRegistrationContext value={owner.register}>
+          <List
+            data={DATA}
+            initialScrollOffset={150}
+            estimatedItemSize={40}
+            renderItem={({ item }) => <RowView {...item} />}
+          />
+        </ScrollRegistrationContext>,
+      );
+      await fireListLayout(utils);
+      const scroll = listViewport(utils.container);
+      scrollTo.mockClear();
+      await act(() => {
+        owner.scrollToTop();
+      });
+      await fireEvent(scroll, "contentSizeChange", 400, 40000);
+      expect(scrollTo).not.toHaveBeenCalledWith({ y: 150, animated: false });
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ y: 0 }));
     } finally {
       scrollTo.mockRestore();
     }

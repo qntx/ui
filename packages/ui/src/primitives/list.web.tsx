@@ -238,6 +238,7 @@ export function List<ItemT>({
       );
     },
     scrollToOffset: (offset, options) => {
+      converge.current?.cancel();
       pinDone.current = true;
       void ref.current?.scrollToOffset({ offset, animated: options?.animated ?? false });
     },
