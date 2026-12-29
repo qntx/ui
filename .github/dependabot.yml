@@ -20,6 +20,14 @@ updates:
         versions: ["59.x"]
       - dependency-name: "jest-expo"
         versions: ["59.x"]
+      # React Native 0.89 belongs to the Expo SDK 59 train; SDK 58 tooling peers stay on 0.88.
+      - dependency-name: "react-native"
+        versions: ["0.89.x"]
+      - dependency-name: "@react-native/jest-preset"
+        versions: ["0.89.x"]
+      # Worklets 0.15 pairs with reanimated 4.9; reanimated 4.8.1 requires worklets 0.14.x.
+      - dependency-name: "react-native-worklets"
+        versions: ["0.15.x"]
     groups:
       bun-minor-patch:
         patterns: ["*"]
