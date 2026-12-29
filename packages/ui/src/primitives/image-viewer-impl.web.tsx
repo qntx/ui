@@ -4,14 +4,13 @@ import { Lightbox, useController, useNavigationState } from "yet-another-react-l
 import Zoom from "yet-another-react-lightbox/plugins/zoom";
 
 import { IconButton, IconButtonFace } from "../components/icon-button";
+import { OverlayReset } from "../gestures/gesture-boundary";
 import { useBreakpoint } from "../hooks/use-breakpoint";
 import { useUiStrings } from "../provider/ui-hooks";
-import { ScrollReset } from "../scroll/scroll-reset";
 import type { ImageViewerImplProps } from "./image-viewer-impl.types";
 import { MenuButton } from "./menu-button";
 import { OverlayPortalContext } from "./overlay-portal";
 import { ScopedThemePortal } from "./scoped-theme-portal.web";
-import { TextAncestorContext } from "./text-ancestor";
 
 /** The side panel column — the stage shrinks to the remaining width while it is open. */
 const ASIDE_WIDTH = 350;
@@ -222,47 +221,44 @@ export function ImageViewerImpl({
           </ScopedThemePortal>
         ),
         controls: () => (
-          // Context crosses portals: reset Text nesting so overlay content keeps the default size.
-          <TextAncestorContext value={false}>
-            <ScrollReset>
-              <OverlayPortalContext value={overlayPortal}>
-                <ScopedThemePortal>
-                  <Chrome
-                    onClose={onClose}
-                    footer={footer}
-                    asideCapable={asideCapable}
-                    asideOpen={showAside}
-                    onToggleAside={() => {
-                      setAsideOpen((value) => !value);
-                    }}
-                    aside={aside}
-                    menu={
-                      menuItems === undefined || currentImage === undefined ? undefined : (
-                        <MenuButton
-                          trigger={<IconButtonFace variant="scrim" icon="menu" />}
-                          accessibilityLabel={strings.imageOptions}
-                          triggerClassName="rounded-full"
-                          testID="image-viewer-menu"
-                          align="end"
-                          items={menuItems(currentImage)}
-                        />
-                      )
-                    }
-                  />
-                  {/* Overlay surfaces render inside the lightbox portal so they stack above it —
-                  a root-level dialog's z-modal (50) sits under the portal's 9999. */}
-                  {overlays}
-                </ScopedThemePortal>
-                {/* The mount node is outside the scoped boundary: it is a stacking container only,
-                so root-owned overlays can inherit the document theme here. */}
-                <div
-                  ref={(element) => {
-                    setOverlayPortal(element ?? undefined);
+          <OverlayReset>
+            <OverlayPortalContext value={overlayPortal}>
+              <ScopedThemePortal>
+                <Chrome
+                  onClose={onClose}
+                  footer={footer}
+                  asideCapable={asideCapable}
+                  asideOpen={showAside}
+                  onToggleAside={() => {
+                    setAsideOpen((value) => !value);
                   }}
+                  aside={aside}
+                  menu={
+                    menuItems === undefined || currentImage === undefined ? undefined : (
+                      <MenuButton
+                        trigger={<IconButtonFace variant="scrim" icon="menu" />}
+                        accessibilityLabel={strings.imageOptions}
+                        triggerClassName="rounded-full"
+                        testID="image-viewer-menu"
+                        align="end"
+                        items={menuItems(currentImage)}
+                      />
+                    )
+                  }
                 />
-              </OverlayPortalContext>
-            </ScrollReset>
-          </TextAncestorContext>
+                {/* Overlay surfaces render inside the lightbox portal so they stack above it —
+                  a root-level dialog's z-modal (50) sits under the portal's 9999. */}
+                {overlays}
+              </ScopedThemePortal>
+              {/* The mount node is outside the scoped boundary: it is a stacking container only,
+                so root-owned overlays can inherit the document theme here. */}
+              <div
+                ref={(element) => {
+                  setOverlayPortal(element ?? undefined);
+                }}
+              />
+            </OverlayPortalContext>
+          </OverlayReset>
         ),
       }}
     />

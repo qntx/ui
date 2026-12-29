@@ -3,6 +3,7 @@ import type { ReactElement, ReactNode } from "react";
 import { GestureDetector, useNativeGesture } from "react-native-gesture-handler";
 import type { NativeGesture, PanGesture } from "react-native-gesture-handler";
 
+import { TextAncestorContext } from "../primitives/text-ancestor";
 import { ScrollReset } from "../scroll/scroll-reset";
 import type { GestureBoundaryProps } from "./gesture-boundary.types";
 import { GestureContext } from "./gesture-context";
@@ -52,7 +53,9 @@ export function HorizontalScrollGesture({
 export function OverlayReset({ children }: { children: ReactNode }): ReactElement {
   return (
     <GestureContext value={{}}>
-      <ScrollReset>{children}</ScrollReset>
+      <TextAncestorContext value={false}>
+        <ScrollReset>{children}</ScrollReset>
+      </TextAncestorContext>
     </GestureContext>
   );
 }

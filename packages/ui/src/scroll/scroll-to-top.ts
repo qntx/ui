@@ -1,4 +1,4 @@
-import { createContext, use } from "react";
+import { createContext, useContext } from "react";
 
 export type ScrollToTopController = {
   /** Registers a scroller's jump-to-top action. Returns an unregister function. */
@@ -26,11 +26,8 @@ export function createScrollToTopController(): ScrollToTopController {
 
 export const ScrollToTopContext = createContext<ScrollToTopController | undefined>(undefined);
 
-function noop(): void {
-  // Intentional no-op for scopes without a controller.
-}
-
 /** Returns the nearest scope's scroll-to-top trigger (a no-op outside any scope). */
 export function useScrollToTop(): () => void {
-  return use(ScrollToTopContext)?.scrollToTop ?? noop;
+  const controller = useContext(ScrollToTopContext);
+  return () => controller?.scrollToTop();
 }

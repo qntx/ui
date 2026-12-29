@@ -17,7 +17,9 @@ export function ScrollToTopScope({
   const active = controller ?? own;
   return (
     <ScrollToTopContext value={active}>
-      <ScrollRegistrationContext value={active.register}>{children}</ScrollRegistrationContext>
+      <ScrollRegistrationContext value={(jump) => active.register(jump)}>
+        {children}
+      </ScrollRegistrationContext>
     </ScrollToTopContext>
   );
 }

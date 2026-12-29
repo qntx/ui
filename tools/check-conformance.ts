@@ -417,22 +417,26 @@ function contextOnly(program: Program, name: Provider, context: string | undefin
       if (argument?.type !== "JSXElement") {
         return;
       }
-      const { openingElement, children } = argument;
-      const [value] = openingElement.attributes;
-      const content = children.filter(
-        (node) => node.type !== "JSXText" || node.value.trim() !== "",
+      const content = argument.children.filter(
+        (child) => child.type !== "JSXText" || child.value.trim() !== "",
       );
       const [child] = content;
+      if (
+        content.length !== 1 ||
+        child?.type !== "JSXExpressionContainer" ||
+        child.expression.type !== "Identifier" ||
+        child.expression.name !== "children"
+      ) {
+        return;
+      }
+      const { name: tag, attributes } = argument.openingElement;
+      const [value] = attributes;
       valid =
-        openingElement.name.type === "JSXIdentifier" &&
-        openingElement.name.name === context &&
-        openingElement.attributes.length === 1 &&
+        tag.type === "JSXIdentifier" &&
+        tag.name === context &&
+        attributes.length === 1 &&
         value?.type === "JSXAttribute" &&
-        value.name.name === "value" &&
-        content.length === 1 &&
-        child?.type === "JSXExpressionContainer" &&
-        child.expression.type === "Identifier" &&
-        child.expression.name === "children";
+        value.name.name === "value";
     },
   }).visit({ ...program, body });
   return valid && returns === 1;

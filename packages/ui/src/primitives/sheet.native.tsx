@@ -18,16 +18,7 @@ import { SafeArea } from "./safe-area";
 import { SheetScrollableContext } from "./sheet-scrollable";
 import { SheetTitle } from "./sheet-title";
 import type { SheetProps } from "./sheet.types";
-import { TextAncestorContext } from "./text-ancestor";
 import { View } from "./view";
-
-// TrueSheet presents in its own window and renders the footer prop inside its tree — both
-// leave the Text subtree they were opened from, so Text nesting resets at each boundary.
-const textRoot = (content: ReactElement): ReactElement => (
-  <TextAncestorContext value={false}>
-    <OverlayReset>{content}</OverlayReset>
-  </TextAncestorContext>
-);
 
 export function Sheet({
   open,
@@ -117,7 +108,9 @@ export function Sheet({
   // selected theme before that boundary, then reapply it inside both window boundaries. A portal
   // component inside the window would read the theme only after the context was already lost.
   const themed = (content: ReactElement): ReactElement => (
-    <UniwindScopedTheme theme={activeTheme}>{textRoot(content)}</UniwindScopedTheme>
+    <UniwindScopedTheme theme={activeTheme}>
+      <OverlayReset>{content}</OverlayReset>
+    </UniwindScopedTheme>
   );
   // An absolute footer floats over the body without taking layout space, so a non-scrollable
   // body has to reserve it itself (scrollables get the same clearance from TrueSheet's
