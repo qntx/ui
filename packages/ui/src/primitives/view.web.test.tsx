@@ -1,8 +1,24 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { View } from "./view";
 import type { LayoutEvent } from "./view.types";
+
+class ImmediateResizeObserver implements ResizeObserver {
+  private readonly callback: ResizeObserverCallback;
+
+  constructor(callback: ResizeObserverCallback) {
+    this.callback = callback;
+  }
+
+  observe = (): void => {
+    this.callback([], this);
+  };
+
+  unobserve = (): void => undefined;
+
+  disconnect = (): void => undefined;
+}
 
 describe("View (web)", () => {
   it("renders a div by default with the base layout class", () => {
@@ -50,6 +66,7 @@ describe("View (web)", () => {
       parent: { x: 50, y: 200, width: 300, height: 400 },
       child: { x: 80, y: 260, width: 100, height: 40 },
     };
+    vi.stubGlobal("ResizeObserver", ImmediateResizeObserver);
     const original = Element.prototype.getBoundingClientRect;
     Element.prototype.getBoundingClientRect = function (this: Element) {
       // oxlint-disable-next-line vitest/no-conditional-in-test -- the mock doubles for unmeasured elements
@@ -76,6 +93,7 @@ describe("View (web)", () => {
   });
 
   it("reports layout through onLayout with RN-shaped data", () => {
+    vi.stubGlobal("ResizeObserver", ImmediateResizeObserver);
     let event: LayoutEvent | undefined;
     render(
       <View
@@ -92,5 +110,42 @@ describe("View (web)", () => {
       width: expect.any(Number),
       height: expect.any(Number),
     });
+  });
+
+  it("does not read layout while attaching the measured ref", () => {
+    let notify: (() => void) | undefined;
+    class ControlledResizeObserver implements ResizeObserver {
+      private readonly callback: ResizeObserverCallback;
+
+      constructor(callback: ResizeObserverCallback) {
+        this.callback = callback;
+      }
+
+      observe = (): void => {
+        notify = () => {
+          this.callback([], this);
+        };
+      };
+
+      unobserve = (): void => undefined;
+
+      disconnect = (): void => undefined;
+    }
+    vi.stubGlobal("ResizeObserver", ControlledResizeObserver);
+    const read = vi.spyOn(Element.prototype, "getBoundingClientRect");
+    let event: LayoutEvent | undefined;
+    render(
+      <View
+        testID="v"
+        onLayout={(e) => {
+          event = e;
+        }}
+      />,
+    );
+    expect(read).not.toHaveBeenCalled();
+    expect(event).toBeUndefined();
+    notify?.();
+    expect(read).toHaveBeenCalled();
+    expect(event).toBeDefined();
   });
 });
