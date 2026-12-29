@@ -1,11 +1,7 @@
 ---
 import { bundledEmoji, emojiResolution, loadEmojiResolution } from "@qntx/ui-emoji";
-import {
-  emojiEntry,
-  emojiLabel,
-  emojiOnlyText,
-  searchUnicodeEmoji,
-} from "@qntx/ui-emoji/catalog";
+import { emojiEntry, emojiLabel, emojiOnlyText, searchUnicodeEmoji } from "@qntx/ui-emoji/catalog";
+
 import "../styles/global.css";
 
 await loadEmojiResolution("😀");
@@ -25,6 +21,8 @@ const artBytes = art !== undefined && art.type !== "system" ? art.still.bytes : 
   </head>
   <body>
     <main class="bg-surface text-ink text-body rounded-card">Astro token consumer</main>
-    <p id="emoji-probe">{label}:{searchKey}:{onlyCount}:{artKey}:{artBytes}</p>
+    <p id="emoji-probe">
+      {label}:{searchKey}:{onlyCount}:{artKey}:{artBytes}
+    </p>
   </body>
 </html>

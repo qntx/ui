@@ -94,7 +94,7 @@ export function runStep(step: Step): StepResult {
     cwd: ROOT,
     stdout: "pipe",
   });
-  const code = signalCode ?? exitCode;
+  const code = signalCode ?? exitCode ?? 1;
   const command = step.command.join(" ");
   const contents = `$ ${command}\n${stdout.toString()}\nexit ${code}\n`;
   const log = join(".logs", `${step.name}.log`);

@@ -171,7 +171,7 @@ const pack: PackUserConfig[] = [
     },
     deps: { neverBundle: true },
     outExtensions: () => ({ js: ".js", dts: ".d.ts" }),
-    dts: { generator: "tsgo", tsconfig: "tsconfig.ios.json", emitDtsOnly: true },
+    dts: { generator: "tsgo", tsconfig: "tsconfig.ios.json", dtsOnly: true },
   },
   {
     entry: { gallery: "src/gallery/index.ts" },
