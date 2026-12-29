@@ -160,6 +160,7 @@ export type { SheetProps, SheetSnapPoint } from "./primitives/sheet.types";
 export { SheetTitle } from "./primitives/sheet-title";
 export { bindHapticsEnabled, haptics } from "./platform/haptics";
 export type { Haptics } from "./platform/haptics.types";
+export { GestureBoundary } from "./gestures/gesture-boundary";
 export { ShellGestureContext } from "./gestures/shell-gesture-context";
 export { ShellGestureBlocker } from "./gestures/shell-gesture-blocker";
 export { useShellGestureBlocker } from "./gestures/use-shell-gesture-blocker";

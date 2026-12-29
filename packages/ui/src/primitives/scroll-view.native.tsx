@@ -8,6 +8,8 @@ import Animated, { useAnimatedScrollHandler } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { useResolveClassNames, withUniwind } from "uniwind";
 
+import { HorizontalScrollGesture } from "../gestures/gesture-boundary";
+import { GestureContext } from "../gestures/gesture-context";
 import {
   ScrollInsetContext,
   useRegisterScrollToTop,
@@ -138,7 +140,8 @@ export function ScrollView({
       <ScrollReset>{children}</ScrollReset>
     </ScrollDragContext>
   );
-  if (keyboardAware === true) {
+  const pan = horizontal === true ? use(GestureContext).pan : undefined;
+  if (keyboardAware === true && horizontal !== true) {
     return (
       <UniKeyboardAwareScrollView
         ref={awareRef}
@@ -158,7 +161,7 @@ export function ScrollView({
       </UniKeyboardAwareScrollView>
     );
   }
-  return (
+  const scroller = (
     <Animated.ScrollView
       ref={ref}
       className={className}
@@ -181,5 +184,10 @@ export function ScrollView({
     >
       {content}
     </Animated.ScrollView>
+  );
+  return pan === undefined ? (
+    scroller
+  ) : (
+    <HorizontalScrollGesture pan={pan}>{scroller}</HorizontalScrollGesture>
   );
 }

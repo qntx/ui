@@ -1,6 +1,5 @@
 import type { ReactElement } from "react";
 
-import { ShellGestureBlocker } from "../gestures/shell-gesture-blocker";
 import { ScrollView } from "../primitives/scroll-view";
 import { View } from "../primitives/view";
 import { Chip } from "./chip";
@@ -16,10 +15,7 @@ export type ChipRowProps<K extends string> = {
   className?: string | undefined;
 };
 
-/**
- * A single-select row of chips that scrolls sideways on a narrow screen. The blocker keeps that pan
- * from opening the shell's drawer or wallet.
- */
+/** A single-select row of chips that scrolls sideways on a narrow screen. */
 export function ChipRow<K extends string>({
   options,
   value,
@@ -29,26 +25,24 @@ export function ChipRow<K extends string>({
 }: ChipRowProps<K>): ReactElement {
   return (
     <View className={className}>
-      <ShellGestureBlocker>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentClassName="gap-2"
-          testID={testID}
-        >
-          {options.map((option) => (
-            <Chip
-              key={option.key}
-              label={option.label}
-              selected={value === option.key}
-              testID={`${testID}-${option.key}`}
-              onPress={() => {
-                onChange(option.key);
-              }}
-            />
-          ))}
-        </ScrollView>
-      </ShellGestureBlocker>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentClassName="gap-2"
+        testID={testID}
+      >
+        {options.map((option) => (
+          <Chip
+            key={option.key}
+            label={option.label}
+            selected={value === option.key}
+            testID={`${testID}-${option.key}`}
+            onPress={() => {
+              onChange(option.key);
+            }}
+          />
+        ))}
+      </ScrollView>
     </View>
   );
 }

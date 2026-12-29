@@ -11,9 +11,9 @@ import { fitContainer, Gallery } from "react-native-zoom-toolkit";
 import { useResolveClassNames } from "uniwind";
 
 import { IconButton, IconButtonFace } from "../components/icon-button";
+import { OverlayReset } from "../gestures/gesture-boundary";
 import { haptics } from "../platform/haptics";
 import { useUiStrings } from "../provider/ui-hooks";
-import { ScrollReset } from "../scroll/scroll-reset";
 import type { ImageViewerImplProps } from "./image-viewer-impl.types";
 import type { ImageViewerItem } from "./image-viewer.types";
 import { MenuButton } from "./menu-button";
@@ -188,7 +188,7 @@ export function ImageViewerImpl({
       {/* The Modal window leaves the Text subtree it was opened from — reset Text nesting
           so overlay content keeps the base-size default. */}
       <TextAncestorContext value={false}>
-        <ScrollReset>
+        <OverlayReset>
           <GestureHandlerRootView style={styles.flex}>
             <StatusBar barStyle="light-content" />
             <RNView style={styles.flex}>
@@ -305,7 +305,7 @@ export function ImageViewerImpl({
               <ToastHost bottomOffset={Math.max(0, bottomChrome - insets.bottom)} />
             </RNView>
           </GestureHandlerRootView>
-        </ScrollReset>
+        </OverlayReset>
       </TextAncestorContext>
     </Modal>
   );
