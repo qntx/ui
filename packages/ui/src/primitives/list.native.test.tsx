@@ -1,10 +1,12 @@
 import { beforeAll, describe, expect, it, jest } from "@jest/globals";
+import { useViewabilityAmount } from "@legendapp/list/react-native";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { createRef, useState } from "react";
 import type { ReactElement } from "react";
-import { Pressable, ScrollView as RNScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView as RNScrollView, StyleSheet, Text, View } from "react-native";
 
 import { useGrowInPlace } from "../scroll/grow-in-place";
+import { ScrollInset } from "../scroll/scroll-inset";
 import { List } from "./list";
 import type { ListHandle } from "./list.types";
 
@@ -45,7 +47,92 @@ async function fireListLayout(utils: Awaited<ReturnType<typeof render>>): Promis
   );
 }
 
+type Host = ReturnType<typeof screen.getByTestId>;
+
+function listViewport(root: Host): Host {
+  const [scroll] = root.queryAll((node) => node.type === "RCTScrollView");
+  if (scroll === undefined) {
+    throw new Error("Missing list viewport");
+  }
+  return scroll;
+}
+
+function markerTop(scroll: Host): number {
+  const [marker] = scroll.queryAll(
+    (node) =>
+      node.type === "View" && node.props["style"]?.height === 0 && node.props["style"]?.width === 0,
+  );
+  return Number(marker?.props["style"].top);
+}
+
 describe("List (native)", () => {
+  it("changes clearance without moving the anchor", async () => {
+    const amounts = new Map<string, number>();
+    function MeasuredRow({ id }: Row): ReactElement {
+      useViewabilityAmount<Row>(({ item, sizeVisible }) => {
+        amounts.set(item.id, sizeVisible);
+      });
+      return <RowView id={id} />;
+    }
+    const page = (bottom: number, rows = DATA): ReactElement => (
+      <ScrollInset bottom={bottom}>
+        <List
+          data={rows}
+          keyExtractor={(row) => row.id}
+          estimatedItemSize={40}
+          maintainVisibleContentPosition
+          contentPaddingBottom={4}
+          renderItem={({ item }) => <MeasuredRow {...item} />}
+        />
+      </ScrollInset>
+    );
+    const utils = await render(page(0));
+    await fireListLayout(utils);
+    const scroll = listViewport(utils.container);
+    const padding = (): number =>
+      StyleSheet.flatten(scroll.props["contentContainerStyle"]).paddingBottom;
+    expect(padding()).toBe(4);
+    for (const container of utils.container.queryAll(isLaidOutView)) {
+      await fireEvent(container, "layout", {
+        nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 40 } },
+      });
+    }
+    const move = async (y: number): Promise<void> =>
+      fireEvent.scroll(scroll, {
+        nativeEvent: {
+          contentOffset: { x: 0, y },
+          layoutMeasurement: { width: 400, height: 800 },
+          contentSize: { width: 400, height: 40004 },
+        },
+      });
+    await move(410);
+    const initial = markerTop(scroll);
+    const checkAnchor = (): void => {
+      expect(screen.getAllByTestId("row").length).toBeLessThanOrEqual(40);
+      expect(screen.getByText("row-10")).toBeOnTheScreen();
+      expect(Math.abs(Number(amounts.get("row-10")) - 30)).toBeLessThanOrEqual(1);
+    };
+    checkAnchor();
+    await utils.rerender(page(36));
+    expect(padding()).toBe(40);
+    checkAnchor();
+    const rows = [{ id: "first" }, { id: "second" }, ...DATA];
+    await utils.rerender(page(36, rows));
+    // RN preserves the first child's position. Replay the shift of Legend's native anchor.
+    expect(scroll.props["maintainVisibleContentPosition"]).toStrictEqual({ minIndexForVisible: 0 });
+    const shift = markerTop(scroll) - initial;
+    expect(shift).toBe(80);
+    await move(410 + shift);
+    checkAnchor();
+    for (const height of [720, 420]) {
+      await fireEvent(scroll, "layout", { nativeEvent: { layout: { width: 360, height } } });
+      checkAnchor();
+    }
+    await utils.rerender(page(0, rows));
+    expect(padding()).toBe(4);
+    checkAnchor();
+  });
+
   it("virtualizes 1,000 rows down to a bounded window", async () => {
     const utils = await render(
       <List

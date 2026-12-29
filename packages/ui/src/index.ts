@@ -35,6 +35,7 @@ export { Link } from "./primitives/link";
 export type { LinkProps } from "./primitives/link.types";
 export { InlineLink } from "./primitives/inline-link";
 export type { InlineLinkProps } from "./primitives/inline-link.types";
+export { ScrollInset } from "./scroll/scroll-inset";
 export { ScrollView } from "./primitives/scroll-view";
 export type { ScrollViewProps } from "./primitives/scroll-view.types";
 export { Sticky } from "./primitives/sticky";

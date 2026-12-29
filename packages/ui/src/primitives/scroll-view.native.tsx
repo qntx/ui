@@ -4,13 +4,12 @@ import { RefreshControl } from "react-native";
 import type { ScrollViewInstance } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import type { KeyboardAwareScrollViewRef } from "react-native-keyboard-controller";
-import Animated, { useAnimatedScrollHandler, useSharedValue } from "react-native-reanimated";
+import Animated, { useAnimatedScrollHandler } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { useResolveClassNames, withUniwind } from "uniwind";
 
 import { TopBarScrollContext } from "../components/top-bar-scroll";
-import { useFloatingTabBarInset } from "../platform/floating-tab-bar-inset";
-import { scrollChromeStep, ScrollChromeContext } from "../scroll/scroll-chrome";
+import { ScrollInsetContext } from "../scroll/scroll-context";
 import { createScrollDragEnd, ScrollDragContext } from "../scroll/scroll-drag";
 import { useRegisterScrollToTop } from "../scroll/scroll-to-top";
 import type { ScrollViewProps } from "./scroll-view.types";
@@ -74,29 +73,15 @@ export function ScrollView({
   useRegisterScrollToTop(() => {
     (keyboardAware === true ? awareRef : ref).current?.scrollTo({ y: 0, animated: true });
   });
-  // Feeds Android's hide-on-scroll tab bar; the context is undefined elsewhere. A
-  // horizontal row reports y = 0, which would keep resetting the signal — skip it entirely.
-  const chrome = use(ScrollChromeContext);
   // Notifies children whose touch stream ended on scroll interception when the drag actually
   // ends — held press feedback releases on real finger lift, not on the intercept.
   const [dragEnd] = useState(() => createScrollDragEnd());
-  const last = useSharedValue(0);
-  const traveled = useSharedValue(0);
   const onScroll = useAnimatedScrollHandler({
     onScroll: (event) => {
       if (horizontal === true) {
         return;
       }
       effectiveScrollOffset?.set(event.contentOffset.y);
-      if (chrome !== undefined) {
-        scrollChromeStep(
-          chrome,
-          traveled,
-          event.contentOffset.y,
-          event.contentOffset.y - last.get(),
-        );
-        last.set(event.contentOffset.y);
-      }
     },
     onBeginDrag: () => {
       if (effectiveOnScrollBeginDrag !== undefined) {
@@ -127,10 +112,7 @@ export function ScrollView({
       }
     },
   });
-  // Clearance under the floating bar — vertical lists only; a horizontal row (the media
-  // carousel) would clip its own height otherwise.
-  const chromeInset = useFloatingTabBarInset();
-  const bottomInset = horizontal === true ? 0 : chromeInset;
+  const bottomInset = horizontal === true ? 0 : use(ScrollInsetContext);
   const contentContainerStyle = {
     ...(effectiveContentPaddingTop === undefined ? {} : { paddingTop: effectiveContentPaddingTop }),
     ...(bottomInset > 0 ? { paddingBottom: bottomInset } : {}),
@@ -153,6 +135,13 @@ export function ScrollView({
           : { progressViewOffset: effectiveProgressViewOffset })}
       />
     );
+  const content = (
+    <ScrollDragContext value={dragEnd.subscribe}>
+      <ScrollInsetContext value={0}>
+        <TopBarScrollContext value={undefined}>{children}</TopBarScrollContext>
+      </ScrollInsetContext>
+    </ScrollDragContext>
+  );
   if (keyboardAware === true) {
     return (
       <UniKeyboardAwareScrollView
@@ -167,9 +156,7 @@ export function ScrollView({
         {...(hasContentContainerStyle ? { contentContainerStyle } : {})}
         testID={testID}
       >
-        <ScrollDragContext value={dragEnd.subscribe}>
-          <TopBarScrollContext value={undefined}>{children}</TopBarScrollContext>
-        </ScrollDragContext>
+        {content}
       </UniKeyboardAwareScrollView>
     );
   }
@@ -194,9 +181,7 @@ export function ScrollView({
       {...(refreshControl === undefined ? {} : { refreshControl })}
       testID={testID}
     >
-      <ScrollDragContext value={dragEnd.subscribe}>
-        <TopBarScrollContext value={undefined}>{children}</TopBarScrollContext>
-      </ScrollDragContext>
+      {content}
     </Animated.ScrollView>
   );
 }

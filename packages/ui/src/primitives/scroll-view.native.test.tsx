@@ -5,6 +5,7 @@ import { ScrollView as RNScrollView } from "react-native";
 import { useSharedValue } from "react-native-reanimated";
 
 import { TopBarScrollContext } from "../components/top-bar-scroll";
+import { ScrollInset } from "../scroll/scroll-inset";
 import { createScrollToTopController } from "../scroll/scroll-to-top";
 import { ScrollToTopScope } from "../scroll/scroll-to-top-scope";
 import { ScrollView } from "./scroll-view";
@@ -32,6 +33,35 @@ function TopBarHarness({ children }: { readonly children: ReactNode }): ReactEle
 }
 
 describe("ScrollView (native)", () => {
+  it("only the outer vertical host pays", async () => {
+    for (const bottom of [-1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      await expect(
+        render(
+          <ScrollInset bottom={bottom}>
+            <ScrollView />
+          </ScrollInset>,
+        ),
+      ).rejects.toThrow(new RangeError("Invalid scroll inset"));
+    }
+    await render(
+      <ScrollInset bottom={80}>
+        <ScrollInset bottom={36}>
+          <ScrollView testID="outer">
+            <ScrollView testID="inner" />
+          </ScrollView>
+          <ScrollView testID="strip" horizontal />
+          <ScrollView testID="form" keyboardAware />
+        </ScrollInset>
+      </ScrollInset>,
+    );
+    for (const id of ["outer", "form"]) {
+      expect(screen.getByTestId(id)).toHaveProp("contentContainerStyle", { paddingBottom: 36 });
+    }
+    for (const id of ["inner", "strip"]) {
+      expect(screen.getByTestId(id).props["contentContainerStyle"]).toBeUndefined();
+    }
+  });
+
   it("renders children", async () => {
     await render(
       <ScrollView testID="s">

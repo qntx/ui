@@ -2,11 +2,39 @@ import { render, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 
+import { ScrollInset } from "../scroll/scroll-inset";
 import { useScrollToTop } from "../scroll/scroll-to-top";
 import { ScrollToTopScope } from "../scroll/scroll-to-top-scope";
 import { ScrollView } from "./scroll-view";
 
 describe("ScrollView (web)", () => {
+  it("only the outer vertical host pays", () => {
+    for (const bottom of [-1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(() =>
+        render(
+          <ScrollInset bottom={bottom}>
+            <ScrollView />
+          </ScrollInset>,
+        ),
+      ).toThrow(new RangeError("Invalid scroll inset"));
+    }
+    render(
+      <ScrollInset bottom={80}>
+        <ScrollInset bottom={36}>
+          <ScrollView testID="outer">
+            <ScrollView testID="inner" />
+          </ScrollView>
+          <ScrollView testID="strip" horizontal />
+        </ScrollInset>
+      </ScrollInset>,
+    );
+    const padding = (id: string): string | undefined =>
+      screen.getByTestId(id).querySelector("div")?.style.paddingBottom;
+    expect(padding("outer")).toBe("36px");
+    expect(padding("strip")).toBe("");
+    expect(padding("inner")).toBe("");
+  });
+
   it("renders children in a flow container that leaves scrolling to the window", () => {
     render(
       <ScrollView testID="s">
