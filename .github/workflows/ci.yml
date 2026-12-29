@@ -17,7 +17,7 @@ jobs:
       strictness: report
 
   ci:
-    uses: qntx/workflows/.github/workflows/ci-bun.yml@b80a6b985e77af629acf98f880d601bf79ed10fe # v2.16.0
+    uses: qntx/workflows/.github/workflows/ci-bun.yml@735699cf6f3b4c95cd47068a17ae4e3d13e71a6d # v4.1.1
     with:
       bun-version: "1.4.5"
       fetch-depth: 0
