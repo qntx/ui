@@ -84,13 +84,23 @@ export function Text({
       }
     };
     fit();
-    if (ResizeObserver === undefined) {
-      return;
+    // Font loading changes the measured width without changing the observed box. Refit once the
+    // initial font load settles; the promise is already resolved for the common cached-font path.
+    const { fonts } = node.ownerDocument;
+    let cancelled = false;
+    if (fonts !== undefined) {
+      void (async () => {
+        await fonts.ready;
+        if (!cancelled) {
+          fit();
+        }
+      })();
     }
-    const observer = new ResizeObserver(fit);
-    observer.observe(node);
+    const observer = ResizeObserver === undefined ? undefined : new ResizeObserver(fit);
+    observer?.observe(node);
     return () => {
-      observer.disconnect();
+      cancelled = true;
+      observer?.disconnect();
     };
   });
 

@@ -154,6 +154,14 @@ describe("Text (web)", () => {
       } as CSSStyleDeclaration);
     }
 
+    function restoreDocumentFonts(original: PropertyDescriptor | undefined): void {
+      if (original === undefined) {
+        Reflect.deleteProperty(document, "fonts");
+        return;
+      }
+      Object.defineProperty(document, "fonts", original);
+    }
+
     it("scales the font down to the floor when the line overflows", () => {
       stubMeasure(100, 200);
       render(
@@ -177,6 +185,35 @@ describe("Text (web)", () => {
       );
       // 44 × 150/200 = 33 — above the floor, no truncation.
       expect(screen.getByTestId("t").style.fontSize).toBe("33px");
+    });
+
+    it("refits after the initial web font load", async () => {
+      let naturalWidth = 200;
+      vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(100);
+      vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(() => naturalWidth);
+      vi.spyOn(globalThis, "getComputedStyle").mockReturnValue({
+        fontSize: "44px",
+      } as CSSStyleDeclaration);
+      const originalFonts = Object.getOwnPropertyDescriptor(document, "fonts");
+      Object.defineProperty(document, "fonts", {
+        configurable: true,
+        value: { ready: Promise.resolve() },
+      });
+      try {
+        render(
+          <Text adjustsFontSizeToFit minimumFontScale={0.5} numberOfLines={1} testID="t">
+            1,284,703,261.58
+          </Text>,
+        );
+        const el = screen.getByTestId("t");
+        expect(el.style.fontSize).toBe("22px");
+        naturalWidth = 100;
+        await vi.waitFor(() => {
+          expect(el.style.fontSize).toBe("");
+        });
+      } finally {
+        restoreDocumentFonts(originalFonts);
+      }
     });
 
     it("scales nested text by the line's factor", () => {

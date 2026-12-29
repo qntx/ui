@@ -20,7 +20,7 @@ const ROOT = join(import.meta.dirname, "..", "..");
 const GALLERY = join(ROOT, "apps", "gallery");
 const WEB_PORT = GALLERY_PORT;
 const WS_PORT = VISUAL_RUN_SERVER_PORT;
-const PLAYWRIGHT_VERSION = "1.65.1";
+const PLAYWRIGHT_VERSION = "1.66.1";
 const IMAGE = `mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION}-noble`;
 
 const dockerRunning = (): boolean => {

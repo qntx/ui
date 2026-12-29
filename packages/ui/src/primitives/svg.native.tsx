@@ -42,8 +42,10 @@ export function Svg({
 export function Rect({ x, y, width, height, rx, fill }: RectProps): ReactElement {
   return (
     <RNRect
-      {...(x === undefined ? {} : { x })}
-      {...(y === undefined ? {} : { y })}
+      transform={[
+        ...(x === undefined ? [] : [{ translateX: x }]),
+        ...(y === undefined ? [] : [{ translateY: y }]),
+      ]}
       {...(width === undefined ? {} : { width })}
       {...(height === undefined ? {} : { height })}
       {...(rx === undefined ? {} : { rx })}

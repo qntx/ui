@@ -113,7 +113,7 @@ jobs:
   ui-tokens:
     needs: [verify, stable-channel]
     if: needs.verify.outputs.channel == 'stable'
-    uses: qntx/workflows/.github/workflows/publish-npm.yml@97f588fd85fe4c68c91ae4072ea6a80a30469400 # v4.0.0
+    uses: qntx/workflows/.github/workflows/publish-npm.yml@735699cf6f3b4c95cd47068a17ae4e3d13e71a6d # v4.1.1
     permissions:
       contents: read
       id-token: write
@@ -128,7 +128,7 @@ jobs:
   ui:
     needs: [verify, ui-tokens]
     if: needs.verify.outputs.channel == 'stable'
-    uses: qntx/workflows/.github/workflows/publish-npm.yml@97f588fd85fe4c68c91ae4072ea6a80a30469400 # v4.0.0
+    uses: qntx/workflows/.github/workflows/publish-npm.yml@735699cf6f3b4c95cd47068a17ae4e3d13e71a6d # v4.1.1
     permissions:
       contents: read
       id-token: write

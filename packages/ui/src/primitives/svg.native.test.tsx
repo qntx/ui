@@ -39,4 +39,12 @@ describe("Svg (native)", () => {
     expect(svg.props["accessible"]).toBe(true);
     expect(svg.props["accessibilityLabel"]).toBe("Code");
   });
+
+  it("maps rect position to the transform prop", async () => {
+    await render(<Rect x={1} y={2} width={3} height={4} fill="currentColor" />);
+    const rect = screen.getByTestId("svg-Rect");
+    expect(rect.props["x"]).toBeUndefined();
+    expect(rect.props["y"]).toBeUndefined();
+    expect(rect.props["transform"]).toStrictEqual([{ translateX: 1 }, { translateY: 2 }]);
+  });
 });

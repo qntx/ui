@@ -59,9 +59,9 @@ export function IconShape({
           : {})}
         colorClassName={cn(colorClassName)}
       >
-        {nodes.map(([tag, attrs], index) =>
+        {nodes.map(([tag, attrs]) =>
           createElement(TAGS[tag], {
-            key: index,
+            key: JSON.stringify([tag, attrs]),
             ...attrs,
             ...(attrs["stroke"] === undefined ? {} : { strokeWidth }),
           }),
