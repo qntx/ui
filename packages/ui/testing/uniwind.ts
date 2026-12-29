@@ -100,7 +100,8 @@ export function withUniwind<T>(component: T): T {
   return coreMock.withUniwind(component);
 }
 
-export const { Uniwind } = coreMock;
+// oxlint-disable-next-line eslint/prefer-destructuring -- API Extractor cannot follow a destructured export
+export const Uniwind = coreMock.Uniwind;
 
 export function ScopedTheme(input: { theme: string; children?: unknown }): unknown {
   return coreMock.ScopedTheme(input);

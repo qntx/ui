@@ -47,11 +47,13 @@ describe.each(cases)("$slot $state", ({ slot, state, part, State }) => {
     const [element] = view.container.queryAll((node) => node.props["data-slot"] === slot);
     expect(element?.props).toMatchObject(props);
   });
+
   if (part.kind !== "content") {
     const key = accessibility[state];
     const expected = key
       ? { accessibilityRole: part.role, accessibilityState: { [key]: true } }
       : { accessibilityRole: part.role };
+
     it(`${slot} has a named ${part.role} in ${state}`, async () => {
       const view = await render(<State />);
       const [element] = view.container.queryAll((node) => node.props["data-slot"] === slot);

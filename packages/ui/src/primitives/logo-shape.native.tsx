@@ -14,7 +14,9 @@ const TAGS: Record<LogoNode[0], ComponentType<Record<string, unknown>>> = {
 export function LogoShape({ logo, px }: LogoShapeProps): ReactElement {
   return (
     <Svg width={px} height={px} viewBox={logo.viewBox} importantForAccessibility="no">
-      {logo.nodes.map(([tag, attrs], index) => createElement(TAGS[tag], { key: index, ...attrs }))}
+      {logo.nodes.map(([tag, attrs]) =>
+        createElement(TAGS[tag], { key: JSON.stringify([tag, attrs]), ...attrs }),
+      )}
     </Svg>
   );
 }
