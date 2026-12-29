@@ -13,7 +13,9 @@ export function LogoShape({ logo, px }: LogoShapeProps): ReactElement {
       height={px}
       aria-hidden
     >
-      {logo.nodes.map(([tag, attrs], index) => createElement(tag, { key: index, ...attrs }))}
+      {logo.nodes.map(([tag, attrs]) =>
+        createElement(tag, { key: JSON.stringify([tag, attrs]), ...attrs }),
+      )}
     </svg>
   );
 }

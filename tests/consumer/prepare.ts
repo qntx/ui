@@ -16,7 +16,7 @@ export type CommandResult = {
 export const execute = (cmd: ReadonlyArray<string>, cwd: string): CommandResult => {
   const result = Bun.spawnSync({ cmd: [...cmd], cwd, stdout: "pipe", stderr: "pipe" });
   return {
-    code: result.exitCode,
+    code: result.exitCode ?? 1,
     output: `${result.stdout.toString()}${result.stderr.toString()}`,
   };
 };

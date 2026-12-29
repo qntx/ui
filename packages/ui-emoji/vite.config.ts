@@ -49,7 +49,7 @@ const pack: PackUserConfig[] = [
     },
     deps: { neverBundle: true },
     outExtensions: () => ({ js: ".js", dts: ".d.ts" }),
-    dts: { generator: "tsgo", tsconfig: "tsconfig.native.json", emitDtsOnly: true },
+    dts: { generator: "tsgo", tsconfig: "tsconfig.native.json", dtsOnly: true },
   },
 ];
 

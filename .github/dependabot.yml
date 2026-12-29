@@ -9,6 +9,17 @@ updates:
       interval: "weekly"
     cooldown:
       default-days: 7
+    ignore:
+      # Babel 8 is blocked by React Native's Babel preset, which requires @babel/core 7.
+      - dependency-name: "@babel/core"
+        versions: ["8.x"]
+      # Expo SDK 59 is published on the next channel; adopt it as one SDK migration.
+      - dependency-name: "@expo/ui"
+        versions: ["59.x"]
+      - dependency-name: "babel-preset-expo"
+        versions: ["59.x"]
+      - dependency-name: "jest-expo"
+        versions: ["59.x"]
     groups:
       bun-minor-patch:
         patterns: ["*"]

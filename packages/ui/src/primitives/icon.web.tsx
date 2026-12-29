@@ -32,9 +32,9 @@ export function IconShape({
       {...(testID === undefined ? {} : { "data-testid": testID })}
     >
       {accessibilityLabel === undefined ? undefined : <title>{accessibilityLabel}</title>}
-      {nodes.map(([tag, attrs], index) =>
+      {nodes.map(([tag, attrs]) =>
         createElement(tag, {
-          key: index,
+          key: JSON.stringify([tag, attrs]),
           ...attrs,
           ...(attrs["stroke"] === undefined ? {} : { strokeWidth }),
         }),

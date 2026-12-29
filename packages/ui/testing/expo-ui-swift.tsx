@@ -57,7 +57,7 @@ const modifierLabel = (modifiers: ReadonlyArray<unknown> | undefined): string | 
 
 const modifierDisabled = (modifiers: ReadonlyArray<unknown> | undefined): boolean =>
   (modifiers ?? []).some(
-    (m) => typeof m === "object" && m !== null && "disabled" in m && m["disabled"] === true,
+    (m) => typeof m === "object" && m !== null && "disabled" in m && m.disabled === true,
   );
 
 export function Button({
