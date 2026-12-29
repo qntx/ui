@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   conformance:
-    uses: qntx/workflows/.github/workflows/ci-conformance.yml@a4d30143c131c2220153323fd3090cac9c65e5e2 # v4.1.0
+    uses: qntx/workflows/.github/workflows/ci-conformance.yml@735699cf6f3b4c95cd47068a17ae4e3d13e71a6d # v4.1.1
     permissions:
       contents: read
     with:
