@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
@@ -23,7 +23,13 @@ function makeNavigation(): Navigation {
   };
 }
 
-function Harness({ align }: { align?: "start" | "center" | undefined }): ReactElement {
+function Harness({
+  align,
+  onSelect,
+}: {
+  align?: "start" | "center" | undefined;
+  onSelect?: (() => void) | undefined;
+}): ReactElement {
   const [open, setOpen] = useState(true);
   return (
     <UiProvider>
@@ -38,7 +44,7 @@ function Harness({ align }: { align?: "start" | "center" | undefined }): ReactEl
               key: "delete",
               label: "Delete for me",
               destructive: true,
-              onSelect: () => undefined,
+              onSelect: onSelect ?? (() => undefined),
               testID: "action-delete",
             },
           ]}
@@ -91,6 +97,23 @@ describe("ActionSheet (web)", () => {
     render(<Harness align="center" />);
     const label = screen.getByText("Delete for me");
     expect(label.className).toContain("text-center");
+  });
+
+  it("runs a follow-up action after the sheet rewind task", () => {
+    vi.useFakeTimers();
+    try {
+      const order: string[] = [];
+      render(<Harness onSelect={() => order.push("select")} />);
+
+      fireEvent.click(screen.getByTestId("action-delete"));
+      // oxlint-disable-next-line eslint/no-restricted-properties -- fake-timer task models the queued history rewind
+      globalThis.setTimeout(() => order.push("rewind"));
+      vi.advanceTimersByTime(1);
+
+      expect(order).toStrictEqual(["rewind", "select"]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("portals root-owned action sheets at the root theme and ordinary sheets at the scope", () => {
