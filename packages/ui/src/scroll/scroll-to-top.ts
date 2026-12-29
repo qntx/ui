@@ -1,4 +1,4 @@
-import { createContext, use, useEffect, useEffectEvent } from "react";
+import { createContext, use } from "react";
 
 export type ScrollToTopController = {
   /** Registers a scroller's jump-to-top action. Returns an unregister function. */
@@ -33,15 +33,4 @@ function noop(): void {
 /** Returns the nearest scope's scroll-to-top trigger (a no-op outside any scope). */
 export function useScrollToTop(): () => void {
   return use(ScrollToTopContext)?.scrollToTop ?? noop;
-}
-
-/**
- * Registers a scroller's jump-to-top action with the nearest scope. Used by the scrollable
- * primitives; the callback is wrapped in an effect event so the registration effect depends only on
- * the scope's controller.
- */
-export function useRegisterScrollToTop(scrollToTop: () => void): void {
-  const controller = use(ScrollToTopContext);
-  const onScrollToTop = useEffectEvent(scrollToTop);
-  useEffect(() => controller?.register(onScrollToTop), [controller]);
 }

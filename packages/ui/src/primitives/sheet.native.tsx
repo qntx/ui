@@ -12,7 +12,7 @@ import {
 import { View as RNView } from "react-native";
 import { ScopedTheme as UniwindScopedTheme, useResolveClassNames, useUniwind } from "uniwind";
 
-import { TopBarScrollContext } from "../components/top-bar-scroll";
+import { ScrollReset } from "../scroll/scroll-reset";
 import { useOverlayPresence } from "./overlay-presence";
 import { SafeArea } from "./safe-area";
 import { SheetScrollableContext } from "./sheet-scrollable";
@@ -25,7 +25,7 @@ import { View } from "./view";
 // leave the Text subtree they were opened from, so Text nesting resets at each boundary.
 const textRoot = (content: ReactElement): ReactElement => (
   <TextAncestorContext value={false}>
-    <TopBarScrollContext value={undefined}>{content}</TopBarScrollContext>
+    <ScrollReset>{content}</ScrollReset>
   </TextAncestorContext>
 );
 

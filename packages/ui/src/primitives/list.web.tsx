@@ -14,8 +14,8 @@ import type { ReactElement, ReactNode } from "react";
 import { ItemVisibilityContext } from "../media/item-visibility";
 import type { ItemVisibility } from "../media/item-visibility";
 import { GrowInPlaceContext, useGrowInPlaceHold } from "../scroll/grow-in-place";
-import { ScrollInsetContext } from "../scroll/scroll-context";
-import { useRegisterScrollToTop } from "../scroll/scroll-to-top";
+import { ScrollInsetContext, useRegisterScrollToTop } from "../scroll/scroll-context";
+import { ScrollReset } from "../scroll/scroll-reset";
 import { pickAnchor } from "./list-anchor";
 import type { AnchorRow } from "./list-anchor";
 import type { ListAnchor, ListProps, ListRenderItemInfo } from "./list.types";
@@ -439,6 +439,7 @@ export function List<ItemT>({
     };
   }, [windowScroll, reportsOffset]);
   useRegisterScrollToTop(() => {
+    converge.current?.cancel();
     pinDone.current = true;
     if (windowScroll === true) {
       globalThis.scrollTo({ top: 0 });
@@ -504,10 +505,10 @@ export function List<ItemT>({
   // The web LegendList takes no className; wrap the list for styling. It reports no content size
   // either, so a grow-in-place hold releases on its fallback timer.
   return (
-    <ScrollInsetContext value={0}>
+    <ScrollReset>
       <GrowInPlaceContext value={hold.growInPlace}>
         {className === undefined ? list : <div className={className}>{list}</div>}
       </GrowInPlaceContext>
-    </ScrollInsetContext>
+    </ScrollReset>
   );
 }

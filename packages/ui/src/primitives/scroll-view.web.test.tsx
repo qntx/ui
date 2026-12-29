@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { ScrollInset } from "../scroll/scroll-inset";
 import { useScrollToTop } from "../scroll/scroll-to-top";
 import { ScrollToTopScope } from "../scroll/scroll-to-top-scope";
+import { List } from "./list";
 import { ScrollView } from "./scroll-view";
 
 describe("ScrollView (web)", () => {
@@ -33,6 +34,27 @@ describe("ScrollView (web)", () => {
     expect(padding("outer")).toBe("36px");
     expect(padding("strip")).toBe("");
     expect(padding("inner")).toBe("");
+  });
+
+  it("applies live clearance to the Legend content host", () => {
+    const page = (bottom: number): ReactElement => (
+      <ScrollInset bottom={bottom}>
+        <List
+          data={[]}
+          renderItem={() => undefined}
+          contentPaddingBottom={4}
+          ListEmptyComponent={<ScrollView testID="empty" />}
+        />
+      </ScrollInset>
+    );
+    const { container, rerender } = render(page(0));
+    const content = container.querySelector<HTMLElement>('[style*="padding-bottom"]');
+    expect(content?.style.paddingBottom).toBe("4px");
+    rerender(page(36));
+    expect(content?.style.paddingBottom).toBe("40px");
+    expect(screen.getByTestId("empty").querySelector("div")?.style.paddingBottom).toBe("");
+    rerender(page(0));
+    expect(content?.style.paddingBottom).toBe("4px");
   });
 
   it("renders children in a flow container that leaves scrolling to the window", () => {

@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { useItemVisible } from "../media/item-visibility";
 import { ScrollInset } from "../scroll/scroll-inset";
-import { ScrollToTopContext, createScrollToTopController } from "../scroll/scroll-to-top";
+import { createScrollToTopController } from "../scroll/scroll-to-top";
+import { ScrollToTopScope } from "../scroll/scroll-to-top-scope";
 import { List } from "./list";
 import type { ListAnchor, ListAnchorStore, ListHandle } from "./list.types";
 
@@ -607,7 +608,7 @@ describe("List (web)", () => {
   it("scrolls the window to the top through the scroll-to-top controller", () => {
     const controller = createScrollToTopController();
     render(
-      <ScrollToTopContext value={controller}>
+      <ScrollToTopScope controller={controller}>
         <List
           data={DATA}
           keyExtractor={(row) => row.id}
@@ -615,7 +616,7 @@ describe("List (web)", () => {
           renderItem={renderRow}
           windowScroll
         />
-      </ScrollToTopContext>,
+      </ScrollToTopScope>,
     );
     setScrollY(400);
     act(() => {

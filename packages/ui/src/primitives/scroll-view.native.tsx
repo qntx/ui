@@ -8,10 +8,13 @@ import Animated, { useAnimatedScrollHandler } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { useResolveClassNames, withUniwind } from "uniwind";
 
-import { TopBarScrollContext } from "../components/top-bar-scroll";
-import { ScrollInsetContext } from "../scroll/scroll-context";
+import {
+  ScrollInsetContext,
+  useRegisterScrollToTop,
+  useScrollDefaults,
+} from "../scroll/scroll-context";
 import { createScrollDragEnd, ScrollDragContext } from "../scroll/scroll-drag";
-import { useRegisterScrollToTop } from "../scroll/scroll-to-top";
+import { ScrollReset } from "../scroll/scroll-reset";
 import type { ScrollViewProps } from "./scroll-view.types";
 import { SheetScrollableContext } from "./sheet-scrollable";
 
@@ -28,33 +31,24 @@ export function ScrollView({
   keyboardAware,
   keyboardShouldPersistTaps,
   keyboardDismissMode,
-  contentInsetAdjustmentBehavior,
   showsHorizontalScrollIndicator,
   initialScrollX,
   onScrollX,
-  scrollOffset,
-  contentPaddingTop,
-  progressViewOffset,
-  onScrollBeginDrag,
-  onMomentumScrollBegin,
-  onScrollEndDrag,
-  onMomentumScrollEnd,
   onRefresh,
   refreshing,
   testID,
+  ...scrollProps
 }: ScrollViewProps): ReactElement {
-  const parentTopBar = use(TopBarScrollContext);
-  const topBar = horizontal === true ? undefined : parentTopBar;
-  const effectiveScrollOffset = scrollOffset ?? topBar?.scrollOffset;
-  const effectiveContentPaddingTop =
-    horizontal === true ? contentPaddingTop : (contentPaddingTop ?? topBar?.contentPaddingTop);
-  const effectiveInsetBehavior =
-    contentInsetAdjustmentBehavior ?? (topBar === undefined ? undefined : "never");
-  const effectiveProgressViewOffset = progressViewOffset ?? topBar?.progressViewOffset;
-  const effectiveOnScrollBeginDrag = onScrollBeginDrag ?? topBar?.onScrollBeginDrag;
-  const effectiveOnMomentumScrollBegin = onMomentumScrollBegin ?? topBar?.onMomentumScrollBegin;
-  const effectiveOnScrollEndDrag = onScrollEndDrag ?? topBar?.onScrollEndDrag;
-  const effectiveOnMomentumScrollEnd = onMomentumScrollEnd ?? topBar?.onMomentumScrollEnd;
+  const {
+    scrollOffset: effectiveScrollOffset,
+    contentPaddingTop: effectiveContentPaddingTop,
+    progressViewOffset: effectiveProgressViewOffset,
+    contentInsetAdjustmentBehavior: effectiveInsetBehavior,
+    onScrollBeginDrag: effectiveOnScrollBeginDrag,
+    onScrollEndDrag: effectiveOnScrollEndDrag,
+    onMomentumScrollBegin: effectiveOnMomentumScrollBegin,
+    onMomentumScrollEnd: effectiveOnMomentumScrollEnd,
+  } = useScrollDefaults({ ...scrollProps, horizontal });
   const ref = useRef<ScrollViewInstance>(null);
   const awareRef = useRef<KeyboardAwareScrollViewRef>(null);
   // Inside a scrollable Sheet this scroller IS the sheet's scrollable, as a `List` is. A
@@ -70,9 +64,13 @@ export function ScrollView({
       sheetScrollable.current = null;
     };
   }, [sheetScrollable, keyboardAware]);
-  useRegisterScrollToTop(() => {
-    (keyboardAware === true ? awareRef : ref).current?.scrollTo({ y: 0, animated: true });
-  });
+  useRegisterScrollToTop(
+    horizontal === true
+      ? undefined
+      : () => {
+          (keyboardAware === true ? awareRef : ref).current?.scrollTo({ y: 0, animated: true });
+        },
+  );
   // Notifies children whose touch stream ended on scroll interception when the drag actually
   // ends — held press feedback releases on real finger lift, not on the intercept.
   const [dragEnd] = useState(() => createScrollDragEnd());
@@ -137,9 +135,7 @@ export function ScrollView({
     );
   const content = (
     <ScrollDragContext value={dragEnd.subscribe}>
-      <ScrollInsetContext value={0}>
-        <TopBarScrollContext value={undefined}>{children}</TopBarScrollContext>
-      </ScrollInsetContext>
+      <ScrollReset>{children}</ScrollReset>
     </ScrollDragContext>
   );
   if (keyboardAware === true) {
@@ -149,6 +145,8 @@ export function ScrollView({
         className={className}
         contentContainerClassName={contentClassName}
         bottomOffset={KEYBOARD_BOTTOM_OFFSET}
+        contentInsetAdjustmentBehavior={effectiveInsetBehavior}
+        {...(refreshControl === undefined ? {} : { refreshControl })}
         keyboardShouldPersistTaps={keyboardShouldPersistTaps}
         keyboardDismissMode={keyboardDismissMode}
         onScroll={onScroll}

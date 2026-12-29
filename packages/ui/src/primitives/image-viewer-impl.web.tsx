@@ -4,9 +4,9 @@ import { Lightbox, useController, useNavigationState } from "yet-another-react-l
 import Zoom from "yet-another-react-lightbox/plugins/zoom";
 
 import { IconButton, IconButtonFace } from "../components/icon-button";
-import { TopBarScrollContext } from "../components/top-bar-scroll";
 import { useBreakpoint } from "../hooks/use-breakpoint";
 import { useUiStrings } from "../provider/ui-hooks";
+import { ScrollReset } from "../scroll/scroll-reset";
 import type { ImageViewerImplProps } from "./image-viewer-impl.types";
 import { MenuButton } from "./menu-button";
 import { OverlayPortalContext } from "./overlay-portal";
@@ -224,7 +224,7 @@ export function ImageViewerImpl({
         controls: () => (
           // Context crosses portals: reset Text nesting so overlay content keeps the default size.
           <TextAncestorContext value={false}>
-            <TopBarScrollContext value={undefined}>
+            <ScrollReset>
               <OverlayPortalContext value={overlayPortal}>
                 <ScopedThemePortal>
                   <Chrome
@@ -261,7 +261,7 @@ export function ImageViewerImpl({
                   }}
                 />
               </OverlayPortalContext>
-            </TopBarScrollContext>
+            </ScrollReset>
           </TextAncestorContext>
         ),
       }}

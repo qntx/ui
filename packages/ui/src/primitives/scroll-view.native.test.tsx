@@ -1,34 +1,19 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import { render, screen } from "@testing-library/react-native";
 import type { ReactElement, ReactNode } from "react";
-import { ScrollView as RNScrollView } from "react-native";
-import { useSharedValue } from "react-native-reanimated";
+import { ScrollView as RNScrollView, StyleSheet } from "react-native";
 
-import { TopBarScrollContext } from "../components/top-bar-scroll";
+import { ScrollDefaultsContext } from "../scroll/scroll-context";
 import { ScrollInset } from "../scroll/scroll-inset";
 import { createScrollToTopController } from "../scroll/scroll-to-top";
 import { ScrollToTopScope } from "../scroll/scroll-to-top-scope";
+import { List } from "./list";
 import { ScrollView } from "./scroll-view";
 import { Text } from "./text";
 
 function TopBarHarness({ children }: { readonly children: ReactNode }): ReactElement {
-  const scrollOffset = useSharedValue(0);
-  const hidden = useSharedValue(0);
   return (
-    <TopBarScrollContext
-      value={{
-        scrollOffset,
-        hidden,
-        contentPaddingTop: 123,
-        progressViewOffset: 123,
-        onScrollBeginDrag: () => undefined,
-        onMomentumScrollBegin: () => undefined,
-        onScrollEndDrag: () => undefined,
-        onMomentumScrollEnd: () => undefined,
-      }}
-    >
-      {children}
-    </TopBarScrollContext>
+    <ScrollDefaultsContext value={{ contentPaddingTop: 123 }}>{children}</ScrollDefaultsContext>
   );
 }
 
@@ -60,6 +45,37 @@ describe("ScrollView (native)", () => {
     for (const id of ["inner", "strip"]) {
       expect(screen.getByTestId(id).props["contentContainerStyle"]).toBeUndefined();
     }
+  });
+
+  it("explicit zero beats defaults", async () => {
+    const page = (contentPaddingTop?: number): ReactElement => {
+      const props = { contentPaddingTop, onRefresh: jest.fn() };
+      return (
+        <ScrollDefaultsContext
+          value={{
+            contentPaddingTop: 123,
+            progressViewOffset: 150,
+            contentInsetAdjustmentBehavior: "never",
+          }}
+        >
+          <ScrollView {...props} />
+          <List {...props} data={[]} renderItem={() => undefined} />
+        </ScrollDefaultsContext>
+      );
+    };
+    const utils = await render(page());
+    const check = (top: number): void => {
+      const hosts = utils.container.queryAll((node) => node.type === "RCTScrollView");
+      expect(hosts).toHaveLength(2);
+      for (const host of hosts) {
+        expect(StyleSheet.flatten(host.props["contentContainerStyle"]).paddingTop).toBe(top);
+        expect(host.props["contentInsetAdjustmentBehavior"]).toBe("never");
+        expect(host.props["refreshControl"].props.progressViewOffset).toBe(150);
+      }
+    };
+    check(123);
+    await utils.rerender(page(0));
+    check(0);
   });
 
   it("renders children", async () => {

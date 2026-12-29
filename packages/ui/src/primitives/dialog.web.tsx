@@ -2,9 +2,9 @@ import { Dialog as BaseDialog } from "@base-ui/react/dialog";
 import { useEffect, useEffectEvent, useRef } from "react";
 import type { ReactElement } from "react";
 
-import { TopBarScrollContext } from "../components/top-bar-scroll";
 import { useOverlayBackPress } from "../platform/navigation";
 import { useCn } from "../provider/ui-hooks";
+import { ScrollReset } from "../scroll/scroll-reset";
 import type { DialogProps } from "./dialog.types";
 import { useOverlayPresence } from "./overlay-presence";
 import { ScopedThemePortal } from "./scoped-theme-portal.web";
@@ -60,7 +60,7 @@ export function Dialog({
         <ScopedThemePortal>
           {/* Context crosses portals: reset Text nesting so overlay content keeps the default size. */}
           <TextAncestorContext value={false}>
-            <TopBarScrollContext value={undefined}>
+            <ScrollReset>
               <BaseDialog.Backdrop
                 className={cn("bg-overlay z-modal fixed inset-0", "backdrop-motion")}
               />
@@ -89,7 +89,7 @@ export function Dialog({
                   <div className="mt-6">{children}</div>
                 </SquircleView>
               </BaseDialog.Popup>
-            </TopBarScrollContext>
+            </ScrollReset>
           </TextAncestorContext>
         </ScopedThemePortal>
       </BaseDialog.Portal>

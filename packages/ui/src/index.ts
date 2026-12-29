@@ -45,10 +45,11 @@ export type { CardProps } from "./primitives/card.types";
 export { SquircleView } from "./primitives/squircle-view";
 export type { SquircleViewProps } from "./primitives/squircle-view.types";
 export {
-  createScrollToTopController,
+  ScrollDefaultsContext,
+  ScrollRegistrationContext,
   useRegisterScrollToTop,
-  useScrollToTop,
-} from "./scroll/scroll-to-top";
+} from "./scroll/scroll-context";
+export { createScrollToTopController, useScrollToTop } from "./scroll/scroll-to-top";
 export type { ScrollToTopController } from "./scroll/scroll-to-top";
 export { ScrollToTopScope } from "./scroll/scroll-to-top-scope";
 export { useGrowInPlace } from "./scroll/grow-in-place";

@@ -2,9 +2,8 @@ import { describe, expect, it, jest } from "@jest/globals";
 import { TrueSheet } from "@lodev09/react-native-true-sheet";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import type { ReactElement, ReactNode } from "react";
-import { useSharedValue } from "react-native-reanimated";
 
-import { TopBarScrollContext } from "../components/top-bar-scroll";
+import { ScrollDefaultsContext } from "../scroll/scroll-context";
 import { List } from "./list";
 import { ScrollView } from "./scroll-view";
 import { Sheet } from "./sheet";
@@ -30,23 +29,8 @@ function trueSheetInstance(text: string): TrueSheet {
 }
 
 function TopBarHarness({ children }: { readonly children: ReactNode }): ReactElement {
-  const scrollOffset = useSharedValue(0);
-  const hidden = useSharedValue(0);
   return (
-    <TopBarScrollContext
-      value={{
-        scrollOffset,
-        hidden,
-        contentPaddingTop: 123,
-        progressViewOffset: 123,
-        onScrollBeginDrag: () => undefined,
-        onMomentumScrollBegin: () => undefined,
-        onScrollEndDrag: () => undefined,
-        onMomentumScrollEnd: () => undefined,
-      }}
-    >
-      {children}
-    </TopBarScrollContext>
+    <ScrollDefaultsContext value={{ contentPaddingTop: 123 }}>{children}</ScrollDefaultsContext>
   );
 }
 

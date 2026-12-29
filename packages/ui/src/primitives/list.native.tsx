@@ -8,14 +8,17 @@ import type { ScrollViewProps, ViewInstance } from "react-native";
 import { ScrollViewMarker } from "react-native-screens/experimental";
 import { useResolveClassNames } from "uniwind";
 
-import { TopBarScrollContext } from "../components/top-bar-scroll";
 import { ItemVisibilityContext } from "../media/item-visibility";
 import type { ItemVisibility } from "../media/item-visibility";
 import { GrowInPlaceContext, useGrowInPlaceHold } from "../scroll/grow-in-place";
 import type { GrowInPlace } from "../scroll/grow-in-place";
-import { ScrollInsetContext } from "../scroll/scroll-context";
+import {
+  ScrollInsetContext,
+  useRegisterScrollToTop,
+  useScrollDefaults,
+} from "../scroll/scroll-context";
 import { createScrollDragEnd, ScrollDragContext } from "../scroll/scroll-drag";
-import { useRegisterScrollToTop } from "../scroll/scroll-to-top";
+import { ScrollReset } from "../scroll/scroll-reset";
 import type { ListProps, ListRenderItemInfo, ListScrollEndDragEvent } from "./list.types";
 import { SheetScrollableContext } from "./sheet-scrollable";
 
@@ -116,16 +119,9 @@ export function List<ItemT>({
   estimatedItemSize,
   onEndReached,
   onScrollOffset,
-  scrollOffset,
-  onScrollEndDrag,
   keyboardDismissMode,
   onViewableIndices,
-  onScrollBeginDrag,
-  onMomentumScrollBegin,
-  onMomentumScrollEnd,
-  contentPaddingTop,
   contentPaddingBottom,
-  progressViewOffset,
   refreshTintColor,
   onContentHeight,
   onStartReached,
@@ -137,24 +133,24 @@ export function List<ItemT>({
   hideTopEdgeEffect,
   minContentHeight,
   snapOffsets,
-  contentInsetAdjustmentBehavior,
   ListHeaderComponent,
   ListEmptyComponent,
   ListFooterComponent,
   onRefresh,
   refreshing,
   className,
+  ...scrollProps
 }: ListProps<ItemT>): ReactElement {
-  const topBar = use(TopBarScrollContext);
-  const effectiveScrollOffset = scrollOffset ?? topBar?.scrollOffset;
-  const effectiveContentPaddingTop = contentPaddingTop ?? topBar?.contentPaddingTop;
-  const effectiveProgressViewOffset = progressViewOffset ?? topBar?.progressViewOffset;
-  const effectiveOnScrollBeginDrag = onScrollBeginDrag ?? topBar?.onScrollBeginDrag;
-  const effectiveOnMomentumScrollBegin = onMomentumScrollBegin ?? topBar?.onMomentumScrollBegin;
-  const effectiveOnScrollEndDrag = onScrollEndDrag ?? topBar?.onScrollEndDrag;
-  const effectiveOnMomentumScrollEnd = onMomentumScrollEnd ?? topBar?.onMomentumScrollEnd;
-  const effectiveInsetBehavior =
-    contentInsetAdjustmentBehavior ?? (topBar === undefined ? undefined : "never");
+  const {
+    scrollOffset: effectiveScrollOffset,
+    contentPaddingTop: effectiveContentPaddingTop,
+    progressViewOffset: effectiveProgressViewOffset,
+    contentInsetAdjustmentBehavior: effectiveInsetBehavior,
+    onScrollBeginDrag: effectiveOnScrollBeginDrag,
+    onScrollEndDrag: effectiveOnScrollEndDrag,
+    onMomentumScrollBegin: effectiveOnMomentumScrollBegin,
+    onMomentumScrollEnd: effectiveOnMomentumScrollEnd,
+  } = useScrollDefaults(scrollProps);
   const ref = useRef<LegendListRef>(null);
   // Inside a scrollable Sheet this list IS the sheet's scrollable — hand its handle to the ref
   // the sheet forwards to TrueSheet's `scrollableRef`.
@@ -342,24 +338,22 @@ export function List<ItemT>({
     />
   );
   return (
-    <ScrollInsetContext value={0}>
-      <TopBarScrollContext value={undefined}>
-        <ScrollDragContext value={dragEnd.subscribe}>
-          <GrowInPlaceContext value={hold.growInPlace}>
-            {Platform.OS === "ios" && sheetScrollable === undefined ? (
-              <ScrollViewMarker
-                style={markerStyle}
-                {...(hideTopEdgeEffect === true ? { scrollEdgeEffects: { top: "hidden" } } : {})}
-              >
-                {list}
-              </ScrollViewMarker>
-            ) : (
-              list
-            )}
-          </GrowInPlaceContext>
-        </ScrollDragContext>
-      </TopBarScrollContext>
-    </ScrollInsetContext>
+    <ScrollReset>
+      <ScrollDragContext value={dragEnd.subscribe}>
+        <GrowInPlaceContext value={hold.growInPlace}>
+          {Platform.OS === "ios" && sheetScrollable === undefined ? (
+            <ScrollViewMarker
+              style={markerStyle}
+              {...(hideTopEdgeEffect === true ? { scrollEdgeEffects: { top: "hidden" } } : {})}
+            >
+              {list}
+            </ScrollViewMarker>
+          ) : (
+            list
+          )}
+        </GrowInPlaceContext>
+      </ScrollDragContext>
+    </ScrollReset>
   );
 }
 
