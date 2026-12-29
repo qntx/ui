@@ -565,6 +565,16 @@ export function formatMediaTime(seconds: number, round?: "up" | "down"): string;
 // @public
 export function formatRelativeTime(createdAtSec: number, nowSec: number, locale: string, now: string): string;
 
+// @public
+export function GestureBoundary(input: GestureBoundaryProps): ReactNode;
+
+// @public (undocumented)
+type GestureBoundaryProps = {
+    pan?: PanGesture | undefined;
+    pager?: NativeGesture | undefined;
+    children: ReactNode;
+};
+
 // @public (undocumented)
 type GestureResponderEvent = Readonly<{
     bubbles: boolean | undefined;
@@ -1348,6 +1358,9 @@ export const OverlayPortalContext: Context<HTMLElement | undefined>;
 export const PagerGestureContext: Context<object | undefined>;
 
 // @public (undocumented)
+type PanGesture = object;
+
+// @public (undocumented)
 export function Path(input: PathProps): ReactElement;
 
 // @public (undocumented)
@@ -1610,6 +1623,21 @@ export const ScrollChromeContext: Context<SharedValue<number> | undefined>;
 
 // @public
 export function scrollChromeStep(hidden: SharedValue<number>, traveled: SharedValue<number>, offset: number, delta: number): void;
+
+// @public (undocumented)
+type ScrollDefaults = Pick<ScrollViewProps, "scrollOffset" | "contentPaddingTop" | "progressViewOffset" | "contentInsetAdjustmentBehavior" | "onScrollBeginDrag" | "onScrollEndDrag" | "onMomentumScrollBegin" | "onMomentumScrollEnd">;
+
+// @public
+export const ScrollDefaultsContext: Context<ScrollDefaults | undefined>;
+
+// @public
+export function ScrollInset(input: {
+    bottom: number;
+    children: ReactNode;
+}): ReactNode;
+
+// @public
+export const ScrollRegistrationContext: Context<((jump: () => void) => () => void) | undefined>;
 
 // @public (undocumented)
 export type ScrollToTopController = {
@@ -2181,11 +2209,6 @@ type TopBarList = {
     readonly scrollOffset: SharedValue<number>;
     readonly hidden: SharedValue<number>;
     readonly contentPaddingTop: number;
-    readonly progressViewOffset: number;
-    readonly onScrollBeginDrag: () => void;
-    readonly onMomentumScrollBegin: () => void;
-    readonly onScrollEndDrag: (event: ListScrollEndDragEvent) => void;
-    readonly onMomentumScrollEnd: () => void;
 };
 
 // @public
@@ -2328,7 +2351,7 @@ type UseReducedMotion = () => boolean;
 export const useReducedMotion: UseReducedMotion;
 
 // @public
-export function useRegisterScrollToTop(scrollToTop: () => void): void;
+export function useRegisterScrollToTop(scrollToTop: (() => void) | undefined): void;
 
 // @public (undocumented)
 export function useScreenFocused(): boolean;
@@ -2361,11 +2384,7 @@ export function useTabPage(): TabPage;
 export const useTokenColor: TokenColor;
 
 // @public
-export function useTopBar(): {
-    readonly hidden: TopBarList["hidden"];
-    readonly scrollOffset: TopBarList["scrollOffset"];
-    readonly contentPaddingTop: TopBarList["contentPaddingTop"];
-} | undefined;
+export function useTopBar(): TopBarList | undefined;
 
 // @public
 export function useTopBarGeometry(): TopBarGeometry;

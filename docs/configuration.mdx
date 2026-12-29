@@ -1,6 +1,6 @@
 ---
 title: Configuration
-description: Configuring translated strings, locale, product classes and the spinner with UiProvider.
+description: Configure UiProvider, theme, scroll clearance and gesture priority.
 ---
 
 Every component works without a provider. Add one at the app root to supply translated strings,
@@ -69,3 +69,39 @@ import { ScopedTheme } from "@qntx/ui";
   <PreviewCard />
 </ScopedTheme>;
 ```
+
+## Scroll clearance and gestures
+
+Supply the space a fixed bar still covers **after** safe-area and keyboard overlap. For example,
+if the bar covers another 36 units, a list with 4 units of bottom padding gets 40. Update `bottom`
+when the bar moves. Use CSS pixels on web, points on iOS and dp on Android.
+
+```tsx
+import { ScrollInset, ScrollView } from "@qntx/ui";
+
+<ScrollInset bottom={36}>
+  <ScrollView>{children}</ScrollView>
+</ScrollInset>;
+```
+
+The nearest `ScrollInset` replaces its parent. Without one the clearance is zero. Negative or
+nonfinite values throw `RangeError("Invalid scroll inset")`. Only outer vertical `List` and
+`ScrollView` hosts consume it. Horizontal rows and nested scrollers do not inherit it.
+
+On native, `ScrollDefaultsContext` accepts `scrollOffset`, `contentPaddingTop`, `progressViewOffset`,
+`contentInsetAdjustmentBehavior`, `onScrollBeginDrag`, `onScrollEndDrag`, `onMomentumScrollBegin`
+and `onMomentumScrollEnd`. Each explicit non-nullish prop wins, including zero. The refresh offset
+is the indicator's absolute resting position, not an additional gap above the content.
+
+To own scroll-to-top on either host, pass a function to `ScrollRegistrationContext` that accepts
+one jump and returns its unregister function. `ScrollToTopScope` supplies this automatically.
+Replacing the function or unmounting releases the registration. Scrollers, sheets, dialogs and
+image viewers isolate their contents from all three inputs.
+
+On native, pass the competing gestures from `usePanGesture` and `useNativeGesture` in
+`react-native-gesture-handler` to `<GestureBoundary pan={pan} pager={pager}>`. Horizontal rows
+such as `ChipRow` take priority over the pan. Custom sliders, including the audio scrubber, take
+priority over both while dragging. Cancellation releases the drag without committing. Each omitted
+relation inherits independently through lists, but not into overlays. Swapped or invalid gestures
+throw `TypeError("Invalid gesture relation")`. On web the boundary returns its children unchanged.
+Neither provider adds a layout node.

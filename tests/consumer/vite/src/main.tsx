@@ -3,7 +3,12 @@ import { createRoot } from "react-dom/client";
 
 import {
   Button,
+  createScrollToTopController,
+  GestureBoundary,
   HoverCard,
+  ScrollDefaultsContext,
+  ScrollInset,
+  ScrollRegistrationContext,
   Pressable,
   Text,
   TextField,
@@ -43,6 +48,7 @@ Object.assign(window, {
 });
 
 function App() {
+  const [scroll] = useState(createScrollToTopController);
   const [value, setValue] = useState("");
   const [accent, setAccent] = useState<string | undefined>(params.get("accent") ?? "copper");
   const palette = matchMedia(`(min-width: ${themeTokens.breakpoints.sm}px)`).matches
@@ -52,7 +58,15 @@ function App() {
     <UiProvider classes={themeTokens.classes}>
       <ThemeSync accent={accent} textSize="default" theme={theme} tokens={themeTokens} />
       <View className="gap-4 p-6">
-        <Button label="Vite consumer button" variant="secondary" testID="consumer-button" />
+        <ScrollRegistrationContext value={scroll.register}>
+          <ScrollDefaultsContext value={{ contentPaddingTop: 0 }}>
+            <ScrollInset bottom={36}>
+              <GestureBoundary>
+                <Button label="Vite consumer button" variant="secondary" testID="consumer-button" />
+              </GestureBoundary>
+            </ScrollInset>
+          </ScrollDefaultsContext>
+        </ScrollRegistrationContext>
         <TextField
           value={value}
           onChangeText={setValue}

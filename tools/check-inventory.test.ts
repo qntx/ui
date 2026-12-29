@@ -67,6 +67,7 @@ const foundationInfrastructure = [
   "BlurTargetProvider",
   "EdgeFade",
   "Entrance",
+  "GestureBoundary",
   "Glass",
   "GlassSurface",
   "KeyboardAvoid",
@@ -77,6 +78,7 @@ const foundationInfrastructure = [
   "SafeArea",
   "ScopedTheme",
   "ScreenBlurTarget",
+  "ScrollInset",
   "SoftEdgeBand",
   "Spacer",
   "SquircleView",
@@ -90,7 +92,7 @@ const foundationInfrastructure = [
 const exemptPlatformGroups = [
   [["BlurTarget", "BlurTargetProvider", "ScreenBlurTarget"], ["android"]],
   [
-    ["KeyboardAvoid", "KeyboardSticky", "SafeArea"],
+    ["GestureBoundary", "KeyboardAvoid", "KeyboardSticky", "SafeArea"],
     ["ios", "android"],
   ],
   [["Sticky"], ["web"]],
@@ -106,6 +108,7 @@ const exemptPlatformGroups = [
       "Rect",
       "Reveal",
       "ScopedTheme",
+      "ScrollInset",
       "ScrollView",
       "Spacer",
       "Svg",
@@ -239,6 +242,8 @@ it("partitions exports, planned, outgoing and deferred items and rejects omitted
     );
   }
   for (const [name, change, cause] of [
+    ["GestureBoundary", { disposition: "replace" }, "foundation"],
+    ["ScrollInset", { disposition: "replace" }, "foundation"],
     ["Button", { ownerIssue: 35 }, "#48"],
     ["Button", { studyIssue: 70 }, "#66"],
     ["Icon", { disposition: "foundation" }, "foundation"],

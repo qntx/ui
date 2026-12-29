@@ -11,7 +11,7 @@ import { scanClasses } from "./check-classnames";
 import { exportedComponents } from "./check-gallery";
 import { checkGroundTruth, splitVariants, utilityFamily } from "./class-ground-truth";
 import type { Component } from "./component-registry";
-import { components, legacy, slug } from "./component-registry";
+import { components, legacy, providers, slug } from "./component-registry";
 import { collectSpecimens, statesOnPlatform } from "./gen-gallery";
 import type { SpecimenRecord } from "./gen-gallery";
 
@@ -23,9 +23,8 @@ const stem = (name: string): string => `packages/ui/src/components/${slug(name)}
 
 function entryFiles(
   root: string,
-  name: string,
+  base: string,
 ): { web: string; native: string; sources: string[] } {
-  const base = stem(name);
   const resolve = (suffixes: string[]) => {
     for (const suffix of suffixes) {
       for (const ext of ["tsx", "ts"]) {
@@ -132,7 +131,7 @@ function packageEntries(root: string, names: Set<string>): string[] {
   }
   for (const [key, name] of entries) {
     const files =
-      key === "." ? { web: barrel, native: barrel, sources: [] } : entryFiles(root, name);
+      key === "." ? { web: barrel, native: barrel, sources: [] } : entryFiles(root, stem(name));
     const webFile = output(files.web);
     const nativeFile = output(files.native);
     const web = { types: `./dist/web/${webFile}.d.mts`, default: `./dist/web/${webFile}.mjs` };
@@ -271,7 +270,7 @@ async function checkRecipes(root: string, name: string, component: Component): P
   }).visit(program);
 
   const { contrast } = component;
-  const { sources } = entryFiles(root, name);
+  const { sources } = entryFiles(root, stem(name));
   const { occurrences, violations } = scanClasses(root, [styles, ...sources]);
   const classes = new Set(occurrences.map((item) => splitVariants(item.className).utility));
   if (contrast.length === 0) {
@@ -378,15 +377,189 @@ function evidence(
   return errors;
 }
 
+type Provider = (typeof providers)[number];
+
+function imports(program: Program, source: string, name: string): boolean {
+  return program.body.some(
+    (node) =>
+      node.type === "ImportDeclaration" &&
+      node.source.value === source &&
+      node.specifiers.some(
+        (spec) =>
+          spec.type === "ImportSpecifier" &&
+          spec.imported.type === "Identifier" &&
+          spec.imported.name === name &&
+          spec.local.name === name,
+      ),
+  );
+}
+
+function contextOnly(program: Program, name: Provider, context: string | undefined): boolean {
+  const body = program.body.filter(
+    (node) =>
+      node.type === "ExportNamedDeclaration" &&
+      node.declaration?.type === "FunctionDeclaration" &&
+      node.declaration.id?.name === name,
+  );
+  let returns = 0;
+  let valid = false;
+  new Visitor({
+    ReturnStatement(node) {
+      const argument =
+        node.argument?.type === "ParenthesizedExpression"
+          ? node.argument.expression
+          : node.argument;
+      returns += 1;
+      if (context === undefined) {
+        valid = argument?.type === "Identifier" && argument.name === "children";
+        return;
+      }
+      if (argument?.type !== "JSXElement") {
+        return;
+      }
+      const { openingElement, children } = argument;
+      const [value] = openingElement.attributes;
+      const content = children.filter(
+        (node) => node.type !== "JSXText" || node.value.trim() !== "",
+      );
+      const [child] = content;
+      valid =
+        openingElement.name.type === "JSXIdentifier" &&
+        openingElement.name.name === context &&
+        openingElement.attributes.length === 1 &&
+        value?.type === "JSXAttribute" &&
+        value.name.name === "value" &&
+        content.length === 1 &&
+        child?.type === "JSXExpressionContainer" &&
+        child.expression.type === "Identifier" &&
+        child.expression.name === "children";
+    },
+  }).visit({ ...program, body });
+  return valid && returns === 1;
+}
+
+function hasBehavior(program: Program, title: string, provider: Provider): boolean {
+  let found = false;
+  let start = 0;
+  let end = 0;
+  let renders = false;
+  new Visitor({
+    CallExpression(node) {
+      const [label] = node.arguments;
+      if (node.callee.type !== "Identifier") {
+        return;
+      }
+      if (node.callee.name === "it" && label?.type === "Literal" && label.value === title) {
+        ({ start, end } = node);
+      }
+      if (node.callee.name === "expect" && node.start > start && node.end < end) {
+        found = true;
+      }
+    },
+    JSXOpeningElement(node) {
+      if (
+        node.name.type === "JSXIdentifier" &&
+        node.name.name === provider &&
+        node.start > start &&
+        node.end < end
+      ) {
+        renders = true;
+      }
+    },
+  }).visit(program);
+  return found && renders;
+}
+
+function checkProvider(root: string, index: Program, name: Provider): string[] {
+  const errors: string[] = [];
+  const scroll = name === "ScrollInset";
+  const module = scroll ? "scroll/scroll-inset" : "gestures/gesture-boundary";
+  const context = scroll ? "ScrollInsetContext" : "GestureContext";
+  const contextModule = scroll ? "scroll-context" : "gesture-context";
+  const read = (file: string): Program => {
+    const path = join(root, "packages/ui/src", file);
+    return parse(path, existsSync(path) ? readFileSync(path, "utf8") : "");
+  };
+  if (
+    !index.body.some(
+      (node) =>
+        node.type === "ExportNamedDeclaration" &&
+        node.source?.value === `./${module}` &&
+        node.specifiers.some(
+          (spec) =>
+            spec.local.type === "Identifier" &&
+            spec.local.name === name &&
+            spec.exported.type === "Identifier" &&
+            spec.exported.name === name,
+        ),
+    )
+  ) {
+    errors.push(`${name}: provider must be exported directly from ${module}`);
+  }
+  const definition = read(
+    scroll ? "scroll/scroll-context.ts" : "gestures/gesture-context.native.ts",
+  );
+  if (
+    !imports(definition, "react", "createContext") ||
+    !definition.body.some(
+      (node) =>
+        node.type === "ExportNamedDeclaration" &&
+        node.declaration?.type === "VariableDeclaration" &&
+        node.declaration.declarations.some(
+          ({ id, init }) =>
+            id.type === "Identifier" &&
+            id.name === context &&
+            init?.type === "CallExpression" &&
+            init.callee.type === "Identifier" &&
+            init.callee.name === "createContext",
+        ),
+    )
+  ) {
+    errors.push(`${name}: missing React context ${context}`);
+  }
+  const { web, sources } = entryFiles(root, `packages/ui/src/${module}`);
+  for (const file of sources) {
+    const program = read(file.slice("packages/ui/src/".length));
+    const inert = !scroll && file === web;
+    if (
+      (!inert && !imports(program, `./${contextModule}`, context)) ||
+      !contextOnly(program, name, inert ? undefined : context)
+    ) {
+      errors.push(`${name}: ${file}: expected context-only output`);
+    }
+  }
+  const tests = scroll
+    ? ["web", "native"].flatMap(
+        (host) =>
+          [
+            [`primitives/scroll-view.${host}.test.tsx`, "only the outer vertical host pays"],
+            [`primitives/list.${host}.test.tsx`, "changes clearance without moving the anchor"],
+          ] as const,
+      )
+    : ([[`${module}.native.test.tsx`, "only the claimed drag wins"]] as const);
+  for (const [file, title] of tests) {
+    if (!hasBehavior(read(file), title, name)) {
+      errors.push(`${name}: ${file}: missing behavioral evidence: ${title}`);
+    }
+  }
+  return errors;
+}
+
 export async function checkConformance(
   root: string,
   v1: ReadonlyArray<string>,
   registered: typeof components,
   base: ReadonlySet<string>,
+  hostless: ReadonlyArray<Provider> = providers,
 ): Promise<string[]> {
-  const exports = exportedComponents(join(root, barrel));
+  const index = parse(barrel, readFileSync(join(root, barrel), "utf8"));
+  const exports = exportedComponents(join(root, barrel), index);
   const errors: string[] = [];
   const seen = new Set<string>();
+  for (const name of hostless) {
+    errors.push(...checkProvider(root, index, name));
+    seen.add(name);
+  }
   for (const name of v1) {
     if (seen.has(name)) {
       errors.push(`${name}: duplicate legacy entry in ${registry}`);
@@ -450,6 +623,6 @@ if (import.meta.main) {
     process.exit(1);
   }
   console.log(
-    `Conformance passed for ${legacy.length} legacy and ${Object.keys(components).length} registered components`,
+    `Conformance passed for ${legacy.length} legacy, ${providers.length} providers and ${Object.keys(components).length} registered components`,
   );
 }
