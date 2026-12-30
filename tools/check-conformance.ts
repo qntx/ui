@@ -23,8 +23,9 @@ const stem = (name: string): string => `packages/ui/src/components/${slug(name)}
 
 function entryFiles(
   root: string,
-  base: string,
+  shared: string,
 ): { web: string; native: string; sources: string[] } {
+  const base = shared.replace(/\.tsx?$/, "");
   const resolve = (suffixes: string[]) => {
     for (const suffix of suffixes) {
       for (const ext of ["tsx", "ts"]) {
@@ -34,7 +35,7 @@ function entryFiles(
         }
       }
     }
-    return `${base}.tsx`;
+    return shared;
   };
   const web = resolve(["web"]);
   const native = resolve(["native"]);
@@ -131,7 +132,9 @@ function packageEntries(root: string, names: Set<string>): string[] {
   }
   for (const [key, name] of entries) {
     const files =
-      key === "." ? { web: barrel, native: barrel, sources: [] } : entryFiles(root, stem(name));
+      key === "."
+        ? { web: barrel, native: barrel, sources: [] }
+        : entryFiles(root, `${stem(name)}.tsx`);
     const webFile = output(files.web);
     const nativeFile = output(files.native);
     const web = { types: `./dist/web/${webFile}.d.mts`, default: `./dist/web/${webFile}.mjs` };
@@ -270,7 +273,7 @@ async function checkRecipes(root: string, name: string, component: Component): P
   }).visit(program);
 
   const { contrast } = component;
-  const { sources } = entryFiles(root, stem(name));
+  const { sources } = entryFiles(root, `${stem(name)}.tsx`);
   const { occurrences, violations } = scanClasses(root, [styles, ...sources]);
   const classes = new Set(occurrences.map((item) => splitVariants(item.className).utility));
   if (contrast.length === 0) {
@@ -395,12 +398,26 @@ function imports(program: Program, source: string, name: string): boolean {
 }
 
 function contextOnly(program: Program, name: Provider, context: string | undefined): boolean {
-  const body = program.body.filter(
-    (node) =>
-      node.type === "ExportNamedDeclaration" &&
-      node.declaration?.type === "FunctionDeclaration" &&
-      node.declaration.id?.name === name,
-  );
+  const body = program.body.filter((node) => {
+    if (
+      node.type !== "ExportNamedDeclaration" ||
+      node.declaration?.type !== "FunctionDeclaration" ||
+      node.declaration.id?.name !== name
+    ) {
+      return false;
+    }
+    const [props] = node.declaration.params;
+    return (
+      props?.type === "ObjectPattern" &&
+      props.properties.some(
+        (prop) =>
+          prop.type === "Property" &&
+          prop.shorthand &&
+          prop.value.type === "Identifier" &&
+          prop.value.name === "children",
+      )
+    );
+  });
   let returns = 0;
   let valid = false;
   new Visitor({
@@ -474,14 +491,34 @@ function hasBehavior(program: Program, title: string, provider: Provider): boole
   return found && renders;
 }
 
+function definesContext(program: Program, context: string): boolean {
+  return (
+    imports(program, "react", "createContext") &&
+    program.body.some(
+      (node) =>
+        node.type === "ExportNamedDeclaration" &&
+        node.declaration?.type === "VariableDeclaration" &&
+        node.declaration.declarations.some(
+          ({ id, init }) =>
+            id.type === "Identifier" &&
+            id.name === context &&
+            init?.type === "CallExpression" &&
+            init.callee.type === "Identifier" &&
+            init.callee.name === "createContext",
+        ),
+    )
+  );
+}
+
 function checkProvider(root: string, index: Program, name: Provider): string[] {
   const errors: string[] = [];
   const scroll = name === "ScrollInset";
   const module = scroll ? "scroll/scroll-inset" : "gestures/gesture-boundary";
   const context = scroll ? "ScrollInsetContext" : "GestureContext";
   const contextModule = scroll ? "scroll-context" : "gesture-context";
+  const src = join(root, "packages/ui/src");
   const read = (file: string): Program => {
-    const path = join(root, "packages/ui/src", file);
+    const path = join(src, file);
     return parse(path, existsSync(path) ? readFileSync(path, "utf8") : "");
   };
   if (
@@ -500,28 +537,18 @@ function checkProvider(root: string, index: Program, name: Provider): string[] {
   ) {
     errors.push(`${name}: provider must be exported directly from ${module}`);
   }
-  const definition = read(scroll ? "scroll/scroll-context.ts" : "gestures/gesture-context.ts");
-  if (
-    !imports(definition, "react", "createContext") ||
-    !definition.body.some(
-      (node) =>
-        node.type === "ExportNamedDeclaration" &&
-        node.declaration?.type === "VariableDeclaration" &&
-        node.declaration.declarations.some(
-          ({ id, init }) =>
-            id.type === "Identifier" &&
-            id.name === context &&
-            init?.type === "CallExpression" &&
-            init.callee.type === "Identifier" &&
-            init.callee.name === "createContext",
-        ),
-    )
-  ) {
-    errors.push(`${name}: missing React context ${context}`);
+  const definitions = entryFiles(
+    src,
+    scroll ? "scroll/scroll-context.ts" : "gestures/gesture-context.ts",
+  );
+  for (const file of definitions.sources) {
+    if (!definesContext(read(file), context)) {
+      errors.push(`${name}: ${file}: missing React context ${context}`);
+    }
   }
-  const { web, sources } = entryFiles(root, `packages/ui/src/${module}`);
+  const { web, sources } = entryFiles(src, `${module}.tsx`);
   for (const file of sources) {
-    const program = read(file.slice("packages/ui/src/".length));
+    const program = read(file);
     const inert = !scroll && file === web;
     if (
       (!inert && !imports(program, `./${contextModule}`, context)) ||

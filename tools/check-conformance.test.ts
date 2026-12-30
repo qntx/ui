@@ -146,10 +146,26 @@ it("only context providers qualify", async () => {
     );
     await expect(check()).resolves.toContainEqual(expect.stringMatching(/ScrollInset.*context/));
   }
+  write(
+    scroll,
+    original
+      .replace("  children,", "  children: content,")
+      .replace(
+        "return <ScrollInsetContext",
+        "const children = <Button>{content}</Button>; return <ScrollInsetContext",
+      ),
+  );
+  await expect(check()).resolves.toContainEqual(expect.stringMatching(/ScrollInset.*context/));
   write(scroll, original);
   write(context, definition.replace("createContext(0)", "Button"));
   await expect(check()).resolves.toContainEqual(expect.stringMatching(/ScrollInset.*context/));
   write(context, definition);
+  const override = `${src}/scroll/scroll-context.native.ts`;
+  write(override, definition.replace("createContext(0)", "Button"));
+  await expect(check()).resolves.toContainEqual(
+    expect.stringMatching(/ScrollInset.*native.*context/),
+  );
+  rmSync(join(root, override));
   const ios = `${src}/scroll/scroll-inset.ios.tsx`;
   write(ios, "export function ScrollInset() { return <View />; }");
   await expect(check()).resolves.toContainEqual(expect.stringMatching(/ScrollInset.*ios.*context/));
