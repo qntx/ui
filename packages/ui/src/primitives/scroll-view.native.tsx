@@ -115,19 +115,14 @@ export function ScrollView({
   const bottomInset = horizontal === true ? 0 : use(ScrollInsetContext);
   const resolved = useResolveClassNames(contentClassName);
   const spacing = contentClassName === "" ? {} : resolved;
-  const padding =
-    spacing.paddingBottom ??
-    spacing.paddingBlockEnd ??
-    spacing.paddingBlock ??
-    spacing.paddingVertical ??
-    spacing.padding ??
-    0;
+  // Keep clearance on the scroll container, outside the caller's padding and flex gaps.
+  // An explicit top offset replaces (rather than adds to) the caller's top padding.
+  const columnStyle =
+    effectiveContentPaddingTop === undefined ? spacing : { ...spacing, paddingTop: 0 };
   const contentContainerStyle = {
-    ...spacing,
+    ...(horizontal === true ? spacing : {}),
     ...(effectiveContentPaddingTop === undefined ? {} : { paddingTop: effectiveContentPaddingTop }),
-    ...(bottomInset > 0 && typeof padding === "number"
-      ? { paddingBottom: padding + bottomInset }
-      : {}),
+    ...(bottomInset > 0 ? { paddingBottom: bottomInset } : {}),
   };
   const hasContentContainerStyle = Object.keys(contentContainerStyle).length > 0;
   // The same disc and arc colours `List` gives its refresh control (Android's default disc is
@@ -149,11 +144,9 @@ export function ScrollView({
     );
   const content = (
     <ScrollDragContext value={dragEnd.subscribe}>
-      <ScrollReset>{children}</ScrollReset>
-      {/* Only Yoga knows the size of percentage padding. Keep that edge intact. */}
-      {bottomInset > 0 && typeof padding === "string" ? (
-        <View style={{ height: bottomInset, flexShrink: 0 }} />
-      ) : null}
+      <ScrollReset>
+        {horizontal === true ? children : <View style={columnStyle}>{children}</View>}
+      </ScrollReset>
     </ScrollDragContext>
   );
   const pan = horizontal === true ? use(GestureContext).pan : undefined;

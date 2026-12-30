@@ -41,6 +41,11 @@ export function ScrollView({
       ref.current.scrollLeft = mountX;
     }
   }, [horizontal, mountX]);
+  const content = (
+    <div className={cn("mv", horizontal === true && "w-max min-w-full flex-row", contentClassName)}>
+      <ScrollReset>{children}</ScrollReset>
+    </div>
+  );
   // Vertical scrolling belongs to the window so shell stickiness and
   // re-press scroll-to-top act on the document; horizontal scrollers
   // still clip themselves.
@@ -48,7 +53,6 @@ export function ScrollView({
     <div
       ref={ref}
       className={cn("mv", horizontal === true && "overflow-x-auto overflow-y-hidden", className)}
-      style={bottom > 0 ? { paddingBottom: bottom } : undefined}
       data-testid={testID}
       onScroll={
         onScrollX === undefined
@@ -58,11 +62,14 @@ export function ScrollView({
             }
       }
     >
-      <div
-        className={cn("mv", horizontal === true && "w-max min-w-full flex-row", contentClassName)}
-      >
-        <ScrollReset>{children}</ScrollReset>
-      </div>
+      {/* Keep one stable box between the two caller-styled edges. A sibling would pay their gap. */}
+      {horizontal === true ? (
+        content
+      ) : (
+        <div className="mv" style={{ flexShrink: 0, paddingBottom: bottom || undefined }}>
+          {content}
+        </div>
+      )}
     </div>
   );
 }

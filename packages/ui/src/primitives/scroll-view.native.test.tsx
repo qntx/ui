@@ -1,7 +1,7 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import { render, screen } from "@testing-library/react-native";
 import type { ReactElement, ReactNode } from "react";
-import { ScrollView as RNScrollView, StyleSheet } from "react-native";
+import { ScrollView as RNScrollView, StyleSheet, View } from "react-native";
 
 import type * as UniwindMock from "../../testing/uniwind";
 import { ScrollDefaultsContext } from "../scroll/scroll-context";
@@ -22,17 +22,43 @@ jest.mock("uniwind", () => ({
         return { paddingVertical: 64 };
       case "p-2":
         return { padding: 8 };
-      case "pad-relative":
-        return { paddingBottom: "10%" };
+      case "pb-[10%] gap-4":
+        return { paddingBottom: "10%", gap: 16 };
       default:
         return {};
     }
   },
 }));
 
-function padding(id: string): number {
-  const style = StyleSheet.flatten(screen.getByTestId(id).props["contentContainerStyle"]);
-  return style.paddingBottom ?? style.paddingVertical ?? style.padding;
+function padding(id: string, width = 400): number {
+  const host = screen.getByTestId(id);
+  const column = screen.getByTestId(`${id}-row`).parent;
+  let total = 0;
+  for (const value of [host.props["contentContainerStyle"], column?.props["style"]]) {
+    const style = StyleSheet.flatten(value);
+    const edge = style?.paddingBottom ?? style?.paddingVertical ?? style?.padding ?? 0;
+    total += typeof edge === "string" ? (Number(edge.replace("%", "")) * width) / 100 : edge;
+  }
+  return total;
+}
+
+// RN's Jest host exposes the content container style on the scroller. Account for
+// every fixed-height child and intervening gap in the rendered column.
+function contentHeight(width: number): number {
+  const host = screen.getByTestId("relative");
+  const column = screen.getByTestId("relative-row").parent;
+  if (column === null) {
+    throw new Error("Missing row container");
+  }
+  const content = StyleSheet.flatten(host.props["contentContainerStyle"]) ?? {};
+  const style = StyleSheet.flatten(column.props["style"]) ?? {};
+  const rows = column.queryAll((node) => node.parent === column);
+  const height = rows.reduce(
+    (total, row) => total + StyleSheet.flatten(row.props["style"]).height,
+    0,
+  );
+  const gap = style.gap ?? content.gap;
+  return height + (rows.length - 1) * gap + padding("relative", width);
 }
 
 function TopBarHarness({ children }: { readonly children: ReactNode }): ReactElement {
@@ -78,10 +104,17 @@ describe("ScrollView (native)", () => {
         await view.rerender(
           <ScrollInset bottom={bottom}>
             <ScrollView testID="outer" contentClassName={contentClassName}>
-              <ScrollView testID="inner" contentClassName={contentClassName} />
+              <View testID="outer-row" />
+              <ScrollView testID="inner" contentClassName={contentClassName}>
+                <View testID="inner-row" />
+              </ScrollView>
             </ScrollView>
-            <ScrollView testID="strip" horizontal contentClassName={contentClassName} />
-            <ScrollView testID="form" keyboardAware contentClassName={contentClassName} />
+            <ScrollView testID="strip" horizontal contentClassName={contentClassName}>
+              <View testID="strip-row" />
+            </ScrollView>
+            <ScrollView testID="form" keyboardAware contentClassName={contentClassName}>
+              <View testID="form-row" />
+            </ScrollView>
           </ScrollInset>,
         );
         expect(padding("outer")).toBe(spacing + bottom);
@@ -92,16 +125,36 @@ describe("ScrollView (native)", () => {
     }
   });
 
-  it("leaves percentage padding to native layout and reserves the inset separately", async () => {
-    const { container } = await render(
-      <ScrollInset bottom={36}>
-        <ScrollView testID="relative" contentClassName="pad-relative" />
-      </ScrollInset>,
+  it("adds exactly the inset to percentage-padded content with a gap", async () => {
+    const page = (bottom: number, keyboardAware: boolean, extra?: ReactElement) => (
+      <ScrollInset bottom={bottom}>
+        <ScrollView
+          testID="relative"
+          keyboardAware={keyboardAware}
+          contentClassName="pb-[10%] gap-4"
+        >
+          <View testID="relative-row" style={{ height: 1000 }} />
+          {extra}
+        </ScrollView>
+      </ScrollInset>
     );
-    expect(screen.getByTestId("relative")).toHaveProp("contentContainerStyle", {
-      paddingBottom: "10%",
-    });
-    expect(container.queryAll((node) => node.props["style"]?.height === 36)).toHaveLength(1);
+    const view = await render(page(0, false));
+    for (const aware of [false, true]) {
+      await view.rerender(page(0, aware));
+      const row = screen.getByTestId("relative-row");
+      for (const [extra, height] of [
+        [undefined, 1000],
+        [<View key="extra" style={{ height: 80 }} />, 1096],
+      ] as const) {
+        for (const bottom of [0, 36, 0]) {
+          await view.rerender(page(bottom, aware, extra));
+          expect(contentHeight(400)).toBe(height + 40 + bottom);
+          expect(contentHeight(640)).toBe(height + 64 + bottom);
+          expect(screen.getByTestId("relative-row")).toBe(row);
+          expect(row.parent).toHaveStyle({ paddingBottom: "10%", gap: 16 });
+        }
+      }
+    }
   });
 
   it("explicit zero beats defaults", async () => {
@@ -115,7 +168,9 @@ describe("ScrollView (native)", () => {
             contentInsetAdjustmentBehavior: "never",
           }}
         >
-          <ScrollView {...props} />
+          <ScrollView {...props} contentClassName="py-16">
+            <View testID="top-row" />
+          </ScrollView>
           <List {...props} data={[]} renderItem={() => undefined} />
         </ScrollDefaultsContext>
       );
@@ -124,6 +179,10 @@ describe("ScrollView (native)", () => {
     const check = (top: number, refresh: number): void => {
       const hosts = utils.container.queryAll((node) => node.type === "RCTScrollView");
       expect(hosts).toHaveLength(2);
+      expect(screen.getByTestId("top-row").parent).toHaveStyle({
+        paddingTop: 0,
+        paddingVertical: 64,
+      });
       for (const host of hosts) {
         expect(StyleSheet.flatten(host.props["contentContainerStyle"]).paddingTop).toBe(top);
         expect(host.props["contentInsetAdjustmentBehavior"]).toBe("never");

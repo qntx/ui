@@ -14,10 +14,14 @@ function padding(id: string): number {
   if (content === null) {
     throw new Error("Missing content host");
   }
-  return [host, content].reduce(
-    (total, node) => total + Number(getComputedStyle(node).paddingBottom.replace("px", "")),
-    0,
-  );
+  let total = 0;
+  for (let box: Element | null = content; box !== null; box = box.parentElement) {
+    total += Number(getComputedStyle(box).paddingBottom.replace("px", ""));
+    if (box === host) {
+      return total;
+    }
+  }
+  throw new Error("Detached content");
 }
 
 describe("ScrollView (web)", () => {
@@ -31,24 +35,37 @@ describe("ScrollView (web)", () => {
         ),
       ).toThrow(new RangeError("Invalid scroll inset"));
     }
-    const page = (bottom: number, spacing: number) => (
+    const page = (bottom: number, spacing: number, edge: number) => (
       <ScrollInset bottom={80}>
-        <style>{`.pad { padding-bottom: ${spacing}px }`}</style>
+        <style>{`.edge { padding-bottom: ${edge}px; gap: 16px } .pad { padding-bottom: ${spacing}px; gap: 12px }`}</style>
         <ScrollInset bottom={bottom}>
-          <ScrollView testID="outer" contentClassName="pad">
-            <ScrollView testID="inner" contentClassName="pad" />
+          <ScrollView testID="outer" className="edge" contentClassName="pad">
+            <ScrollView testID="inner" className="edge" contentClassName="pad" />
           </ScrollView>
-          <ScrollView testID="strip" horizontal contentClassName="pad" />
+          <ScrollView testID="strip" horizontal className="edge" contentClassName="pad" />
         </ScrollInset>
       </ScrollInset>
     );
-    const { rerender } = render(page(0, 4));
-    for (const spacing of [4, 64, 0]) {
+    const { rerender } = render(page(0, 4, 64));
+    const outer = screen.getByTestId("outer");
+    const content = outer.querySelector(".pad");
+    for (const [edge, spacing] of [
+      [64, 4],
+      [0, 4],
+      [4, 64],
+      [0, 64],
+      [0, 0],
+    ] as const) {
       for (const bottom of [0, 36, 0]) {
-        rerender(page(bottom, spacing));
-        expect(padding("outer")).toBe(spacing + bottom);
-        expect(padding("strip")).toBe(spacing);
-        expect(padding("inner")).toBe(spacing);
+        rerender(page(bottom, spacing, edge));
+        expect(padding("outer")).toBe(edge + spacing + bottom);
+        expect(padding("strip")).toBe(edge + spacing);
+        expect(padding("inner")).toBe(edge + spacing);
+        expect(outer.querySelector(".pad")).toBe(content);
+        expect(outer.childElementCount).toBe(1);
+        expect(getComputedStyle(outer).paddingBottom).toBe(`${edge}px`);
+        expect(outer.querySelector("div")?.style.flexShrink).toBe("0");
+        expect(content?.childElementCount).toBe(1);
       }
     }
   });
@@ -89,10 +106,10 @@ describe("ScrollView (web)", () => {
   it("applies contentClassName to the inner content element", () => {
     render(
       <ScrollView testID="s" contentClassName="gap-4">
-        <div />
+        <div data-testid="row" />
       </ScrollView>,
     );
-    const inner = screen.getByTestId("s").firstElementChild;
+    const inner = screen.getByTestId("row").parentElement;
     expect(inner?.className).toContain("gap-4");
   });
 
