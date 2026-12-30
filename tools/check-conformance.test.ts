@@ -122,7 +122,7 @@ it("only context providers qualify", async () => {
   copy(`${src}/gestures/gesture-boundary.web.tsx`);
   const context = `${src}/scroll/scroll-context.ts`;
   const definition = copy(context);
-  copy(`${src}/gestures/gesture-context.native.ts`);
+  copy(`${src}/gestures/gesture-context.ts`);
   copy(proof);
   for (const host of ["native", "web"]) {
     copy(`${src}/primitives/scroll-view.${host}.test.tsx`);

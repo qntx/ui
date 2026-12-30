@@ -500,9 +500,7 @@ function checkProvider(root: string, index: Program, name: Provider): string[] {
   ) {
     errors.push(`${name}: provider must be exported directly from ${module}`);
   }
-  const definition = read(
-    scroll ? "scroll/scroll-context.ts" : "gestures/gesture-context.native.ts",
-  );
+  const definition = read(scroll ? "scroll/scroll-context.ts" : "gestures/gesture-context.ts");
   if (
     !imports(definition, "react", "createContext") ||
     !definition.body.some(
