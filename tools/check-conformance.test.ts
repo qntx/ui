@@ -119,11 +119,12 @@ it("only context providers qualify", async () => {
   write(manifestFile, JSON.stringify({ exports: { ".": indexEntry } }));
   const original = copy(scroll);
   const native = copy(gesture);
-  copy(`${src}/gestures/gesture-boundary.web.tsx`);
+  const webFile = `${src}/gestures/gesture-boundary.web.tsx`;
+  const web = copy(webFile);
   const context = `${src}/scroll/scroll-context.ts`;
   const definition = copy(context);
   copy(`${src}/gestures/gesture-context.ts`);
-  copy(proof);
+  const evidence = copy(proof);
   for (const host of ["native", "web"]) {
     copy(`${src}/primitives/scroll-view.${host}.test.tsx`);
     copy(`${src}/primitives/list.${host}.test.tsx`);
@@ -173,8 +174,37 @@ it("only context providers qualify", async () => {
   write(gesture, native.replace("return (", "if (pan) return <View />; return ("));
   await expect(check()).resolves.toContainEqual(expect.stringMatching(/GestureBoundary.*context/));
   write(gesture, native);
-  write(proof, 'it("only the claimed drag wins", () => {});');
-  await expect(check()).resolves.toContainEqual(expect.stringMatching(/GestureBoundary.*evidence/));
+  for (const [file, source, statement, name] of [
+    [webFile, web, "return children;", "GestureBoundary"],
+    [scroll, original, "return <ScrollInsetContext", "ScrollInset"],
+    [gesture, native, "return (", "GestureBoundary"],
+  ] as const) {
+    write(file, source.replace(statement, `children = <button>{children}</button>; ${statement}`));
+    expect.soft(await check()).toContainEqual(expect.stringMatching(`${name}.*context`));
+    write(file, source);
+  }
+  for (const module of ["@testing-library/react-native", "./gesture-boundary"]) {
+    write(proof, evidence.replace(`from "${module}"`, 'from "./unrelated"'));
+    expect.soft(await check()).toContainEqual(expect.stringMatching(/GestureBoundary.*evidence/));
+  }
+  for (const body of [
+    "",
+    "expect(<GestureBoundary>ok</GestureBoundary>).toBeDefined();",
+    "const unused = <GestureBoundary>ok</GestureBoundary>; render(<Button />); expect(strip.blocksHandlers).toStrictEqual([]); expect(commit).toHaveBeenCalledTimes(1);",
+    "const unused = () => render(<GestureBoundary>ok</GestureBoundary>); expect(strip.blocksHandlers).toStrictEqual([]); expect(commit).toHaveBeenCalledTimes(1);",
+    "render(<GestureBoundary>ok</GestureBoundary>); expect(strip.blocksHandlers).toStrictEqual([]);",
+    "render(<GestureBoundary>ok</GestureBoundary>); expect(commit).toHaveBeenCalledTimes(1);",
+    "render(<GestureBoundary>ok</GestureBoundary>); expect(true).toBe(true);",
+    "render(<GestureBoundary>ok</GestureBoundary>); const unused = () => { expect(strip.blocksHandlers).toStrictEqual([]); expect(commit).toHaveBeenCalledTimes(1); };",
+  ]) {
+    write(
+      proof,
+      `import { render } from "@testing-library/react-native";
+      import { GestureBoundary } from "./gesture-boundary";
+      it("only the claimed drag wins", () => { ${body} });`,
+    );
+    expect.soft(await check()).toContainEqual(expect.stringMatching(/GestureBoundary.*evidence/));
+  }
 });
 
 it("partitions exports exactly once and forbids legacy additions", async () => {

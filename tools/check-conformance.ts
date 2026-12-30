@@ -398,29 +398,46 @@ function imports(program: Program, source: string, name: string): boolean {
 }
 
 function contextOnly(program: Program, name: Provider, context: string | undefined): boolean {
-  const body = program.body.filter((node) => {
-    if (
-      node.type !== "ExportNamedDeclaration" ||
-      node.declaration?.type !== "FunctionDeclaration" ||
-      node.declaration.id?.name !== name
-    ) {
-      return false;
-    }
-    const [props] = node.declaration.params;
-    return (
-      props?.type === "ObjectPattern" &&
-      props.properties.some(
-        (prop) =>
-          prop.type === "Property" &&
-          prop.shorthand &&
-          prop.value.type === "Identifier" &&
-          prop.value.name === "children",
-      )
-    );
-  });
+  const exported = program.body.find(
+    (node) =>
+      node.type === "ExportNamedDeclaration" &&
+      node.declaration?.type === "FunctionDeclaration" &&
+      node.declaration.id?.name === name,
+  );
+  if (
+    exported?.type !== "ExportNamedDeclaration" ||
+    exported.declaration?.type !== "FunctionDeclaration"
+  ) {
+    return false;
+  }
+  const [props] = exported.declaration.params;
+  const body = exported.declaration.body?.body;
+  if (
+    props?.type !== "ObjectPattern" ||
+    !props.properties.some(
+      (prop) =>
+        prop.type === "Property" &&
+        prop.shorthand &&
+        prop.value.type === "Identifier" &&
+        prop.value.name === "children",
+    ) ||
+    !body ||
+    body.at(-1)?.type !== "ReturnStatement" ||
+    (context === undefined && body.length !== 1)
+  ) {
+    return false;
+  }
+  // The only use of the binding must be the returned child. This also rules out
+  // reassignment, destructuring into it, and shadowing it with a rendered control.
+  let references = 0;
   let returns = 0;
   let valid = false;
   new Visitor({
+    Identifier(node) {
+      if (node.name === "children") {
+        references += 1;
+      }
+    },
     ReturnStatement(node) {
       const argument =
         node.argument?.type === "ParenthesizedExpression"
@@ -456,39 +473,119 @@ function contextOnly(program: Program, name: Provider, context: string | undefin
         value.name.name === "value";
     },
   }).visit({ ...program, body });
-  return valid && returns === 1;
+  return valid && returns === 1 && references === 1;
 }
 
-function hasBehavior(program: Program, title: string, provider: Provider): boolean {
-  let found = false;
-  let start = 0;
-  let end = 0;
-  let renders = false;
+function wrapsProvider(value: Argument | undefined, provider: Provider): boolean {
+  if (value?.type === "ParenthesizedExpression") {
+    return wrapsProvider(value.expression, provider);
+  }
+  if (value?.type !== "JSXElement") {
+    return false;
+  }
+  const { name } = value.openingElement;
+  return (
+    (name.type === "JSXIdentifier" && name.name === provider) ||
+    value.children.some((child) => child.type === "JSXElement" && wrapsProvider(child, provider))
+  );
+}
+
+function proofBody(program: Program, title: string): Program["body"] {
+  let body: Program["body"] = [];
   new Visitor({
-    CallExpression(node) {
-      const [label] = node.arguments;
-      if (node.callee.type !== "Identifier") {
-        return;
-      }
-      if (node.callee.name === "it" && label?.type === "Literal" && label.value === title) {
-        ({ start, end } = node);
-      }
-      if (node.callee.name === "expect" && node.start > start && node.end < end) {
-        found = true;
-      }
-    },
-    JSXOpeningElement(node) {
+    CallExpression({ callee, arguments: [label, proof] }) {
       if (
-        node.name.type === "JSXIdentifier" &&
-        node.name.name === provider &&
-        node.start > start &&
-        node.end < end
+        callee.type === "Identifier" &&
+        callee.name === "it" &&
+        label?.type === "Literal" &&
+        label.value === title &&
+        proof?.type === "ArrowFunctionExpression" &&
+        proof.body.type === "BlockStatement"
       ) {
-        renders = true;
+        ({ body } = proof.body);
       }
     },
   }).visit(program);
-  return found && renders;
+  return body;
+}
+
+// Count assertions in the proof and its case loops, not uncalled helper functions.
+function* assertions(body: Program["body"]): Generator<CallExpression> {
+  for (const statement of body) {
+    if (statement.type === "ForOfStatement" && statement.body.type === "BlockStatement") {
+      yield* assertions(statement.body.body);
+    } else if (
+      statement.type === "ExpressionStatement" &&
+      statement.expression.type === "CallExpression"
+    ) {
+      yield statement.expression;
+    }
+  }
+}
+
+// Only a render executed by the test counts, not JSX in an unused fixture or closure.
+function hasBehavior(program: Program, title: string, provider: Provider): boolean {
+  const helpers = new Set<string>();
+  const body = proofBody(program, title);
+  const mount = body.findIndex((statement) => {
+    const declaration =
+      statement.type === "VariableDeclaration" ? statement.declarations[0] : undefined;
+    const value =
+      statement.type === "ExpressionStatement" ? statement.expression : declaration?.init;
+    if (
+      declaration?.id.type === "Identifier" &&
+      value?.type === "ArrowFunctionExpression" &&
+      value.body.type !== "BlockStatement" &&
+      wrapsProvider(value.body, provider)
+    ) {
+      helpers.add(declaration.id.name);
+    }
+    const call = value?.type === "AwaitExpression" ? value.argument : value;
+    if (
+      call?.type !== "CallExpression" ||
+      call.callee.type !== "Identifier" ||
+      call.callee.name !== "render"
+    ) {
+      return false;
+    }
+    const [input] = call.arguments;
+    return (
+      wrapsProvider(input, provider) ||
+      (input?.type === "CallExpression" &&
+        input.callee.type === "Identifier" &&
+        helpers.has(input.callee.name))
+    );
+  });
+  if (mount === -1) {
+    return false;
+  }
+  let measured = false;
+  let counted = false;
+  for (const { callee } of assertions(body.slice(mount + 1))) {
+    if (
+      callee.type !== "MemberExpression" ||
+      callee.property.type !== "Identifier" ||
+      callee.object.type !== "CallExpression" ||
+      callee.object.callee.type !== "Identifier" ||
+      callee.object.callee.name !== "expect"
+    ) {
+      continue;
+    }
+    const [observed] = callee.object.arguments;
+    const matcher = callee.property.name;
+    if (matcher === "toHaveBeenCalledTimes" && observed?.type === "Identifier") {
+      counted = true;
+    }
+    measured ||=
+      provider === "GestureBoundary"
+        ? matcher === "toStrictEqual" &&
+          observed?.type === "MemberExpression" &&
+          observed.property.type === "Identifier" &&
+          observed.property.name === "blocksHandlers"
+        : (matcher === "toBe" || matcher === "toStrictEqual") &&
+          (observed?.type === "CallExpression" || observed?.type === "MemberExpression");
+  }
+  return measured && (provider === "ScrollInset" || counted);
 }
 
 function definesContext(program: Program, context: string): boolean {
@@ -567,7 +664,15 @@ function checkProvider(root: string, index: Program, name: Provider): string[] {
       )
     : ([[`${module}.native.test.tsx`, "only the claimed drag wins"]] as const);
   for (const [file, title] of tests) {
-    if (!hasBehavior(read(file), title, name)) {
+    const proof = read(file);
+    const testing = file.endsWith(".web.test.tsx")
+      ? "@testing-library/react"
+      : "@testing-library/react-native";
+    if (
+      !imports(proof, testing, "render") ||
+      !imports(proof, scroll ? "../scroll/scroll-inset" : "./gesture-boundary", name) ||
+      !hasBehavior(proof, title, name)
+    ) {
       errors.push(`${name}: ${file}: missing behavioral evidence: ${title}`);
     }
   }
