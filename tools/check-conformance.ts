@@ -411,7 +411,7 @@ function contextOnly(program: Program, name: Provider, context: string | undefin
     return false;
   }
   const [props] = exported.declaration.params;
-  const body = exported.declaration.body?.body;
+  const block = exported.declaration.body;
   if (
     props?.type !== "ObjectPattern" ||
     !props.properties.some(
@@ -421,9 +421,9 @@ function contextOnly(program: Program, name: Provider, context: string | undefin
         prop.value.type === "Identifier" &&
         prop.value.name === "children",
     ) ||
-    !body ||
-    body.at(-1)?.type !== "ReturnStatement" ||
-    (context === undefined && body.length !== 1)
+    !block ||
+    block.body.at(-1)?.type !== "ReturnStatement" ||
+    (context === undefined && block.body.length !== 1)
   ) {
     return false;
   }
@@ -432,9 +432,20 @@ function contextOnly(program: Program, name: Provider, context: string | undefin
   let references = 0;
   let returns = 0;
   let valid = false;
+  // Outside the JSX tag the imported context can only be read with use(), never rebound.
+  const reads = new Set<number>();
+  let shadowed = false;
   new Visitor({
+    CallExpression({ callee, arguments: [input] }) {
+      if (callee.type === "Identifier" && callee.name === "use" && input) {
+        reads.add(input.start);
+      }
+    },
     Identifier(node) {
-      if (node.name === "children") {
+      if (node.name === context && !reads.has(node.start)) {
+        shadowed = true;
+      }
+      if (node.name === "children" && node.start >= block.start) {
         references += 1;
       }
     },
@@ -472,8 +483,8 @@ function contextOnly(program: Program, name: Provider, context: string | undefin
         value?.type === "JSXAttribute" &&
         value.name.name === "value";
     },
-  }).visit({ ...program, body });
-  return valid && returns === 1 && references === 1;
+  }).visit({ ...program, body: [exported] });
+  return valid && !shadowed && returns === 1 && references === 1;
 }
 
 function wrapsProvider(value: Argument | undefined, provider: Provider): boolean {

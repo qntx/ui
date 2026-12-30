@@ -157,6 +157,14 @@ it("only context providers qualify", async () => {
       ),
   );
   await expect(check()).resolves.toContainEqual(expect.stringMatching(/ScrollInset.*context/));
+  write(
+    scroll,
+    original.replace(
+      "return <ScrollInsetContext",
+      "const ScrollInsetContext = Button; return <ScrollInsetContext",
+    ),
+  );
+  await expect(check()).resolves.toContainEqual(expect.stringMatching(/ScrollInset.*context/));
   write(scroll, original);
   write(context, definition.replace("createContext(0)", "Button"));
   await expect(check()).resolves.toContainEqual(expect.stringMatching(/ScrollInset.*context/));
