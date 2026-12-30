@@ -31,6 +31,13 @@ function fakeNavigation(): Navigation {
   };
 }
 
+// happy-dom doesn't lay out boxes. Give each root an independently scrollable viewport.
+function boundViewport(id: string): void {
+  const host = screen.getByTestId(id);
+  host.style.overflowY = "auto";
+  Object.defineProperty(host, "scrollHeight", { value: 2000, configurable: true });
+}
+
 it("portals cannot drive the page", async () => {
   const owner = createScrollToTopController();
   const navigation = fakeNavigation();
@@ -69,7 +76,7 @@ it("portals cannot drive the page", async () => {
   );
   const utils = render(page());
   const trigger = screen.getByTestId("trigger");
-  screen.getByTestId("page").style.overflowY = "auto";
+  boundViewport("page");
   const jump = vi.spyOn(HTMLElement.prototype, "scrollTo").mockReturnValue(undefined);
   for (const layer of ["sheet", "dialog", "viewer"]) {
     trigger.focus();
@@ -118,8 +125,7 @@ function checkOwners(): void {
       <ScrollView testID="other" />
     </ScrollRegistrationContext>,
   );
-  // Give each root its own viewport so a jump to the wrong owner is observable.
-  screen.getByTestId("other").style.overflowY = "auto";
+  boundViewport("other");
   function replay(sequence: Action[]): void {
     let [outer] = owners;
     let mounted = true;
@@ -136,7 +142,7 @@ function checkOwners(): void {
         </ScrollRegistrationContext>,
       );
       if (mounted) {
-        screen.getByTestId("primary").style.overflowY = "auto";
+        boundViewport("primary");
       }
       for (const owner of [...owners, portal]) {
         jump.mockClear();

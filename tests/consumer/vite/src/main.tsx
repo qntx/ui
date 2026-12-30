@@ -1,5 +1,7 @@
 import { useState } from "react";
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 
 import {
   Button,
@@ -9,6 +11,7 @@ import {
   ScrollDefaultsContext,
   ScrollInset,
   ScrollRegistrationContext,
+  ScrollView,
   Pressable,
   Text,
   TextField,
@@ -47,8 +50,63 @@ Object.assign(window, {
   },
 });
 
+// Check actual flex layout with the packed .mv rules before rendering the fixture screen.
+function verifyScroll(root: Root) {
+  const owner = createScrollToTopController();
+  const render = (bottom: number, bounded: boolean, shrink: boolean) => {
+    flushSync(() => {
+      root.render(
+        <ScrollRegistrationContext value={owner.register}>
+          <ScrollDefaultsContext value={{ contentPaddingTop: 123 }}>
+            <ScrollInset bottom={bottom}>
+              <GestureBoundary>
+                <ScrollView
+                  testID="viewport"
+                  className={bounded ? "h-[400px] overflow-y-auto" : "overflow-x-hidden"}
+                  contentClassName="pb-[4px]"
+                >
+                  {Array.from({ length: bounded ? 30 : 50 }, (_, i) => (
+                    <div
+                      key={i}
+                      className="mv"
+                      style={{ height: 40, flexShrink: shrink ? 1 : 0 }}
+                    />
+                  ))}
+                </ScrollView>
+              </GestureBoundary>
+            </ScrollInset>
+          </ScrollDefaultsContext>
+          <div style={{ height: "100vh" }} />
+        </ScrollRegistrationContext>,
+      );
+    });
+    const host = document.querySelector<HTMLElement>('[data-testid="viewport"]');
+    if (!host) throw new Error("Missing packed scroll viewport");
+    return host;
+  };
+  render(0, false, false);
+  const jump = (y: number) => {
+    window.scrollTo(0, y);
+    if (window.scrollY !== y) throw new Error("Document did not scroll");
+    owner.scrollToTop();
+    return window.scrollY;
+  };
+  if (jump(500) !== 0) throw new Error("Missed document scroll");
+  const host = render(0, true, false);
+  host.scrollTop = 500;
+  for (const shrink of [false, true]) {
+    const heights = [0, 36, 0].map((bottom) => {
+      const current = render(bottom, true, shrink);
+      if (current !== host || current.scrollTop !== 500) throw new Error("Lost scroll anchor");
+      return current.scrollHeight;
+    });
+    if (heights.join() !== "1204,1240,1204") throw new Error(`Scroll extents: ${heights}`);
+  }
+  if (jump(300) !== 300 || host.scrollTop !== 0) throw new Error("Missed bounded viewport");
+  window.scrollTo(0, 0);
+}
+
 function App() {
-  const [scroll] = useState(createScrollToTopController);
   const [value, setValue] = useState("");
   const [accent, setAccent] = useState<string | undefined>(params.get("accent") ?? "copper");
   const palette = matchMedia(`(min-width: ${themeTokens.breakpoints.sm}px)`).matches
@@ -58,15 +116,7 @@ function App() {
     <UiProvider classes={themeTokens.classes}>
       <ThemeSync accent={accent} textSize="default" theme={theme} tokens={themeTokens} />
       <View className="gap-4 p-6">
-        <ScrollRegistrationContext value={scroll.register}>
-          <ScrollDefaultsContext value={{ contentPaddingTop: 0 }}>
-            <ScrollInset bottom={36}>
-              <GestureBoundary>
-                <Button label="Vite consumer button" variant="secondary" testID="consumer-button" />
-              </GestureBoundary>
-            </ScrollInset>
-          </ScrollDefaultsContext>
-        </ScrollRegistrationContext>
+        <Button label="Vite consumer button" variant="secondary" testID="consumer-button" />
         <TextField
           value={value}
           onChangeText={setValue}
@@ -143,4 +193,6 @@ const root = document.querySelector("#root");
 if (root === null) {
   throw new Error("missing #root");
 }
-createRoot(root).render(<App />);
+const app = createRoot(root);
+verifyScroll(app);
+app.render(<App />);

@@ -28,7 +28,8 @@ export function ScrollView({
           }
           const { overflowY } = getComputedStyle(host);
           const viewport =
-            overflowY === "auto" || overflowY === "scroll" || overflowY === "hidden"
+            host.scrollHeight > host.clientHeight &&
+            (overflowY === "auto" || overflowY === "scroll" || overflowY === "hidden")
               ? host
               : host.ownerDocument.scrollingElement;
           viewport?.scrollTo({ top: 0 });
@@ -41,9 +42,7 @@ export function ScrollView({
       ref.current.scrollLeft = mountX;
     }
   }, [horizontal, mountX]);
-  // Vertical scrolling belongs to the window so shell stickiness and
-  // re-press scroll-to-top act on the document; horizontal scrollers
-  // still clip themselves.
+  const content = cn("mv", horizontal === true && "w-max min-w-full flex-row", contentClassName);
   return (
     <div
       ref={ref}
@@ -57,20 +56,25 @@ export function ScrollView({
             }
       }
     >
-      {/* Keep the DOM path stable. Only a nonzero inset needs its own box outside caller gaps. */}
+      {/* Keep the child path stable across axes. Reserve vertical clearance outside caller gaps. */}
       <div
-        className="mv"
-        style={{
-          display: bottom === 0 ? "contents" : undefined,
-          flexGrow: 1,
-          flexShrink: 0,
-          justifyContent: "inherit",
-          alignItems: "inherit",
-          paddingBottom: bottom || undefined,
-        }}
+        className={horizontal === true ? content : "mv"}
+        style={
+          horizontal === true
+            ? undefined
+            : {
+                display: bottom === 0 ? "contents" : undefined,
+                flexGrow: 1,
+                flexShrink: 0,
+                justifyContent: "inherit",
+                alignItems: "inherit",
+                paddingBottom: bottom || undefined,
+              }
+        }
       >
         <div
-          className={cn("mv", horizontal === true && "w-max min-w-full flex-row", contentClassName)}
+          className={horizontal === true ? undefined : content}
+          style={horizontal === true ? { display: "contents" } : { flexShrink: 0 }}
         >
           <ScrollReset>{children}</ScrollReset>
         </div>

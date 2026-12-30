@@ -80,6 +80,7 @@ describe("ScrollView (web)", () => {
         expect(outer.childElementCount).toBe(1);
         expect(getComputedStyle(outer).paddingBottom).toBe(`${edge}px`);
         expect(outer.querySelector("div")?.style.flexShrink).toBe("0");
+        expect(layoutParent(screen.getByTestId("inner")).style.flexShrink).toBe("0");
         expect(content?.childElementCount).toBe(1);
       }
     }
@@ -198,8 +199,14 @@ describe("ScrollView (web)", () => {
       expect(root.scrollTop).toBe(0);
       for (const overflow of ["auto", "scroll", "hidden"]) {
         host.style.overflowY = overflow;
+        Object.defineProperty(host, "clientHeight", { configurable: true, value: 400 });
+        Object.defineProperty(host, "scrollHeight", { configurable: true, value: 400 });
         root.scrollTop = 200;
-        host.scrollTop = 100;
+        owner.scrollToTop();
+        expect(root.scrollTop).toBe(0);
+        Object.defineProperty(host, "scrollHeight", { configurable: true, value: 401 });
+        root.scrollTop = 200;
+        host.scrollTop = 1;
         owner.scrollToTop();
         expect(host.scrollTop).toBe(0);
         expect(root.scrollTop).toBe(200);
