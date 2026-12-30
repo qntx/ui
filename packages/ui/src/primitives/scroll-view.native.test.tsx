@@ -48,8 +48,8 @@ describe("ScrollView (native)", () => {
   });
 
   it("explicit zero beats defaults", async () => {
-    const page = (contentPaddingTop?: number): ReactElement => {
-      const props = { contentPaddingTop, onRefresh: jest.fn() };
+    const page = (contentPaddingTop?: number, progressViewOffset?: number): ReactElement => {
+      const props = { contentPaddingTop, progressViewOffset, onRefresh: jest.fn() };
       return (
         <ScrollDefaultsContext
           value={{
@@ -64,18 +64,22 @@ describe("ScrollView (native)", () => {
       );
     };
     const utils = await render(page());
-    const check = (top: number): void => {
+    const check = (top: number, refresh: number): void => {
       const hosts = utils.container.queryAll((node) => node.type === "RCTScrollView");
       expect(hosts).toHaveLength(2);
       for (const host of hosts) {
         expect(StyleSheet.flatten(host.props["contentContainerStyle"]).paddingTop).toBe(top);
         expect(host.props["contentInsetAdjustmentBehavior"]).toBe("never");
-        expect(host.props["refreshControl"].props.progressViewOffset).toBe(150);
+        expect(host.props["refreshControl"].props.progressViewOffset).toBe(refresh);
       }
     };
-    check(123);
+    check(123, 150);
     await utils.rerender(page(0));
-    check(0);
+    check(0, 150);
+    for (const offset of [0, 36, 123, 150]) {
+      await utils.rerender(page(undefined, offset));
+      check(123, offset);
+    }
   });
 
   it("renders children", async () => {

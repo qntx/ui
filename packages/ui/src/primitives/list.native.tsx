@@ -230,10 +230,11 @@ export function List<ItemT>({
           ? {}
           : { tintColor: refreshTintColor ?? mutedColor })}
         {...(discColor === undefined ? {} : { progressBackgroundColor: discColor })}
-        progressViewOffset={Math.max(
-          0,
-          (effectiveProgressViewOffset ?? 0) - (effectiveContentPaddingTop ?? 0),
-        )}
+        progressViewOffset={
+          effectiveProgressViewOffset === undefined
+            ? 0
+            : effectiveProgressViewOffset - (effectiveContentPaddingTop ?? 0)
+        }
       />
     );
   // AnimatedLegendList types refScrollView against an animated ref that resolves to
