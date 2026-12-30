@@ -99,12 +99,14 @@ describe("ScrollView (web)", () => {
     draft.focus();
     draft.value = "draft";
     for (const bottom of [0, 36, 0]) {
-      for (const [horizontal, clearance] of [
-        [true, 0],
-        [false, bottom],
+      for (const [horizontal, clearance, shrink] of [
+        [true, 0, ""],
+        [false, bottom, "0"],
       ] as const) {
         rerender(page(horizontal, bottom));
         expect(screen.getByRole("textbox")).toBe(draft);
+        expect(screen.getByTestId("page").querySelector(".pad > input")).toBe(draft);
+        expect(draft.parentElement?.style.flexShrink).toBe(shrink);
         expect(document.activeElement).toBe(draft);
         expect(draft.value).toBe("draft");
         expect(padding("page")).toBe(clearance);

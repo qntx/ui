@@ -104,6 +104,38 @@ function verifyScroll(root: Root) {
   }
   if (jump(300) !== 300 || host.scrollTop !== 0) throw new Error("Missed bounded viewport");
   window.scrollTo(0, 0);
+
+  for (const labels of ["ABC", "A", "AB", "ABCD"]) {
+    flushSync(() => {
+      root.render(
+        <ScrollInset bottom={36}>
+          <ScrollView
+            horizontal
+            testID="strip"
+            className="w-[200px]"
+            contentClassName="*:w-[100px] *:shrink-0"
+          >
+            {Array.from(labels, (label) => (
+              <button key={label} type="button">
+                {label}
+              </button>
+            ))}
+          </ScrollView>
+        </ScrollInset>,
+      );
+    });
+    const strip = document.querySelector<HTMLElement>('[data-testid="strip"]');
+    if (!strip) throw new Error("Missing horizontal viewport");
+    const widths = Array.from(strip.querySelectorAll("button"), (button) => button.offsetWidth);
+    if (widths.length !== labels.length || widths.some((width) => width !== 100)) {
+      throw new Error(`Horizontal widths: ${widths}; scroll width: ${strip.scrollWidth}`);
+    }
+    if (strip.clientWidth !== 200 || strip.scrollWidth !== Math.max(200, labels.length * 100)) {
+      throw new Error(
+        `Horizontal viewport: ${strip.clientWidth}; scroll width: ${strip.scrollWidth}`,
+      );
+    }
+  }
 }
 
 function App() {

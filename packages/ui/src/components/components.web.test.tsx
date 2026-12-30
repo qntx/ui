@@ -643,7 +643,11 @@ describe("ChipRow (web)", () => {
       />,
     );
     const scroller = screen.getByTestId("letters");
-    const content = scroller.firstElementChild;
+    const content = screen.getByTestId("letters-a").parentElement;
+    expect(scroller.contains(content)).toBe(true);
+    expect(screen.getByTestId("letters-b").parentElement).toBe(content);
+    expect(content?.className).toContain("flex-row");
+    expect(content?.className).toContain("gap-2");
     // The content column sizes to its chips (w-max) so they keep their width and the row scrolls.
     expect(content?.className).toContain("w-max");
     expect(content?.className).toContain("min-w-full");

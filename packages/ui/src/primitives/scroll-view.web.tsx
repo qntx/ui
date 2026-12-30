@@ -42,7 +42,6 @@ export function ScrollView({
       ref.current.scrollLeft = mountX;
     }
   }, [horizontal, mountX]);
-  const content = cn("mv", horizontal === true && "w-max min-w-full flex-row", contentClassName);
   return (
     <div
       ref={ref}
@@ -56,25 +55,21 @@ export function ScrollView({
             }
       }
     >
-      {/* Keep the child path stable across axes. Reserve vertical clearance outside caller gaps. */}
+      {/* Clearance belongs outside the content: display:contents still counts for child selectors. */}
       <div
-        className={horizontal === true ? content : "mv"}
-        style={
-          horizontal === true
-            ? undefined
-            : {
-                display: bottom === 0 ? "contents" : undefined,
-                flexGrow: 1,
-                flexShrink: 0,
-                justifyContent: "inherit",
-                alignItems: "inherit",
-                paddingBottom: bottom || undefined,
-              }
-        }
+        className="mv"
+        style={{
+          display: bottom === 0 ? "contents" : undefined,
+          flexGrow: 1,
+          flexShrink: 0,
+          justifyContent: "inherit",
+          alignItems: "inherit",
+          paddingBottom: bottom || undefined,
+        }}
       >
         <div
-          className={horizontal === true ? undefined : content}
-          style={horizontal === true ? { display: "contents" } : { flexShrink: 0 }}
+          className={cn("mv", horizontal === true && "w-max min-w-full flex-row", contentClassName)}
+          style={horizontal === true ? undefined : { flexShrink: 0 }}
         >
           <ScrollReset>{children}</ScrollReset>
         </div>
