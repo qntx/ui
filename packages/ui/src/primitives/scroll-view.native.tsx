@@ -1,18 +1,22 @@
 import { use, useLayoutEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
-import { RefreshControl } from "react-native";
+import { RefreshControl, View } from "react-native";
 import type { ScrollViewInstance } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import type { KeyboardAwareScrollViewRef } from "react-native-keyboard-controller";
-import Animated, { useAnimatedScrollHandler, useSharedValue } from "react-native-reanimated";
+import Animated, { useAnimatedScrollHandler } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { useResolveClassNames, withUniwind } from "uniwind";
 
-import { TopBarScrollContext } from "../components/top-bar-scroll";
-import { useFloatingTabBarInset } from "../platform/floating-tab-bar-inset";
-import { scrollChromeStep, ScrollChromeContext } from "../scroll/scroll-chrome";
+import { HorizontalScrollGesture } from "../gestures/gesture-boundary";
+import { GestureContext } from "../gestures/gesture-context";
+import {
+  ScrollInsetContext,
+  useRegisterScrollToTop,
+  useScrollDefaults,
+} from "../scroll/scroll-context";
 import { createScrollDragEnd, ScrollDragContext } from "../scroll/scroll-drag";
-import { useRegisterScrollToTop } from "../scroll/scroll-to-top";
+import { ScrollReset } from "../scroll/scroll-reset";
 import type { ScrollViewProps } from "./scroll-view.types";
 import { SheetScrollableContext } from "./sheet-scrollable";
 
@@ -29,33 +33,24 @@ export function ScrollView({
   keyboardAware,
   keyboardShouldPersistTaps,
   keyboardDismissMode,
-  contentInsetAdjustmentBehavior,
   showsHorizontalScrollIndicator,
   initialScrollX,
   onScrollX,
-  scrollOffset,
-  contentPaddingTop,
-  progressViewOffset,
-  onScrollBeginDrag,
-  onMomentumScrollBegin,
-  onScrollEndDrag,
-  onMomentumScrollEnd,
   onRefresh,
   refreshing,
   testID,
+  ...scrollProps
 }: ScrollViewProps): ReactElement {
-  const parentTopBar = use(TopBarScrollContext);
-  const topBar = horizontal === true ? undefined : parentTopBar;
-  const effectiveScrollOffset = scrollOffset ?? topBar?.scrollOffset;
-  const effectiveContentPaddingTop =
-    horizontal === true ? contentPaddingTop : (contentPaddingTop ?? topBar?.contentPaddingTop);
-  const effectiveInsetBehavior =
-    contentInsetAdjustmentBehavior ?? (topBar === undefined ? undefined : "never");
-  const effectiveProgressViewOffset = progressViewOffset ?? topBar?.progressViewOffset;
-  const effectiveOnScrollBeginDrag = onScrollBeginDrag ?? topBar?.onScrollBeginDrag;
-  const effectiveOnMomentumScrollBegin = onMomentumScrollBegin ?? topBar?.onMomentumScrollBegin;
-  const effectiveOnScrollEndDrag = onScrollEndDrag ?? topBar?.onScrollEndDrag;
-  const effectiveOnMomentumScrollEnd = onMomentumScrollEnd ?? topBar?.onMomentumScrollEnd;
+  const {
+    scrollOffset: effectiveScrollOffset,
+    contentPaddingTop: effectiveContentPaddingTop,
+    progressViewOffset: effectiveProgressViewOffset,
+    contentInsetAdjustmentBehavior: effectiveInsetBehavior,
+    onScrollBeginDrag: effectiveOnScrollBeginDrag,
+    onScrollEndDrag: effectiveOnScrollEndDrag,
+    onMomentumScrollBegin: effectiveOnMomentumScrollBegin,
+    onMomentumScrollEnd: effectiveOnMomentumScrollEnd,
+  } = useScrollDefaults({ ...scrollProps, horizontal });
   const ref = useRef<ScrollViewInstance>(null);
   const awareRef = useRef<KeyboardAwareScrollViewRef>(null);
   // Inside a scrollable Sheet this scroller IS the sheet's scrollable, as a `List` is. A
@@ -71,32 +66,22 @@ export function ScrollView({
       sheetScrollable.current = null;
     };
   }, [sheetScrollable, keyboardAware]);
-  useRegisterScrollToTop(() => {
-    (keyboardAware === true ? awareRef : ref).current?.scrollTo({ y: 0, animated: true });
-  });
-  // Feeds Android's hide-on-scroll tab bar; the context is undefined elsewhere. A
-  // horizontal row reports y = 0, which would keep resetting the signal — skip it entirely.
-  const chrome = use(ScrollChromeContext);
+  useRegisterScrollToTop(
+    horizontal === true
+      ? undefined
+      : () => {
+          (keyboardAware === true ? awareRef : ref).current?.scrollTo({ y: 0, animated: true });
+        },
+  );
   // Notifies children whose touch stream ended on scroll interception when the drag actually
   // ends — held press feedback releases on real finger lift, not on the intercept.
   const [dragEnd] = useState(() => createScrollDragEnd());
-  const last = useSharedValue(0);
-  const traveled = useSharedValue(0);
   const onScroll = useAnimatedScrollHandler({
     onScroll: (event) => {
       if (horizontal === true) {
         return;
       }
       effectiveScrollOffset?.set(event.contentOffset.y);
-      if (chrome !== undefined) {
-        scrollChromeStep(
-          chrome,
-          traveled,
-          event.contentOffset.y,
-          event.contentOffset.y - last.get(),
-        );
-        last.set(event.contentOffset.y);
-      }
     },
     onBeginDrag: () => {
       if (effectiveOnScrollBeginDrag !== undefined) {
@@ -127,15 +112,22 @@ export function ScrollView({
       }
     },
   });
-  // Clearance under the floating bar — vertical lists only; a horizontal row (the media
-  // carousel) would clip its own height otherwise.
-  const chromeInset = useFloatingTabBarInset();
-  const bottomInset = horizontal === true ? 0 : chromeInset;
+  const bottomInset = horizontal === true ? 0 : use(ScrollInsetContext);
+  const resolved = useResolveClassNames(contentClassName);
+  const spacing = contentClassName === "" ? {} : resolved;
+  // Without host spacing the stable View is transparent to Yoga. Otherwise the container
+  // reserves the edges outside caller gaps and lets growing content fill the remaining space.
+  const reserveEdges =
+    horizontal !== true && (bottomInset > 0 || effectiveContentPaddingTop !== undefined);
+  const columnStyle = reserveEdges
+    ? { ...spacing, ...(effectiveContentPaddingTop === undefined ? {} : { paddingTop: 0 }) }
+    : { display: "contents" as const };
   const contentContainerStyle = {
+    ...(reserveEdges ? { flexGrow: spacing.flexGrow } : spacing),
     ...(effectiveContentPaddingTop === undefined ? {} : { paddingTop: effectiveContentPaddingTop }),
     ...(bottomInset > 0 ? { paddingBottom: bottomInset } : {}),
   };
-  const hasContentContainerStyle = effectiveContentPaddingTop !== undefined || bottomInset > 0;
+  const hasContentContainerStyle = Object.keys(contentContainerStyle).length > 0;
   // The same disc and arc colours `List` gives its refresh control (Android's default disc is
   // transparent). Unlike LegendList a plain ScrollView does not add the content padding to the
   // indicator offset, so the prop is the absolute resting offset here.
@@ -153,50 +145,48 @@ export function ScrollView({
           : { progressViewOffset: effectiveProgressViewOffset })}
       />
     );
-  if (keyboardAware === true) {
-    return (
+  const content = (
+    <ScrollDragContext value={dragEnd.subscribe}>
+      <ScrollReset>
+        <View style={columnStyle}>{children}</View>
+      </ScrollReset>
+    </ScrollDragContext>
+  );
+  const props = {
+    className,
+    horizontal,
+    keyboardShouldPersistTaps,
+    keyboardDismissMode,
+    contentInsetAdjustmentBehavior: effectiveInsetBehavior,
+    contentOffset: initialScrollX === undefined ? undefined : { x: initialScrollX, y: 0 },
+    showsHorizontalScrollIndicator,
+    onScroll,
+    scrollEventThrottle: 16,
+    // Pin a horizontal row to content height instead of growing to fill a measured list cell.
+    style: horizontal === true ? { flexGrow: 0 } : undefined,
+    ...(hasContentContainerStyle ? { contentContainerStyle } : {}),
+    ...(refreshControl === undefined ? {} : { refreshControl }),
+    testID,
+    children: content,
+  };
+  const scroller =
+    keyboardAware === true ? (
       <UniKeyboardAwareScrollView
+        {...props}
         ref={awareRef}
-        className={className}
-        contentContainerClassName={contentClassName}
+        enabled={horizontal !== true}
         bottomOffset={KEYBOARD_BOTTOM_OFFSET}
-        keyboardShouldPersistTaps={keyboardShouldPersistTaps}
-        keyboardDismissMode={keyboardDismissMode}
-        onScroll={onScroll}
-        scrollEventThrottle={16}
-        {...(hasContentContainerStyle ? { contentContainerStyle } : {})}
-        testID={testID}
-      >
-        <ScrollDragContext value={dragEnd.subscribe}>
-          <TopBarScrollContext value={undefined}>{children}</TopBarScrollContext>
-        </ScrollDragContext>
-      </UniKeyboardAwareScrollView>
+      />
+    ) : (
+      <Animated.ScrollView {...props} ref={ref} />
     );
-  }
-  return (
-    <Animated.ScrollView
-      ref={ref}
-      className={className}
-      contentContainerClassName={contentClassName}
-      horizontal={horizontal}
-      keyboardShouldPersistTaps={keyboardShouldPersistTaps}
-      keyboardDismissMode={keyboardDismissMode}
-      contentInsetAdjustmentBehavior={effectiveInsetBehavior}
-      contentOffset={initialScrollX === undefined ? undefined : { x: initialScrollX, y: 0 }}
-      showsHorizontalScrollIndicator={showsHorizontalScrollIndicator}
-      onScroll={onScroll}
-      scrollEventThrottle={16}
-      // RN's ScrollView base style is flexGrow:1 — inside a measured list cell a horizontal
-      // row grows to swallow the cell's leftover height, pushes its siblings past the cell
-      // edge and paints them over the rows below. Pin the cross axis to content height.
-      style={horizontal === true ? { flexGrow: 0 } : undefined}
-      {...(hasContentContainerStyle ? { contentContainerStyle } : {})}
-      {...(refreshControl === undefined ? {} : { refreshControl })}
-      testID={testID}
-    >
-      <ScrollDragContext value={dragEnd.subscribe}>
-        <TopBarScrollContext value={undefined}>{children}</TopBarScrollContext>
-      </ScrollDragContext>
-    </Animated.ScrollView>
+  // Mount the detector with the boundary, not when its pan or the axis changes.
+  const boundary = use(GestureContext);
+  return boundary === undefined ? (
+    scroller
+  ) : (
+    <HorizontalScrollGesture pan={horizontal === true ? boundary.pan : undefined}>
+      {scroller}
+    </HorizontalScrollGesture>
   );
 }

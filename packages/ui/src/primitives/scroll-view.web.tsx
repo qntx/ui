@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
 
 import { useCn } from "../provider/ui-hooks";
-import { useRegisterScrollToTop } from "../scroll/scroll-to-top";
+import { ScrollInsetContext, useRegisterScrollToTop } from "../scroll/scroll-context";
+import { ScrollReset } from "../scroll/scroll-reset";
 import type { ScrollViewProps } from "./scroll-view.types";
 
 export function ScrollView({
@@ -15,10 +16,24 @@ export function ScrollView({
   testID,
 }: ScrollViewProps): ReactElement {
   const cn = useCn();
+  const bottom = horizontal === true ? 0 : use(ScrollInsetContext);
   const ref = useRef<HTMLDivElement>(null);
-  useRegisterScrollToTop(() => {
-    ref.current?.scrollTo({ top: 0 });
-  });
+  useRegisterScrollToTop(
+    horizontal === true
+      ? undefined
+      : () => {
+          const host = ref.current;
+          if (host === null) {
+            return;
+          }
+          const { overflowY } = getComputedStyle(host);
+          const viewport =
+            overflowY === "auto" || overflowY === "scroll" || overflowY === "hidden"
+              ? host
+              : host.ownerDocument.scrollingElement;
+          viewport?.scrollTo({ top: 0 });
+        },
+  );
   // Mount-only restore — a remounted strip keeps where the user left it.
   const [mountX] = useState(initialScrollX);
   useEffect(() => {
@@ -42,10 +57,23 @@ export function ScrollView({
             }
       }
     >
+      {/* Keep the DOM path stable. Only a nonzero inset needs its own box outside caller gaps. */}
       <div
-        className={cn("mv", horizontal === true && "w-max min-w-full flex-row", contentClassName)}
+        className="mv"
+        style={{
+          display: bottom === 0 ? "contents" : undefined,
+          flexGrow: 1,
+          flexShrink: 0,
+          justifyContent: "inherit",
+          alignItems: "inherit",
+          paddingBottom: bottom || undefined,
+        }}
       >
-        {children}
+        <div
+          className={cn("mv", horizontal === true && "w-max min-w-full flex-row", contentClassName)}
+        >
+          <ScrollReset>{children}</ScrollReset>
+        </div>
       </div>
     </div>
   );

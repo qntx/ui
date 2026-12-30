@@ -24,6 +24,7 @@ import { BlurTarget, BlurTargetProvider } from "../primitives/blur-target";
 import type { ListScrollEndDragEvent } from "../primitives/list.types";
 import { ProgressiveBlur } from "../primitives/progressive-blur";
 import { View } from "../primitives/view";
+import { ScrollDefaultsContext } from "../scroll/scroll-context";
 import { topBarBandLift } from "./top-bar-band";
 import { nextTopBarHidden, topBarSnapTarget } from "./top-bar-collapse";
 import { TOP_BAR_GAP, useTopBarGeometry } from "./top-bar-geometry";
@@ -248,9 +249,9 @@ export function TopBarScreen({
   const chromeGone = chromeState >= 2;
   const chromeUntouchable = chromeState % 2 === 1;
 
-  const list = {
+  const defaults = {
     scrollOffset,
-    hidden,
+    contentInsetAdjustmentBehavior: "never" as const,
     contentPaddingTop,
     progressViewOffset: contentPaddingTop,
     ...handlers,
@@ -258,77 +259,79 @@ export function TopBarScreen({
 
   return (
     <View className="flex-1 overflow-hidden" testID={testID}>
-      <TopBarScrollContext value={list}>
-        <BlurTargetProvider>
-          <BlurTarget className="flex-1">{children}</BlurTarget>
-          {overlay}
-          <UniAnimatedView
-            className="absolute inset-x-0 top-0"
-            style={[{ height: band }, translate]}
-            pointerEvents="none"
-          >
-            {blurred ? (
-              <ProgressiveBlur
-                height={band}
-                solid={solid}
-                layers={Platform.OS === "ios" ? BLUR_LAYERS_IOS : BLUR_LAYERS_ANDROID}
-                tintColor={glass}
-                tintFrom={theme === "light" ? TINT_TOP.light : TINT_TOP.dark}
-                dark={theme !== "light"}
-              />
-            ) : (
-              <>
-                <RNView className="bg-base" style={{ height: band - FADE_TAIL }} />
-                <LinearGradient
-                  colors={[base, withAlpha(base, 0)]}
-                  style={{
-                    position: "absolute",
-                    right: 0,
-                    bottom: 0,
-                    left: 0,
-                    height: FADE_TAIL,
-                  }}
-                  pointerEvents="none"
-                />
-              </>
-            )}
-          </UniAnimatedView>
-          <RNView
-            className="z-header absolute inset-x-0"
-            style={{ top: rowTop }}
-            pointerEvents="box-none"
-            testID={testID === undefined ? "top-bar" : `${testID}-bar`}
-          >
+      <TopBarScrollContext value={{ hidden, scrollOffset, contentPaddingTop }}>
+        <ScrollDefaultsContext value={defaults}>
+          <BlurTargetProvider>
+            <BlurTarget className="flex-1">{children}</BlurTarget>
+            {overlay}
             <UniAnimatedView
-              style={barStyle}
-              pointerEvents={chromeUntouchable ? "none" : "box-none"}
-              {...(Platform.OS === "ios"
-                ? { accessibilityElementsHidden: chromeGone }
-                : {
-                    importantForAccessibility: chromeGone
-                      ? ("no-hide-descendants" as const)
-                      : ("auto" as const),
-                  })}
+              className="absolute inset-x-0 top-0"
+              style={[{ height: band }, translate]}
+              pointerEvents="none"
             >
-              <TopBarRow
-                leading={leading}
-                title={title}
-                subtitle={subtitle}
-                trailing={trailing}
-                onBack={onBack}
-              />
-              {accessory === undefined ? undefined : (
-                <RNView
-                  onLayout={(event) => {
-                    setAccessoryHeight(event.nativeEvent.layout.height);
-                  }}
-                >
-                  {accessory}
-                </RNView>
+              {blurred ? (
+                <ProgressiveBlur
+                  height={band}
+                  solid={solid}
+                  layers={Platform.OS === "ios" ? BLUR_LAYERS_IOS : BLUR_LAYERS_ANDROID}
+                  tintColor={glass}
+                  tintFrom={theme === "light" ? TINT_TOP.light : TINT_TOP.dark}
+                  dark={theme !== "light"}
+                />
+              ) : (
+                <>
+                  <RNView className="bg-base" style={{ height: band - FADE_TAIL }} />
+                  <LinearGradient
+                    colors={[base, withAlpha(base, 0)]}
+                    style={{
+                      position: "absolute",
+                      right: 0,
+                      bottom: 0,
+                      left: 0,
+                      height: FADE_TAIL,
+                    }}
+                    pointerEvents="none"
+                  />
+                </>
               )}
             </UniAnimatedView>
-          </RNView>
-        </BlurTargetProvider>
+            <RNView
+              className="z-header absolute inset-x-0"
+              style={{ top: rowTop }}
+              pointerEvents="box-none"
+              testID={testID === undefined ? "top-bar" : `${testID}-bar`}
+            >
+              <UniAnimatedView
+                style={barStyle}
+                pointerEvents={chromeUntouchable ? "none" : "box-none"}
+                {...(Platform.OS === "ios"
+                  ? { accessibilityElementsHidden: chromeGone }
+                  : {
+                      importantForAccessibility: chromeGone
+                        ? ("no-hide-descendants" as const)
+                        : ("auto" as const),
+                    })}
+              >
+                <TopBarRow
+                  leading={leading}
+                  title={title}
+                  subtitle={subtitle}
+                  trailing={trailing}
+                  onBack={onBack}
+                />
+                {accessory === undefined ? undefined : (
+                  <RNView
+                    onLayout={(event) => {
+                      setAccessoryHeight(event.nativeEvent.layout.height);
+                    }}
+                  >
+                    {accessory}
+                  </RNView>
+                )}
+              </UniAnimatedView>
+            </RNView>
+          </BlurTargetProvider>
+        </ScrollDefaultsContext>
       </TopBarScrollContext>
     </View>
   );

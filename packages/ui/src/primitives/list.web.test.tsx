@@ -4,7 +4,9 @@ import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { useItemVisible } from "../media/item-visibility";
-import { ScrollToTopContext, createScrollToTopController } from "../scroll/scroll-to-top";
+import { ScrollInset } from "../scroll/scroll-inset";
+import { createScrollToTopController } from "../scroll/scroll-to-top";
+import { ScrollToTopScope } from "../scroll/scroll-to-top-scope";
 import { List } from "./list";
 import type { ListAnchor, ListAnchorStore, ListHandle } from "./list.types";
 
@@ -252,6 +254,42 @@ describe("List (web)", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  it("changes clearance without moving the anchor", async () => {
+    const anchor = { key: "row-0", offset: -20 };
+    const store = anchorStore(anchor);
+    const page = (bottom: number, data = DATA): ReactElement => (
+      <ScrollInset bottom={bottom}>
+        <List
+          windowScroll
+          data={data}
+          keyExtractor={(row) => row.id}
+          renderItem={renderRow}
+          contentPaddingBottom={4}
+          scrollAnchor={store}
+          maintainVisibleContentPosition
+        />
+      </ScrollInset>
+    );
+    const { rerender } = render(page(0));
+    expect(fake.lastProps["contentContainerStyle"]).toStrictEqual({ paddingBottom: 4 });
+    rerender(page(36));
+    expect(fake.lastProps["contentContainerStyle"]).toStrictEqual({ paddingBottom: 40 });
+    const rows = [{ id: "a" }, { id: "b" }, ...DATA];
+    rerender(page(36, rows));
+    await flushFrames();
+    expect(globalThis.scrollY).toBe(80);
+    for (const height of [720, 420]) {
+      globalThis.innerHeight = height;
+      fireResize();
+      await flushFrames();
+      expect(fake.rects.get(2)?.top).toBe(-20);
+      expect(store.current).toStrictEqual(anchor);
+    }
+    rerender(page(0, rows));
+    expect(fake.lastProps["contentContainerStyle"]).toStrictEqual({ paddingBottom: 4 });
+    expect(store.current).toStrictEqual(anchor);
   });
 
   it("renders ListEmptyComponent when data is empty", () => {
@@ -570,7 +608,7 @@ describe("List (web)", () => {
   it("scrolls the window to the top through the scroll-to-top controller", () => {
     const controller = createScrollToTopController();
     render(
-      <ScrollToTopContext value={controller}>
+      <ScrollToTopScope controller={controller}>
         <List
           data={DATA}
           keyExtractor={(row) => row.id}
@@ -578,13 +616,34 @@ describe("List (web)", () => {
           renderItem={renderRow}
           windowScroll
         />
-      </ScrollToTopContext>,
+      </ScrollToTopScope>,
     );
     setScrollY(400);
     act(() => {
       controller.scrollToTop();
     });
     expect(globalThis.scrollTo).toHaveBeenCalledWith({ top: 0 });
+  });
+
+  it("releases an in-flight anchor when its owner jumps", async () => {
+    const controller = createScrollToTopController();
+    render(
+      <ScrollToTopScope controller={controller}>
+        <List
+          data={DATA}
+          keyExtractor={(row) => row.id}
+          renderItem={renderRow}
+          windowScroll
+          scrollAnchor={anchorStore({ key: "row-1", offset: 0 })}
+        />
+      </ScrollToTopScope>,
+    );
+    expect(globalThis.scrollY).toBe(20);
+    act(() => {
+      controller.scrollToTop();
+    });
+    await flushFrames();
+    expect(globalThis.scrollY).toBe(0);
   });
 
   it("provides ItemVisibilityContext driven by the 50% viewability config", () => {

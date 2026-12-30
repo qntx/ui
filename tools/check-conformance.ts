@@ -11,7 +11,7 @@ import { scanClasses } from "./check-classnames";
 import { exportedComponents } from "./check-gallery";
 import { checkGroundTruth, splitVariants, utilityFamily } from "./class-ground-truth";
 import type { Component } from "./component-registry";
-import { components, legacy, slug } from "./component-registry";
+import { components, legacy, providers, slug } from "./component-registry";
 import { collectSpecimens, statesOnPlatform } from "./gen-gallery";
 import type { SpecimenRecord } from "./gen-gallery";
 
@@ -23,9 +23,9 @@ const stem = (name: string): string => `packages/ui/src/components/${slug(name)}
 
 function entryFiles(
   root: string,
-  name: string,
+  shared: string,
 ): { web: string; native: string; sources: string[] } {
-  const base = stem(name);
+  const base = shared.replace(/\.tsx?$/, "");
   const resolve = (suffixes: string[]) => {
     for (const suffix of suffixes) {
       for (const ext of ["tsx", "ts"]) {
@@ -35,7 +35,7 @@ function entryFiles(
         }
       }
     }
-    return `${base}.tsx`;
+    return shared;
   };
   const web = resolve(["web"]);
   const native = resolve(["native"]);
@@ -132,7 +132,9 @@ function packageEntries(root: string, names: Set<string>): string[] {
   }
   for (const [key, name] of entries) {
     const files =
-      key === "." ? { web: barrel, native: barrel, sources: [] } : entryFiles(root, name);
+      key === "."
+        ? { web: barrel, native: barrel, sources: [] }
+        : entryFiles(root, `${stem(name)}.tsx`);
     const webFile = output(files.web);
     const nativeFile = output(files.native);
     const web = { types: `./dist/web/${webFile}.d.mts`, default: `./dist/web/${webFile}.mjs` };
@@ -271,7 +273,7 @@ async function checkRecipes(root: string, name: string, component: Component): P
   }).visit(program);
 
   const { contrast } = component;
-  const { sources } = entryFiles(root, name);
+  const { sources } = entryFiles(root, `${stem(name)}.tsx`);
   const { occurrences, violations } = scanClasses(root, [styles, ...sources]);
   const classes = new Set(occurrences.map((item) => splitVariants(item.className).utility));
   if (contrast.length === 0) {
@@ -378,15 +380,320 @@ function evidence(
   return errors;
 }
 
+type Provider = (typeof providers)[number];
+
+function imports(program: Program, source: string, name: string): boolean {
+  return program.body.some(
+    (node) =>
+      node.type === "ImportDeclaration" &&
+      node.source.value === source &&
+      node.specifiers.some(
+        (spec) =>
+          spec.type === "ImportSpecifier" &&
+          spec.imported.type === "Identifier" &&
+          spec.imported.name === name &&
+          spec.local.name === name,
+      ),
+  );
+}
+
+function contextOnly(program: Program, name: Provider, context: string | undefined): boolean {
+  const exported = program.body.find(
+    (node) =>
+      node.type === "ExportNamedDeclaration" &&
+      node.declaration?.type === "FunctionDeclaration" &&
+      node.declaration.id?.name === name,
+  );
+  if (
+    exported?.type !== "ExportNamedDeclaration" ||
+    exported.declaration?.type !== "FunctionDeclaration"
+  ) {
+    return false;
+  }
+  const [props] = exported.declaration.params;
+  const body = exported.declaration.body?.body;
+  if (
+    props?.type !== "ObjectPattern" ||
+    !props.properties.some(
+      (prop) =>
+        prop.type === "Property" &&
+        prop.shorthand &&
+        prop.value.type === "Identifier" &&
+        prop.value.name === "children",
+    ) ||
+    !body ||
+    body.at(-1)?.type !== "ReturnStatement" ||
+    (context === undefined && body.length !== 1)
+  ) {
+    return false;
+  }
+  // The only use of the binding must be the returned child. This also rules out
+  // reassignment, destructuring into it, and shadowing it with a rendered control.
+  let references = 0;
+  let returns = 0;
+  let valid = false;
+  new Visitor({
+    Identifier(node) {
+      if (node.name === "children") {
+        references += 1;
+      }
+    },
+    ReturnStatement(node) {
+      const argument =
+        node.argument?.type === "ParenthesizedExpression"
+          ? node.argument.expression
+          : node.argument;
+      returns += 1;
+      if (context === undefined) {
+        valid = argument?.type === "Identifier" && argument.name === "children";
+        return;
+      }
+      if (argument?.type !== "JSXElement") {
+        return;
+      }
+      const content = argument.children.filter(
+        (child) => child.type !== "JSXText" || child.value.trim() !== "",
+      );
+      const [child] = content;
+      if (
+        content.length !== 1 ||
+        child?.type !== "JSXExpressionContainer" ||
+        child.expression.type !== "Identifier" ||
+        child.expression.name !== "children"
+      ) {
+        return;
+      }
+      const { name: tag, attributes } = argument.openingElement;
+      const [value] = attributes;
+      valid =
+        tag.type === "JSXIdentifier" &&
+        tag.name === context &&
+        attributes.length === 1 &&
+        value?.type === "JSXAttribute" &&
+        value.name.name === "value";
+    },
+  }).visit({ ...program, body });
+  return valid && returns === 1 && references === 1;
+}
+
+function wrapsProvider(value: Argument | undefined, provider: Provider): boolean {
+  if (value?.type === "ParenthesizedExpression") {
+    return wrapsProvider(value.expression, provider);
+  }
+  if (value?.type !== "JSXElement") {
+    return false;
+  }
+  const { name } = value.openingElement;
+  return (
+    (name.type === "JSXIdentifier" && name.name === provider) ||
+    value.children.some((child) => child.type === "JSXElement" && wrapsProvider(child, provider))
+  );
+}
+
+function proofBody(program: Program, title: string): Program["body"] {
+  let body: Program["body"] = [];
+  new Visitor({
+    CallExpression({ callee, arguments: [label, proof] }) {
+      if (
+        callee.type === "Identifier" &&
+        callee.name === "it" &&
+        label?.type === "Literal" &&
+        label.value === title &&
+        proof?.type === "ArrowFunctionExpression" &&
+        proof.body.type === "BlockStatement"
+      ) {
+        ({ body } = proof.body);
+      }
+    },
+  }).visit(program);
+  return body;
+}
+
+// Count assertions in the proof and its case loops, not uncalled helper functions.
+function* assertions(body: Program["body"]): Generator<CallExpression> {
+  for (const statement of body) {
+    if (statement.type === "ForOfStatement" && statement.body.type === "BlockStatement") {
+      yield* assertions(statement.body.body);
+    } else if (
+      statement.type === "ExpressionStatement" &&
+      statement.expression.type === "CallExpression"
+    ) {
+      yield statement.expression;
+    }
+  }
+}
+
+// Only a render executed by the test counts, not JSX in an unused fixture or closure.
+function hasBehavior(program: Program, title: string, provider: Provider): boolean {
+  const helpers = new Set<string>();
+  const body = proofBody(program, title);
+  const mount = body.findIndex((statement) => {
+    const declaration =
+      statement.type === "VariableDeclaration" ? statement.declarations[0] : undefined;
+    const value =
+      statement.type === "ExpressionStatement" ? statement.expression : declaration?.init;
+    if (
+      declaration?.id.type === "Identifier" &&
+      value?.type === "ArrowFunctionExpression" &&
+      value.body.type !== "BlockStatement" &&
+      wrapsProvider(value.body, provider)
+    ) {
+      helpers.add(declaration.id.name);
+    }
+    const call = value?.type === "AwaitExpression" ? value.argument : value;
+    if (
+      call?.type !== "CallExpression" ||
+      call.callee.type !== "Identifier" ||
+      call.callee.name !== "render"
+    ) {
+      return false;
+    }
+    const [input] = call.arguments;
+    return (
+      wrapsProvider(input, provider) ||
+      (input?.type === "CallExpression" &&
+        input.callee.type === "Identifier" &&
+        helpers.has(input.callee.name))
+    );
+  });
+  if (mount === -1) {
+    return false;
+  }
+  let measured = false;
+  let counted = false;
+  for (const { callee } of assertions(body.slice(mount + 1))) {
+    if (
+      callee.type !== "MemberExpression" ||
+      callee.property.type !== "Identifier" ||
+      callee.object.type !== "CallExpression" ||
+      callee.object.callee.type !== "Identifier" ||
+      callee.object.callee.name !== "expect"
+    ) {
+      continue;
+    }
+    const [observed] = callee.object.arguments;
+    const matcher = callee.property.name;
+    if (matcher === "toHaveBeenCalledTimes" && observed?.type === "Identifier") {
+      counted = true;
+    }
+    measured ||=
+      provider === "GestureBoundary"
+        ? matcher === "toStrictEqual" &&
+          observed?.type === "MemberExpression" &&
+          observed.property.type === "Identifier" &&
+          observed.property.name === "blocksHandlers"
+        : (matcher === "toBe" || matcher === "toStrictEqual") &&
+          (observed?.type === "CallExpression" || observed?.type === "MemberExpression");
+  }
+  return measured && (provider === "ScrollInset" || counted);
+}
+
+function definesContext(program: Program, context: string): boolean {
+  return (
+    imports(program, "react", "createContext") &&
+    program.body.some(
+      (node) =>
+        node.type === "ExportNamedDeclaration" &&
+        node.declaration?.type === "VariableDeclaration" &&
+        node.declaration.declarations.some(
+          ({ id, init }) =>
+            id.type === "Identifier" &&
+            id.name === context &&
+            init?.type === "CallExpression" &&
+            init.callee.type === "Identifier" &&
+            init.callee.name === "createContext",
+        ),
+    )
+  );
+}
+
+function checkProvider(root: string, index: Program, name: Provider): string[] {
+  const errors: string[] = [];
+  const scroll = name === "ScrollInset";
+  const module = scroll ? "scroll/scroll-inset" : "gestures/gesture-boundary";
+  const context = scroll ? "ScrollInsetContext" : "GestureContext";
+  const contextModule = scroll ? "scroll-context" : "gesture-context";
+  const src = join(root, "packages/ui/src");
+  const read = (file: string): Program => {
+    const path = join(src, file);
+    return parse(path, existsSync(path) ? readFileSync(path, "utf8") : "");
+  };
+  if (
+    !index.body.some(
+      (node) =>
+        node.type === "ExportNamedDeclaration" &&
+        node.source?.value === `./${module}` &&
+        node.specifiers.some(
+          (spec) =>
+            spec.local.type === "Identifier" &&
+            spec.local.name === name &&
+            spec.exported.type === "Identifier" &&
+            spec.exported.name === name,
+        ),
+    )
+  ) {
+    errors.push(`${name}: provider must be exported directly from ${module}`);
+  }
+  const definitions = entryFiles(
+    src,
+    scroll ? "scroll/scroll-context.ts" : "gestures/gesture-context.ts",
+  );
+  for (const file of definitions.sources) {
+    if (!definesContext(read(file), context)) {
+      errors.push(`${name}: ${file}: missing React context ${context}`);
+    }
+  }
+  const { web, sources } = entryFiles(src, `${module}.tsx`);
+  for (const file of sources) {
+    const program = read(file);
+    const inert = !scroll && file === web;
+    if (
+      (!inert && !imports(program, `./${contextModule}`, context)) ||
+      !contextOnly(program, name, inert ? undefined : context)
+    ) {
+      errors.push(`${name}: ${file}: expected context-only output`);
+    }
+  }
+  const tests = scroll
+    ? ["web", "native"].flatMap(
+        (host) =>
+          [
+            [`primitives/scroll-view.${host}.test.tsx`, "only the outer vertical host pays"],
+            [`primitives/list.${host}.test.tsx`, "changes clearance without moving the anchor"],
+          ] as const,
+      )
+    : ([[`${module}.native.test.tsx`, "only the claimed drag wins"]] as const);
+  for (const [file, title] of tests) {
+    const proof = read(file);
+    const testing = file.endsWith(".web.test.tsx")
+      ? "@testing-library/react"
+      : "@testing-library/react-native";
+    if (
+      !imports(proof, testing, "render") ||
+      !imports(proof, scroll ? "../scroll/scroll-inset" : "./gesture-boundary", name) ||
+      !hasBehavior(proof, title, name)
+    ) {
+      errors.push(`${name}: ${file}: missing behavioral evidence: ${title}`);
+    }
+  }
+  return errors;
+}
+
 export async function checkConformance(
   root: string,
   v1: ReadonlyArray<string>,
   registered: typeof components,
   base: ReadonlySet<string>,
+  hostless: ReadonlyArray<Provider> = providers,
 ): Promise<string[]> {
-  const exports = exportedComponents(join(root, barrel));
+  const index = parse(barrel, readFileSync(join(root, barrel), "utf8"));
+  const exports = exportedComponents(join(root, barrel), index);
   const errors: string[] = [];
   const seen = new Set<string>();
+  for (const name of hostless) {
+    errors.push(...checkProvider(root, index, name));
+    seen.add(name);
+  }
   for (const name of v1) {
     if (seen.has(name)) {
       errors.push(`${name}: duplicate legacy entry in ${registry}`);
@@ -450,6 +757,6 @@ if (import.meta.main) {
     process.exit(1);
   }
   console.log(
-    `Conformance passed for ${legacy.length} legacy and ${Object.keys(components).length} registered components`,
+    `Conformance passed for ${legacy.length} legacy, ${providers.length} providers and ${Object.keys(components).length} registered components`,
   );
 }

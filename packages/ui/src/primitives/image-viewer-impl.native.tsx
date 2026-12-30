@@ -11,13 +11,12 @@ import { fitContainer, Gallery } from "react-native-zoom-toolkit";
 import { useResolveClassNames } from "uniwind";
 
 import { IconButton, IconButtonFace } from "../components/icon-button";
-import { TopBarScrollContext } from "../components/top-bar-scroll";
+import { OverlayReset } from "../gestures/gesture-boundary";
 import { haptics } from "../platform/haptics";
 import { useUiStrings } from "../provider/ui-hooks";
 import type { ImageViewerImplProps } from "./image-viewer-impl.types";
 import type { ImageViewerItem } from "./image-viewer.types";
 import { MenuButton } from "./menu-button";
-import { TextAncestorContext } from "./text-ancestor";
 import { ToastHost } from "./toast-host";
 
 /** Pull distance beyond which releasing the image dismisses the viewer. */
@@ -185,128 +184,124 @@ export function ImageViewerImpl({
       transparent
       onRequestClose={onClose}
     >
-      {/* The Modal window leaves the Text subtree it was opened from — reset Text nesting
-          so overlay content keeps the base-size default. */}
-      <TextAncestorContext value={false}>
-        <TopBarScrollContext value={undefined}>
-          <GestureHandlerRootView style={styles.flex}>
-            <StatusBar barStyle="light-content" />
-            <RNView style={styles.flex}>
-              {/* The backdrop is its own animated layer so a pull can fade it without dimming the
+      <OverlayReset>
+        <GestureHandlerRootView style={styles.flex}>
+          <StatusBar barStyle="light-content" />
+          <RNView style={styles.flex}>
+            {/* The backdrop is its own animated layer so a pull can fade it without dimming the
               image the reader is dragging down. */}
-              <Animated.View
-                style={[StyleSheet.absoluteFill, { backgroundColor: scrim }, bgStyle]}
-                testID="image-viewer-backdrop"
-              />
-              {open ? (
-                <RNView
-                  style={styles.flex}
-                  testID="image-viewer-stage"
-                  onTouchStart={onStageTouchStart}
-                  onTouchEnd={onStageTouchEnd}
-                >
-                  <Gallery
-                    key={`${index}`}
-                    data={[...images]}
-                    renderItem={renderItem}
-                    initialIndex={index}
-                    onIndexChange={(next) => {
-                      setTrack({ prop: index, current: next });
-                    }}
-                    onVerticalPull={({ translateY, released }) => {
-                      "worklet";
-                      if (!released) {
-                        if (!pullCrossed.get() && translateY > DISMISS_PULL) {
-                          pullCrossed.set(true);
-                          scheduleOnRN(thresholdHaptic);
-                        }
-                        bgOpacity.set(Math.max(0, 1 - translateY / (DISMISS_PULL * 2)));
-                        chromeOpacity.set(0);
-                        return;
+            <Animated.View
+              style={[StyleSheet.absoluteFill, { backgroundColor: scrim }, bgStyle]}
+              testID="image-viewer-backdrop"
+            />
+            {open ? (
+              <RNView
+                style={styles.flex}
+                testID="image-viewer-stage"
+                onTouchStart={onStageTouchStart}
+                onTouchEnd={onStageTouchEnd}
+              >
+                <Gallery
+                  key={`${index}`}
+                  data={[...images]}
+                  renderItem={renderItem}
+                  initialIndex={index}
+                  onIndexChange={(next) => {
+                    setTrack({ prop: index, current: next });
+                  }}
+                  onVerticalPull={({ translateY, released }) => {
+                    "worklet";
+                    if (!released) {
+                      if (!pullCrossed.get() && translateY > DISMISS_PULL) {
+                        pullCrossed.set(true);
+                        scheduleOnRN(thresholdHaptic);
                       }
-                      pullCrossed.set(false);
-                      if (translateY > DISMISS_PULL) {
-                        scheduleOnRN(onClose);
-                        return;
-                      }
-                      bgOpacity.set(withTiming(1, { duration: CHROME_MS }));
-                      chromeOpacity.set(
-                        withTiming(chromeTarget.get() === 1 ? 1 : 0, { duration: CHROME_MS }),
-                      );
-                    }}
+                      bgOpacity.set(Math.max(0, 1 - translateY / (DISMISS_PULL * 2)));
+                      chromeOpacity.set(0);
+                      return;
+                    }
+                    pullCrossed.set(false);
+                    if (translateY > DISMISS_PULL) {
+                      scheduleOnRN(onClose);
+                      return;
+                    }
+                    bgOpacity.set(withTiming(1, { duration: CHROME_MS }));
+                    chromeOpacity.set(
+                      withTiming(chromeTarget.get() === 1 ? 1 : 0, { duration: CHROME_MS }),
+                    );
+                  }}
+                />
+              </RNView>
+            ) : null}
+            <Animated.View
+              pointerEvents={chromeOn ? "box-none" : "none"}
+              style={[StyleSheet.absoluteFill, chromeStyle]}
+              testID="image-viewer-chrome"
+            >
+              <RNView className="absolute inset-s-2" style={{ top: insets.top + 4 }}>
+                <IconButton
+                  variant="scrim"
+                  accessibilityLabel={strings.close}
+                  icon="back"
+                  mirrorInRtl
+                  onPress={onClose}
+                  testID="image-viewer-close"
+                />
+              </RNView>
+              {menuItems !== undefined && currentImage !== undefined ? (
+                <RNView className="absolute inset-e-2" style={{ top: insets.top + 4 }}>
+                  <MenuButton
+                    trigger={
+                      <IconButtonFace
+                        variant="scrim"
+                        icon="menu"
+                        testID="image-viewer-menu-trigger"
+                      />
+                    }
+                    accessibilityLabel={strings.imageOptions}
+                    testID="image-viewer-menu"
+                    align="end"
+                    items={menuItems(currentImage)}
                   />
                 </RNView>
               ) : null}
-              <Animated.View
-                pointerEvents={chromeOn ? "box-none" : "none"}
-                style={[StyleSheet.absoluteFill, chromeStyle]}
-                testID="image-viewer-chrome"
+              <RNView
+                pointerEvents="box-none"
+                className="absolute inset-x-0 bottom-0"
+                style={{ paddingBottom: insets.bottom + 4 }}
+                testID="image-viewer-bottom"
+                onLayout={(event) => {
+                  setBottomChrome(event.nativeEvent.layout.height);
+                }}
               >
-                <RNView className="absolute inset-s-2" style={{ top: insets.top + 4 }}>
-                  <IconButton
-                    variant="scrim"
-                    accessibilityLabel={strings.close}
-                    icon="back"
-                    mirrorInRtl
-                    onPress={onClose}
-                    testID="image-viewer-close"
-                  />
-                </RNView>
-                {menuItems !== undefined && currentImage !== undefined ? (
-                  <RNView className="absolute inset-e-2" style={{ top: insets.top + 4 }}>
-                    <MenuButton
-                      trigger={
-                        <IconButtonFace
-                          variant="scrim"
-                          icon="menu"
-                          testID="image-viewer-menu-trigger"
-                        />
-                      }
-                      accessibilityLabel={strings.imageOptions}
-                      testID="image-viewer-menu"
-                      align="end"
-                      items={menuItems(currentImage)}
-                    />
+                {images.length >= 2 ? (
+                  <RNView
+                    className="m-3 flex-row justify-center gap-1.5"
+                    accessibilityLabel={strings.imagePosition(current + 1, images.length)}
+                    testID="image-viewer-dots"
+                  >
+                    {images.map((image, dotIndex) => (
+                      <RNView
+                        key={image.src}
+                        className="bg-on-scrim size-1.5 rounded-full"
+                        style={{ opacity: dotIndex === current ? 1 : 0.4 }}
+                      />
+                    ))}
                   </RNView>
                 ) : null}
-                <RNView
-                  pointerEvents="box-none"
-                  className="absolute inset-x-0 bottom-0"
-                  style={{ paddingBottom: insets.bottom + 4 }}
-                  testID="image-viewer-bottom"
-                  onLayout={(event) => {
-                    setBottomChrome(event.nativeEvent.layout.height);
-                  }}
-                >
-                  {images.length >= 2 ? (
-                    <RNView
-                      className="m-3 flex-row justify-center gap-1.5"
-                      accessibilityLabel={strings.imagePosition(current + 1, images.length)}
-                      testID="image-viewer-dots"
-                    >
-                      {images.map((image, dotIndex) => (
-                        <RNView
-                          key={image.src}
-                          className="bg-on-scrim size-1.5 rounded-full"
-                          style={{ opacity: dotIndex === current ? 1 : 0.4 }}
-                        />
-                      ))}
-                    </RNView>
-                  ) : null}
-                  {footer === undefined ? null : <RNView>{footer}</RNView>}
-                </RNView>
-              </Animated.View>
-              {/* Sheet hosts live inside the Modal so they present into its window — a root-level
+                {footer === undefined ? null : <RNView>{footer}</RNView>}
+              </RNView>
+            </Animated.View>
+            {/* Sheet hosts live inside the Modal so they present into its window — a root-level
               TrueSheet renders into the activity window hidden behind the viewer on Android. */}
-              {overlays}
-              {/* Toasts raised from the viewer (copy link, MEDIA-SAVE) present into the Modal's
+            {overlays}
+            {/* Toasts raised from the viewer (copy link, MEDIA-SAVE) present into the Modal's
               window too — the root host sits behind it. Announcements stay single: toast.show
               announces, the hosts only draw. */}
-              <ToastHost bottomOffset={Math.max(0, bottomChrome - insets.bottom)} />
-            </RNView>
-          </GestureHandlerRootView>
-        </TopBarScrollContext>
-      </TextAncestorContext>
+            <ToastHost bottomOffset={Math.max(0, bottomChrome - insets.bottom)} />
+          </RNView>
+        </GestureHandlerRootView>
+      </OverlayReset>
     </Modal>
   );
 }

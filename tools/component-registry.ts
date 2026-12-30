@@ -27,6 +27,9 @@ export type Component = {
 
 export const components: Readonly<Record<string, Component>> = {};
 
+/** Root-only context providers, never rendered controls or standalone entries. */
+export const providers = ["GestureBoundary", "ScrollInset"] as const;
+
 // Literal membership is read from the merge base without executing code from another revision.
 export const legacy: ReadonlyArray<string> = [
   "ActionSheet",
