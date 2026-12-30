@@ -35,6 +35,7 @@ export { Link } from "./primitives/link";
 export type { LinkProps } from "./primitives/link.types";
 export { InlineLink } from "./primitives/inline-link";
 export type { InlineLinkProps } from "./primitives/inline-link.types";
+export { ScrollInset } from "./scroll/scroll-inset";
 export { ScrollView } from "./primitives/scroll-view";
 export type { ScrollViewProps } from "./primitives/scroll-view.types";
 export { Sticky } from "./primitives/sticky";
@@ -44,10 +45,11 @@ export type { CardProps } from "./primitives/card.types";
 export { SquircleView } from "./primitives/squircle-view";
 export type { SquircleViewProps } from "./primitives/squircle-view.types";
 export {
-  createScrollToTopController,
+  ScrollDefaultsContext,
+  ScrollRegistrationContext,
   useRegisterScrollToTop,
-  useScrollToTop,
-} from "./scroll/scroll-to-top";
+} from "./scroll/scroll-context";
+export { createScrollToTopController, useScrollToTop } from "./scroll/scroll-to-top";
 export type { ScrollToTopController } from "./scroll/scroll-to-top";
 export { ScrollToTopScope } from "./scroll/scroll-to-top-scope";
 export { useGrowInPlace } from "./scroll/grow-in-place";
@@ -158,6 +160,7 @@ export type { SheetProps, SheetSnapPoint } from "./primitives/sheet.types";
 export { SheetTitle } from "./primitives/sheet-title";
 export { bindHapticsEnabled, haptics } from "./platform/haptics";
 export type { Haptics } from "./platform/haptics.types";
+export { GestureBoundary } from "./gestures/gesture-boundary";
 export { ShellGestureContext } from "./gestures/shell-gesture-context";
 export { ShellGestureBlocker } from "./gestures/shell-gesture-blocker";
 export { useShellGestureBlocker } from "./gestures/use-shell-gesture-blocker";

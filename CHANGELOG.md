@@ -4,6 +4,12 @@ Both packages, `@qntx/ui-tokens` and `@qntx/ui`, share one version.
 
 ## [Unreleased]
 
+- Supply net bottom clearance with `ScrollInset` and register outer scrollers through
+  `ScrollRegistrationContext`. On native, use `ScrollDefaultsContext` for header offsets and drag
+  handlers and `GestureBoundary` for competing pan and pager gestures. Lists and scroll views no
+  longer infer tab-bar clearance or drive shell chrome. Overlays isolate these inputs. Cancelled
+  scrubs no longer commit. See [Configuration](docs/configuration.mdx#scroll-clearance-and-gestures).
+
 ## [0.2.0-next.0] - 2026-12-28
 
 - Button and its existing types are available from `@qntx/ui/button` on web and native.

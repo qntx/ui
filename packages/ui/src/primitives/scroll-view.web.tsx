@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
 
 import { useCn } from "../provider/ui-hooks";
-import { useRegisterScrollToTop } from "../scroll/scroll-to-top";
+import { ScrollInsetContext, useRegisterScrollToTop } from "../scroll/scroll-context";
+import { ScrollReset } from "../scroll/scroll-reset";
 import type { ScrollViewProps } from "./scroll-view.types";
 
 export function ScrollView({
@@ -15,10 +16,25 @@ export function ScrollView({
   testID,
 }: ScrollViewProps): ReactElement {
   const cn = useCn();
+  const bottom = horizontal === true ? 0 : use(ScrollInsetContext);
   const ref = useRef<HTMLDivElement>(null);
-  useRegisterScrollToTop(() => {
-    ref.current?.scrollTo({ top: 0 });
-  });
+  useRegisterScrollToTop(
+    horizontal === true
+      ? undefined
+      : () => {
+          const host = ref.current;
+          if (host === null) {
+            return;
+          }
+          const { overflowY } = getComputedStyle(host);
+          const viewport =
+            host.scrollHeight > host.clientHeight &&
+            (overflowY === "auto" || overflowY === "scroll" || overflowY === "hidden")
+              ? host
+              : host.ownerDocument.scrollingElement;
+          viewport?.scrollTo({ top: 0 });
+        },
+  );
   // Mount-only restore — a remounted strip keeps where the user left it.
   const [mountX] = useState(initialScrollX);
   useEffect(() => {
@@ -26,9 +42,6 @@ export function ScrollView({
       ref.current.scrollLeft = mountX;
     }
   }, [horizontal, mountX]);
-  // Vertical scrolling belongs to the window so shell stickiness and
-  // re-press scroll-to-top act on the document; horizontal scrollers
-  // still clip themselves.
   return (
     <div
       ref={ref}
@@ -42,10 +55,24 @@ export function ScrollView({
             }
       }
     >
+      {/* Clearance belongs outside the content: display:contents still counts for child selectors. */}
       <div
-        className={cn("mv", horizontal === true && "w-max min-w-full flex-row", contentClassName)}
+        className="mv"
+        style={{
+          display: bottom === 0 ? "contents" : undefined,
+          flexGrow: 1,
+          flexShrink: 0,
+          justifyContent: "inherit",
+          alignItems: "inherit",
+          paddingBottom: bottom || undefined,
+        }}
       >
-        {children}
+        <div
+          className={cn("mv", horizontal === true && "w-max min-w-full flex-row", contentClassName)}
+          style={horizontal === true ? undefined : { flexShrink: 0 }}
+        >
+          <ScrollReset>{children}</ScrollReset>
+        </div>
       </div>
     </div>
   );

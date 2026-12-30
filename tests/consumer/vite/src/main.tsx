@@ -1,9 +1,17 @@
 import { useState } from "react";
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 
 import {
   Button,
+  createScrollToTopController,
+  GestureBoundary,
   HoverCard,
+  ScrollDefaultsContext,
+  ScrollInset,
+  ScrollRegistrationContext,
+  ScrollView,
   Pressable,
   Text,
   TextField,
@@ -41,6 +49,94 @@ Object.assign(window, {
     wideDarkProductFill: themeTokens.wide.dark.productFill,
   },
 });
+
+// Check actual flex layout with the packed .mv rules before rendering the fixture screen.
+function verifyScroll(root: Root) {
+  const owner = createScrollToTopController();
+  const render = (bottom: number, bounded: boolean, shrink: boolean) => {
+    flushSync(() => {
+      root.render(
+        <ScrollRegistrationContext value={owner.register}>
+          <ScrollDefaultsContext value={{ contentPaddingTop: 123 }}>
+            <ScrollInset bottom={bottom}>
+              <GestureBoundary>
+                <ScrollView
+                  testID="viewport"
+                  className={bounded ? "h-[400px] overflow-y-auto" : "overflow-x-hidden"}
+                  contentClassName="pb-[4px]"
+                >
+                  {Array.from({ length: bounded ? 30 : 50 }, (_, i) => (
+                    <div
+                      key={i}
+                      className="mv"
+                      style={{ height: 40, flexShrink: shrink ? 1 : 0 }}
+                    />
+                  ))}
+                </ScrollView>
+              </GestureBoundary>
+            </ScrollInset>
+          </ScrollDefaultsContext>
+          <div style={{ height: "100vh" }} />
+        </ScrollRegistrationContext>,
+      );
+    });
+    const host = document.querySelector<HTMLElement>('[data-testid="viewport"]');
+    if (!host) throw new Error("Missing packed scroll viewport");
+    return host;
+  };
+  render(0, false, false);
+  const jump = (y: number) => {
+    window.scrollTo(0, y);
+    if (window.scrollY !== y) throw new Error("Document did not scroll");
+    owner.scrollToTop();
+    return window.scrollY;
+  };
+  if (jump(500) !== 0) throw new Error("Missed document scroll");
+  const host = render(0, true, false);
+  host.scrollTop = 500;
+  for (const shrink of [false, true]) {
+    const heights = [0, 36, 0].map((bottom) => {
+      const current = render(bottom, true, shrink);
+      if (current !== host || current.scrollTop !== 500) throw new Error("Lost scroll anchor");
+      return current.scrollHeight;
+    });
+    if (heights.join() !== "1204,1240,1204") throw new Error(`Scroll extents: ${heights}`);
+  }
+  if (jump(300) !== 300 || host.scrollTop !== 0) throw new Error("Missed bounded viewport");
+  window.scrollTo(0, 0);
+
+  for (const labels of ["ABC", "A", "AB", "ABCD"]) {
+    flushSync(() => {
+      root.render(
+        <ScrollInset bottom={36}>
+          <ScrollView
+            horizontal
+            testID="strip"
+            className="w-[200px]"
+            contentClassName="*:w-[100px] *:shrink-0"
+          >
+            {Array.from(labels, (label) => (
+              <button key={label} type="button">
+                {label}
+              </button>
+            ))}
+          </ScrollView>
+        </ScrollInset>,
+      );
+    });
+    const strip = document.querySelector<HTMLElement>('[data-testid="strip"]');
+    if (!strip) throw new Error("Missing horizontal viewport");
+    const widths = Array.from(strip.querySelectorAll("button"), (button) => button.offsetWidth);
+    if (widths.length !== labels.length || widths.some((width) => width !== 100)) {
+      throw new Error(`Horizontal widths: ${widths}; scroll width: ${strip.scrollWidth}`);
+    }
+    if (strip.clientWidth !== 200 || strip.scrollWidth !== Math.max(200, labels.length * 100)) {
+      throw new Error(
+        `Horizontal viewport: ${strip.clientWidth}; scroll width: ${strip.scrollWidth}`,
+      );
+    }
+  }
+}
 
 function App() {
   const [value, setValue] = useState("");
@@ -129,4 +225,6 @@ const root = document.querySelector("#root");
 if (root === null) {
   throw new Error("missing #root");
 }
-createRoot(root).render(<App />);
+const app = createRoot(root);
+verifyScroll(app);
+app.render(<App />);

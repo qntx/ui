@@ -1,6 +1,7 @@
 import { LegendList, useViewability } from "@legendapp/list/react";
 import type { LegendListRef, LegendListState } from "@legendapp/list/react";
 import {
+  use,
   useEffect,
   useEffectEvent,
   useImperativeHandle,
@@ -13,7 +14,8 @@ import type { ReactElement, ReactNode } from "react";
 import { ItemVisibilityContext } from "../media/item-visibility";
 import type { ItemVisibility } from "../media/item-visibility";
 import { GrowInPlaceContext, useGrowInPlaceHold } from "../scroll/grow-in-place";
-import { useRegisterScrollToTop } from "../scroll/scroll-to-top";
+import { ScrollInsetContext, useRegisterScrollToTop } from "../scroll/scroll-context";
+import { ScrollReset } from "../scroll/scroll-reset";
 import { pickAnchor } from "./list-anchor";
 import type { AnchorRow } from "./list-anchor";
 import type { ListAnchor, ListProps, ListRenderItemInfo } from "./list.types";
@@ -236,6 +238,7 @@ export function List<ItemT>({
       );
     },
     scrollToOffset: (offset, options) => {
+      converge.current?.cancel();
       pinDone.current = true;
       void ref.current?.scrollToOffset({ offset, animated: options?.animated ?? false });
     },
@@ -437,6 +440,7 @@ export function List<ItemT>({
     };
   }, [windowScroll, reportsOffset]);
   useRegisterScrollToTop(() => {
+    converge.current?.cancel();
     pinDone.current = true;
     if (windowScroll === true) {
       globalThis.scrollTo({ top: 0 });
@@ -444,6 +448,7 @@ export function List<ItemT>({
     }
     void ref.current?.scrollToOffset({ offset: 0, animated: false });
   });
+  const bottomPadding = (contentPaddingBottom ?? 0) + use(ScrollInsetContext);
   const list = (
     <LegendList
       ref={ref}
@@ -494,17 +499,17 @@ export function List<ItemT>({
       {...(ListHeaderComponent === undefined ? {} : { ListHeaderComponent })}
       {...(ListEmptyComponent === undefined ? {} : { ListEmptyComponent })}
       {...(ListFooterComponent === undefined ? {} : { ListFooterComponent })}
-      {...(contentPaddingBottom === undefined
-        ? {}
-        : { contentContainerStyle: { paddingBottom: contentPaddingBottom } })}
+      {...(bottomPadding === 0 ? {} : { contentContainerStyle: { paddingBottom: bottomPadding } })}
       {...(windowScroll === undefined ? {} : { useWindowScroll: windowScroll })}
     />
   );
   // The web LegendList takes no className; wrap the list for styling. It reports no content size
   // either, so a grow-in-place hold releases on its fallback timer.
   return (
-    <GrowInPlaceContext value={hold.growInPlace}>
-      {className === undefined ? list : <div className={className}>{list}</div>}
-    </GrowInPlaceContext>
+    <ScrollReset>
+      <GrowInPlaceContext value={hold.growInPlace}>
+        {className === undefined ? list : <div className={className}>{list}</div>}
+      </GrowInPlaceContext>
+    </ScrollReset>
   );
 }

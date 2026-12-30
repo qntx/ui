@@ -11,7 +11,7 @@ import {
   shellInfrastructurePlatforms,
 } from "./component-inventory";
 import type { InventoryItem } from "./component-inventory";
-import { components, legacy } from "./component-registry";
+import { components, legacy, providers } from "./component-registry";
 import { GALLERY_EXEMPTIONS } from "./gallery-exemptions";
 import { collectSpecimens } from "./gen-gallery";
 import type { SpecimenRecord } from "./gen-gallery";
@@ -108,8 +108,9 @@ function parseRfc0005Outgoing(markdown: string, modules: Map<string, string[]>) 
     "./components/sheet-header",
     "./primitives/sheet-title",
   ]);
-  // Only the chrome bindings leave these mixed modules.
+  // Only the named shell exports leave these mixed modules.
   for (const [moduleName, name] of [
+    ["./scroll/scroll-context", "useRegisterScrollToTop"],
     ["./primitives/blur-target", "ChromeBlurTargetProvider"],
     ["./primitives/blur-target-context", "useChromeBlurTarget"],
   ] as const) {
@@ -180,7 +181,11 @@ export function readInventorySources(root: string): InventorySources {
   const modules = barrelRuntimeModules(program);
   return {
     exports: exportedComponents(barrelPath, program),
-    registry: uniqueNames("component registry", [...legacy, ...Object.keys(components)]),
+    registry: uniqueNames("component registry", [
+      ...legacy,
+      ...providers,
+      ...Object.keys(components),
+    ]),
     specimens: collectSpecimens(root),
     exemptions: GALLERY_EXEMPTIONS,
     ...catalogue,
@@ -283,6 +288,9 @@ export function validateInventory(
       (item.ownerIssue !== foundationOwner || item.studyIssue !== 71)
     ) {
       errors.push(`${item.name}: #${foundationOwner} owns this foundation studied in #71`);
+    }
+    if (providers.some((name) => item.name === name) && item.disposition !== "foundation") {
+      errors.push(`${item.name}: context provider must remain foundation infrastructure`);
     }
     if (item.disposition === "foundation" && foundationOwner !== 73) {
       errors.push(`${item.name}: foundation disposition requires a #73 foundation`);

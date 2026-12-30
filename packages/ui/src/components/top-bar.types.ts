@@ -1,19 +1,13 @@
 import type { ReactNode } from "react";
 
 import type { SharedValue } from "../host.types";
-import type { ListScrollEndDragEvent } from "../primitives/list.types";
 
-/** The scroll contract a screen's main vertical list receives from `TopBarScreen`. */
+/** The animated state exposed by useTopBar. */
 export type TopBarList = {
   readonly scrollOffset: SharedValue<number>;
   /** How far the bar has slid out — lets overlay pills ride the collapsing chrome. */
   readonly hidden: SharedValue<number>;
   readonly contentPaddingTop: number;
-  readonly progressViewOffset: number;
-  readonly onScrollBeginDrag: () => void;
-  readonly onMomentumScrollBegin: () => void;
-  readonly onScrollEndDrag: (event: ListScrollEndDragEvent) => void;
-  readonly onMomentumScrollEnd: () => void;
 };
 
 export type TopBarScreenProps = {
