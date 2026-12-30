@@ -59,12 +59,13 @@ function listViewport(root: Host): Host {
   return scroll;
 }
 
-function markerTop(scroll: Host): number {
+function markerTranslation(scroll: Host): number {
   const [marker] = scroll.queryAll(
     (node) =>
       node.type === "View" && node.props["style"]?.height === 0 && node.props["style"]?.width === 0,
   );
-  return Number(marker?.props["style"].top);
+  // Legend keeps the native anchor at a fixed top and translates it for fractional corrections.
+  return Number(marker?.props["style"].transform[0].translateY);
 }
 
 describe("List (native)", () => {
@@ -108,7 +109,7 @@ describe("List (native)", () => {
         },
       });
     await move(410);
-    const initial = markerTop(scroll);
+    const initial = markerTranslation(scroll);
     const checkAnchor = (): void => {
       expect(screen.getAllByTestId("row").length).toBeLessThanOrEqual(40);
       expect(screen.getByText("row-10")).toBeOnTheScreen();
@@ -122,16 +123,18 @@ describe("List (native)", () => {
     await utils.rerender(page(36, rows));
     // RN preserves the first child's position. Replay the shift of Legend's native anchor.
     expect(scroll.props["maintainVisibleContentPosition"]).toStrictEqual({ minIndexForVisible: 0 });
-    const shift = markerTop(scroll) - initial;
+    const shift = markerTranslation(scroll) - initial;
     expect(shift).toBe(80);
     await move(410 + shift);
     checkAnchor();
     for (const height of [720, 420]) {
       await fireEvent(scroll, "layout", { nativeEvent: { layout: { width: 360, height } } });
+      expect(markerTranslation(scroll) - initial).toBe(80);
       checkAnchor();
     }
     await utils.rerender(page(0, rows));
     expect(padding()).toBe(4);
+    expect(markerTranslation(scroll) - initial).toBe(80);
     checkAnchor();
   });
 
