@@ -69,6 +69,7 @@ it("portals cannot drive the page", async () => {
   );
   const utils = render(page());
   const trigger = screen.getByTestId("trigger");
+  screen.getByTestId("page").style.overflowY = "auto";
   const jump = vi.spyOn(HTMLElement.prototype, "scrollTo").mockReturnValue(undefined);
   for (const layer of ["sheet", "dialog", "viewer"]) {
     trigger.focus();
@@ -116,6 +117,8 @@ function checkOwners(): void {
       <ScrollView testID="other" />
     </ScrollRegistrationContext>,
   );
+  // Give each root its own viewport so a jump to the wrong owner is observable.
+  screen.getByTestId("other").style.overflowY = "auto";
   function replay(sequence: Action[]): void {
     let [outer] = owners;
     let mounted = true;
@@ -131,6 +134,9 @@ function checkOwners(): void {
           )}
         </ScrollRegistrationContext>,
       );
+      if (mounted) {
+        screen.getByTestId("primary").style.overflowY = "auto";
+      }
       for (const owner of [...owners, portal]) {
         jump.mockClear();
         owner.scrollToTop();

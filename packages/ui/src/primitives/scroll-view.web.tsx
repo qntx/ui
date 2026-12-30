@@ -22,7 +22,16 @@ export function ScrollView({
     horizontal === true
       ? undefined
       : () => {
-          ref.current?.scrollTo({ top: 0 });
+          const host = ref.current;
+          if (host === null) {
+            return;
+          }
+          const { overflowY } = getComputedStyle(host);
+          const viewport =
+            overflowY === "auto" || overflowY === "scroll" || overflowY === "hidden"
+              ? host
+              : host.ownerDocument.scrollingElement;
+          viewport?.scrollTo({ top: 0 });
         },
   );
   // Mount-only restore — a remounted strip keeps where the user left it.

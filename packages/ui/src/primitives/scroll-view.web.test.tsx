@@ -3,7 +3,7 @@ import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { ScrollInset } from "../scroll/scroll-inset";
-import { useScrollToTop } from "../scroll/scroll-to-top";
+import { createScrollToTopController, useScrollToTop } from "../scroll/scroll-to-top";
 import { ScrollToTopScope } from "../scroll/scroll-to-top-scope";
 import { List } from "./list";
 import { ScrollView } from "./scroll-view";
@@ -83,6 +83,32 @@ describe("ScrollView (web)", () => {
     const el = screen.getByTestId("s");
     expect(el.className).toContain("overflow-x-auto");
     expect(el.firstElementChild?.className).toContain("flex-row");
+  });
+
+  it("jumps the live viewport, not the flow container", () => {
+    const owner = createScrollToTopController();
+    render(
+      <ScrollToTopScope controller={owner}>
+        <ScrollView testID="page" />
+      </ScrollToTopScope>,
+    );
+    const host = screen.getByTestId("page");
+    const root = document.documentElement;
+    try {
+      root.scrollTop = 200;
+      owner.scrollToTop();
+      expect(root.scrollTop).toBe(0);
+      for (const overflow of ["auto", "scroll", "hidden"]) {
+        host.style.overflowY = overflow;
+        root.scrollTop = 200;
+        host.scrollTop = 100;
+        owner.scrollToTop();
+        expect(host.scrollTop).toBe(0);
+        expect(root.scrollTop).toBe(200);
+      }
+    } finally {
+      root.scrollTop = 0;
+    }
   });
 
   it("registers its scroll-to-top with the nearest scope", () => {
