@@ -5,19 +5,20 @@ import { use, useImperativeHandle, useLayoutEffect, useRef, useState } from "rea
 import type { ReactElement, ReactNode } from "react";
 import { Platform, RefreshControl, ScrollView, View } from "react-native";
 import type { ScrollViewProps, ViewInstance } from "react-native";
-import { useAnimatedReaction, useSharedValue } from "react-native-reanimated";
 import { ScrollViewMarker } from "react-native-screens/experimental";
 import { useResolveClassNames } from "uniwind";
 
-import { TopBarScrollContext } from "../components/top-bar-scroll";
 import { ItemVisibilityContext } from "../media/item-visibility";
 import type { ItemVisibility } from "../media/item-visibility";
-import { useFloatingTabBarInset } from "../platform/floating-tab-bar-inset";
 import { GrowInPlaceContext, useGrowInPlaceHold } from "../scroll/grow-in-place";
 import type { GrowInPlace } from "../scroll/grow-in-place";
-import { scrollChromeStep, ScrollChromeContext } from "../scroll/scroll-chrome";
+import {
+  ScrollInsetContext,
+  useRegisterScrollToTop,
+  useScrollDefaults,
+} from "../scroll/scroll-context";
 import { createScrollDragEnd, ScrollDragContext } from "../scroll/scroll-drag";
-import { useRegisterScrollToTop } from "../scroll/scroll-to-top";
+import { ScrollReset } from "../scroll/scroll-reset";
 import type { ListProps, ListRenderItemInfo, ListScrollEndDragEvent } from "./list.types";
 import { SheetScrollableContext } from "./sheet-scrollable";
 
@@ -118,16 +119,9 @@ export function List<ItemT>({
   estimatedItemSize,
   onEndReached,
   onScrollOffset,
-  scrollOffset,
-  onScrollEndDrag,
   keyboardDismissMode,
   onViewableIndices,
-  onScrollBeginDrag,
-  onMomentumScrollBegin,
-  onMomentumScrollEnd,
-  contentPaddingTop,
   contentPaddingBottom,
-  progressViewOffset,
   refreshTintColor,
   onContentHeight,
   onStartReached,
@@ -139,24 +133,24 @@ export function List<ItemT>({
   hideTopEdgeEffect,
   minContentHeight,
   snapOffsets,
-  contentInsetAdjustmentBehavior,
   ListHeaderComponent,
   ListEmptyComponent,
   ListFooterComponent,
   onRefresh,
   refreshing,
   className,
+  ...scrollProps
 }: ListProps<ItemT>): ReactElement {
-  const topBar = use(TopBarScrollContext);
-  const effectiveScrollOffset = scrollOffset ?? topBar?.scrollOffset;
-  const effectiveContentPaddingTop = contentPaddingTop ?? topBar?.contentPaddingTop;
-  const effectiveProgressViewOffset = progressViewOffset ?? topBar?.progressViewOffset;
-  const effectiveOnScrollBeginDrag = onScrollBeginDrag ?? topBar?.onScrollBeginDrag;
-  const effectiveOnMomentumScrollBegin = onMomentumScrollBegin ?? topBar?.onMomentumScrollBegin;
-  const effectiveOnScrollEndDrag = onScrollEndDrag ?? topBar?.onScrollEndDrag;
-  const effectiveOnMomentumScrollEnd = onMomentumScrollEnd ?? topBar?.onMomentumScrollEnd;
-  const effectiveInsetBehavior =
-    contentInsetAdjustmentBehavior ?? (topBar === undefined ? undefined : "never");
+  const {
+    scrollOffset: effectiveScrollOffset,
+    contentPaddingTop: effectiveContentPaddingTop,
+    progressViewOffset: effectiveProgressViewOffset,
+    contentInsetAdjustmentBehavior: effectiveInsetBehavior,
+    onScrollBeginDrag: effectiveOnScrollBeginDrag,
+    onScrollEndDrag: effectiveOnScrollEndDrag,
+    onMomentumScrollBegin: effectiveOnMomentumScrollBegin,
+    onMomentumScrollEnd: effectiveOnMomentumScrollEnd,
+  } = useScrollDefaults(scrollProps);
   const ref = useRef<LegendListRef>(null);
   // Inside a scrollable Sheet this list IS the sheet's scrollable — hand its handle to the ref
   // the sheet forwards to TrueSheet's `scrollableRef`.
@@ -194,6 +188,7 @@ export function List<ItemT>({
   }, [openingOffset]);
   useImperativeHandle(handleRef, () => ({
     scrollToIndex: (index, options) => {
+      openingOffsetPending.current = false;
       void ref.current?.scrollToIndex({
         index,
         viewPosition: options?.viewPosition ?? 0,
@@ -202,10 +197,12 @@ export function List<ItemT>({
       });
     },
     scrollToOffset: (offset, options) => {
+      openingOffsetPending.current = false;
       scrollNative(ref.current ?? undefined, offset, options?.animated ?? false);
     },
   }));
   useRegisterScrollToTop(() => {
+    openingOffsetPending.current = false;
     void ref.current?.scrollToOffset({ offset: 0, animated: true });
   });
   // ScrollViewMarker registers the list's scroll view with the enclosing native screen, which is
@@ -215,27 +212,7 @@ export function List<ItemT>({
   const style = useResolveClassNames(className ?? "");
   const markerStyle = Platform.OS === "ios" ? [fillStyle, style] : undefined;
   const listStyle = Platform.OS === "ios" ? fillStyle : style;
-  // Android's hide-on-scroll tab bar: the list's UI-thread offset feeds the shell's
-  // chrome signal — 12dp of downward travel hides the bar, any upward delta or the top shows
-  // it again. The context is undefined on iOS and outside `(tabs)`, so this is a no-op there.
-  const chrome = use(ScrollChromeContext);
-  const ownOffset = useSharedValue(0);
-  const trackedOffset = effectiveScrollOffset ?? ownOffset;
-  const chromeTraveled = useSharedValue(0);
-  useAnimatedReaction(
-    () => trackedOffset.get(),
-    (current, previous) => {
-      if (chrome === undefined) {
-        return;
-      }
-      scrollChromeStep(chrome, chromeTraveled, current, current - (previous ?? current));
-    },
-  );
-  // Clearance under the floating bar so the last row is never covered; constant while hidden.
-  const chromeInset = useFloatingTabBarInset();
-  const bottomPadding = (contentPaddingBottom ?? 0) + chromeInset;
-  // The compiler memoizes this map, so the shared-values sync effect keeps a stable dependency.
-  const sharedValues = { scrollOffset: trackedOffset };
+  const bottomPadding = (contentPaddingBottom ?? 0) + use(ScrollInsetContext);
   // RN leaves the Android refresh disc transparent (`progressBackgroundColor` defaults to
   // Color.TRANSPARENT), which renders the indicator nearly invisible on a dark page — give it
   // the raised-surface disc and a muted arc. LegendList adds the list's content padding to the
@@ -329,7 +306,9 @@ export function List<ItemT>({
       {...(ListEmptyComponent === undefined ? {} : { ListEmptyComponent })}
       {...(ListFooterComponent === undefined ? {} : { ListFooterComponent })}
       {...(refreshControl === undefined ? {} : { refreshControl })}
-      sharedValues={sharedValues}
+      {...(effectiveScrollOffset === undefined
+        ? {}
+        : { sharedValues: { scrollOffset: effectiveScrollOffset } })}
       renderScrollComponent={ListScrollView}
       {...(snapOffsets === undefined ? {} : { snapToOffsets: [...snapOffsets], snapToEnd: false })}
       onScrollEndDrag={(event: ListScrollEndDragEvent) => {
@@ -362,7 +341,7 @@ export function List<ItemT>({
     />
   );
   return (
-    <TopBarScrollContext value={undefined}>
+    <ScrollReset>
       <ScrollDragContext value={dragEnd.subscribe}>
         <GrowInPlaceContext value={hold.growInPlace}>
           {Platform.OS === "ios" && sheetScrollable === undefined ? (
@@ -377,7 +356,7 @@ export function List<ItemT>({
           )}
         </GrowInPlaceContext>
       </ScrollDragContext>
-    </TopBarScrollContext>
+    </ScrollReset>
   );
 }
 

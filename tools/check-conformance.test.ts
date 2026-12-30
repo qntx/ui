@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { afterEach, expect, it } from "vite-plus/test";
 
 import { checkConformance, legacyCeiling } from "./check-conformance";
-import { slug } from "./component-registry";
+import { providers, slug } from "./component-registry";
 
 const roots: string[] = [];
 afterEach(() => {
@@ -102,10 +102,69 @@ const indexEntry = {
   default: { types: "./dist/web/index.d.mts", default: "./dist/web/index.mjs" },
 };
 
+it("only context providers qualify", async () => {
+  const { root, write } = fixture();
+  const copy = (file: string): string => {
+    const source = readFileSync(join(import.meta.dirname, "..", file), "utf8");
+    write(file, source);
+    return source;
+  };
+  const src = "packages/ui/src";
+  const scroll = `${src}/scroll/scroll-inset.tsx`;
+  const gesture = `${src}/gestures/gesture-boundary.native.tsx`;
+  const proof = `${src}/gestures/gesture-boundary.native.test.tsx`;
+  const barrel =
+    'export { ScrollInset } from "./scroll/scroll-inset"; export { GestureBoundary } from "./gestures/gesture-boundary";';
+  write(indexFile, barrel);
+  write(manifestFile, JSON.stringify({ exports: { ".": indexEntry } }));
+  const original = copy(scroll);
+  const native = copy(gesture);
+  copy(`${src}/gestures/gesture-boundary.web.tsx`);
+  const context = `${src}/scroll/scroll-context.ts`;
+  const definition = copy(context);
+  copy(`${src}/gestures/gesture-context.native.ts`);
+  copy(proof);
+  for (const host of ["native", "web"]) {
+    copy(`${src}/primitives/scroll-view.${host}.test.tsx`);
+    copy(`${src}/primitives/list.${host}.test.tsx`);
+  }
+  const check = async () => checkConformance(root, [], {}, new Set());
+  await expect(check()).resolves.toStrictEqual([]);
+  expect(providers).toStrictEqual(["GestureBoundary", "ScrollInset"]);
+  write(indexFile, barrel.replace("./scroll/scroll-inset", "./components/button"));
+  await expect(check()).resolves.toContainEqual(expect.stringMatching(/ScrollInset.*provider/));
+  write(indexFile, barrel);
+  for (const output of [
+    "<button>{children}</button>",
+    "<Button />",
+    "createElement(View)",
+    "children || <View />",
+  ]) {
+    write(
+      scroll,
+      original.replace("{children}</ScrollInsetContext>", `{${output}}</ScrollInsetContext>`),
+    );
+    await expect(check()).resolves.toContainEqual(expect.stringMatching(/ScrollInset.*context/));
+  }
+  write(scroll, original);
+  write(context, definition.replace("createContext(0)", "Button"));
+  await expect(check()).resolves.toContainEqual(expect.stringMatching(/ScrollInset.*context/));
+  write(context, definition);
+  const ios = `${src}/scroll/scroll-inset.ios.tsx`;
+  write(ios, "export function ScrollInset() { return <View />; }");
+  await expect(check()).resolves.toContainEqual(expect.stringMatching(/ScrollInset.*ios.*context/));
+  rmSync(join(root, ios));
+  write(gesture, native.replace("return (", "if (pan) return <View />; return ("));
+  await expect(check()).resolves.toContainEqual(expect.stringMatching(/GestureBoundary.*context/));
+  write(gesture, native);
+  write(proof, 'it("only the claimed drag wins", () => {});');
+  await expect(check()).resolves.toContainEqual(expect.stringMatching(/GestureBoundary.*evidence/));
+});
+
 it("partitions exports exactly once and forbids legacy additions", async () => {
   const { root, write } = fixture();
   const base = new Set(["OldControl", "Removed"]);
-  const check = async (names: string[]) => checkConformance(root, names, {}, base);
+  const check = async (names: string[]) => checkConformance(root, names, {}, base, []);
   write(manifestFile, JSON.stringify({ exports: { ".": indexEntry } }));
   write(indexFile, 'export { Legacy as OldControl, type Other } from "./old";');
   await expect(check(["OldControl"])).resolves.toStrictEqual([]);
@@ -211,7 +270,7 @@ function registeredFixture() {
   write("tests/consumer/vite/test-control.html");
   write("docs/components/test-control.mdx");
   write("CHANGELOG.md", "- TestControl ships");
-  const check = async () => checkConformance(root, [], { TestControl: control }, new Set());
+  const check = async () => checkConformance(root, [], { TestControl: control }, new Set(), []);
   return { root, write, check };
 }
 
@@ -265,7 +324,7 @@ it("requires registered states on each platform", async () => {
 it("requires named parts, behaviour metadata and contrast pairs covered by tokens", async () => {
   const { root, write } = registeredFixture();
   await expect(
-    checkConformance(root, ["TestControl"], { TestControl: control }, new Set(["TestControl"])),
+    checkConformance(root, ["TestControl"], { TestControl: control }, new Set(["TestControl"]), []),
   ).resolves.toContainEqual(expect.stringMatching(/TestControl.*overlap/));
   for (const [partial, reason] of [
     [{ parts: {} }, "parts"],
@@ -280,6 +339,7 @@ it("requires named parts, behaviour metadata and contrast pairs covered by token
       [],
       { TestControl: { ...control, ...partial } },
       new Set(),
+      [],
     );
     expect(errors.join("\n")).toContain(reason);
   }
@@ -289,6 +349,7 @@ it("requires named parts, behaviour metadata and contrast pairs covered by token
     [],
     { TestControl: { ...control, contrast: [["danger", "panel"]] } },
     new Set(),
+    [],
   );
   expect(errors.join("\n")).toContain("absent from recipe or token checks");
 });

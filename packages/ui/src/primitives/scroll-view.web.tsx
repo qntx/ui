@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
 
 import { useCn } from "../provider/ui-hooks";
-import { useRegisterScrollToTop } from "../scroll/scroll-to-top";
+import { ScrollInsetContext, useRegisterScrollToTop } from "../scroll/scroll-context";
+import { ScrollReset } from "../scroll/scroll-reset";
 import type { ScrollViewProps } from "./scroll-view.types";
 
 export function ScrollView({
@@ -15,10 +16,15 @@ export function ScrollView({
   testID,
 }: ScrollViewProps): ReactElement {
   const cn = useCn();
+  const bottom = horizontal === true ? 0 : use(ScrollInsetContext);
   const ref = useRef<HTMLDivElement>(null);
-  useRegisterScrollToTop(() => {
-    ref.current?.scrollTo({ top: 0 });
-  });
+  useRegisterScrollToTop(
+    horizontal === true
+      ? undefined
+      : () => {
+          ref.current?.scrollTo({ top: 0 });
+        },
+  );
   // Mount-only restore — a remounted strip keeps where the user left it.
   const [mountX] = useState(initialScrollX);
   useEffect(() => {
@@ -44,8 +50,9 @@ export function ScrollView({
     >
       <div
         className={cn("mv", horizontal === true && "w-max min-w-full flex-row", contentClassName)}
+        style={bottom > 0 ? { paddingBottom: bottom } : undefined}
       >
-        {children}
+        <ScrollReset>{children}</ScrollReset>
       </div>
     </div>
   );

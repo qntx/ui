@@ -1,11 +1,20 @@
 import { useEffect, useState } from "react";
-import { GestureHandlerRootView } from "react-native-gesture-handler";
+import {
+  GestureHandlerRootView,
+  useNativeGesture,
+  usePanGesture,
+} from "react-native-gesture-handler";
 
 import {
   ActionSheet,
   ContextMenu,
+  createScrollToTopController,
+  GestureBoundary,
   Pressable,
   ScopedTheme,
+  ScrollDefaultsContext,
+  ScrollInset,
+  ScrollRegistrationContext,
   Text,
   ThemeSync,
   UiProvider,
@@ -22,6 +31,9 @@ const SETTLE_MS = 3_000;
 const DWELL_MS = 10_000;
 
 function ConsumerScreen() {
+  const pan = usePanGesture();
+  const pager = useNativeGesture();
+  const [scroll] = useState(createScrollToTopController);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [stateIndex, setStateIndex] = useState(0);
   useEffect(() => {
@@ -79,19 +91,27 @@ function ConsumerScreen() {
           Native product token surface
         </Text>
       </View>
-      <ActionSheet
-        open={sheetOpen}
-        onOpenChange={setSheetOpen}
-        title="Consumer actions"
-        items={[
-          {
-            key: "consumer",
-            label: "Consumer action",
-            onSelect: () => undefined,
-            testID: "consumer-action",
-          },
-        ]}
-      />
+      <ScrollRegistrationContext value={scroll.register}>
+        <ScrollDefaultsContext value={{ contentPaddingTop: 123, progressViewOffset: 150 }}>
+          <ScrollInset bottom={36}>
+            <GestureBoundary pan={pan} pager={pager}>
+              <ActionSheet
+                open={sheetOpen}
+                onOpenChange={setSheetOpen}
+                title="Consumer actions"
+                items={[
+                  {
+                    key: "consumer",
+                    label: "Consumer action",
+                    onSelect: () => undefined,
+                    testID: "consumer-action",
+                  },
+                ]}
+              />
+            </GestureBoundary>
+          </ScrollInset>
+        </ScrollDefaultsContext>
+      </ScrollRegistrationContext>
     </View>
   );
 }

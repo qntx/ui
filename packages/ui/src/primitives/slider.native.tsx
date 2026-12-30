@@ -7,10 +7,6 @@ import { use, useEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
 import { I18nManager, Platform, View as RNView } from "react-native";
 import type { AccessibilityActionInfo, LayoutChangeEvent } from "react-native";
-import type {
-  NativeGesture as HandlerNativeGesture,
-  PanGesture as HandlerPanGesture,
-} from "react-native-gesture-handler";
 import {
   GestureDetector,
   useExclusiveGestures,
@@ -21,8 +17,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-na
 import { scheduleOnRN } from "react-native-worklets";
 import { useResolveClassNames } from "uniwind";
 
-import { PagerGestureContext } from "../gestures/pager-gesture-context";
-import { ShellGestureContext } from "../gestures/shell-gesture-context";
+import { GestureContext } from "../gestures/gesture-context";
 import { accessibilityStep, positionFromValue, snapToStep, valueFromPosition } from "./slider-math";
 import type { SliderProps } from "./slider.types";
 
@@ -177,24 +172,21 @@ function CustomSlider({
     return next;
   }
 
-  // A scrub is a deliberate horizontal drag — the shell pan must not peel a drawer out under it,
-  // and inside the video stream the pager's scroll must not page while the scrubber is dragged.
-  const shellPan = use(ShellGestureContext);
-  const pagerGesture = use(PagerGestureContext);
-  const blockers = [shellPan, pagerGesture].filter(
-    (gesture): gesture is NonNullable<typeof gesture> => gesture !== undefined,
-  );
+  function finish(event: { canceled: boolean; x: number }): void {
+    "worklet";
+    if (!event.canceled) {
+      scheduleOnRN(commitValue, seek(event.x));
+    }
+  }
+
+  const relations = use(GestureContext);
   // `activeOffsetX` claims only a deliberate horizontal pull and `failOffsetY` yields to vertical
   // list scrolling; a stationary touch never activates the pan and falls through to the tap.
   const pan = usePanGesture({
     enabled: disabled !== true,
     activeOffsetX: [-4, 4],
     failOffsetY: [-12, 12],
-    block:
-      blockers.length > 0
-        ? // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- both contexts only carry gesture-handler objects on native
-          (blockers as Array<HandlerNativeGesture | HandlerPanGesture>)
-        : undefined,
+    block: [relations.pan, relations.pager].filter((gesture) => gesture !== undefined),
     onBegin: () => {
       "worklet";
       pressed.set(true);
@@ -208,11 +200,7 @@ function CustomSlider({
       "worklet";
       seek(event.x);
     },
-    onDeactivate: (event) => {
-      "worklet";
-      const next = seek(event.x);
-      scheduleOnRN(commitValue, next);
-    },
+    onDeactivate: finish,
     onFinalize: () => {
       "worklet";
       pressed.set(false);
@@ -225,11 +213,7 @@ function CustomSlider({
 
   const tap = useTapGesture({
     enabled: disabled !== true,
-    onDeactivate: (event) => {
-      "worklet";
-      const next = seek(event.x);
-      scheduleOnRN(commitValue, next);
-    },
+    onDeactivate: finish,
   });
 
   const gesture = useExclusiveGestures(pan, tap);
