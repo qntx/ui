@@ -1,16 +1,56 @@
 import { beforeAll, describe, expect, it, jest } from "@jest/globals";
 import { useViewabilityAmount } from "@legendapp/list/react-native";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react-native";
 import { createRef, useState } from "react";
+import type * as ReactModule from "react";
 import type { ReactElement } from "react";
 import { Pressable, ScrollView as RNScrollView, StyleSheet, Text, View } from "react-native";
+import { useSharedValue } from "react-native-reanimated";
+import type * as Reanimated from "react-native-reanimated";
 
 import { useGrowInPlace } from "../scroll/grow-in-place";
-import { ScrollRegistrationContext } from "../scroll/scroll-context";
+import { ScrollDefaultsContext, ScrollRegistrationContext } from "../scroll/scroll-context";
 import { ScrollInset } from "../scroll/scroll-inset";
 import { createScrollToTopController } from "../scroll/scroll-to-top";
 import { List } from "./list";
 import type { ListHandle } from "./list.types";
+
+// Keep Reanimated's native offset hook (including its mount lifetime). Supply only the
+// host tag and the UI runtime's event registration missing from its Jest mock.
+type OffsetEvent = { contentOffset: { x: number; y: number } };
+const mockScrollEvents = new Set<(event: OffsetEvent) => void>();
+jest.mock("react-native-reanimated/src/hook/useEvent", () => ({
+  useEvent: (handler: (event: OffsetEvent) => void) => ({
+    workletEventHandler: {
+      registerForEvents: () => mockScrollEvents.add(handler),
+      unregisterFromEvents: () => mockScrollEvents.delete(handler),
+    },
+  }),
+}));
+jest.mock("react-native-reanimated", () => {
+  const actual = jest.requireActual<typeof Reanimated>("react-native-reanimated");
+  const { useScrollOffset } = jest.requireActual<typeof Reanimated>(
+    "react-native-reanimated/src/hook/useScrollOffset.native",
+  );
+  return {
+    ...actual,
+    useScrollOffset,
+    useScrollViewOffset: useScrollOffset,
+    useAnimatedRef: () => {
+      const { useState } = jest.requireActual<typeof ReactModule>("react");
+      const [ref] = useState(() => ({
+        current: null,
+        observe(observer: (tag: number) => () => void) {
+          if (this.current === null) {
+            throw new Error("Unattached scroll tracker");
+          }
+          return observer(1);
+        },
+      }));
+      return ref;
+    },
+  };
+});
 
 jest.mock("uniwind", () => ({
   withUniwind: (component: unknown) => component,
@@ -136,6 +176,57 @@ describe("List (native)", () => {
     expect(padding()).toBe(4);
     expect(markerTranslation(scroll) - initial).toBe(80);
     checkAnchor();
+  });
+
+  it("tracks only the current offset owner without remounting the viewport", async () => {
+    const { result } = await renderHook(() => [useSharedValue(0), useSharedValue(0)] as const);
+    const [a, b] = result.current;
+    const page = (override?: typeof b) => (
+      <ScrollDefaultsContext value={{ scrollOffset: a }}>
+        <List
+          scrollOffset={override}
+          data={DATA}
+          keyExtractor={(row) => row.id}
+          estimatedItemSize={40}
+          maintainVisibleContentPosition
+          renderItem={({ item }) => <RowView {...item} />}
+        />
+      </ScrollDefaultsContext>
+    );
+    const view = await render(page());
+    await fireListLayout(view);
+    const host = listViewport(view.container);
+    const initial = markerTranslation(host);
+    let last = 0;
+    for (const [override, active, inactive, y] of [
+      [undefined, a, b, 100],
+      [b, b, a, 200],
+      [undefined, a, b, 320],
+      [b, b, a, 125],
+    ] as const) {
+      await view.rerender(page(override));
+      expect(listViewport(view.container)).toBe(host);
+      expect(markerTranslation(host)).toBe(initial);
+      expect(active.get()).toBe(last);
+      const previous = inactive.get();
+      const contentOffset = { x: 0, y };
+      await fireEvent.scroll(host, {
+        nativeEvent: {
+          contentOffset,
+          layoutMeasurement: { width: 400, height: 800 },
+          contentSize: { width: 400, height: 40000 },
+        },
+      });
+      expect(mockScrollEvents.size).toBe(1);
+      for (const dispatch of mockScrollEvents) {
+        dispatch({ contentOffset });
+      }
+      expect(active.get()).toBe(y);
+      expect(inactive.get()).toBe(previous);
+      last = y;
+    }
+    await view.unmount();
+    expect(mockScrollEvents.size).toBe(0);
   });
 
   it("virtualizes 1,000 rows down to a bounded window", async () => {

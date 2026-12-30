@@ -71,7 +71,7 @@ export type ListProps<ItemT> = {
   /** Vertical scroll offset in px; with `windowScroll` this is the window's `scrollY`. */
   onScrollOffset?: ((offsetY: number) => void) | undefined;
   /**
-   * UI-thread scroll offset written through LegendList's `sharedValues.scrollOffset` — native only.
+   * Native UI-thread scroll offset. Replacing it transfers tracking without moving the viewport.
    * Lets overlays (a collapsing header, a floating pill) track the scroll position without a
    * JS-thread round trip per frame. The web list scrolls the window and ignores this.
    */

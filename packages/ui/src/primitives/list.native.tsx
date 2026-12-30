@@ -5,9 +5,12 @@ import { use, useImperativeHandle, useLayoutEffect, useRef, useState } from "rea
 import type { ReactElement, ReactNode } from "react";
 import { Platform, RefreshControl, ScrollView, View } from "react-native";
 import type { ScrollViewProps, ViewInstance } from "react-native";
+import { useAnimatedRef, useScrollOffset } from "react-native-reanimated";
+import type { AnimatedRef } from "react-native-reanimated";
 import { ScrollViewMarker } from "react-native-screens/experimental";
 import { useResolveClassNames } from "uniwind";
 
+import type { SharedValue } from "../host.types";
 import { ItemVisibilityContext } from "../media/item-visibility";
 import type { ItemVisibility } from "../media/item-visibility";
 import { GrowInPlaceContext, useGrowInPlaceHold } from "../scroll/grow-in-place";
@@ -25,10 +28,19 @@ import { SheetScrollableContext } from "./sheet-scrollable";
 // Pairs with `useViewability` inside `VisibilityItem`; the callback key is derived from this id.
 const VIEWABILITY_CONFIG_ID = "item-visibility";
 
-// AnimatedLegendList renders Reanimated's Animated.ScrollView by default, whose wrapper suppresses
-// Android's SwipeRefreshLayout touch interception, so pull-to-refresh never engages. A plain
-// ScrollView restores it; offset tracking still works because LegendList registers the worklet
-// scroll handler on the view tag rather than through animated props.
+// Reanimated binds the destination once per mount. Replace only this listener, never the
+// plain ScrollView that owns the visible anchor and Android pull-to-refresh.
+function OffsetTracker({
+  viewport,
+  offset,
+}: {
+  viewport: AnimatedRef<ScrollView>;
+  offset: SharedValue<number>;
+}): ReactNode {
+  useScrollOffset(viewport, offset);
+  return null;
+}
+
 function ListScrollView(props: ScrollViewProps): ReactElement<ScrollViewProps> {
   // Android scrolls a child into view when it takes input focus — a focusable row mounting
   // below the fold would drag a freshly opened list off its intended offset.
@@ -152,6 +164,16 @@ export function List<ItemT>({
     onMomentumScrollEnd: effectiveOnMomentumScrollEnd,
   } = useScrollDefaults(scrollProps);
   const ref = useRef<LegendListRef>(null);
+  const viewport = useAnimatedRef<ScrollView>();
+  const [binding, setBinding] = useState({ offset: effectiveScrollOffset, key: 0 });
+  if (binding.offset !== effectiveScrollOffset) {
+    setBinding({ offset: effectiveScrollOffset, key: binding.key + 1 });
+  }
+  useLayoutEffect(() => {
+    if (ref.current !== null) {
+      effectiveScrollOffset?.set(ref.current.getState().scroll);
+    }
+  }, [effectiveScrollOffset]);
   // Inside a scrollable Sheet this list IS the sheet's scrollable — hand its handle to the ref
   // the sheet forwards to TrueSheet's `scrollableRef`.
   const sheetScrollable = use(SheetScrollableContext);
@@ -237,11 +259,10 @@ export function List<ItemT>({
         }
       />
     );
-  // AnimatedLegendList types refScrollView against an animated ref that resolves to
-  // `Ref<never>` under Reanimated 4's component typing — a RefCallback still satisfies it.
   const list = (
     <AnimatedLegendList
       ref={ref}
+      refScrollView={viewport}
       data={data}
       renderItem={(info) => (
         <VisibilityItem
@@ -307,9 +328,6 @@ export function List<ItemT>({
       {...(ListEmptyComponent === undefined ? {} : { ListEmptyComponent })}
       {...(ListFooterComponent === undefined ? {} : { ListFooterComponent })}
       {...(refreshControl === undefined ? {} : { refreshControl })}
-      {...(effectiveScrollOffset === undefined
-        ? {}
-        : { sharedValues: { scrollOffset: effectiveScrollOffset } })}
       renderScrollComponent={ListScrollView}
       {...(snapOffsets === undefined ? {} : { snapToOffsets: [...snapOffsets], snapToEnd: false })}
       onScrollEndDrag={(event: ListScrollEndDragEvent) => {
@@ -354,6 +372,9 @@ export function List<ItemT>({
             </ScrollViewMarker>
           ) : (
             list
+          )}
+          {binding.offset === undefined ? null : (
+            <OffsetTracker key={binding.key} viewport={viewport} offset={binding.offset} />
           )}
         </GrowInPlaceContext>
       </ScrollDragContext>
