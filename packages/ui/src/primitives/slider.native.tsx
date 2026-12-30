@@ -186,7 +186,7 @@ function CustomSlider({
     enabled: disabled !== true,
     activeOffsetX: [-4, 4],
     failOffsetY: [-12, 12],
-    block: [relations.pan, relations.pager].filter((gesture) => gesture !== undefined),
+    block: [relations?.pan, relations?.pager].filter((gesture) => gesture !== undefined),
     onBegin: () => {
       "worklet";
       pressed.set(true);

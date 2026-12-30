@@ -47,7 +47,11 @@ jest.mock("react-native-gesture-handler", () => {
 
 // The Jest host exposes tags and dispatch, not the compiled relation graph. Match the
 // nearest mounted detector by its actual callback, including the exclusive pan/tap pair.
-function attached(id: string, kind: "NativeViewGestureHandler" | "PanGestureHandler") {
+function attached(
+  id: string,
+  kind: "NativeViewGestureHandler" | "PanGestureHandler",
+  enabled = true,
+) {
   let node = screen.getByTestId(id).parent;
   while (node !== null && !Array.isArray(node.props["handlerTags"])) {
     node = node.parent;
@@ -72,7 +76,7 @@ function attached(id: string, kind: "NativeViewGestureHandler" | "PanGestureHand
   }
   expect(node?.props["handlerTags"]).toContain(gesture.handlerTag);
   expect(node?.props["onGestureHandlerEvent"]).toBe(dispatch);
-  expect(gesture.config.enabled).not.toBe(false);
+  expect(gesture.config.enabled ?? true).toBe(enabled);
   // createGestureController looks up the single hook by tag, bypassing the composed
   // detector. Send native transitions to the mounted host instead.
   const { handlerTag } = gesture;
@@ -91,6 +95,26 @@ function attached(id: string, kind: "NativeViewGestureHandler" | "PanGestureHand
     },
   };
 }
+
+it("releases the host pan when a row becomes vertical", async () => {
+  const { result } = await renderHook(() => usePanGesture({}));
+  const page = (horizontal: boolean) => (
+    <GestureBoundary pan={result.current}>
+      <ScrollView testID="row" horizontal={horizontal} />
+    </GestureBoundary>
+  );
+  const view = await render(page(true));
+  const { handlerTag } = attached("row", "NativeViewGestureHandler").gesture;
+  for (const [horizontal, blocks] of [
+    [false, []],
+    [true, [result.current.handlerTag]],
+  ] as const) {
+    await view.rerender(page(horizontal));
+    const { gesture } = attached("row", "NativeViewGestureHandler", horizontal);
+    expect(gesture.handlerTag).toBe(handlerTag);
+    expect(gesture.gestureRelations.blocksHandlers).toStrictEqual(blocks);
+  }
+});
 
 it("only the claimed drag wins", async () => {
   const pans = jest.fn();

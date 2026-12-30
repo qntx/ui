@@ -115,12 +115,15 @@ export function ScrollView({
   const bottomInset = horizontal === true ? 0 : use(ScrollInsetContext);
   const resolved = useResolveClassNames(contentClassName);
   const spacing = contentClassName === "" ? {} : resolved;
-  // Keep clearance on the scroll container, outside the caller's padding and flex gaps.
-  // An explicit top offset replaces (rather than adds to) the caller's top padding.
-  const columnStyle =
-    effectiveContentPaddingTop === undefined ? spacing : { ...spacing, paddingTop: 0 };
+  // Without host spacing the stable View is transparent to Yoga. Otherwise the container
+  // reserves the edges outside caller gaps and lets growing content fill the remaining space.
+  const reserveEdges =
+    horizontal !== true && (bottomInset > 0 || effectiveContentPaddingTop !== undefined);
+  const columnStyle = reserveEdges
+    ? { ...spacing, ...(effectiveContentPaddingTop === undefined ? {} : { paddingTop: 0 }) }
+    : { display: "contents" as const };
   const contentContainerStyle = {
-    ...(horizontal === true ? spacing : {}),
+    ...(reserveEdges ? { flexGrow: spacing.flexGrow } : spacing),
     ...(effectiveContentPaddingTop === undefined ? {} : { paddingTop: effectiveContentPaddingTop }),
     ...(bottomInset > 0 ? { paddingBottom: bottomInset } : {}),
   };
@@ -145,56 +148,45 @@ export function ScrollView({
   const content = (
     <ScrollDragContext value={dragEnd.subscribe}>
       <ScrollReset>
-        {horizontal === true ? children : <View style={columnStyle}>{children}</View>}
+        <View style={columnStyle}>{children}</View>
       </ScrollReset>
     </ScrollDragContext>
   );
-  const pan = horizontal === true ? use(GestureContext).pan : undefined;
-  if (keyboardAware === true && horizontal !== true) {
-    return (
+  const props = {
+    className,
+    horizontal,
+    keyboardShouldPersistTaps,
+    keyboardDismissMode,
+    contentInsetAdjustmentBehavior: effectiveInsetBehavior,
+    contentOffset: initialScrollX === undefined ? undefined : { x: initialScrollX, y: 0 },
+    showsHorizontalScrollIndicator,
+    onScroll,
+    scrollEventThrottle: 16,
+    // Pin a horizontal row to content height instead of growing to fill a measured list cell.
+    style: horizontal === true ? { flexGrow: 0 } : undefined,
+    ...(hasContentContainerStyle ? { contentContainerStyle } : {}),
+    ...(refreshControl === undefined ? {} : { refreshControl }),
+    testID,
+    children: content,
+  };
+  const scroller =
+    keyboardAware === true ? (
       <UniKeyboardAwareScrollView
+        {...props}
         ref={awareRef}
-        className={className}
+        enabled={horizontal !== true}
         bottomOffset={KEYBOARD_BOTTOM_OFFSET}
-        contentInsetAdjustmentBehavior={effectiveInsetBehavior}
-        {...(refreshControl === undefined ? {} : { refreshControl })}
-        keyboardShouldPersistTaps={keyboardShouldPersistTaps}
-        keyboardDismissMode={keyboardDismissMode}
-        onScroll={onScroll}
-        scrollEventThrottle={16}
-        {...(hasContentContainerStyle ? { contentContainerStyle } : {})}
-        testID={testID}
-      >
-        {content}
-      </UniKeyboardAwareScrollView>
+      />
+    ) : (
+      <Animated.ScrollView {...props} ref={ref} />
     );
-  }
-  const scroller = (
-    <Animated.ScrollView
-      ref={ref}
-      className={className}
-      horizontal={horizontal}
-      keyboardShouldPersistTaps={keyboardShouldPersistTaps}
-      keyboardDismissMode={keyboardDismissMode}
-      contentInsetAdjustmentBehavior={effectiveInsetBehavior}
-      contentOffset={initialScrollX === undefined ? undefined : { x: initialScrollX, y: 0 }}
-      showsHorizontalScrollIndicator={showsHorizontalScrollIndicator}
-      onScroll={onScroll}
-      scrollEventThrottle={16}
-      // RN's ScrollView base style is flexGrow:1 — inside a measured list cell a horizontal
-      // row grows to swallow the cell's leftover height, pushes its siblings past the cell
-      // edge and paints them over the rows below. Pin the cross axis to content height.
-      style={horizontal === true ? { flexGrow: 0 } : undefined}
-      {...(hasContentContainerStyle ? { contentContainerStyle } : {})}
-      {...(refreshControl === undefined ? {} : { refreshControl })}
-      testID={testID}
-    >
-      {content}
-    </Animated.ScrollView>
-  );
-  return pan === undefined ? (
+  // Mount the detector with the boundary, not when its pan or the axis changes.
+  const boundary = use(GestureContext);
+  return boundary === undefined ? (
     scroller
   ) : (
-    <HorizontalScrollGesture pan={pan}>{scroller}</HorizontalScrollGesture>
+    <HorizontalScrollGesture pan={horizontal === true ? boundary.pan : undefined}>
+      {scroller}
+    </HorizontalScrollGesture>
   );
 }

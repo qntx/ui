@@ -1,9 +1,11 @@
 import { describe, expect, it, jest } from "@jest/globals";
-import { render, screen } from "@testing-library/react-native";
+import { render, renderHook, screen } from "@testing-library/react-native";
 import type { ReactElement, ReactNode } from "react";
 import { ScrollView as RNScrollView, StyleSheet, View } from "react-native";
+import { usePanGesture } from "react-native-gesture-handler";
 
 import type * as UniwindMock from "../../testing/uniwind";
+import { GestureBoundary } from "../gestures/gesture-boundary";
 import { ScrollDefaultsContext } from "../scroll/scroll-context";
 import { ScrollInset } from "../scroll/scroll-inset";
 import { createScrollToTopController } from "../scroll/scroll-to-top";
@@ -16,6 +18,8 @@ jest.mock("uniwind", () => ({
   ...jest.requireActual<typeof UniwindMock>("../../testing/uniwind"),
   useResolveClassNames: (name: string) => {
     switch (name) {
+      case "grow justify-end":
+        return { flexGrow: 1, justifyContent: "flex-end" };
       case "pb-1":
         return { paddingBottom: 4 };
       case "py-16":
@@ -42,22 +46,26 @@ function padding(id: string, width = 400): number {
   return total;
 }
 
+function layoutStyle(id: string) {
+  const column = StyleSheet.flatten(screen.getByTestId(`${id}-row`).parent?.props["style"]);
+  return column?.display === "contents"
+    ? StyleSheet.flatten(screen.getByTestId(id).props["contentContainerStyle"])
+    : column;
+}
+
 // RN's Jest host exposes the content container style on the scroller. Account for
 // every fixed-height child and intervening gap in the rendered column.
 function contentHeight(width: number): number {
-  const host = screen.getByTestId("relative");
   const column = screen.getByTestId("relative-row").parent;
   if (column === null) {
     throw new Error("Missing row container");
   }
-  const content = StyleSheet.flatten(host.props["contentContainerStyle"]) ?? {};
-  const style = StyleSheet.flatten(column.props["style"]) ?? {};
   const rows = column.queryAll((node) => node.parent === column);
   const height = rows.reduce(
     (total, row) => total + StyleSheet.flatten(row.props["style"]).height,
     0,
   );
-  const gap = style.gap ?? content.gap;
+  const { gap } = layoutStyle("relative");
   return height + (rows.length - 1) * gap + padding("relative", width);
 }
 
@@ -125,6 +133,67 @@ describe("ScrollView (native)", () => {
     }
   });
 
+  it.each([false, true])(
+    "keeps children mounted across axes with keyboardAware=%s",
+    async (keyboardAware) => {
+      const { result } = await renderHook(() => usePanGesture({}));
+      const page = (horizontal: boolean, bottom: number, pan?: typeof result.current) => (
+        <GestureBoundary pan={pan}>
+          <ScrollInset bottom={bottom}>
+            <ScrollView
+              horizontal={horizontal}
+              keyboardAware={keyboardAware}
+              testID="page"
+              contentClassName="pb-1"
+            >
+              <View testID="page-row" />
+            </ScrollView>
+          </ScrollInset>
+        </GestureBoundary>
+      );
+      const view = await render(page(false, 0));
+      const row = screen.getByTestId("page-row");
+      for (const pan of [undefined, result.current, undefined]) {
+        for (const bottom of [0, 36, 0]) {
+          for (const [horizontal, clearance] of [
+            [true, 0],
+            [false, bottom],
+          ] as const) {
+            await view.rerender(page(horizontal, bottom, pan));
+            expect(row).toBeOnTheScreen();
+            expect(screen.getByTestId("page")).toHaveProp("horizontal", horizontal);
+            expect(padding("page")).toBe(4 + clearance);
+          }
+        }
+      }
+    },
+  );
+
+  it("lets bottom-aligned content grow through the scroll container", async () => {
+    const page = (bottom: number) => (
+      <ScrollInset bottom={bottom}>
+        <ScrollView testID="frame" contentClassName="grow justify-end">
+          <View testID="frame-row" style={{ height: 40 }} />
+        </ScrollView>
+      </ScrollInset>
+    );
+    const view = await render(page(0));
+    expect(screen.getByTestId("frame")).toHaveProp("contentContainerStyle", {
+      flexGrow: 1,
+      justifyContent: "flex-end",
+    });
+    for (const bottom of [0, 36, 0]) {
+      await view.rerender(page(bottom));
+      const style = StyleSheet.flatten(screen.getByTestId("frame").props["contentContainerStyle"]);
+      expect(style?.flexGrow).toBe(1);
+      expect(layoutStyle("frame")).toMatchObject({
+        flexGrow: 1,
+        justifyContent: "flex-end",
+      });
+      expect(padding("frame")).toBe(bottom);
+    }
+  });
+
   it("adds exactly the inset to percentage-padded content with a gap", async () => {
     const page = (bottom: number, keyboardAware: boolean, extra?: ReactElement) => (
       <ScrollInset bottom={bottom}>
@@ -151,7 +220,7 @@ describe("ScrollView (native)", () => {
           expect(contentHeight(400)).toBe(height + 40 + bottom);
           expect(contentHeight(640)).toBe(height + 64 + bottom);
           expect(screen.getByTestId("relative-row")).toBe(row);
-          expect(row.parent).toHaveStyle({ paddingBottom: "10%", gap: 16 });
+          expect(layoutStyle("relative")).toMatchObject({ paddingBottom: "10%", gap: 16 });
         }
       }
     }

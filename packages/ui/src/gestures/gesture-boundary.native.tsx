@@ -33,7 +33,7 @@ export function GestureBoundary({ pan, pager, children }: GestureBoundaryProps):
   validate(pager, "NativeViewGestureHandler");
   const parent = use(GestureContext);
   return (
-    <GestureContext value={{ pan: pan ?? parent.pan, pager: pager ?? parent.pager }}>
+    <GestureContext value={{ pan: pan ?? parent?.pan, pager: pager ?? parent?.pager }}>
       {children}
     </GestureContext>
   );
@@ -43,16 +43,16 @@ export function HorizontalScrollGesture({
   pan,
   children,
 }: {
-  pan: PanGesture;
+  pan: PanGesture | undefined;
   children: ReactElement;
 }): ReactElement {
-  const gesture = useNativeGesture({ block: pan });
+  const gesture = useNativeGesture({ enabled: pan !== undefined, block: pan });
   return <GestureDetector gesture={gesture}>{children}</GestureDetector>;
 }
 
 export function OverlayReset({ children }: { children: ReactNode }): ReactElement {
   return (
-    <GestureContext value={{}}>
+    <GestureContext value={undefined}>
       <TextAncestorContext value={false}>
         <ScrollReset>{children}</ScrollReset>
       </TextAncestorContext>

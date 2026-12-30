@@ -16,12 +16,27 @@ function padding(id: string): number {
   }
   let total = 0;
   for (let box: Element | null = content; box !== null; box = box.parentElement) {
-    total += Number(getComputedStyle(box).paddingBottom.replace("px", ""));
+    const style = getComputedStyle(box);
+    if (style.display !== "contents") {
+      total += Number(style.paddingBottom.replace("px", ""));
+    }
     if (box === host) {
       return total;
     }
   }
   throw new Error("Detached content");
+}
+
+// happy-dom has no layout engine. Only boxes participate in the viewport's flex layout.
+function layoutParent(element: HTMLElement): HTMLElement {
+  let parent = element.parentElement;
+  while (parent && getComputedStyle(parent).display === "contents") {
+    parent = parent.parentElement;
+  }
+  if (parent === null) {
+    throw new Error("Detached content");
+  }
+  return parent;
 }
 
 describe("ScrollView (web)", () => {
@@ -70,6 +85,48 @@ describe("ScrollView (web)", () => {
     }
   });
 
+  it("keeps the focused draft when the axis changes", () => {
+    const page = (horizontal: boolean, bottom: number) => (
+      <ScrollInset bottom={bottom}>
+        <ScrollView horizontal={horizontal} contentClassName="pad" testID="page">
+          <input />
+        </ScrollView>
+      </ScrollInset>
+    );
+    const { rerender } = render(page(false, 0));
+    const draft = screen.getByRole<HTMLInputElement>("textbox");
+    draft.focus();
+    draft.value = "draft";
+    for (const bottom of [0, 36, 0]) {
+      for (const [horizontal, clearance] of [
+        [true, 0],
+        [false, bottom],
+      ] as const) {
+        rerender(page(horizontal, bottom));
+        expect(screen.getByRole("textbox")).toBe(draft);
+        expect(document.activeElement).toBe(draft);
+        expect(draft.value).toBe("draft");
+        expect(padding("page")).toBe(clearance);
+      }
+    }
+  });
+
+  it("keeps the growing content in the viewport's flex layout without clearance", () => {
+    render(
+      <>
+        <style>{`.frame { display:flex; flex-direction:column; height:400px }
+          .column { display:flex; flex-grow:1; justify-content:flex-end }`}</style>
+        <ScrollView className="frame" testID="frame" contentClassName="column">
+          <button style={{ height: 40 }} />
+        </ScrollView>
+      </>,
+    );
+    const column = layoutParent(screen.getByRole("button"));
+    expect(getComputedStyle(column).flexGrow).toBe("1");
+    expect(getComputedStyle(column).justifyContent).toBe("flex-end");
+    expect(layoutParent(column)).toBe(screen.getByTestId("frame"));
+  });
+
   it("applies live clearance to the Legend content host", () => {
     const page = (bottom: number): ReactElement => (
       <ScrollInset bottom={bottom}>
@@ -114,10 +171,16 @@ describe("ScrollView (web)", () => {
   });
 
   it("scrolls horizontally when horizontal is set", () => {
-    render(<ScrollView testID="s" horizontal />);
+    render(
+      <ScrollView testID="s" horizontal>
+        <div data-testid="chip" />
+      </ScrollView>,
+    );
     const el = screen.getByTestId("s");
     expect(el.className).toContain("overflow-x-auto");
-    expect(el.firstElementChild?.className).toContain("flex-row");
+    const row = layoutParent(screen.getByTestId("chip"));
+    expect(row.className).toContain("flex-row");
+    expect(layoutParent(row)).toBe(el);
   });
 
   it("jumps the live viewport, not the flow container", () => {
