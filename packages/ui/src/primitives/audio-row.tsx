@@ -16,7 +16,8 @@ export type AudioRowProps = {
   /** True until the duration is known — the scrubber stays disabled. */
   readonly disabled: boolean;
   readonly onToggle: () => void;
-  readonly onScrubChange: (value: number) => void;
+  /** A preview ends on finalization, even if the gesture never commits a seek. */
+  readonly onScrubChange: (value: number | undefined) => void;
   readonly onScrubCommit: (value: number) => void;
   readonly className?: string | undefined;
   readonly testID?: string | undefined;
@@ -58,6 +59,9 @@ export function AudioRow({
           disabled={disabled}
           testID={testID === undefined ? undefined : `${testID}-seek`}
           onValueChange={onScrubChange}
+          onScrubEnd={() => {
+            onScrubChange(undefined);
+          }}
           onValueCommit={onScrubCommit}
         />
       </View>

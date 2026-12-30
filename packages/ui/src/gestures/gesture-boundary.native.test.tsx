@@ -1,9 +1,12 @@
 import { expect, it, jest } from "@jest/globals";
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react-native";
+import type * as ReactModule from "react";
 import type { ReactNode } from "react";
+import { View } from "react-native";
 import type * as RNGH from "react-native-gesture-handler";
-import { useNativeGesture, usePanGesture } from "react-native-gesture-handler";
+import { GestureDetector, useNativeGesture, usePanGesture } from "react-native-gesture-handler";
 import { createGestureController } from "react-native-gesture-handler/jest-utils";
+import type { GestureController } from "react-native-gesture-handler/jest-utils";
 
 import { ChipRow } from "../components/chip-row";
 import { Audio } from "../primitives/audio";
@@ -15,56 +18,61 @@ import { testMedia } from "../testing/brands";
 import { GestureBoundary } from "./gesture-boundary";
 
 const mockSeek = jest.fn();
+let mockPlaybackTick: (time: number) => void;
 jest.mock("expo-audio", () => ({
   useAudioPlayer: () => ({ seekTo: mockSeek }),
-  useAudioPlayerStatus: () => ({
-    isLoaded: true,
-    duration: 100,
-    currentTime: 0,
-    playing: false,
-    error: null,
-  }),
+  useAudioPlayerStatus: () => {
+    const { useState } = jest.requireActual<typeof ReactModule>("react");
+    const [currentTime, tick] = useState(0);
+    mockPlaybackTick = tick;
+    return { isLoaded: true, duration: 100, currentTime, playing: false, error: null };
+  },
 }));
 
-// Keep RNGH's relation compiler and event dispatch; observe the gestures passed to its detectors.
 jest.mock("react-native-gesture-handler", () => {
   const actual = jest.requireActual<typeof RNGH>("react-native-gesture-handler");
   return {
-    GestureDetector: actual.GestureDetector,
+    GestureDetector: jest.fn(actual.GestureDetector),
     useExclusiveGestures: actual.useExclusiveGestures,
     useTapGesture: actual.useTapGesture,
     useManualGesture: actual.useManualGesture,
-    usePanGesture: jest.fn(actual.usePanGesture),
-    useNativeGesture: jest.fn(actual.useNativeGesture),
+    usePanGesture: actual.usePanGesture,
+    useNativeGesture: actual.useNativeGesture,
   };
 });
 
-function latest<T>(
-  results: ReadonlyArray<{ type: "return"; value: T } | { type: "throw" | "incomplete" }>,
-): T {
-  const result = results.at(-1);
-  if (result?.type !== "return") {
-    throw new Error("Missing gesture");
+// The Jest host exposes tags and dispatch, not the compiled relation graph. Match the
+// nearest mounted detector by its actual callback, including the exclusive pan/tap pair.
+function attached(id: string, kind: "NativeViewGestureHandler" | "PanGestureHandler") {
+  let node = screen.getByTestId(id).parent;
+  while (node !== null && !Array.isArray(node.props["handlerTags"])) {
+    node = node.parent;
   }
-  return result.value;
-}
-
-// RNGH Jest dispatches one handler at a time. Resolve pending parents using the tags
-// compiled for native, not the props the test sent to the boundary.
-function compete(
-  claim: RNGH.NativeGesture | RNGH.PanGesture,
-  ...parents: Array<RNGH.NativeGesture | RNGH.PanGesture>
-): void {
-  for (const parent of parents) {
-    const candidate = createGestureController(parent);
-    candidate.begin();
-    if (claim.gestureRelations.blocksHandlers.includes(parent.handlerTag)) {
-      candidate.fail();
-    } else {
-      candidate.activate();
-      candidate.end();
-    }
+  const dispatch = node?.props["onGestureHandlerStateChange"];
+  if (typeof dispatch !== "function") {
+    throw new TypeError(`Missing detector for ${id}`);
   }
+  const detector = jest
+    .mocked(GestureDetector)
+    .mock.calls.findLast(
+      ([{ gesture }]) =>
+        "detectorCallbacks" in gesture && gesture.detectorCallbacks.jsEventHandler === dispatch,
+    )?.[0].gesture;
+  if (!detector || !("detectorCallbacks" in detector)) {
+    throw new Error(`Missing attachment for ${id}`);
+  }
+  const gestures = "gestures" in detector ? detector.gestures : [detector];
+  const gesture = gestures.find((candidate) => candidate.type === kind);
+  if (!gesture || !("handlerTag" in gesture)) {
+    throw new Error(`Missing ${kind} for ${id}`);
+  }
+  expect(node?.props["handlerTags"]).toContain(gesture.handlerTag);
+  expect(node?.props["onGestureHandlerEvent"]).toBe(dispatch);
+  const events: GestureController<{ x: number; translationY: number }> = createGestureController({
+    ...gesture,
+    detectorCallbacks: detector.detectorCallbacks,
+  });
+  return { gesture, events };
 }
 
 it("only the claimed drag wins", async () => {
@@ -77,14 +85,21 @@ it("only the claimed drag wins", async () => {
   const { pan, pager } = result.current;
   const page = (children: ReactNode) => (
     <UiProvider>
-      <GestureBoundary pan={pan}>
-        <GestureBoundary pager={pager}>
-          <ScrollView>{children}</ScrollView>
-        </GestureBoundary>
-      </GestureBoundary>
+      <GestureDetector gesture={pan}>
+        <View testID="parent">
+          <GestureDetector gesture={pager}>
+            <View testID="pager">
+              <GestureBoundary pan={pan}>
+                <GestureBoundary pager={pager}>
+                  <ScrollView>{children}</ScrollView>
+                </GestureBoundary>
+              </GestureBoundary>
+            </View>
+          </GestureDetector>
+        </View>
+      </GestureDetector>
     </UiProvider>
   );
-  jest.mocked(useNativeGesture).mockClear();
   const view = await render(
     page(
       <ChipRow
@@ -95,20 +110,24 @@ it("only the claimed drag wins", async () => {
       />,
     ),
   );
-  const strips = jest.mocked(useNativeGesture).mock.results;
-  expect(strips).toHaveLength(1);
-  const strip = latest<RNGH.NativeGesture>(strips);
-  expect(strip.config.block).toBe(pan);
-  expect(strip.gestureRelations.blocksHandlers).toStrictEqual([pan.handlerTag]);
-  const drag = createGestureController(strip);
-  drag.begin();
-  drag.activate();
-  compete(strip, pan);
-  drag.end();
+  const parent = attached("parent", "PanGestureHandler");
+  const vertical = attached("pager", "NativeViewGestureHandler");
+  expect(parent.gesture).toBe(pan);
+  expect(vertical.gesture).toBe(pager);
+  expect(() => attached("parent", "NativeViewGestureHandler")).toThrow(
+    "Missing NativeViewGestureHandler",
+  );
+  const strip = attached("chips", "NativeViewGestureHandler");
+  expect(strip.gesture.config.block).toBe(pan);
+  expect(strip.gesture.gestureRelations.blocksHandlers).toStrictEqual([pan.handlerTag]);
+  strip.events.begin();
+  strip.events.activate();
+  strip.events.end();
   expect(pans).not.toHaveBeenCalled();
 
   const commit = jest.fn();
   const release = jest.fn();
+  const start = jest.fn();
   const slider = (
     <Slider
       variant="scrubber"
@@ -119,17 +138,39 @@ it("only the claimed drag wins", async () => {
       testID="direct"
       onValueChange={jest.fn()}
       onValueCommit={commit}
+      onScrubStart={start}
       onScrubEnd={release}
     />
   );
   const audio = <Audio testID="audio" src={testMedia("file:///clip.m4a")} />;
-  for (const [control, id, done] of [
-    [slider, "direct", commit],
-    [audio, "audio-seek", mockSeek],
+  for (const [control, id, done, preview, released] of [
+    [
+      slider,
+      "direct",
+      commit,
+      () => {
+        expect(start).toHaveBeenCalledTimes(2);
+        expect(release).toHaveBeenCalledTimes(1);
+      },
+      () => {
+        expect(release).toHaveBeenCalledTimes(2);
+      },
+    ],
+    [
+      audio,
+      "audio-seek",
+      mockSeek,
+      () => {
+        expect(screen.getByTestId("audio-time")).toHaveTextContent("0:50 / 1:40");
+      },
+      () => {
+        expect(screen.getByTestId("audio-time")).toHaveTextContent("0:00 / 1:40");
+      },
+    ],
   ] as const) {
     await view.rerender(page(control));
     await fireEvent(screen.getByTestId(id), "layout", { nativeEvent: { layout: { width: 100 } } });
-    const scrub = latest<RNGH.PanGesture>(jest.mocked(usePanGesture).mock.results);
+    const { gesture: scrub, events: finger } = attached(id, "PanGestureHandler");
     expect(scrub.gestureRelations.blocksHandlers).toStrictEqual([pan.handlerTag, pager.handlerTag]);
     expect(scrub.config.block).toContain(pan);
     expect(scrub.config.block).toContain(pager);
@@ -139,11 +180,9 @@ it("only the claimed drag wins", async () => {
       failOffsetYStart: -12,
       failOffsetYEnd: 12,
     });
-    const finger = createGestureController(scrub);
     await act(() => {
       finger.begin();
       finger.activate({ x: 10 });
-      compete(scrub, pan, pager);
       finger.update({ x: 33 });
       finger.end({ x: 70 });
     });
@@ -153,25 +192,35 @@ it("only the claimed drag wins", async () => {
     await act(() => {
       finger.begin();
       finger.activate({ x: 10 });
-      compete(scrub, pan, pager);
       finger.update({ x: 50 });
+    });
+    preview();
+    await act(() => {
       finger.cancel({ x: 60 });
     });
     expect(done).not.toHaveBeenCalled();
+    released();
     expect(pans).not.toHaveBeenCalled();
     expect(pages).not.toHaveBeenCalled();
+    // RNGH Jest delivers native transitions, not recognition. Verify the yield and
+    // finalization before delivering the next swipe to the mounted pager.
+    const next = attached(id, "PanGestureHandler");
+    expect(next.gesture.handlerTag).toBe(scrub.handlerTag);
     await act(() => {
-      finger.begin();
-      const vertical = createGestureController(pager);
-      vertical.begin();
-      finger.fail({ translationY: 13 });
-      vertical.activate();
-      vertical.end();
+      next.events.begin();
+      next.events.fail({ translationY: 13 });
     });
+    expect(done).not.toHaveBeenCalled();
+    expect(release).toHaveBeenCalledTimes(3);
+    vertical.events.begin();
+    vertical.events.activate();
+    vertical.events.end();
     expect(pages).toHaveBeenCalledTimes(1);
     pages.mockClear();
   }
-  expect(release).toHaveBeenCalledTimes(3);
+  await act(() => mockPlaybackTick(7));
+  expect(screen.getByTestId("audio-time")).toHaveTextContent("0:07 / 1:40");
+  expect(mockSeek).not.toHaveBeenCalled();
   await view.rerender(
     page(
       <Sheet open title="Panel" onOpenChange={jest.fn()}>
@@ -179,11 +228,12 @@ it("only the claimed drag wins", async () => {
       </Sheet>,
     ),
   );
-  const isolated = latest<RNGH.PanGesture>(jest.mocked(usePanGesture).mock.results);
-  expect(isolated.gestureRelations.blocksHandlers).toStrictEqual([]);
-  compete(isolated, pan, pager);
+  const isolated = attached("direct", "PanGestureHandler");
+  expect(isolated.gesture.gestureRelations.blocksHandlers).toStrictEqual([]);
+  parent.events.begin();
+  parent.events.activate();
+  parent.events.end();
   expect(pans).toHaveBeenCalledTimes(1);
-  expect(pages).toHaveBeenCalledTimes(1);
   await view.unmount();
   for (const wrong of [{ pan: pager }, { pager: pan }, { pan: { type: "PanGestureHandler" } }]) {
     await expect(render(<GestureBoundary {...wrong}>{slider}</GestureBoundary>)).rejects.toThrow(
