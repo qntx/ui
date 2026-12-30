@@ -54,7 +54,6 @@ export function View({
         },
       });
     };
-    report();
     const observer = new ResizeObserver(report);
     observer.observe(element);
     return () => {
