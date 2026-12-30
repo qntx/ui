@@ -75,6 +75,7 @@ it("portals cannot drive the page", async () => {
     trigger.focus();
     utils.rerender(page(layer));
     const host = await screen.findByTestId("inside");
+    expect(host.style.paddingBottom).toBe("");
     expect(host.querySelector("div")?.style.paddingBottom).toBe("");
     screen.getByText("Inside").focus();
     expect(host.contains(document.activeElement)).toBe(true);

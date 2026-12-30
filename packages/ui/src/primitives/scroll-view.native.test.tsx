@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react-native";
 import type { ReactElement, ReactNode } from "react";
 import { ScrollView as RNScrollView, StyleSheet } from "react-native";
 
+import type * as UniwindMock from "../../testing/uniwind";
 import { ScrollDefaultsContext } from "../scroll/scroll-context";
 import { ScrollInset } from "../scroll/scroll-inset";
 import { createScrollToTopController } from "../scroll/scroll-to-top";
@@ -10,6 +11,29 @@ import { ScrollToTopScope } from "../scroll/scroll-to-top-scope";
 import { List } from "./list";
 import { ScrollView } from "./scroll-view";
 import { Text } from "./text";
+
+jest.mock("uniwind", () => ({
+  ...jest.requireActual<typeof UniwindMock>("../../testing/uniwind"),
+  useResolveClassNames: (name: string) => {
+    switch (name) {
+      case "pb-1":
+        return { paddingBottom: 4 };
+      case "py-16":
+        return { paddingVertical: 64 };
+      case "p-2":
+        return { padding: 8 };
+      case "pad-relative":
+        return { paddingBottom: "10%" };
+      default:
+        return {};
+    }
+  },
+}));
+
+function padding(id: string): number {
+  const style = StyleSheet.flatten(screen.getByTestId(id).props["contentContainerStyle"]);
+  return style.paddingBottom ?? style.paddingVertical ?? style.padding;
+}
 
 function TopBarHarness({ children }: { readonly children: ReactNode }): ReactElement {
   return (
@@ -28,7 +52,7 @@ describe("ScrollView (native)", () => {
         ),
       ).rejects.toThrow(new RangeError("Invalid scroll inset"));
     }
-    await render(
+    const view = await render(
       <ScrollInset bottom={80}>
         <ScrollInset bottom={36}>
           <ScrollView testID="outer">
@@ -45,6 +69,39 @@ describe("ScrollView (native)", () => {
     for (const id of ["inner", "strip"]) {
       expect(screen.getByTestId(id).props["contentContainerStyle"]).toBeUndefined();
     }
+    for (const [contentClassName, spacing] of [
+      ["pb-1", 4],
+      ["py-16", 64],
+      ["p-2", 8],
+    ] as const) {
+      for (const bottom of [0, 36, 0]) {
+        await view.rerender(
+          <ScrollInset bottom={bottom}>
+            <ScrollView testID="outer" contentClassName={contentClassName}>
+              <ScrollView testID="inner" contentClassName={contentClassName} />
+            </ScrollView>
+            <ScrollView testID="strip" horizontal contentClassName={contentClassName} />
+            <ScrollView testID="form" keyboardAware contentClassName={contentClassName} />
+          </ScrollInset>,
+        );
+        expect(padding("outer")).toBe(spacing + bottom);
+        expect(padding("form")).toBe(spacing + bottom);
+        expect(padding("inner")).toBe(spacing);
+        expect(padding("strip")).toBe(spacing);
+      }
+    }
+  });
+
+  it("leaves percentage padding to native layout and reserves the inset separately", async () => {
+    const { container } = await render(
+      <ScrollInset bottom={36}>
+        <ScrollView testID="relative" contentClassName="pad-relative" />
+      </ScrollInset>,
+    );
+    expect(screen.getByTestId("relative")).toHaveProp("contentContainerStyle", {
+      paddingBottom: "10%",
+    });
+    expect(container.queryAll((node) => node.props["style"]?.height === 36)).toHaveLength(1);
   });
 
   it("explicit zero beats defaults", async () => {

@@ -1,6 +1,6 @@
 import { use, useLayoutEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
-import { RefreshControl } from "react-native";
+import { RefreshControl, View } from "react-native";
 import type { ScrollViewInstance } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import type { KeyboardAwareScrollViewRef } from "react-native-keyboard-controller";
@@ -113,11 +113,23 @@ export function ScrollView({
     },
   });
   const bottomInset = horizontal === true ? 0 : use(ScrollInsetContext);
+  const resolved = useResolveClassNames(contentClassName);
+  const spacing = contentClassName === "" ? {} : resolved;
+  const padding =
+    spacing.paddingBottom ??
+    spacing.paddingBlockEnd ??
+    spacing.paddingBlock ??
+    spacing.paddingVertical ??
+    spacing.padding ??
+    0;
   const contentContainerStyle = {
+    ...spacing,
     ...(effectiveContentPaddingTop === undefined ? {} : { paddingTop: effectiveContentPaddingTop }),
-    ...(bottomInset > 0 ? { paddingBottom: bottomInset } : {}),
+    ...(bottomInset > 0 && typeof padding === "number"
+      ? { paddingBottom: padding + bottomInset }
+      : {}),
   };
-  const hasContentContainerStyle = effectiveContentPaddingTop !== undefined || bottomInset > 0;
+  const hasContentContainerStyle = Object.keys(contentContainerStyle).length > 0;
   // The same disc and arc colours `List` gives its refresh control (Android's default disc is
   // transparent). Unlike LegendList a plain ScrollView does not add the content padding to the
   // indicator offset, so the prop is the absolute resting offset here.
@@ -138,6 +150,10 @@ export function ScrollView({
   const content = (
     <ScrollDragContext value={dragEnd.subscribe}>
       <ScrollReset>{children}</ScrollReset>
+      {/* Only Yoga knows the size of percentage padding. Keep that edge intact. */}
+      {bottomInset > 0 && typeof padding === "string" ? (
+        <View style={{ height: bottomInset, flexShrink: 0 }} />
+      ) : null}
     </ScrollDragContext>
   );
   const pan = horizontal === true ? use(GestureContext).pan : undefined;
@@ -146,7 +162,6 @@ export function ScrollView({
       <UniKeyboardAwareScrollView
         ref={awareRef}
         className={className}
-        contentContainerClassName={contentClassName}
         bottomOffset={KEYBOARD_BOTTOM_OFFSET}
         contentInsetAdjustmentBehavior={effectiveInsetBehavior}
         {...(refreshControl === undefined ? {} : { refreshControl })}
@@ -165,7 +180,6 @@ export function ScrollView({
     <Animated.ScrollView
       ref={ref}
       className={className}
-      contentContainerClassName={contentClassName}
       horizontal={horizontal}
       keyboardShouldPersistTaps={keyboardShouldPersistTaps}
       keyboardDismissMode={keyboardDismissMode}

@@ -8,6 +8,18 @@ import { ScrollToTopScope } from "../scroll/scroll-to-top-scope";
 import { List } from "./list";
 import { ScrollView } from "./scroll-view";
 
+function padding(id: string): number {
+  const host = screen.getByTestId(id);
+  const content = host.querySelector(".pad");
+  if (content === null) {
+    throw new Error("Missing content host");
+  }
+  return [host, content].reduce(
+    (total, node) => total + Number(getComputedStyle(node).paddingBottom.replace("px", "")),
+    0,
+  );
+}
+
 describe("ScrollView (web)", () => {
   it("only the outer vertical host pays", () => {
     for (const bottom of [-1, Number.NaN, Number.POSITIVE_INFINITY]) {
@@ -19,21 +31,26 @@ describe("ScrollView (web)", () => {
         ),
       ).toThrow(new RangeError("Invalid scroll inset"));
     }
-    render(
+    const page = (bottom: number, spacing: number) => (
       <ScrollInset bottom={80}>
-        <ScrollInset bottom={36}>
-          <ScrollView testID="outer">
-            <ScrollView testID="inner" />
+        <style>{`.pad { padding-bottom: ${spacing}px }`}</style>
+        <ScrollInset bottom={bottom}>
+          <ScrollView testID="outer" contentClassName="pad">
+            <ScrollView testID="inner" contentClassName="pad" />
           </ScrollView>
-          <ScrollView testID="strip" horizontal />
+          <ScrollView testID="strip" horizontal contentClassName="pad" />
         </ScrollInset>
-      </ScrollInset>,
+      </ScrollInset>
     );
-    const padding = (id: string): string | undefined =>
-      screen.getByTestId(id).querySelector("div")?.style.paddingBottom;
-    expect(padding("outer")).toBe("36px");
-    expect(padding("strip")).toBe("");
-    expect(padding("inner")).toBe("");
+    const { rerender } = render(page(0, 4));
+    for (const spacing of [4, 64, 0]) {
+      for (const bottom of [0, 36, 0]) {
+        rerender(page(bottom, spacing));
+        expect(padding("outer")).toBe(spacing + bottom);
+        expect(padding("strip")).toBe(spacing);
+        expect(padding("inner")).toBe(spacing);
+      }
+    }
   });
 
   it("applies live clearance to the Legend content host", () => {
@@ -52,6 +69,7 @@ describe("ScrollView (web)", () => {
     expect(content?.style.paddingBottom).toBe("4px");
     rerender(page(36));
     expect(content?.style.paddingBottom).toBe("40px");
+    expect(screen.getByTestId("empty").style.paddingBottom).toBe("");
     expect(screen.getByTestId("empty").querySelector("div")?.style.paddingBottom).toBe("");
     rerender(page(0));
     expect(content?.style.paddingBottom).toBe("4px");

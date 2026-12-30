@@ -48,6 +48,7 @@ export function ScrollView({
     <div
       ref={ref}
       className={cn("mv", horizontal === true && "overflow-x-auto overflow-y-hidden", className)}
+      style={bottom > 0 ? { paddingBottom: bottom } : undefined}
       data-testid={testID}
       onScroll={
         onScrollX === undefined
@@ -59,7 +60,6 @@ export function ScrollView({
     >
       <div
         className={cn("mv", horizontal === true && "w-max min-w-full flex-row", contentClassName)}
-        style={bottom > 0 ? { paddingBottom: bottom } : undefined}
       >
         <ScrollReset>{children}</ScrollReset>
       </div>
