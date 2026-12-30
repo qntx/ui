@@ -195,8 +195,45 @@ it("only context providers qualify", async () => {
     write(proof, evidence.replace(`from "${module}"`, 'from "./unrelated"'));
     expect.soft(await check()).toContainEqual(expect.stringMatching(/GestureBoundary.*evidence/));
   }
+  for (const [before, after] of [
+    ["<ChipRow", "<Unrelated"],
+    ["<Slider variant=", "<Unrelated variant="],
+    ["<Audio testID=", "<Unrelated testID="],
+    ['attached(id, "PanGestureHandler")', "unrelated()"],
+    ["scrub.gesture.gestureRelations.blocksHandlers", "unrelated.blocksHandlers"],
+    ["scrub.events.end({ x: 70 });", "unrelated.events.end({ x: 70 });"],
+    ["expect(done).toHaveBeenCalledTimes(1)", "expect(done).toHaveBeenCalledTimes(0)"],
+    ["expect(done).toHaveBeenCalledTimes(1)", "expect(unrelated).toHaveBeenCalledTimes(1)"],
+  ] as const) {
+    write(proof, evidence.replace(before, after));
+    expect.soft(await check()).toContainEqual(expect.stringMatching(/GestureBoundary.*evidence/));
+  }
+  write(proof, evidence);
+  for (const host of ["native", "web"]) {
+    for (const [module, consumer, title] of [
+      ["scroll-view", "ScrollView", "only the outer vertical host pays"],
+      ["list", "List", "changes clearance without moving the anchor"],
+    ] as const) {
+      const file = `${src}/primitives/${module}.${host}.test.tsx`;
+      for (const child of ["{null}", `<${consumer} />`]) {
+        write(
+          file,
+          `import { render } from "@testing-library/react${host === "native" ? "-native" : ""}";
+          import { ScrollInset } from "../scroll/scroll-inset";
+          import { ${consumer} } from "./${module}";
+          it("${title}", async () => {
+            const view = await render(<ScrollInset bottom={0}>${child}</ScrollInset>);
+            expect(view.queryByTestId('anything')).toBe(null);
+          });`,
+        );
+        expect.soft(await check()).toContainEqual(expect.stringMatching(/ScrollInset.*evidence/));
+      }
+      copy(file);
+    }
+  }
   for (const body of [
     "",
+    "const strip={blocksHandlers:[]}; const commit=jest.fn(); await render(<GestureBoundary>{null}</GestureBoundary>); expect(strip.blocksHandlers).toStrictEqual([]); expect(commit).toHaveBeenCalledTimes(0);",
     "expect(<GestureBoundary>ok</GestureBoundary>).toBeDefined();",
     "const unused = <GestureBoundary>ok</GestureBoundary>; render(<Button />); expect(strip.blocksHandlers).toStrictEqual([]); expect(commit).toHaveBeenCalledTimes(1);",
     "const unused = () => render(<GestureBoundary>ok</GestureBoundary>); expect(strip.blocksHandlers).toStrictEqual([]); expect(commit).toHaveBeenCalledTimes(1);",
@@ -209,7 +246,11 @@ it("only context providers qualify", async () => {
       proof,
       `import { render } from "@testing-library/react-native";
       import { GestureBoundary } from "./gesture-boundary";
-      it("only the claimed drag wins", () => { ${body} });`,
+      import { ChipRow } from "../components/chip-row";
+      import { Slider } from "../primitives/slider";
+      import { Audio } from "../primitives/audio";
+      import { GestureDetector } from "react-native-gesture-handler";
+      it("only the claimed drag wins", async () => { ${body} });`,
     );
     expect.soft(await check()).toContainEqual(expect.stringMatching(/GestureBoundary.*evidence/));
   }

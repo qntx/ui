@@ -487,17 +487,18 @@ function contextOnly(program: Program, name: Provider, context: string | undefin
   return valid && !shadowed && returns === 1 && references === 1;
 }
 
-function wrapsProvider(value: Argument | undefined, provider: Provider): boolean {
+function containsPath(value: Argument | undefined, path: string[]): boolean {
   if (value?.type === "ParenthesizedExpression") {
-    return wrapsProvider(value.expression, provider);
+    return containsPath(value.expression, path);
   }
   if (value?.type !== "JSXElement") {
     return false;
   }
   const { name } = value.openingElement;
+  const rest = name.type === "JSXIdentifier" && name.name === path[0] ? path.slice(1) : path;
   return (
-    (name.type === "JSXIdentifier" && name.name === provider) ||
-    value.children.some((child) => child.type === "JSXElement" && wrapsProvider(child, provider))
+    rest.length === 0 ||
+    value.children.some((child) => child.type === "JSXElement" && containsPath(child, rest))
   );
 }
 
@@ -520,24 +521,97 @@ function proofBody(program: Program, title: string): Program["body"] {
   return body;
 }
 
-// Count assertions in the proof and its case loops, not uncalled helper functions.
-function* assertions(body: Program["body"]): Generator<CallExpression> {
+function pathOf(node: Argument | undefined): string {
+  if (node?.type === "MemberExpression") {
+    const key = node.property;
+    return `${pathOf(node.object)}.${key.type === "Literal" ? String(key.value) : key.type === "Identifier" ? key.name : ""}`;
+  }
+  return node?.type === "Identifier" ? node.name : "";
+}
+
+// Only follow calls executed by the proof, including case loops and dispatched events in act.
+function* proofCalls(
+  body: Program["body"],
+): Generator<{ call: CallExpression; binding: string | undefined }> {
   for (const statement of body) {
     if (statement.type === "ForOfStatement" && statement.body.type === "BlockStatement") {
-      yield* assertions(statement.body.body);
-    } else if (
-      statement.type === "ExpressionStatement" &&
-      statement.expression.type === "CallExpression"
+      yield* proofCalls(statement.body.body);
+    }
+    const declaration =
+      statement.type === "VariableDeclaration" ? statement.declarations[0] : undefined;
+    const value =
+      statement.type === "ExpressionStatement" ? statement.expression : declaration?.init;
+    const call = value?.type === "AwaitExpression" ? value.argument : value;
+    if (call?.type !== "CallExpression") {
+      continue;
+    }
+    const [input] = call.arguments;
+    if (
+      pathOf(call.callee) === "act" &&
+      input?.type === "ArrowFunctionExpression" &&
+      input.body.type === "BlockStatement"
     ) {
-      yield statement.expression;
+      yield* proofCalls(input.body.body);
+    } else {
+      yield {
+        call,
+        binding: declaration?.id.type === "Identifier" ? declaration.id.name : undefined,
+      };
     }
   }
 }
 
+function measuresPadding(program: Program, body: Program["body"], helper: string): boolean {
+  const helpers = [...program.body, ...body].filter(
+    (node) =>
+      (node.type === "FunctionDeclaration" && node.id?.name === helper) ||
+      (node.type === "VariableDeclaration" &&
+        node.declarations.some(({ id }) => id.type === "Identifier" && id.name === helper)),
+  );
+  let readsHost = false;
+  let readsStyle = false;
+  let readsBottom = false;
+  new Visitor({
+    CallExpression({ callee }) {
+      readsHost ||= pathOf(callee) === "screen.getByTestId";
+      readsStyle ||= ["getComputedStyle", "StyleSheet.flatten"].includes(pathOf(callee));
+    },
+    MemberExpression(node) {
+      readsHost ||= pathOf(node).endsWith(".props.contentContainerStyle");
+      readsBottom ||= pathOf(node).endsWith(".paddingBottom");
+    },
+  }).visit({ ...program, body: helpers });
+  return readsHost && readsStyle && readsBottom;
+}
+
 // Only a render executed by the test counts, not JSX in an unused fixture or closure.
-function hasBehavior(program: Program, title: string, provider: Provider): boolean {
+function hasBehavior(program: Program, title: string, provider: Provider, file: string): boolean {
   const helpers = new Set<string>();
   const body = proofBody(program, title);
+  const gesture = provider === "GestureBoundary";
+  const list = file.startsWith("primitives/list.");
+  const consumers = gesture
+    ? ([
+        ["../components/chip-row", "ChipRow"],
+        ["../primitives/slider", "Slider"],
+        ["../primitives/audio", "Audio"],
+      ] as const)
+    : list
+      ? ([["./list", "List"]] as const)
+      : ([["./scroll-view", "ScrollView"]] as const);
+  if (
+    !consumers.every(([source, name]) => imports(program, source, name)) ||
+    (gesture && !imports(program, "react-native-gesture-handler", "GestureDetector"))
+  ) {
+    return false;
+  }
+  const mounts = (input: Argument | undefined): boolean =>
+    consumers.every(([, consumer]) =>
+      containsPath(
+        input,
+        gesture ? ["GestureDetector", "GestureDetector", provider, consumer] : [provider, consumer],
+      ),
+    );
   const mount = body.findIndex((statement) => {
     const declaration =
       statement.type === "VariableDeclaration" ? statement.declarations[0] : undefined;
@@ -547,7 +621,7 @@ function hasBehavior(program: Program, title: string, provider: Provider): boole
       declaration?.id.type === "Identifier" &&
       value?.type === "ArrowFunctionExpression" &&
       value.body.type !== "BlockStatement" &&
-      wrapsProvider(value.body, provider)
+      mounts(value.body)
     ) {
       helpers.add(declaration.id.name);
     }
@@ -561,7 +635,7 @@ function hasBehavior(program: Program, title: string, provider: Provider): boole
     }
     const [input] = call.arguments;
     return (
-      wrapsProvider(input, provider) ||
+      mounts(input) ||
       (input?.type === "CallExpression" &&
         input.callee.type === "Identifier" &&
         helpers.has(input.callee.name))
@@ -570,9 +644,54 @@ function hasBehavior(program: Program, title: string, provider: Provider): boole
   if (mount === -1) {
     return false;
   }
-  let measured = false;
-  let counted = false;
-  for (const { callee } of assertions(body.slice(mount + 1))) {
+  const host = gesture ? "gesture" : list && file.endsWith(".web.test.tsx") ? "window" : "padding";
+  return checksHost(program, body.slice(mount + 1), host);
+}
+
+function numericProp(input: Argument | undefined, name: string): number | undefined {
+  if (input?.type === "ObjectExpression") {
+    for (const prop of input.properties) {
+      if (
+        prop.type === "Property" &&
+        prop.key.type === "Identifier" &&
+        prop.key.name === name &&
+        prop.value.type === "Literal" &&
+        typeof prop.value.value === "number"
+      ) {
+        return prop.value.value;
+      }
+    }
+  }
+  return undefined;
+}
+
+function checksHost(
+  program: Program,
+  body: Program["body"],
+  host: "gesture" | "window" | "padding",
+): boolean {
+  let detector: string | undefined;
+  let blocker: string | undefined;
+  let released: number | undefined;
+  let counted: string | undefined;
+  let padded = false;
+  for (const { call, binding } of proofCalls(body)) {
+    const {
+      callee,
+      arguments: [expected, kind],
+    } = call;
+    if (
+      binding &&
+      pathOf(callee) === "attached" &&
+      kind?.type === "Literal" &&
+      kind.value === "PanGestureHandler"
+    ) {
+      detector = binding;
+    }
+    if (blocker && pathOf(callee) === `${blocker}.events.end`) {
+      released = numericProp(expected, "x");
+      continue;
+    }
     if (
       callee.type !== "MemberExpression" ||
       callee.property.type !== "Identifier" ||
@@ -584,19 +703,61 @@ function hasBehavior(program: Program, title: string, provider: Provider): boole
     }
     const [observed] = callee.object.arguments;
     const matcher = callee.property.name;
-    if (matcher === "toHaveBeenCalledTimes" && observed?.type === "Identifier") {
-      counted = true;
+    if (host === "gesture") {
+      // Match the released position and count on the same callback, after dispatching
+      // through the detector whose relation was checked.
+      if (
+        released !== undefined &&
+        observed?.type === "Identifier" &&
+        expected?.type === "Literal"
+      ) {
+        if (matcher === "toHaveBeenCalledTimes" && expected.value === 1) {
+          counted = observed.name;
+        }
+        if (
+          matcher === "toHaveBeenCalledWith" &&
+          observed.name === counted &&
+          expected.value === released
+        ) {
+          return true;
+        }
+      }
+      if (
+        detector &&
+        matcher === "toStrictEqual" &&
+        pathOf(observed) === `${detector}.gesture.gestureRelations.blocksHandlers` &&
+        expected?.type === "ArrayExpression" &&
+        expected.elements.length === 2 &&
+        expected.elements.every((tag) => tag && pathOf(tag).endsWith(".handlerTag"))
+      ) {
+        blocker = detector;
+      }
+    } else if (host === "window") {
+      // The window list uses a controlled Legend stand-in. Require both the padding passed
+      // to Legend and the window movement that keeps the anchor after the prepend.
+      padded ||=
+        matcher === "toStrictEqual" &&
+        pathOf(observed).endsWith(".contentContainerStyle") &&
+        numericProp(expected, "paddingBottom") === 40;
+      if (
+        padded &&
+        matcher === "toBe" &&
+        pathOf(observed) === "globalThis.scrollY" &&
+        expected?.type === "Literal" &&
+        expected.value === 80
+      ) {
+        return true;
+      }
+    } else if (
+      matcher === "toBe" &&
+      observed?.type === "CallExpression" &&
+      observed.callee.type === "Identifier" &&
+      measuresPadding(program, body, observed.callee.name)
+    ) {
+      return true;
     }
-    measured ||=
-      provider === "GestureBoundary"
-        ? matcher === "toStrictEqual" &&
-          observed?.type === "MemberExpression" &&
-          observed.property.type === "Identifier" &&
-          observed.property.name === "blocksHandlers"
-        : (matcher === "toBe" || matcher === "toStrictEqual") &&
-          (observed?.type === "CallExpression" || observed?.type === "MemberExpression");
   }
-  return measured && (provider === "ScrollInset" || counted);
+  return false;
 }
 
 function definesContext(program: Program, context: string): boolean {
@@ -682,7 +843,7 @@ function checkProvider(root: string, index: Program, name: Provider): string[] {
     if (
       !imports(proof, testing, "render") ||
       !imports(proof, scroll ? "../scroll/scroll-inset" : "./gesture-boundary", name) ||
-      !hasBehavior(proof, title, name)
+      !hasBehavior(proof, title, name, file)
     ) {
       errors.push(`${name}: ${file}: missing behavioral evidence: ${title}`);
     }
