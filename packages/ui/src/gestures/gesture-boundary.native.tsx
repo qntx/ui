@@ -20,8 +20,11 @@ function validate<K extends keyof Relations>(
       gesture === null ||
       !("type" in gesture) ||
       gesture.type !== type ||
+      "handlerTags" in gesture ||
       !("handlerTag" in gesture) ||
-      !Number.isSafeInteger(gesture.handlerTag))
+      typeof gesture.handlerTag !== "number" ||
+      !Number.isSafeInteger(gesture.handlerTag) ||
+      gesture.handlerTag <= 0)
   ) {
     throw new TypeError("Invalid gesture relation");
   }

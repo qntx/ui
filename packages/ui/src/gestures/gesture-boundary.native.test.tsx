@@ -116,6 +116,42 @@ it("releases the host pan when a row becomes vertical", async () => {
   }
 });
 
+it("previews the same step again after a cancelled scrub", async () => {
+  const change = jest.fn();
+  const commit = jest.fn();
+  await render(
+    <Slider
+      variant="scrubber"
+      value={0}
+      min={0}
+      max={100}
+      label="Seek"
+      testID="seek"
+      onValueChange={change}
+      onValueCommit={commit}
+    />,
+  );
+  await fireEvent(screen.getByTestId("seek"), "layout", {
+    nativeEvent: { layout: { width: 100 } },
+  });
+  const { events } = attached("seek", "PanGestureHandler");
+  for (const x of [10, 50, 90]) {
+    for (const attempt of [1, 2]) {
+      await act(() => {
+        events.begin();
+        events.activate({ x });
+        events.update({ x });
+        events.update({ x });
+        events.cancel({ x });
+      });
+      expect(change).toHaveBeenCalledTimes(attempt);
+      expect(change).toHaveBeenLastCalledWith(x);
+      expect(commit).not.toHaveBeenCalled();
+    }
+    change.mockClear();
+  }
+});
+
 it("only the claimed drag wins", async () => {
   const pans = jest.fn();
   const pages = jest.fn();
@@ -281,7 +317,14 @@ it("only the claimed drag wins", async () => {
   parent.events.end();
   expect(pans).toHaveBeenCalledTimes(1);
   await view.unmount();
-  for (const wrong of [{ pan: pager }, { pager: pan }, { pan: { type: "PanGestureHandler" } }]) {
+  for (const wrong of [
+    { pan: pager },
+    { pager: pan },
+    { pan: { type: "PanGestureHandler" } },
+    { pan: { type: "PanGestureHandler", handlerTag: 0 } },
+    { pager: { type: "NativeViewGestureHandler", handlerTag: -1 } },
+    { pan: { type: pan.type, handlerTag: pan.handlerTag, handlerTags: [pager.handlerTag] } },
+  ]) {
     await expect(render(<GestureBoundary {...wrong}>{slider}</GestureBoundary>)).rejects.toThrow(
       new TypeError("Invalid gesture relation"),
     );

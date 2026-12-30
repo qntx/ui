@@ -174,9 +174,13 @@ function CustomSlider({
 
   function finish(event: { canceled: boolean; x: number }): void {
     "worklet";
-    if (!event.canceled) {
-      scheduleOnRN(commitValue, seek(event.x));
+    if (event.canceled) {
+      // A preview the owner didn't accept must not suppress the next drag's first step.
+      position.set(positionFromValue(value, min, max, trackWidth.get(), rtl));
+      emitted.set(value);
+      return;
     }
+    scheduleOnRN(commitValue, seek(event.x));
   }
 
   const relations = use(GestureContext);
