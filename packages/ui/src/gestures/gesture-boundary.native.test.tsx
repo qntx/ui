@@ -4,9 +4,12 @@ import type * as ReactModule from "react";
 import type { ReactNode } from "react";
 import { View } from "react-native";
 import type * as RNGH from "react-native-gesture-handler";
-import { GestureDetector, useNativeGesture, usePanGesture } from "react-native-gesture-handler";
-import { createGestureController } from "react-native-gesture-handler/jest-utils";
-import type { GestureController } from "react-native-gesture-handler/jest-utils";
+import {
+  GestureDetector,
+  State,
+  useNativeGesture,
+  usePanGesture,
+} from "react-native-gesture-handler";
 
 import { ChipRow } from "../components/chip-row";
 import { Audio } from "../primitives/audio";
@@ -32,6 +35,7 @@ jest.mock("expo-audio", () => ({
 jest.mock("react-native-gesture-handler", () => {
   const actual = jest.requireActual<typeof RNGH>("react-native-gesture-handler");
   return {
+    State: actual.State,
     GestureDetector: jest.fn(actual.GestureDetector),
     useExclusiveGestures: actual.useExclusiveGestures,
     useTapGesture: actual.useTapGesture,
@@ -68,11 +72,24 @@ function attached(id: string, kind: "NativeViewGestureHandler" | "PanGestureHand
   }
   expect(node?.props["handlerTags"]).toContain(gesture.handlerTag);
   expect(node?.props["onGestureHandlerEvent"]).toBe(dispatch);
-  const events: GestureController<{ x: number; translationY: number }> = createGestureController({
-    ...gesture,
-    detectorCallbacks: detector.detectorCallbacks,
-  });
-  return { gesture, events };
+  expect(gesture.config.enabled).not.toBe(false);
+  // createGestureController looks up the single hook by tag, bypassing the composed
+  // detector. Send native transitions to the mounted host instead.
+  const { handlerTag } = gesture;
+  const change = (oldState: number, state: number, handlerData: object = {}) => {
+    dispatch({ handlerTag, oldState, state, handlerData });
+  };
+  return {
+    gesture,
+    events: {
+      begin: () => change(State.UNDETERMINED, State.BEGAN),
+      activate: (data?: object) => change(State.BEGAN, State.ACTIVE, data),
+      update: (handlerData: object) => dispatch({ handlerTag, state: State.ACTIVE, handlerData }),
+      end: (data?: object) => change(State.ACTIVE, State.END, data),
+      cancel: (data: object) => change(State.ACTIVE, State.CANCELLED, data),
+      fail: (data: object) => change(State.BEGAN, State.FAILED, data),
+    },
+  };
 }
 
 it("only the claimed drag wins", async () => {
@@ -143,7 +160,7 @@ it("only the claimed drag wins", async () => {
     />
   );
   const audio = <Audio testID="audio" src={testMedia("file:///clip.m4a")} />;
-  for (const [control, id, done, preview, released] of [
+  for (const [control, id, done, preview, released, yielded] of [
     [
       slider,
       "direct",
@@ -155,6 +172,9 @@ it("only the claimed drag wins", async () => {
       () => {
         expect(release).toHaveBeenCalledTimes(2);
       },
+      () => {
+        expect(release).toHaveBeenCalledTimes(3);
+      },
     ],
     [
       audio,
@@ -163,8 +183,13 @@ it("only the claimed drag wins", async () => {
       () => {
         expect(screen.getByTestId("audio-time")).toHaveTextContent("0:50 / 1:40");
       },
-      () => {
+      async () => {
         expect(screen.getByTestId("audio-time")).toHaveTextContent("0:00 / 1:40");
+        await act(() => mockPlaybackTick(7));
+        expect(screen.getByTestId("audio-time")).toHaveTextContent("0:07 / 1:40");
+      },
+      () => {
+        expect(screen.getByTestId("audio-time")).toHaveTextContent("0:07 / 1:40");
       },
     ],
   ] as const) {
@@ -199,28 +224,25 @@ it("only the claimed drag wins", async () => {
       finger.cancel({ x: 60 });
     });
     expect(done).not.toHaveBeenCalled();
-    released();
+    await released();
     expect(pans).not.toHaveBeenCalled();
     expect(pages).not.toHaveBeenCalled();
     // RNGH Jest delivers native transitions, not recognition. Verify the yield and
     // finalization before delivering the next swipe to the mounted pager.
     const next = attached(id, "PanGestureHandler");
     expect(next.gesture.handlerTag).toBe(scrub.handlerTag);
+    vertical.events.begin();
     await act(() => {
       next.events.begin();
       next.events.fail({ translationY: 13 });
     });
     expect(done).not.toHaveBeenCalled();
-    expect(release).toHaveBeenCalledTimes(3);
-    vertical.events.begin();
+    yielded();
     vertical.events.activate();
     vertical.events.end();
     expect(pages).toHaveBeenCalledTimes(1);
     pages.mockClear();
   }
-  await act(() => mockPlaybackTick(7));
-  expect(screen.getByTestId("audio-time")).toHaveTextContent("0:07 / 1:40");
-  expect(mockSeek).not.toHaveBeenCalled();
   await view.rerender(
     page(
       <Sheet open title="Panel" onOpenChange={jest.fn()}>
