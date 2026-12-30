@@ -1,7 +1,7 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import { render, renderHook, screen } from "@testing-library/react-native";
 import type { ReactElement, ReactNode } from "react";
-import { ScrollView as RNScrollView, StyleSheet, View } from "react-native";
+import { Platform, ScrollView as RNScrollView, StyleSheet, View } from "react-native";
 import { usePanGesture } from "react-native-gesture-handler";
 
 import type * as UniwindMock from "../../testing/uniwind";
@@ -26,6 +26,10 @@ jest.mock("uniwind", () => ({
         return { paddingVertical: 64 };
       case "p-2":
         return { padding: 8 };
+      case "pt-[10%]":
+        return { paddingTop: "10%" };
+      case "p-2 py-16 pt-1":
+        return { padding: 8, paddingVertical: 64, paddingTop: 4 };
       case "pb-[10%] gap-4":
         return { paddingBottom: "10%", gap: 16 };
       default:
@@ -227,7 +231,11 @@ describe("ScrollView (native)", () => {
   });
 
   it("explicit zero beats defaults", async () => {
-    const page = (contentPaddingTop?: number, progressViewOffset?: number): ReactElement => {
+    const page = (
+      contentPaddingTop?: number,
+      progressViewOffset?: number,
+      className?: string,
+    ): ReactElement => {
       const props = { contentPaddingTop, progressViewOffset, onRefresh: jest.fn() };
       return (
         <ScrollDefaultsContext
@@ -240,12 +248,12 @@ describe("ScrollView (native)", () => {
           <ScrollView {...props} contentClassName="py-16">
             <View testID="top-row" />
           </ScrollView>
-          <List {...props} data={[]} renderItem={() => undefined} />
+          <List {...props} className={className} data={[]} renderItem={() => undefined} />
         </ScrollDefaultsContext>
       );
     };
     const utils = await render(page());
-    const check = (top: number, refresh: number): void => {
+    const check = (top = 123, refresh = 150): void => {
       const hosts = utils.container.queryAll((node) => node.type === "RCTScrollView");
       expect(hosts).toHaveLength(2);
       expect(screen.getByTestId("top-row").parent).toHaveStyle({
@@ -259,11 +267,26 @@ describe("ScrollView (native)", () => {
       }
     };
     check(123, 150);
-    await utils.rerender(page(0));
-    check(0, 150);
-    for (const offset of [0, 36, 123, 150]) {
-      await utils.rerender(page(undefined, offset));
-      check(123, offset);
+    const original = Platform.OS;
+    try {
+      for (const platform of ["ios", "android"] as const) {
+        Platform.OS = platform;
+        for (const className of [undefined, "p-2", "py-16", "p-2 py-16 pt-1", "pt-[10%]"]) {
+          for (const [top, offset] of [
+            [undefined, undefined],
+            [0, undefined],
+            [undefined, 0],
+            [undefined, 36],
+            [undefined, 123],
+            [undefined, 150],
+          ] as const) {
+            await utils.rerender(page(top, offset, className));
+            check(top, offset);
+          }
+        }
+      }
+    } finally {
+      Platform.OS = original;
     }
   });
 

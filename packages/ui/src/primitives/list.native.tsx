@@ -4,7 +4,7 @@ import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { use, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 import { Platform, RefreshControl, ScrollView, View } from "react-native";
-import type { ScrollViewProps, ViewInstance } from "react-native";
+import type { ScrollViewProps, ViewInstance, ViewStyle } from "react-native";
 import { useAnimatedRef, useScrollOffset } from "react-native-reanimated";
 import type { AnimatedRef } from "react-native-reanimated";
 import { ScrollViewMarker } from "react-native-screens/experimental";
@@ -233,13 +233,14 @@ export function List<ItemT>({
   // only: the Android marker throws when it attaches before its scroll child is mounted.
   const style = useResolveClassNames(className ?? "");
   const markerStyle = Platform.OS === "ios" ? [fillStyle, style] : undefined;
-  const listStyle = Platform.OS === "ios" ? fillStyle : style;
+  const listStyle: ViewStyle = Platform.OS === "ios" ? fillStyle : style;
   const bottomPadding = (contentPaddingBottom ?? 0) + use(ScrollInsetContext);
-  // RN leaves the Android refresh disc transparent (`progressBackgroundColor` defaults to
-  // Color.TRANSPARENT), which renders the indicator nearly invisible on a dark page — give it
-  // the raised-surface disc and a muted arc. LegendList adds the list's content padding to the
-  // element's own progressViewOffset, so subtract our padding to keep the prop's meaning: the
-  // indicator's absolute resting offset.
+  // Legend adds positive combined top padding to the refresh offset. The iOS marker is
+  // outside Legend, so only the style on the list itself contributes.
+  const styleTop = listStyle.paddingTop ?? listStyle.paddingVertical ?? listStyle.padding ?? 0;
+  const legendTop =
+    typeof styleTop === "number" ? Math.max(0, styleTop + (effectiveContentPaddingTop ?? 0)) : 0;
+  // Give Android's transparent refresh disc a raised surface and a muted arc.
   const mutedColor = useResolveClassNames("text-muted").color;
   const discColor = useResolveClassNames("bg-surface-raised").backgroundColor;
   const refreshControl =
@@ -253,9 +254,7 @@ export function List<ItemT>({
           : { tintColor: refreshTintColor ?? mutedColor })}
         {...(discColor === undefined ? {} : { progressBackgroundColor: discColor })}
         progressViewOffset={
-          effectiveProgressViewOffset === undefined
-            ? 0
-            : effectiveProgressViewOffset - (effectiveContentPaddingTop ?? 0)
+          effectiveProgressViewOffset === undefined ? 0 : effectiveProgressViewOffset - legendTop
         }
       />
     );
