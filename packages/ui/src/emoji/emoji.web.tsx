@@ -28,14 +28,18 @@ export function Emoji({
     resolution?.type === "animated" && assets !== undefined
       ? safeEmojiUrl(assets.animated(resolution.animated.sha256))
       : undefined;
-  const [failedSrc, setFailedSrc] = useState<string | undefined>(undefined);
-  const canAnimate = animate && animatedCandidate !== undefined && failedSrc !== animatedCandidate;
+  const [failedAnimSrc, setFailedAnimSrc] = useState<string | undefined>(undefined);
+  const [failedStillSrc, setFailedStillSrc] = useState<string | undefined>(undefined);
+  const canAnimate =
+    animate && animatedCandidate !== undefined && failedAnimSrc !== animatedCandidate;
   const playing = useAnimated(slotId, canAnimate);
 
   const label = alt ?? glyph;
   const visual = resolveEmojiVisual(glyph, resolution, assets, playing, undefined);
-  const showImage = visual.kind === "image" && failedSrc !== visual.src;
-  const broken = visual.kind === "image" && failedSrc === visual.src;
+  const isFailed =
+    visual.kind === "image" && (failedAnimSrc === visual.src || failedStillSrc === visual.src);
+  const showImage = visual.kind === "image" && !isFailed;
+  const broken = isFailed;
 
   if (showImage) {
     return (
@@ -57,7 +61,11 @@ export function Emoji({
           decoding="async"
           draggable={false}
           onError={() => {
-            setFailedSrc(visual.src);
+            if (visual.animated) {
+              setFailedAnimSrc(visual.src);
+            } else {
+              setFailedStillSrc(visual.src);
+            }
           }}
           className="size-full object-contain"
         />

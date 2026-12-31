@@ -306,4 +306,78 @@ describe("emoji rendering", () => {
       "https://cdn.example.test/custom/recovered.webp",
     );
   });
+
+  it("settles on glyph fallback when both animated and still URLs fail", async () => {
+    const recoveredAssets: EmojiAssets = {
+      still: (sha256) => `https://cdn.example.test/recovered-still/${sha256}.webp`,
+      animated: (sha256) => `https://cdn.example.test/recovered-anim/${sha256}.webp`,
+    };
+    const { rerender } = renderWithUi(
+      <Emoji glyph="😀" animate alt="Broken animated" testID="broken-anim-and-still" />,
+      sampleAssets,
+    );
+
+    const broken = screen.getByTestId("broken-anim-and-still");
+    await waitFor(() => {
+      expect(broken.querySelector("img")?.getAttribute("src")).toContain("/anim/");
+    });
+
+    fireEvent.error(broken.querySelector("img")!);
+    expect(broken.dataset["still"]).toBe("true");
+    expect(broken.querySelector("img")?.getAttribute("src")).toContain("/still/");
+
+    fireEvent.error(broken.querySelector("img")!);
+    expect(broken.querySelector("img")).toBeNull();
+    expect(broken.dataset["broken"]).toBe("true");
+    expect(broken.getAttribute("aria-label")).toBe("Broken animated");
+    expect(broken.textContent).toBe("😀");
+
+    rerender(
+      <UiProvider strings={testStrings}>
+        <EmojiAssetsProvider value={recoveredAssets}>
+          <Emoji glyph="😀" animate alt="Broken animated" testID="broken-anim-and-still" />
+        </EmojiAssetsProvider>
+      </UiProvider>,
+    );
+    await waitFor(() => {
+      expect(
+        screen.getByTestId("broken-anim-and-still").querySelector("img")?.getAttribute("src"),
+      ).toContain("/recovered-anim/");
+    });
+  });
+
+  it("releases and keeps playback slot free when animated emoji falls back to still and glyph", async () => {
+    const waitingSlots = Array.from({ length: 6 }, (_, i) => i);
+    renderWithUi(
+      <div>
+        <Emoji glyph="😀" animate alt="Broken slot" testID="broken-slot-emoji" />
+        {waitingSlots.map((i) => (
+          <EmojiImage
+            key={i}
+            src={`https://cdn.example.test/custom/slot-${i}.webp`}
+            stillSrc={`https://cdn.example.test/custom/slot-${i}-still.webp`}
+            alt={`:slot${i}:`}
+            animate
+            testID={`anim-slot-${i}`}
+          />
+        ))}
+      </div>,
+      sampleAssets,
+    );
+
+    const broken = screen.getByTestId("broken-slot-emoji");
+    await waitFor(() => {
+      expect(broken.querySelector("img")?.getAttribute("src")).toContain("/anim/");
+    });
+    expect(screen.getByTestId("anim-slot-5").dataset["still"]).toBe("true");
+
+    fireEvent.error(broken.querySelector("img")!);
+    expect(broken.querySelector("img")?.getAttribute("src")).toContain("/still/");
+    expect(screen.getByTestId("anim-slot-5").dataset["animated"]).toBe("true");
+
+    fireEvent.error(broken.querySelector("img")!);
+    expect(broken.querySelector("img")).toBeNull();
+    expect(broken.dataset["broken"]).toBe("true");
+    expect(screen.getByTestId("anim-slot-5").dataset["animated"]).toBe("true");
+  });
 });
