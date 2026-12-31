@@ -51,8 +51,10 @@ export function SettingsSection({
       {onCard === true ? (
         <SquircleView
           className={cn(
-            "bg-surface web:contrast-edge overflow-hidden rounded-xl",
-            outlined === true && "border-line native:border-hairline web:border",
+            "bg-surface overflow-hidden rounded-xl",
+            outlined === true
+              ? "border-line native:border-hairline web:border"
+              : "web:contrast-edge",
           )}
         >
           <View
@@ -107,9 +109,10 @@ export function SettingsSectionSlice({
   return (
     <SquircleView
       className={cn(
-        "bg-card web:contrast-edge overflow-hidden",
-        first !== true && "web:contrast-edge-open-t",
-        last !== true && "web:contrast-edge-open-b",
+        "bg-card overflow-hidden",
+        outlined !== true && "web:contrast-edge",
+        outlined !== true && first !== true && "web:contrast-edge-open-t",
+        outlined !== true && last !== true && "web:contrast-edge-open-b",
         outlined === true && "border-line native:border-x-hairline web:border-s web:border-e",
         first === true && "rounded-t-xl",
         first === true && outlined === true && "native:border-t-hairline web:border-t",

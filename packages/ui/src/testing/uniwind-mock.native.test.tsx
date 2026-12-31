@@ -33,4 +33,14 @@ describe("uniwind jest mock", () => {
       backgroundColor: "#2C67EC",
     });
   });
+
+  it("mirrors accent.solid to accent-fg when accent.fg is omitted and preserves explicit overrides", () => {
+    const partial = createUniwindMock({ "accent.solid": "#2C67EC" });
+    expect(partial.useResolveClassNames("text-accent")).toStrictEqual({ color: "#2C67EC" });
+    expect(partial.useResolveClassNames("text-accent-fg")).toStrictEqual({ color: "#2C67EC" });
+
+    const fgFirst = createUniwindMock({ "accent.fg": "#3E7BFF", "accent.solid": "#2C67EC" });
+    expect(fgFirst.useResolveClassNames("text-accent")).toStrictEqual({ color: "#3E7BFF" });
+    expect(fgFirst.useResolveClassNames("text-accent-fg")).toStrictEqual({ color: "#3E7BFF" });
+  });
 });

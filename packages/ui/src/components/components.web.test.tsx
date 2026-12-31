@@ -337,6 +337,20 @@ describe("SettingsSectionSlice (web)", () => {
     expect(slice.className).toContain("border-e");
     expect(slice.className).toContain("border-t");
     expect(slice.className).not.toContain("border-b");
+    expect(slice.className).not.toContain("web:contrast-edge");
+
+    rerender(
+      <SettingsSectionSlice outlined testID="slice">
+        <SettingsRow title="One" />
+      </SettingsSectionSlice>,
+    );
+    slice = screen.getByTestId("slice");
+    expect(slice.className).toContain("border-line");
+    expect(slice.className).toContain("border-s");
+    expect(slice.className).toContain("border-e");
+    expect(slice.className).not.toContain("web:contrast-edge");
+    expect(slice.className).not.toContain("web:contrast-edge-open-t");
+    expect(slice.className).not.toContain("web:contrast-edge-open-b");
 
     rerender(
       <SettingsSectionSlice last outlined testID="slice">
@@ -349,6 +363,18 @@ describe("SettingsSectionSlice (web)", () => {
     expect(slice.className).toContain("border-e");
     expect(slice.className).toContain("border-b");
     expect(slice.className).not.toContain("border-t");
+    expect(slice.className).not.toContain("web:contrast-edge");
+
+    rerender(
+      <SettingsSectionSlice first last outlined testID="slice">
+        <SettingsRow title="One" />
+      </SettingsSectionSlice>,
+    );
+    slice = screen.getByTestId("slice");
+    expect(slice.className).toContain("border-line");
+    expect(slice.className).toContain("border-t");
+    expect(slice.className).toContain("border-b");
+    expect(slice.className).not.toContain("web:contrast-edge");
   });
 });
 
@@ -380,6 +406,7 @@ describe("SettingsSection / SettingsRow (web)", () => {
     expect(card?.className).toContain("border-line");
     expect(card?.className).toContain("web:border");
     expect(card?.className).toContain("native:border-hairline");
+    expect(card?.className).not.toContain("web:contrast-edge");
   });
 
   it("shows a chevron only when the row is pressable", () => {
@@ -773,5 +800,6 @@ describe("InfoSection / InfoRow (web)", () => {
     expect(outlinedSurface?.className).toContain("border-line");
     expect(outlinedSurface?.className).toContain("web:border");
     expect(outlinedSurface?.className).toContain("native:border-hairline");
+    expect(outlinedSurface?.className).not.toContain("web:contrast-edge");
   });
 });

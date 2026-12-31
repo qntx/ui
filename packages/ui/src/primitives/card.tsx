@@ -6,10 +6,10 @@ import { SquircleView } from "./squircle-view";
 import { View } from "./view";
 
 /** The timeline card surface: large radius, borderless by default with high-contrast edge. */
-const FEED = "bg-card rounded-card web:contrast-edge";
+const FEED = "bg-card rounded-card";
 
 /** The inset-grouped card surface: continuous corner, clipped, borderless by default. */
-const GROUP = "bg-card overflow-hidden rounded-xl web:contrast-edge";
+const GROUP = "bg-card overflow-hidden rounded-xl";
 
 /** Opt-in hairline outer outline for cards placed on flat matching surfaces. */
 const OUTLINED = "border-line native:border-hairline web:border";
@@ -23,7 +23,10 @@ export function Card({ kind, outlined, className, children, testID }: CardProps)
   const Host = kind === "group" ? SquircleView : View;
   const surface = kind === "group" ? GROUP : FEED;
   return (
-    <Host className={cn(surface, outlined === true && OUTLINED, className)} testID={testID}>
+    <Host
+      className={cn(surface, outlined === true ? OUTLINED : "web:contrast-edge", className)}
+      testID={testID}
+    >
       {children}
     </Host>
   );

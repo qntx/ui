@@ -40,18 +40,26 @@ export type UniwindMock = {
  * ```
  */
 export function createUniwindMock(extensionLightColors: UniwindMockThemeColors = {}): UniwindMock {
+  const hasExplicitAccentFg = Object.hasOwn(extensionLightColors, "accent.fg");
   const lightColors: UniwindMockThemeColors = Object.fromEntries([
     ...Object.entries(colorRoles).map(([stem, role]) => [stem, colors.native.light[role]] as const),
     ...Object.entries(extensionLightColors).flatMap(([role, value]) => {
       const stem = role
         .replaceAll(".", "-")
         .replaceAll(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
-      return role === "accent.solid"
-        ? ([
-            ["accent", value],
-            [stem, value],
-          ] as const)
-        : ([[stem, value]] as const);
+      if (role === "accent.solid") {
+        return hasExplicitAccentFg
+          ? ([
+              ["accent", value],
+              [stem, value],
+            ] as const)
+          : ([
+              ["accent", value],
+              [stem, value],
+              ["accent-fg", value],
+            ] as const);
+      }
+      return [[stem, value]] as const;
     }),
   ]);
 

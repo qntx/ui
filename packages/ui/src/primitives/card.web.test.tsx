@@ -62,6 +62,7 @@ describe("card", () => {
     expect(feedCls).toContain("border-line");
     expect(feedCls).toContain("native:border-hairline");
     expect(feedCls).toContain("web:border");
+    expect(feedCls).not.toContain("web:contrast-edge");
     rerender(
       <Card kind="group" outlined testID="card">
         body
@@ -71,5 +72,6 @@ describe("card", () => {
     expect(groupCls).toContain("border-line");
     expect(groupCls).toContain("native:border-hairline");
     expect(groupCls).toContain("web:border");
+    expect(groupCls).not.toContain("web:contrast-edge");
   });
 });
