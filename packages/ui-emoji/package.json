@@ -1,6 +1,6 @@
 {
   "name": "@qntx/ui-emoji",
-  "version": "0.2.0-next.0",
+  "version": "0.2.0-next.1",
   "description": "Unicode emoji catalog, ranked search, skin tones, art resolution metadata and 160 px still images",
   "keywords": [
     "design-system",

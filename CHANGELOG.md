@@ -9,6 +9,9 @@ Both packages, `@qntx/ui-tokens` and `@qntx/ui`, share one version.
   `createUnicodeEmojiSource`) as dedicated subpaths backed by optional peer `@qntx/ui-emoji`,
   keeping the root `@qntx/ui` barrel isolated and `@qntx/ui-emoji` React-free with zero runtime
   dependencies.
+
+## [0.2.0-next.1] - 2026-12-31
+
 - **Breaking:** Remove wallet views, coin logos, `uqr`, and `openLightning` from `@qntx/ui`:
   `AddressText`, `Amount`, `AssetMark`, `NetworkMark`, `NumericKeypad`, `QrCode`, `openLightning`,
   `LogoData`, and `assetLogos`. Remove `amountHidden`, `decimalPoint`, and `delete` from
