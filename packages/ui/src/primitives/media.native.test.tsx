@@ -5,6 +5,7 @@ import { StyleSheet } from "react-native";
 
 import { colors } from "@qntx/ui-tokens";
 
+import { testStrings } from "../../test-support/strings";
 import { ItemVisibilityContext } from "../media/item-visibility";
 import { playback } from "../media/playback";
 import { MEDIA_MAX_HEIGHT } from "../media/size";
@@ -259,7 +260,7 @@ jest.mock("react-native-safe-area-context", () => ({
 }));
 
 async function renderUI(ui: ReactElement) {
-  const rendered = await render(<UiProvider>{ui}</UiProvider>);
+  const rendered = await render(<UiProvider strings={testStrings}>{ui}</UiProvider>);
   return rendered;
 }
 
@@ -358,7 +359,7 @@ describe("Video (native)", () => {
 
   it("re-offers its candidate when the screen refocuses", async () => {
     const tree = (focused: boolean): ReactElement => (
-      <UiProvider>
+      <UiProvider strings={testStrings}>
         <OnScreen focused={focused}>
           <Visible>
             <Video src={testMedia("file:///v.mp4")} autoplay testID="video" />
@@ -398,7 +399,7 @@ describe("Video (native)", () => {
     expect(player?.playing).toBe(true);
     const releaseSpy = jest.spyOn(playback, "release");
     await view.rerender(
-      <UiProvider>
+      <UiProvider strings={testStrings}>
         <OnScreen focused={false}>
           <Visible>
             <Video src={testMedia("file:///v.mp4")} autoplay testID="video" />
@@ -495,7 +496,7 @@ describe("Video (native)", () => {
     expect(player?.playing).toBe(true);
     // Scroll out: the coordinator pauses the player, but no playingChange event ever arrives.
     await view.rerender(
-      <UiProvider>
+      <UiProvider strings={testStrings}>
         <At index={3} visible={false}>
           <Video src={testMedia("file:///v.mp4")} autoplay testID="video" />
         </At>
@@ -565,7 +566,7 @@ describe("Video (native)", () => {
     expect(releaseSpy).not.toHaveBeenCalled();
     // Once the winner leaves, the paused candidate resumes.
     await view.rerender(
-      <UiProvider>
+      <UiProvider strings={testStrings}>
         <At index={1} visible={false}>
           <Video src={testMedia("file:///top.mp4")} autoplay testID="top" />
         </At>
@@ -594,7 +595,7 @@ describe("Video (native)", () => {
     expect(posterCount()).toBe(0);
 
     await view.rerender(
-      <UiProvider>
+      <UiProvider strings={testStrings}>
         <Video
           src={testMedia("file:///b.mp4")}
           poster={testMedia("file:///p.png")}
@@ -724,7 +725,7 @@ describe("Video (native)", () => {
     const [first] = mockVideoPlayers;
     await act(async () => {
       await view.rerender(
-        <UiProvider>
+        <UiProvider strings={testStrings}>
           <Visible>
             <Video src={testMedia("file:///b.mp4")} autoplay testID="video" />
           </Visible>

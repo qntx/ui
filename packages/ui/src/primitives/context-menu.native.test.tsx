@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 
+import { testStrings } from "../../test-support/strings";
 import { UiProvider } from "../provider/ui-provider";
 import { ContextMenu } from "./context-menu";
 import { ContextMenu as AndroidContextMenu } from "./context-menu.android";
@@ -108,7 +109,7 @@ describe("ContextMenu (ios)", () => {
 describe("ContextMenu (android)", () => {
   it("opens the bottom sheet on long-press and fires the item", async () => {
     await render(
-      <UiProvider>
+      <UiProvider strings={testStrings}>
         <AndroidContextMenu feedback="control" accessibilityLabel="Identity" items={ITEMS}>
           <Text>dev@example.test</Text>
         </AndroidContextMenu>
@@ -124,7 +125,7 @@ describe("ContextMenu (android)", () => {
   it("forwards taps on the content to onPress without opening the sheet", async () => {
     const onPress = jest.fn();
     await render(
-      <UiProvider>
+      <UiProvider strings={testStrings}>
         <AndroidContextMenu
           feedback="control"
           accessibilityLabel="Identity"
@@ -143,7 +144,7 @@ describe("ContextMenu (android)", () => {
   it("flattens a sheet submenu into a heading row above its children", async () => {
     const onChild = jest.fn();
     await render(
-      <UiProvider>
+      <UiProvider strings={testStrings}>
         <AndroidContextMenu
           feedback="control"
           accessibilityLabel="More"

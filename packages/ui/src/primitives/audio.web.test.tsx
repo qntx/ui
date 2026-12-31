@@ -2,12 +2,13 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 
+import { testStrings } from "../../test-support/strings";
 import { UiProvider } from "../provider/ui-provider";
 import { testMedia } from "../testing/brands";
 import { Audio } from "./audio";
 
 const renderAudio = (ui: ReactElement): ReturnType<typeof render> =>
-  render(<UiProvider>{ui}</UiProvider>);
+  render(<UiProvider strings={testStrings}>{ui}</UiProvider>);
 
 const SRC = testMedia("https://audio.test/clip.m4a");
 

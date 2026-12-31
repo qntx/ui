@@ -4,6 +4,11 @@ Both packages, `@qntx/ui-tokens` and `@qntx/ui`, share one version.
 
 ## [Unreleased]
 
+- **Breaking:** Remove wallet views, coin logos, `uqr`, and `openLightning` from `@qntx/ui`:
+  `AddressText`, `Amount`, `AssetMark`, `NetworkMark`, `NumericKeypad`, `QrCode`, `openLightning`,
+  `LogoData`, and `assetLogos`. Remove `amountHidden`, `decimalPoint`, and `delete` from
+  `UiStrings`. Remove `defaultStrings` and require a complete `strings: UiStrings` prop on
+  `UiProvider`; `useUiStrings()` now throws when called outside `UiProvider`.
 - Supply net bottom clearance with `ScrollInset` and register outer scrollers through
   `ScrollRegistrationContext`. On native, use `ScrollDefaultsContext` for header offsets and drag
   handlers and `GestureBoundary` for competing pan and pager gestures. Lists and scroll views no

@@ -17,16 +17,11 @@ import { specimens as TabPagerHeaderSpecimens } from "../components/tab-pager-he
 import { specimens as TopBarScreenSpecimens } from "../components/top-bar.specimen";
 import { specimens as AvatarSpecimens } from "../components/avatar.specimen";
 import { specimens as AvatarStackSpecimens } from "../components/avatar-stack.specimen";
-import { specimens as AddressTextSpecimens } from "../components/address-text.specimen";
-import { specimens as AmountSpecimens } from "../components/amount.specimen";
-import { specimens as AssetMarkSpecimens } from "../components/asset-mark.specimen";
 import { specimens as CounterSpecimens } from "../components/counter.specimen";
 import { specimens as InfoRowSpecimens } from "../components/info-row.specimen";
 import { specimens as InfoSectionSpecimens } from "../components/info-section.specimen";
 import { specimens as InlineImageSpecimens } from "../primitives/inline-image.specimen";
-import { specimens as NetworkMarkSpecimens } from "../components/network-mark.specimen";
 import { specimens as NoticeRowSpecimens } from "../components/notice-row.specimen";
-import { specimens as QrCodeSpecimens } from "../components/qr-code.specimen";
 import { specimens as RelativeTimeSpecimens } from "../components/relative-time.specimen";
 import { specimens as ReorderListSpecimens } from "../primitives/reorder-list.specimen";
 import { specimens as EmptyStateSpecimens } from "../components/empty-state.specimen";
@@ -38,7 +33,6 @@ import { specimens as UnreadDotSpecimens } from "../components/unread-dot.specim
 import { specimens as CheckboxSpecimens } from "../primitives/checkbox.specimen";
 import { specimens as DateTimeFieldSpecimens } from "../primitives/date-time-field.specimen";
 import { specimens as GrowingTextInputSpecimens } from "../primitives/growing-text-input.specimen";
-import { specimens as NumericKeypadSpecimens } from "../components/numeric-keypad.specimen";
 import { specimens as SliderSpecimens } from "../primitives/slider.specimen";
 import { specimens as SwitchSpecimens } from "../primitives/switch.specimen";
 import { specimens as TextAreaSpecimens } from "../primitives/text-area.specimen";
@@ -69,4 +63,4 @@ import { specimens as SkeletonSpecimens } from "../primitives/skeleton.specimen"
 import { specimens as SoftEdgeBandSpecimens } from "../primitives/soft-edge-band.specimen";
 import { specimens as SquircleViewSpecimens } from "../primitives/squircle-view.specimen";
 
-export const specimens = [IconSpecimens, TextSpecimens, ButtonSpecimens, ChipSpecimens, GlassPillButtonSpecimens, IconButtonSpecimens, InlineLinkSpecimens, LinkSpecimens, PressableSurfaceSpecimens, ChipRowSpecimens, SegmentedControlSpecimens, SheetHeaderSpecimens, SheetTitleSpecimens, TabPagerSpecimens, TabPagerHeaderSpecimens, TopBarScreenSpecimens, AvatarSpecimens, AvatarStackSpecimens, AddressTextSpecimens, AmountSpecimens, AssetMarkSpecimens, CounterSpecimens, InfoRowSpecimens, InfoSectionSpecimens, InlineImageSpecimens, NetworkMarkSpecimens, NoticeRowSpecimens, QrCodeSpecimens, RelativeTimeSpecimens, ReorderListSpecimens, EmptyStateSpecimens, ErrorStateSpecimens, ProgressRingSpecimens, SpinnerSpecimens, ToastHostSpecimens, UnreadDotSpecimens, CheckboxSpecimens, DateTimeFieldSpecimens, GrowingTextInputSpecimens, NumericKeypadSpecimens, SliderSpecimens, SwitchSpecimens, TextAreaSpecimens, TextFieldSpecimens, SettingsRowSpecimens, SettingsSectionSpecimens, SettingsSectionSliceSpecimens, SettingsSwitchRowSpecimens, ActionSheetSpecimens, ConfirmDialogSpecimens, ContextMenuSpecimens, DialogSpecimens, HoverCardSpecimens, MenuButtonSpecimens, SheetSpecimens, TooltipSpecimens, AudioSpecimens, ImageSpecimens, ImageViewerSpecimens, VideoSpecimens, CardSpecimens, DividerSpecimens, EdgeFadeSpecimens, GlassSpecimens, GlassSurfaceSpecimens, LineChartSpecimens, SkeletonSpecimens, SoftEdgeBandSpecimens, SquircleViewSpecimens] as const;
+export const specimens = [IconSpecimens, TextSpecimens, ButtonSpecimens, ChipSpecimens, GlassPillButtonSpecimens, IconButtonSpecimens, InlineLinkSpecimens, LinkSpecimens, PressableSurfaceSpecimens, ChipRowSpecimens, SegmentedControlSpecimens, SheetHeaderSpecimens, SheetTitleSpecimens, TabPagerSpecimens, TabPagerHeaderSpecimens, TopBarScreenSpecimens, AvatarSpecimens, AvatarStackSpecimens, CounterSpecimens, InfoRowSpecimens, InfoSectionSpecimens, InlineImageSpecimens, NoticeRowSpecimens, RelativeTimeSpecimens, ReorderListSpecimens, EmptyStateSpecimens, ErrorStateSpecimens, ProgressRingSpecimens, SpinnerSpecimens, ToastHostSpecimens, UnreadDotSpecimens, CheckboxSpecimens, DateTimeFieldSpecimens, GrowingTextInputSpecimens, SliderSpecimens, SwitchSpecimens, TextAreaSpecimens, TextFieldSpecimens, SettingsRowSpecimens, SettingsSectionSpecimens, SettingsSectionSliceSpecimens, SettingsSwitchRowSpecimens, ActionSheetSpecimens, ConfirmDialogSpecimens, ContextMenuSpecimens, DialogSpecimens, HoverCardSpecimens, MenuButtonSpecimens, SheetSpecimens, TooltipSpecimens, AudioSpecimens, ImageSpecimens, ImageViewerSpecimens, VideoSpecimens, CardSpecimens, DividerSpecimens, EdgeFadeSpecimens, GlassSpecimens, GlassSurfaceSpecimens, LineChartSpecimens, SkeletonSpecimens, SoftEdgeBandSpecimens, SquircleViewSpecimens] as const;

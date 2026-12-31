@@ -37,116 +37,10 @@ export type ActionSheetProps = {
 export function ActionSheetSlot(props: ActionSheetProps): ReactElement;
 
 // @public
-export function AddressText(input: AddressTextProps): ReactElement;
-
-// @public (undocumented)
-export type AddressTextProps = {
-    readonly groups: ReadonlyArray<string>;
-    readonly short?: boolean | undefined;
-    readonly testID?: string | undefined;
-};
-
-// @public
-export function Amount(input: AmountProps): ReactElement;
-
-// @public (undocumented)
-export type AmountProps = {
-    value: string;
-    prefix?: string | undefined;
-    fraction?: string | undefined;
-    unit?: string | undefined;
-    size: AmountSize;
-    sign?: "in" | "out" | undefined;
-    tone?: "ink" | "muted" | "gain" | "loss" | undefined;
-    approximate?: boolean | undefined;
-    hidden?: boolean | undefined;
-    accessibilityLabel?: string | undefined;
-    testID?: string | undefined;
-    className?: string | undefined;
-};
-
-// @public (undocumented)
-export type AmountSize = "hero" | "display" | "row" | "inline";
-
-// @public
 export type AppHref = `/${string}`;
 
 // @public
 export function appHref(value: string): AppHref | undefined;
-
-// @public
-export const assetLogos: {
-    readonly btc: {
-        readonly viewBox: "0 0 32 32";
-        readonly nodes: readonly [readonly ["circle", {
-            readonly cx: "16";
-            readonly cy: "16";
-            readonly r: "16";
-            readonly fill: "#F7931A";
-            readonly fillRule: "evenodd";
-        }], readonly ["path", {
-            readonly fill: "#FFF";
-            readonly fillRule: "nonzero";
-            readonly d: "M23.189 14.02c.314-2.096-1.283-3.223-3.465-3.975l.708-2.84-1.728-.43-.69 2.765c-.454-.114-.92-.22-1.385-.326l.695-2.783L15.596 6l-.708 2.839c-.376-.086-.746-.17-1.104-.26l.002-.009-2.384-.595-.46 1.846s1.283.294 1.256.312c.7.175.826.638.805 1.006l-.806 3.235c.048.012.11.03.18.057l-.183-.045-1.13 4.532c-.086.212-.303.531-.793.41.018.025-1.256-.313-1.256-.313l-.858 1.978 2.25.561c.418.105.828.215 1.231.318l-.715 2.872 1.727.43.708-2.84c.472.127.93.245 1.378.357l-.706 2.828 1.728.43.715-2.866c2.948.558 5.164.333 6.097-2.333.752-2.146-.037-3.385-1.588-4.192 1.13-.26 1.98-1.003 2.207-2.538zm-3.95 5.538c-.533 2.147-4.148.986-5.32.695l.95-3.805c1.172.293 4.929.872 4.37 3.11zm.535-5.569c-.487 1.953-3.495.96-4.47.717l.86-3.45c.975.243 4.118.696 3.61 2.733z";
-        }]];
-    };
-    readonly eth: {
-        readonly viewBox: "0 0 32 32";
-        readonly nodes: readonly [readonly ["circle", {
-            readonly cx: "16";
-            readonly cy: "16";
-            readonly r: "16";
-            readonly fill: "#627EEA";
-        }], readonly ["path", {
-            readonly fill: "#FFF";
-            readonly fillOpacity: ".602";
-            readonly d: "M16.498 4v8.87l7.497 3.35z";
-        }], readonly ["path", {
-            readonly fill: "#FFF";
-            readonly d: "M16.498 4L9 16.22l7.498-3.35z";
-        }], readonly ["path", {
-            readonly fill: "#FFF";
-            readonly fillOpacity: ".602";
-            readonly d: "M16.498 21.968v6.027L24 17.616z";
-        }], readonly ["path", {
-            readonly fill: "#FFF";
-            readonly d: "M16.498 27.995v-6.028L9 17.616z";
-        }], readonly ["path", {
-            readonly fill: "#FFF";
-            readonly fillOpacity: ".2";
-            readonly d: "M16.498 20.573l7.497-4.353-7.497-3.348z";
-        }], readonly ["path", {
-            readonly fill: "#FFF";
-            readonly fillOpacity: ".602";
-            readonly d: "M9 16.22l7.498 4.353v-7.701z";
-        }]];
-    };
-};
-
-// @public
-export function AssetMark(input: AssetMarkProps): ReactElement;
-
-// @public
-export type AssetMarkNetwork = {
-    readonly logo: LogoData | undefined;
-    readonly name: string;
-    readonly testnet: boolean;
-};
-
-// @public (undocumented)
-export type AssetMarkProps = {
-    symbol: string;
-    logo?: LogoData | undefined;
-    trust: AssetMarkTrust;
-    network?: AssetMarkNetwork | undefined;
-    on?: "card" | "surface" | undefined;
-    size?: "md" | "sm" | undefined;
-    loading?: boolean | undefined;
-    testID?: string | undefined;
-};
-
-// @public
-export type AssetMarkTrust = "trusted" | "unverified" | "spam";
 
 // @public
 function Audio_2(input: AudioProps): ReactElement;
@@ -448,9 +342,6 @@ export type DateTimeFieldProps = {
     accessibilityLabel: string;
     testID?: string | undefined;
 };
-
-// @public (undocumented)
-export const defaultStrings: UiStrings;
 
 // @public (undocumented)
 export function Dialog(input: DialogProps): ReactElement;
@@ -1146,16 +1037,6 @@ export type LocalUri = string & {
 };
 
 // @public
-export type LogoData = {
-    readonly viewBox: string;
-    readonly nodes: ReadonlyArray<LogoNode>;
-    readonly badgePx?: number | undefined;
-};
-
-// @public (undocumented)
-type LogoNode = readonly [tag: "path" | "circle", attrs: Record<string, string>];
-
-// @public
 export const MEDIA_MAX_HEIGHT = 510;
 
 // @public
@@ -1295,15 +1176,6 @@ export { Navigation_2 as Navigation }
 export const NavigationContext: Context<Navigation_2 | undefined>;
 
 // @public
-export function NetworkMark(input: NetworkMarkProps): ReactElement;
-
-// @public (undocumented)
-export type NetworkMarkProps = {
-    readonly logo?: LogoData | undefined;
-    readonly name: string;
-};
-
-// @public
 export function NoticeRow(input: NoticeRowProps): ReactElement;
 
 // @public (undocumented)
@@ -1320,20 +1192,6 @@ export type NoticeRowProps = {
 export const NowContext: Context<number | undefined>;
 
 // @public
-export function NumericKeypad(input: NumericKeypadProps): ReactElement;
-
-// @public (undocumented)
-export type NumericKeypadKey = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "decimal" | "backspace";
-
-// @public (undocumented)
-export type NumericKeypadProps = {
-    readonly onKey: (key: NumericKeypadKey) => void;
-    readonly disabled?: boolean | undefined;
-    readonly decimal?: boolean | undefined;
-    readonly testID?: string | undefined;
-};
-
-// @public
 type OpenAppSettings = () => void;
 
 // @public (undocumented)
@@ -1344,12 +1202,6 @@ export type OpenExternalUrl = (href: HttpUrl) => void;
 
 // @public (undocumented)
 export const openExternalUrl: OpenExternalUrl;
-
-// @public
-export type OpenLightning = (uri: string) => void;
-
-// @public (undocumented)
-export const openLightning: OpenLightning;
 
 // @public
 export const OverlayPortalContext: Context<HTMLElement | undefined>;
@@ -1496,18 +1348,6 @@ export type ProgressRingProps = {
     size?: number | undefined;
     strokeWidth?: number | undefined;
     accessibilityLabel: string;
-    testID?: string | undefined;
-};
-
-// @public
-export function QrCode(input: QrCodeProps): ReactElement;
-
-// @public (undocumented)
-export type QrCodeProps = {
-    value: string;
-    size: number;
-    accessibilityLabel: string;
-    className?: string | undefined;
     testID?: string | undefined;
 };
 
@@ -2236,7 +2076,7 @@ type TopInset = number;
 
 // @public
 export type UiConfig = {
-    readonly strings?: Partial<UiStrings> | undefined;
+    readonly strings: UiStrings;
     readonly locale?: string | undefined;
     readonly classes?: ClassRegistry | undefined;
     readonly spinner?: SpinnerGlyph | undefined;
@@ -2252,14 +2092,11 @@ export type UiProviderProps = UiConfig & {
 
 // @public
 export type UiStrings = {
-    readonly amountHidden: string;
     readonly audioPosition: string;
     readonly back: string;
     readonly cancel: string;
     readonly close: string;
     readonly copyDetails: string;
-    readonly decimalPoint: string;
-    readonly delete: string;
     readonly hidePanel: string;
     readonly imageOptions: string;
     readonly loading: string;

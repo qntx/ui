@@ -10,7 +10,6 @@ export type { Navigation } from "./platform/navigation";
 export { UiProvider } from "./provider/ui-provider";
 export { useCn, useUiLocale, useUiStrings } from "./provider/ui-hooks";
 export type { UiConfig, UiProviderProps } from "./provider/ui-provider";
-export { defaultStrings } from "./provider/strings";
 export type { UiStrings } from "./provider/strings";
 export {
   formatCount,
@@ -171,8 +170,6 @@ export type { AppHref, HttpUrl, LocalUri, MediaSource, MediaUrl } from "./media/
 export { openAppSettings } from "./platform/open-app-settings";
 export { openExternalUrl } from "./platform/open-external-url";
 export type { OpenExternalUrl } from "./platform/open-external-url.types";
-export { openLightning } from "./platform/open-lightning";
-export type { OpenLightning } from "./platform/open-lightning.types";
 export { ContextMenu } from "./primitives/context-menu";
 export type { ContextMenuProps } from "./primitives/context-menu.types";
 export { MenuButton } from "./primitives/menu-button";
@@ -294,34 +291,17 @@ export { SegmentedControl } from "./components/segmented-control";
 export type { SegmentedControlOption, SegmentedControlProps } from "./components/segmented-control";
 export { NoticeRow } from "./components/notice-row";
 export type { NoticeRowProps } from "./components/notice-row";
-export { AddressText } from "./components/address-text";
-export type { AddressTextProps } from "./components/address-text";
-export { Amount } from "./components/amount";
-export { AssetMark, NetworkMark } from "./components/asset-mark";
-export type {
-  AssetMarkNetwork,
-  AssetMarkProps,
-  AssetMarkTrust,
-  NetworkMarkProps,
-} from "./components/asset-mark";
-export { assetLogos } from "./generated/asset-logos.gen";
-export type { LogoData } from "./generated/asset-logos.gen";
-export type { AmountProps, AmountSize } from "./components/amount";
 export { Counter } from "./components/counter";
 export type { CounterProps } from "./components/counter";
 export { RelativeTime } from "./components/relative-time";
 export type { RelativeTimeProps } from "./components/relative-time";
 export { UnreadDot } from "./components/unread-dot";
 export type { UnreadDotProps } from "./components/unread-dot";
-export { QrCode } from "./components/qr-code";
-export type { QrCodeProps } from "./components/qr-code";
 export { ConfirmDialog } from "./components/confirm-dialog";
 export { ConfirmDialogSlot } from "./components/confirm-dialog-slot";
 export type { ConfirmDialogProps } from "./components/confirm-dialog";
 export { ProgressRing } from "./components/progress-ring";
 export type { ProgressRingProps } from "./components/progress-ring";
-export { NumericKeypad } from "./components/numeric-keypad";
-export type { NumericKeypadKey, NumericKeypadProps } from "./components/numeric-keypad";
 export { ScreenSettledContext, useScreenSettled } from "./primitives/screen-settled";
 export { ScopedTheme } from "./primitives/scoped-theme";
 export type { ScopedThemeProps } from "./primitives/scoped-theme.types";

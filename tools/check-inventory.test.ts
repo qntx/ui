@@ -217,9 +217,7 @@ it("partitions exports, planned, outgoing and deferred items and rejects omitted
     reject(name, { classification: control ? "infrastructure" : "control" }, classification);
   }
   for (const { name } of componentInventory) {
-    if (sources.outgoing.get(name) !== "wallet") {
-      reject(name, { ownerIssue: 31 }, "#31");
-    }
+    reject(name, { ownerIssue: 31 }, "#31");
     if (!foundations.has(name)) {
       reject(name, { ownerIssue: 73 }, "#73");
     }
@@ -248,9 +246,7 @@ it("partitions exports, planned, outgoing and deferred items and rejects omitted
     ["Button", { studyIssue: 70 }, "#66"],
     ["Icon", { disposition: "foundation" }, "foundation"],
     ["Button", { disposition: "foundation" }, "foundation"],
-    ["AddressText", { ownerIssue: 72 }, "#31"],
     ["Button", { ownerIssue: 72 }, "#72"],
-    ["AddressText", { studyIssue: 70 }, "#66"],
     ["BlurTargetProvider", { ownerIssue: 72 }, "#73"],
     ["BlurTargetProvider", { studyIssue: 70 }, "#71"],
     ["Button", { family: "deferred" }, "family"],
@@ -283,10 +279,10 @@ it("partitions exports, planned, outgoing and deferred items and rejects omitted
   const first = inventoryItem("Button");
 
   const wrongPlatforms = componentInventory.map((item) =>
-    item.name === "NumericKeypad" ? { ...item, platforms: ["ios", "android"] as const } : item,
+    item.name === "ChipRow" ? { ...item, platforms: ["ios", "android"] as const } : item,
   );
   expect(validateInventory(sources, wrongPlatforms).join("\n")).toMatch(
-    /NumericKeypad.*platforms do not match specimen/,
+    /ChipRow.*platforms do not match specimen/,
   );
 
   const omitted = componentInventory.filter((item) => item.name !== "Button");
@@ -307,9 +303,9 @@ it("partitions exports, planned, outgoing and deferred items and rejects omitted
   );
 
   const withoutOutgoing = { ...sources, outgoing: new Map(sources.outgoing) };
-  withoutOutgoing.outgoing.delete("AddressText");
+  withoutOutgoing.outgoing.delete("TopBarScreen");
   expect(validateInventory(withoutOutgoing, componentInventory).join("\n")).toMatch(
-    /AddressText.*outgoing/,
+    /TopBarScreen.*outgoing/,
   );
 
   const omitShellHook = componentInventory.filter((item) => item.name !== "useLeaveGuard");
@@ -350,15 +346,23 @@ it("partitions exports, planned, outgoing and deferred items and rejects omitted
   });
   expect.soft(() => checkInventory(duplicateHook)).toThrow(/index\.ts.*duplicate.*useTopBar/);
 
+  const restoredWallet = inventoryFixture({
+    [rfc]: validRfc,
+    [barrel]: `${validBarrel}\nexport { AddressText } from "./components/address-text";`,
+  });
+  expect
+    .soft(() => checkInventory(restoredWallet))
+    .toThrow(/removed wallet name AddressText is still exported/);
+
   for (const [original, replacement, cause] of [
     ["Button, IconButton", "Button, Button, IconButton", /R6.*duplicate.*Button/],
     ["DataTable, own", "DataTable, DataTable, own", /deferred.*duplicate.*DataTable/],
     ["Audio, ImageViewer", "Audio, Bad-Name, ImageViewer", /R6.*invalid.*Bad-Name/],
     ["DataTable, own", "DataTable, Bad-Name, own", /deferred.*invalid.*Bad-Name/],
     [
-      "`AddressText`, `Amount`",
-      "`AddressText`, `AddressText`, `Amount`",
-      /R4.*duplicate.*AddressText/,
+      "`TopBarScreen`, `TabPager`",
+      "`TopBarScreen`, `TopBarScreen`, `TabPager`",
+      /R4.*duplicate.*TopBarScreen/,
     ],
   ] as const) {
     const fixture = inventoryFixture({

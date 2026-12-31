@@ -16,5 +16,6 @@
     "src/primitives/icon-names.ts",
     "src/primitives/icon.types.ts",
     "src/generated/icons.gen.ts"
-  ]
+  ],
+  "exclude": ["test-support/strings.ts"]
 }

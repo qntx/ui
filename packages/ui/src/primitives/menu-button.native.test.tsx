@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react-native
 import type * as ReactTypes from "react";
 import type * as RNTypes from "react-native";
 
+import { testStrings } from "../../test-support/strings";
 import type * as UniwindMock from "../../testing/uniwind";
 import { UiProvider } from "../provider/ui-provider";
 import { MenuButton } from "./menu-button";
@@ -33,7 +34,7 @@ jest.mock("react-native-safe-area-context", () => ({
 
 async function renderMenu(items: ReadonlyArray<MenuItem>): Promise<void> {
   await render(
-    <UiProvider>
+    <UiProvider strings={testStrings}>
       <AndroidMenuButton
         trigger={<Text>more</Text>}
         accessibilityLabel="More actions"
@@ -110,7 +111,7 @@ describe("MenuButton (android)", () => {
   it("paints the sheet in the app theme when opened under a ScopedTheme", async () => {
     // The app theme is light (the jest uniwind stand-in) while the cover chrome scopes dark.
     await render(
-      <UiProvider>
+      <UiProvider strings={testStrings}>
         <ScopedTheme theme="dark">
           <AndroidMenuButton
             trigger={<Text>more</Text>}

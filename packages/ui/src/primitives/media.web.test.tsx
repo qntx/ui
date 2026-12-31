@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { testStrings } from "../../test-support/strings";
 import { playback } from "../media/playback";
 import type { PlaybackTarget } from "../media/playback";
 import { UiProvider } from "../provider/ui-provider";
@@ -277,7 +278,7 @@ describe("Video (web)", () => {
 });
 
 const renderAudio = (ui: ReactElement): ReturnType<typeof render> =>
-  render(<UiProvider>{ui}</UiProvider>);
+  render(<UiProvider strings={testStrings}>{ui}</UiProvider>);
 
 describe("Audio (web)", () => {
   it("claims on play and releases on pause and ended", () => {

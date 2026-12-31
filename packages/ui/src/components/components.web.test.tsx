@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 
+import { testStrings } from "../../test-support/strings";
 import type { MediaSource } from "../media/source";
 import { NavigationContext } from "../platform/navigation";
 import type { Navigation } from "../platform/navigation";
@@ -21,7 +22,6 @@ import { IconButton } from "./icon-button";
 import { InfoRow, InfoSection } from "./info-section";
 import { NoticeRow } from "./notice-row";
 import { ProgressRing } from "./progress-ring";
-import { QrCode } from "./qr-code";
 import { RelativeTime } from "./relative-time";
 import { SegmentedControl } from "./segmented-control";
 import { SettingsRow } from "./settings-row";
@@ -42,7 +42,7 @@ const navigation: Navigation = {
 
 function renderUI(ui: ReactElement): ReturnType<typeof render> {
   return render(
-    <UiProvider>
+    <UiProvider strings={testStrings}>
       <NavigationContext value={navigation}>{ui}</NavigationContext>
     </UiProvider>,
   );
@@ -168,7 +168,7 @@ describe("Avatar (web)", () => {
   it("shows the fallback again when the src changes", () => {
     vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(false);
     const ui = (src: MediaSource): ReactElement => (
-      <UiProvider>
+      <UiProvider strings={testStrings}>
         <NavigationContext value={navigation}>
           <Avatar name="bob" fallback={testFallback("bob-art")} src={src} testID="bob" />
         </NavigationContext>
@@ -467,7 +467,7 @@ describe("Counter (web)", () => {
 
   it("formats compact counts in the provider's locale", () => {
     render(
-      <UiProvider locale="zh-Hans">
+      <UiProvider strings={testStrings} locale="zh-Hans">
         <Counter value={12000} />
       </UiProvider>,
     );
@@ -508,42 +508,6 @@ describe("RelativeTime (web)", () => {
       vi.restoreAllMocks();
     }
   });
-});
-
-describe("QrCode (web)", () => {
-  it("renders a deterministic single path of dark modules", () => {
-    renderUI(<QrCode value="npub1abc" size={100} accessibilityLabel="Account QR" />);
-    const path = document.querySelector("svg path");
-    expect(path?.getAttribute("d")).toMatch(/^M\d+ \d+h1v1h-1z/);
-    expect(path?.getAttribute("d")?.length).toBeGreaterThan(50);
-  });
-
-  it("paints fixed scrim-coloured modules on an on-scrim card, centred by default", () => {
-    const { container } = renderUI(
-      <QrCode value="npub1abc" size={100} accessibilityLabel="Account QR" />,
-    );
-    const card = container.querySelector("svg")?.parentElement;
-    expect(card?.className).toContain("bg-on-scrim");
-    expect(card?.className).toContain("self-center");
-    expect(container.innerHTML).toContain("text-scrim");
-    expect(container.innerHTML).not.toContain("text-ink");
-  });
-});
-
-it("merges the card class and forwards the SVG test id", () => {
-  const { rerender } = renderUI(
-    <QrCode
-      value="npub1abc"
-      size={100}
-      accessibilityLabel="Account QR"
-      className="self-start"
-      testID="qr"
-    />,
-  );
-  expect(screen.getByTestId("qr")).toBeDefined();
-  expect(document.querySelector("svg")?.parentElement?.className).toContain("self-start");
-  rerender(<QrCode value="npub1abc" size={100} accessibilityLabel="Account QR" />);
-  expect(screen.queryByTestId("qr")).toBeNull();
 });
 
 describe("ConfirmDialog (web)", () => {
@@ -704,7 +668,11 @@ describe("SheetHeader (web)", () => {
     expect(screen.getByTestId("trailing")).toBeDefined();
     expect(screen.getByRole("heading", { name: "Compose" })).toBeDefined();
 
-    rerender(<SheetHeader title="Compose" />);
+    rerender(
+      <UiProvider strings={testStrings}>
+        <SheetHeader title="Compose" />
+      </UiProvider>,
+    );
     expect(screen.queryByTestId("close-sheet")).toBeNull();
     expect(screen.queryByTestId("trailing")).toBeNull();
   });

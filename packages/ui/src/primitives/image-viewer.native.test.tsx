@@ -4,6 +4,7 @@ import type { ReactElement, ReactNode } from "react";
 import { Text } from "react-native";
 import type * as Uniwind from "uniwind";
 
+import { testStrings } from "../../test-support/strings";
 import { haptics } from "../platform/haptics";
 import { UiProvider } from "../provider/ui-provider";
 import { testMedia } from "../testing/brands";
@@ -83,7 +84,7 @@ const IMAGES = [
 
 async function renderViewer(props: Partial<Parameters<typeof ImageViewer>[0]> = {}): Promise<void> {
   await render(
-    <UiProvider>
+    <UiProvider strings={testStrings}>
       <ImageViewer images={IMAGES} index={1} open onClose={() => undefined} {...props} />
     </UiProvider>,
   );

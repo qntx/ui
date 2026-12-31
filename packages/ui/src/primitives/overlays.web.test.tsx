@@ -1,8 +1,10 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { testStrings } from "../../test-support/strings";
 import { NavigationContext } from "../platform/navigation";
 import type { Navigation } from "../platform/navigation";
+import { UiProvider } from "../provider/ui-provider";
 import { ScrollRegistrationContext } from "../scroll/scroll-context";
 import { ScrollInset } from "../scroll/scroll-inset";
 import { createScrollToTopController } from "../scroll/scroll-to-top";
@@ -47,32 +49,34 @@ it("portals cannot drive the page", async () => {
     </ScrollView>
   );
   const page = (layer?: string) => (
-    <NavigationContext value={navigation}>
-      <ScrollRegistrationContext value={owner.register}>
-        <ScrollInset bottom={36}>
-          <button type="button" data-testid="trigger">
-            Open
-          </button>
-          <ScrollView testID="page">
-            <ScrollView testID="nested" />
-          </ScrollView>
-          <ScrollView horizontal />
-          <Sheet open={layer === "sheet"} title="Panel" onOpenChange={vi.fn()}>
-            {content}
-          </Sheet>
-          <Dialog open={layer === "dialog"} title="Dialog" onOpenChange={vi.fn()}>
-            {content}
-          </Dialog>
-          <ImageViewer
-            open={layer === "viewer"}
-            index={0}
-            images={[{ src: testMedia("https://img.test/a.jpg"), alt: "photo" }]}
-            onClose={vi.fn()}
-            footer={content}
-          />
-        </ScrollInset>
-      </ScrollRegistrationContext>
-    </NavigationContext>
+    <UiProvider strings={testStrings}>
+      <NavigationContext value={navigation}>
+        <ScrollRegistrationContext value={owner.register}>
+          <ScrollInset bottom={36}>
+            <button type="button" data-testid="trigger">
+              Open
+            </button>
+            <ScrollView testID="page">
+              <ScrollView testID="nested" />
+            </ScrollView>
+            <ScrollView horizontal />
+            <Sheet open={layer === "sheet"} title="Panel" onOpenChange={vi.fn()}>
+              {content}
+            </Sheet>
+            <Dialog open={layer === "dialog"} title="Dialog" onOpenChange={vi.fn()}>
+              {content}
+            </Dialog>
+            <ImageViewer
+              open={layer === "viewer"}
+              index={0}
+              images={[{ src: testMedia("https://img.test/a.jpg"), alt: "photo" }]}
+              onClose={vi.fn()}
+              footer={content}
+            />
+          </ScrollInset>
+        </ScrollRegistrationContext>
+      </NavigationContext>
+    </UiProvider>
   );
   const utils = render(page());
   const trigger = screen.getByTestId("trigger");

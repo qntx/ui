@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "@jest/globals";
 import { cleanup, render, screen } from "@testing-library/react-native";
 import type { ReactElement } from "react";
 
+import { testStrings } from "../../test-support/strings";
 import { UiProvider } from "../provider/ui-provider";
 import { Glass } from "./glass";
 import { Skeleton } from "./skeleton";
@@ -13,7 +14,7 @@ afterEach(async () => {
 });
 
 async function renderUI(ui: ReactElement): Promise<void> {
-  await render(<UiProvider>{ui}</UiProvider>);
+  await render(<UiProvider strings={testStrings}>{ui}</UiProvider>);
 }
 
 describe("Spinner (native)", () => {

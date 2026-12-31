@@ -19,6 +19,7 @@ import {
   UiProvider,
   View,
 } from "@qntx/ui";
+import type { UiStrings } from "@qntx/ui";
 import { resolveAccent } from "@qntx/ui-tokens";
 import { Button as SubpathButton } from "@qntx/ui/button";
 
@@ -138,6 +139,33 @@ function verifyScroll(root: Root) {
   }
 }
 
+const CONSUMER_STRINGS: UiStrings = {
+  audioPosition: "Audio position",
+  back: "Back",
+  cancel: "Cancel",
+  close: "Close",
+  copyDetails: "Copy details",
+  hidePanel: "Hide panel",
+  imageOptions: "Image options",
+  loading: "Loading",
+  moveDown: "Move down",
+  moveUp: "Move up",
+  next: "Next",
+  now: "now",
+  pause: "Pause",
+  play: "Play",
+  previous: "Previous",
+  reorderHint: "Press the up or down arrow to move",
+  retry: "Retry",
+  showPanel: "Show panel",
+  somethingWentWrong: "Something went wrong",
+  unmute: "Unmute",
+  avatarAlt: (name) => `${name}'s avatar`,
+  andOthers: (names, others) => `${names} and ${others} ${others === 1 ? "other" : "others"}`,
+  imagePosition: (position, count) => `Image ${position} of ${count}`,
+  movedTo: (position, count) => `Moved to position ${position} of ${count}`,
+};
+
 function App() {
   const [value, setValue] = useState("");
   const [accent, setAccent] = useState<string | undefined>(params.get("accent") ?? "copper");
@@ -145,7 +173,7 @@ function App() {
     ? themeTokens.wide[theme]
     : themeTokens.colors.web[theme];
   return (
-    <UiProvider classes={themeTokens.classes}>
+    <UiProvider classes={themeTokens.classes} strings={CONSUMER_STRINGS}>
       <ThemeSync accent={accent} textSize="default" theme={theme} tokens={themeTokens} />
       <View className="gap-4 p-6">
         <Button label="Vite consumer button" variant="secondary" testID="consumer-button" />

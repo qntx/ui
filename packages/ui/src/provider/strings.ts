@@ -1,16 +1,13 @@
 /**
- * Every user-facing default text of `@qntx/ui`: accessibility labels and fallbacks that a component
- * renders when its props give none. Products pass translations through `UiProvider`.
+ * Every user-facing text of `@qntx/ui`: accessibility labels and fallbacks that a component renders
+ * when its props give none. Products must supply complete translations through `UiProvider`.
  */
 export type UiStrings = {
-  readonly amountHidden: string;
   readonly audioPosition: string;
   readonly back: string;
   readonly cancel: string;
   readonly close: string;
   readonly copyDetails: string;
-  readonly decimalPoint: string;
-  readonly delete: string;
   readonly hidePanel: string;
   readonly imageOptions: string;
   readonly loading: string;
@@ -29,40 +26,10 @@ export type UiStrings = {
   readonly unmute: string;
   /** An avatar image's alt text. */
   readonly avatarAlt: (name: string) => string;
-  /** "Alice, Bob and 3 others": `names` is already a formatted list. */
+  /** Formatted list plus overflow count, e.g. `"Alice, Bob and 3 others"`. */
   readonly andOthers: (names: string, others: number) => string;
   /** The image viewer's position, 1-based. */
   readonly imagePosition: (position: number, count: number) => string;
   /** The reorder list's announcement after a move, 1-based. */
   readonly movedTo: (position: number, count: number) => string;
-};
-
-export const defaultStrings: UiStrings = {
-  amountHidden: "Amount hidden",
-  audioPosition: "Audio position",
-  back: "Back",
-  cancel: "Cancel",
-  close: "Close",
-  copyDetails: "Copy details",
-  decimalPoint: "Decimal point",
-  delete: "Delete",
-  hidePanel: "Hide panel",
-  imageOptions: "Image options",
-  loading: "Loading",
-  moveDown: "Move down",
-  moveUp: "Move up",
-  next: "Next",
-  now: "now",
-  pause: "Pause",
-  play: "Play",
-  previous: "Previous",
-  reorderHint: "Press the up or down arrow to move",
-  retry: "Retry",
-  showPanel: "Show panel",
-  somethingWentWrong: "Something went wrong",
-  unmute: "Unmute",
-  avatarAlt: (name) => `${name}'s avatar`,
-  andOthers: (names, others) => `${names} and ${others} ${others === 1 ? "other" : "others"}`,
-  imagePosition: (position, count) => `Image ${position} of ${count}`,
-  movedTo: (position, count) => `Moved to position ${position} of ${count}`,
 };

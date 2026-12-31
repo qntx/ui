@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { testStrings } from "../../test-support/strings";
 import { NavigationContext } from "../platform/navigation";
 import type { Navigation } from "../platform/navigation";
 import { UiProvider } from "../provider/ui-provider";
@@ -42,7 +43,7 @@ function stubBreakpoint(width: number): void {
 
 function renderMenu(onPress?: () => void): ReactElement {
   return (
-    <UiProvider>
+    <UiProvider strings={testStrings}>
       <NavigationContext value={NAV}>
         <ContextMenu
           feedback="control"

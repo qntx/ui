@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { describe, expect, it } from "vite-plus/test";
 
+import { testStrings } from "../../test-support/strings";
 import { Button } from "../components/button";
 import { UiProvider } from "../provider/ui-provider";
 import type { SpinnerGlyphProps } from "./spinner.types";
@@ -21,7 +22,11 @@ function TestGlyph({ size, accessibilityLabel, testID }: SpinnerGlyphProps): Rea
 
 describe("Spinner", () => {
   it("draws the neutral arc as a labelled progressbar by default", () => {
-    render(<Spinner testID="spinner" />);
+    render(
+      <UiProvider strings={testStrings}>
+        <Spinner testID="spinner" />
+      </UiProvider>,
+    );
     const spinner = screen.getByRole("progressbar", { name: "Loading" });
     expect(spinner.tagName).toBe("svg");
     expect(spinner.getAttribute("class")).toContain("size-6");
@@ -30,7 +35,7 @@ describe("Spinner", () => {
 
   it("takes its label from the provider's strings", () => {
     render(
-      <UiProvider strings={{ loading: "Chargement" }}>
+      <UiProvider strings={{ ...testStrings, loading: "Chargement" }}>
         <Spinner size="sm" />
       </UiProvider>,
     );
@@ -39,7 +44,7 @@ describe("Spinner", () => {
 
   it("renders the provider's glyph with the resolved size and label", () => {
     render(
-      <UiProvider spinner={TestGlyph}>
+      <UiProvider strings={testStrings} spinner={TestGlyph}>
         <Spinner size="lg" testID="spinner" />
       </UiProvider>,
     );
@@ -50,7 +55,7 @@ describe("Spinner", () => {
 
   it("draws the provider's glyph inside a loading Button", () => {
     render(
-      <UiProvider spinner={TestGlyph}>
+      <UiProvider strings={testStrings} spinner={TestGlyph}>
         <Button label="Save" loading onPress={() => undefined} />
       </UiProvider>,
     );

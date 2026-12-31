@@ -8,6 +8,7 @@ import { useUniwind } from "uniwind";
 
 import { breakpoints, colors, wide } from "@qntx/ui-tokens";
 
+import { testStrings } from "../../test-support/strings";
 import type * as UniwindMock from "../../testing/uniwind";
 import { UiProvider } from "../provider/ui-provider";
 import { ActionSheet } from "./action-sheet";
@@ -298,7 +299,7 @@ describe("ThemeSync (native)", () => {
       outerTheme: "light" | "dark";
       innerTheme: "light" | "dark";
     }): ReactElement => (
-      <UiProvider>
+      <UiProvider strings={testStrings}>
         <ThemeSync textSize="default" theme={theme} />
         <ScopedTheme theme={outerTheme}>
           <ThemeProbe id="outer" />
