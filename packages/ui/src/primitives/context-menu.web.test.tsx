@@ -20,7 +20,7 @@ const NAV: Navigation = {
 };
 
 const ITEMS = [
-  { key: "copy", label: "Copy NIP-05", onSelect: vi.fn() },
+  { key: "copy", label: "Copy handle", onSelect: vi.fn() },
   { key: "share", label: "Share profile", onSelect: vi.fn() },
 ];
 
@@ -72,7 +72,7 @@ describe("ContextMenu (web)", () => {
     fireEvent.contextMenu(screen.getByRole("button", { name: "Identity" }));
     const menu = await screen.findByRole("menu");
     expect(menu).not.toBeNull();
-    fireEvent.click(screen.getByRole("menuitem", { name: "Copy NIP-05" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Copy handle" }));
     expect(ITEMS[0]?.onSelect).toHaveBeenCalledTimes(1);
   });
 
@@ -89,7 +89,7 @@ describe("ContextMenu (web)", () => {
     stubBreakpoint(360);
     render(renderMenu());
     fireEvent.contextMenu(screen.getByRole("button", { name: "Identity" }));
-    const item = await screen.findByRole("menuitem", { name: "Copy NIP-05" });
+    const item = await screen.findByRole("menuitem", { name: "Copy handle" });
     fireEvent.click(item);
     // The sheet runs the selection after its dismiss animation.
     await waitFor(() => {

@@ -38,7 +38,7 @@ describe("InlineLink (web)", () => {
     render(
       <Providers navigation={navigation}>
         <Text>
-          see <InlineLink href="/users/npub1abc">@name</InlineLink> for details
+          see <InlineLink href="/users/alice">@name</InlineLink> for details
         </Text>
       </Providers>,
     );

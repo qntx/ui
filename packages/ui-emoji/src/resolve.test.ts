@@ -51,7 +51,7 @@ describe("resolution through the shards", () => {
     });
     expect("url" in animated.still).toBe(false);
     expect("url" in animated.animated).toBe(false);
-    expect(JSON.stringify(animated)).not.toMatch(/https?:|assets\.meowl|\/emoji\//u);
+    expect(JSON.stringify(animated)).not.toMatch(/https?:|assets\.|\/emoji\//u);
   });
 
   it("goes to system for flags, FE0E and unknown text without throwing", () => {

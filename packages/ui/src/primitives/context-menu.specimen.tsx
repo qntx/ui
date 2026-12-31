@@ -45,12 +45,12 @@ export const specimens = defineSpecimens({
             testID="context-menu-trigger"
             items={[
               {
-                key: "copy-nip05",
-                label: `Copy NIP-05`,
+                key: "copy-handle",
+                label: `Copy handle`,
                 icon: "copy",
                 testID: "context-menu-item-copy",
                 onSelect: () => {
-                  setItem("copy-nip05");
+                  setItem("copy-handle");
                 },
               },
               {

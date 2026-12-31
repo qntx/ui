@@ -10,6 +10,7 @@ import { builtinModules } from "node:module";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 
 import { parseSync } from "oxc-parser";
+import type { Comment } from "oxc-parser";
 
 import { walkAst } from "./ast.ts";
 import type { AstNode } from "./ast.ts";
@@ -117,8 +118,308 @@ const PLATFORM_PAIR_EXEMPT: ReadonlySet<string> = new Set([
   "packages/ui/src/primitives/menu-swift-items.ios.tsx",
 ]);
 
+const FORBIDDEN_PRODUCT_DEP_RE =
+  /^(?:@meowl\/|@ovo\/|@qntx\/(?:social(?:$|[/-])|ovo(?:$|[/-])|nostr(?:$|[/-])|wallet|spark(?:$|[/-])))/;
+const FORBIDDEN_WORDS = new Set([
+  "meowl",
+  "ovo",
+  "nostr",
+  "lightning",
+  "npub",
+  "nsec",
+  "imeta",
+  "sats",
+  "btc",
+  "eth",
+  "bitcoin",
+  "ethereum",
+]);
+const WORD_TOKEN_RE = /[A-Z]+(?=[A-Z][a-z]|[^A-Za-z]|$)|[A-Z]?[a-z]+/g;
+const NIP_RE = /(?:(?<![A-Za-z0-9])nip[-_ ]?\d{1,4}|(?<=[a-z])Nip\d{1,4})(?![A-Za-z0-9])/gi;
+const ADDRESS_PATTERNS: ReadonlyArray<readonly [label: string, pattern: RegExp]> = [
+  ["EVM address", /(?<![0-9A-Za-z_])0x[0-9a-fA-F]{40}(?![0-9A-Za-z_])/g],
+  ["Bitcoin bech32 address", /(?<![0-9A-Za-z])bc1[0-9a-z]{6,87}(?![0-9A-Za-z])/gi],
+  [
+    "BOLT11 invoice",
+    /(?<![0-9A-Za-z])ln(?:bc|tb|bcrt)(?:\d+[munp])?1[0-9a-z]{6,}(?![0-9A-Za-z])/gi,
+  ],
+  [
+    "Nostr bech32 identifier",
+    /(?<![0-9A-Za-z])(?:npub|nsec|note|nevent|nprofile|naddr|nrelay)1[0-9a-z]{6,}(?![0-9A-Za-z])/gi,
+  ],
+];
+const PROSE_RE = /\p{L}/u;
+const USER_FACING_ATTRS = new Set([
+  "aria-label",
+  "aria-description",
+  "aria-placeholder",
+  "aria-roledescription",
+  "aria-valuetext",
+  "accessibilityLabel",
+  "accessibilityHint",
+  "title",
+  "alt",
+  "placeholder",
+  "label",
+]);
+
 function lineOf(source: string, offset: number): number {
   return source.slice(0, offset).split("\n").length;
+}
+
+function lineAt(source: string, baseOffset: number, text: string, index: number): number {
+  return lineOf(source, baseOffset) + text.slice(0, index).split("\n").length - 1;
+}
+
+function parseSource(
+  file: string,
+  source: string,
+  rel: string,
+  out: Violation[],
+): { program: AstNode; comments: ReadonlyArray<Comment> } | undefined {
+  const result = parseSync(file, source);
+  if (result.errors.length > 0) {
+    for (const error of result.errors) {
+      out.push({
+        file: rel,
+        line: lineOf(source, error.labels[0]?.start ?? 0),
+        rule: "parse-error",
+        message: error.message,
+      });
+    }
+    return undefined;
+  }
+  return { program: result.program as unknown as AstNode, comments: result.comments };
+}
+
+function checkForbiddenManifestDeps(
+  raw: string,
+  manifest: {
+    dependencies?: Record<string, string>;
+    devDependencies?: Record<string, string>;
+    peerDependencies?: Record<string, string>;
+    optionalDependencies?: Record<string, string>;
+  },
+  rel: string,
+  out: Violation[],
+): void {
+  const sections = [
+    manifest.dependencies,
+    manifest.devDependencies,
+    manifest.peerDependencies,
+    manifest.optionalDependencies,
+  ];
+  const rawLines = raw.split("\n");
+  for (const section of sections) {
+    for (const dep of Object.keys(section ?? {})) {
+      if (!FORBIDDEN_PRODUCT_DEP_RE.test(dep)) {
+        continue;
+      }
+      const keyToken = JSON.stringify(dep);
+      const lineIndex = rawLines.findIndex((text) => text.includes(keyToken));
+      out.push({
+        file: rel,
+        line: lineIndex === -1 ? 1 : lineIndex + 1,
+        rule: "forbidden-dependency",
+        message: `${dep} is a forbidden product dependency`,
+      });
+    }
+  }
+}
+
+function scanTextForVocabularyAndAddresses(
+  text: string,
+  source: string,
+  baseOffset: number,
+  rel: string,
+  out: Violation[],
+  checkAddresses: boolean,
+): void {
+  for (const match of text.matchAll(WORD_TOKEN_RE)) {
+    if (FORBIDDEN_WORDS.has(match[0].toLowerCase())) {
+      out.push({
+        file: rel,
+        line: lineAt(source, baseOffset, text, match.index ?? 0),
+        rule: "product-vocabulary",
+        message: `forbidden product/protocol term "${match[0]}"`,
+      });
+    }
+  }
+  for (const match of text.matchAll(NIP_RE)) {
+    out.push({
+      file: rel,
+      line: lineAt(source, baseOffset, text, match.index ?? 0),
+      rule: "product-vocabulary",
+      message: `forbidden product/protocol term "${match[0]}"`,
+    });
+  }
+  if (!checkAddresses) {
+    return;
+  }
+  for (const [label, pattern] of ADDRESS_PATTERNS) {
+    for (const match of text.matchAll(pattern)) {
+      out.push({
+        file: rel,
+        line: lineAt(source, baseOffset, text, match.index ?? 0),
+        rule: "address-literal",
+        message: `forbidden ${label} literal`,
+      });
+    }
+  }
+}
+
+function checkProductVocabularyAndAddresses(
+  program: AstNode,
+  comments: ReadonlyArray<Comment>,
+  source: string,
+  rel: string,
+  skipStarts: ReadonlySet<number>,
+  out: Violation[],
+): void {
+  walkAst(program, (node) => {
+    if (
+      (node.type === "Identifier" ||
+        node.type === "JSXIdentifier" ||
+        node.type === "PrivateIdentifier") &&
+      typeof node.name === "string"
+    ) {
+      scanTextForVocabularyAndAddresses(node.name, source, node.start ?? 0, rel, out, false);
+      return;
+    }
+    if (node.type === "Literal") {
+      if (skipStarts.has(node.start ?? -1)) {
+        return;
+      }
+      if (typeof node.value === "string") {
+        scanTextForVocabularyAndAddresses(node.value, source, node.start ?? 0, rel, out, true);
+        return;
+      }
+      const regex = node["regex"] as { pattern?: unknown } | undefined;
+      if (typeof regex?.pattern === "string") {
+        scanTextForVocabularyAndAddresses(regex.pattern, source, node.start ?? 0, rel, out, true);
+      }
+      return;
+    }
+    if (node.type === "TemplateElement") {
+      const value = node.value as { cooked?: unknown; raw?: unknown } | undefined;
+      const text =
+        typeof value?.cooked === "string"
+          ? value.cooked
+          : typeof value?.raw === "string"
+            ? value.raw
+            : "";
+      if (text !== "") {
+        scanTextForVocabularyAndAddresses(text, source, node.start ?? 0, rel, out, true);
+      }
+      return;
+    }
+    if (node.type === "JSXText" && typeof node.value === "string") {
+      scanTextForVocabularyAndAddresses(node.value, source, node.start ?? 0, rel, out, true);
+    }
+  });
+  for (const comment of comments) {
+    scanTextForVocabularyAndAddresses(comment.value, source, comment.start, rel, out, true);
+  }
+}
+
+function checkJsxCopyExpr(
+  expr: AstNode | undefined,
+  source: string,
+  rel: string,
+  out: Violation[],
+): void {
+  if (expr === undefined) {
+    return;
+  }
+  if (expr.type === "ParenthesizedExpression") {
+    checkJsxCopyExpr(expr["expression"] as AstNode | undefined, source, rel, out);
+    return;
+  }
+  if (expr.type === "Literal" && typeof expr.value === "string" && PROSE_RE.test(expr.value)) {
+    out.push({
+      file: rel,
+      line: lineOf(source, expr.start ?? 0),
+      rule: "no-jsx-copy",
+      message: `shipped component must not embed literal JSX copy ${JSON.stringify(expr.value)}`,
+    });
+    return;
+  }
+  if (expr.type === "TemplateLiteral") {
+    for (const quasi of (expr["quasis"] as AstNode[] | undefined) ?? []) {
+      const value = quasi.value as { cooked?: unknown } | undefined;
+      const cooked = typeof value?.cooked === "string" ? value.cooked : "";
+      if (PROSE_RE.test(cooked)) {
+        out.push({
+          file: rel,
+          line: lineOf(source, quasi.start ?? expr.start ?? 0),
+          rule: "no-jsx-copy",
+          message: `shipped component must not embed template JSX copy ${JSON.stringify(cooked)}`,
+        });
+      }
+    }
+    for (const sub of (expr["expressions"] as AstNode[] | undefined) ?? []) {
+      checkJsxCopyExpr(sub, source, rel, out);
+    }
+    return;
+  }
+  if (expr.type === "LogicalExpression") {
+    checkJsxCopyExpr(expr["left"] as AstNode | undefined, source, rel, out);
+    checkJsxCopyExpr(expr["right"] as AstNode | undefined, source, rel, out);
+    return;
+  }
+  if (expr.type === "ConditionalExpression") {
+    checkJsxCopyExpr(expr["consequent"] as AstNode | undefined, source, rel, out);
+    checkJsxCopyExpr(expr["alternate"] as AstNode | undefined, source, rel, out);
+  }
+}
+
+function checkNoJsxCopy(program: AstNode, source: string, rel: string, out: Violation[]): void {
+  walkAst(program, (node) => {
+    if (node.type === "JSXElement" || node.type === "JSXFragment") {
+      for (const child of (node["children"] as AstNode[] | undefined) ?? []) {
+        if (
+          child.type === "JSXText" &&
+          typeof child.value === "string" &&
+          PROSE_RE.test(child.value)
+        ) {
+          out.push({
+            file: rel,
+            line: lineOf(source, child.start ?? 0),
+            rule: "no-jsx-copy",
+            message: `shipped component must not embed literal JSX copy ${JSON.stringify(child.value.trim())}`,
+          });
+        } else if (child.type === "JSXExpressionContainer") {
+          checkJsxCopyExpr(child["expression"] as AstNode | undefined, source, rel, out);
+        }
+      }
+      return;
+    }
+    if (node.type === "JSXAttribute") {
+      const nameNode = node.name as AstNode | undefined;
+      const name =
+        nameNode?.type === "JSXIdentifier" && typeof nameNode.name === "string"
+          ? nameNode.name
+          : "";
+      if (!USER_FACING_ATTRS.has(name)) {
+        return;
+      }
+      const value = node.value as AstNode | undefined;
+      if (
+        value?.type === "Literal" &&
+        typeof value.value === "string" &&
+        PROSE_RE.test(value.value)
+      ) {
+        out.push({
+          file: rel,
+          line: lineOf(source, value.start ?? 0),
+          rule: "no-jsx-copy",
+          message: `shipped component must not embed ${name} copy ${JSON.stringify(value.value)}`,
+        });
+      } else if (value?.type === "JSXExpressionContainer") {
+        checkJsxCopyExpr(value["expression"] as AstNode | undefined, source, rel, out);
+      }
+    }
+  });
 }
 
 function* walkFiles(dir: string): Generator<string> {
@@ -373,8 +674,11 @@ function checkPlatformPairs(root: string, out: Violation[]): void {
       });
     }
     const source = readFileSync(file, "utf8");
-    const { program } = parseSync(file, source);
-    const typesImport = moduleSpecifiersInProgram(program).some(
+    const parsed = parseSource(file, source, rel, out);
+    if (parsed === undefined) {
+      continue;
+    }
+    const typesImport = moduleSpecifiersInProgram(parsed.program).some(
       (row) =>
         row.kind === "import" &&
         (row.spec === `./${info.base}.types` || row.spec === `./${info.base}.types.ts`),
@@ -398,8 +702,11 @@ function checkTokens(root: string, out: Violation[]): void {
     for (const file of walkFiles(dir)) {
       const rel = relative(root, file).split(sep).join("/");
       const source = readFileSync(file, "utf8");
-      const { program } = parseSync(file, source);
-      for (const row of moduleSpecifiersInProgram(program)) {
+      const parsed = parseSource(file, source, rel, out);
+      if (parsed === undefined) {
+        continue;
+      }
+      for (const row of moduleSpecifiersInProgram(parsed.program)) {
         const external = packageName(row.spec);
         const own = row.spec.startsWith(".");
         if (runtimeOnly) {
@@ -424,15 +731,17 @@ function checkTokens(root: string, out: Violation[]): void {
   const runtimeIndex = join(root, TOKENS_ROOT, "src", "index.ts");
   if (existsSync(runtimeIndex)) {
     const source = readFileSync(runtimeIndex, "utf8");
-    const { program } = parseSync(runtimeIndex, source);
-    for (const row of moduleSpecifiersInProgram(program)) {
-      if (row.kind === "import" && !row.typeOnly) {
-        out.push({
-          file: "packages/ui-tokens/src/index.ts",
-          line: lineOf(source, row.start),
-          rule: "tokens-purity",
-          message: "ui-tokens runtime index must import nothing",
-        });
+    const parsed = parseSource(runtimeIndex, source, "packages/ui-tokens/src/index.ts", out);
+    if (parsed !== undefined) {
+      for (const row of moduleSpecifiersInProgram(parsed.program)) {
+        if (row.kind === "import" && !row.typeOnly) {
+          out.push({
+            file: "packages/ui-tokens/src/index.ts",
+            line: lineOf(source, row.start),
+            rule: "tokens-purity",
+            message: "ui-tokens runtime index must import nothing",
+          });
+        }
       }
     }
   }
@@ -442,11 +751,14 @@ function checkTokens(root: string, out: Violation[]): void {
 function checkEmoji(root: string, out: Violation[]): void {
   const packagePath = join(root, EMOJI_ROOT, "package.json");
   if (existsSync(packagePath)) {
-    const manifest = JSON.parse(readFileSync(packagePath, "utf8")) as {
+    const raw = readFileSync(packagePath, "utf8");
+    const manifest = JSON.parse(raw) as {
       dependencies?: Record<string, string>;
+      devDependencies?: Record<string, string>;
       optionalDependencies?: Record<string, string>;
       peerDependencies?: Record<string, string>;
     };
+    checkForbiddenManifestDeps(raw, manifest, "packages/ui-emoji/package.json", out);
     const runtime = [
       ...Object.keys(manifest.dependencies ?? {}),
       ...Object.keys(manifest.optionalDependencies ?? {}),
@@ -467,8 +779,24 @@ function checkEmoji(root: string, out: Violation[]): void {
     for (const file of walkFiles(src)) {
       const rel = relative(root, file).split(sep).join("/");
       const source = readFileSync(file, "utf8");
-      const { program } = parseSync(file, source);
-      for (const row of moduleSpecifiersInProgram(program)) {
+      const parsed = parseSource(file, source, rel, out);
+      if (parsed === undefined) {
+        continue;
+      }
+      const { program: ast, comments } = parsed;
+      const rows = moduleSpecifiersInProgram(ast);
+      const specStarts = new Set(
+        rows
+          .map((row) => {
+            const specNode =
+              row.node.type === "CallExpression"
+                ? (row.node["arguments"] as AstNode[] | undefined)?.[0]
+                : (row.node["source"] as AstNode | undefined);
+            return specNode?.start;
+          })
+          .filter((start): start is number => typeof start === "number"),
+      );
+      for (const row of rows) {
         const line = lineOf(source, row.start);
         if (/^react(?:$|[/-])/.test(row.spec)) {
           out.push({
@@ -478,12 +806,14 @@ function checkEmoji(root: string, out: Violation[]): void {
             message: `${row.spec} is forbidden — ui-emoji is React-free and React-Native-free`,
           });
         }
-        if (
-          row.spec === "@qntx/ui" ||
-          row.spec.startsWith("@qntx/ui/") ||
-          row.spec.startsWith("@meowl/") ||
-          row.spec.startsWith("@qntx/social")
-        ) {
+        if (FORBIDDEN_PRODUCT_DEP_RE.test(row.spec)) {
+          out.push({
+            file: rel,
+            line,
+            rule: "forbidden-import",
+            message: `${row.spec} is forbidden product code`,
+          });
+        } else if (row.spec === "@qntx/ui" || row.spec.startsWith("@qntx/ui/")) {
           out.push({
             file: rel,
             line,
@@ -511,21 +841,29 @@ function checkEmoji(root: string, out: Violation[]): void {
           });
         }
       }
+      if (!rel.endsWith(".gen.ts")) {
+        checkProductVocabularyAndAddresses(ast, comments, source, rel, specStarts, out);
+        if (!TEST_RE.test(rel)) {
+          checkNoJsxCopy(ast, source, rel, out);
+        }
+      }
     }
   }
 
   const barrel = join(root, UI_ROOT, "src", "index.ts");
   if (existsSync(barrel)) {
     const source = readFileSync(barrel, "utf8");
-    const { program } = parseSync(barrel, source);
-    for (const row of moduleSpecifiersInProgram(program)) {
-      if (row.spec === "@qntx/ui-emoji" || row.spec.startsWith("@qntx/ui-emoji/")) {
-        out.push({
-          file: "packages/ui/src/index.ts",
-          line: lineOf(source, row.start),
-          rule: "emoji-ui-barrel",
-          message: "the root barrel of @qntx/ui must not pull in ui-emoji",
-        });
+    const parsed = parseSource(barrel, source, "packages/ui/src/index.ts", out);
+    if (parsed !== undefined) {
+      for (const row of moduleSpecifiersInProgram(parsed.program)) {
+        if (row.spec === "@qntx/ui-emoji" || row.spec.startsWith("@qntx/ui-emoji/")) {
+          out.push({
+            file: "packages/ui/src/index.ts",
+            line: lineOf(source, row.start),
+            rule: "emoji-ui-barrel",
+            message: "the root barrel of @qntx/ui must not pull in ui-emoji",
+          });
+        }
       }
     }
   }
@@ -533,11 +871,14 @@ function checkEmoji(root: string, out: Violation[]): void {
 
 export function checkBoundaries(root: string): Violation[] {
   const out: Violation[] = [];
-  const packageJson = JSON.parse(readFileSync(join(root, UI_ROOT, "package.json"), "utf8")) as {
+  const rawPackageJson = readFileSync(join(root, UI_ROOT, "package.json"), "utf8");
+  const packageJson = JSON.parse(rawPackageJson) as {
     dependencies?: Record<string, string>;
     devDependencies?: Record<string, string>;
     peerDependencies?: Record<string, string>;
+    optionalDependencies?: Record<string, string>;
   };
+  checkForbiddenManifestDeps(rawPackageJson, packageJson, "packages/ui/package.json", out);
   const dependencies = new Set(Object.keys(packageJson.dependencies ?? {}));
   const peers = new Set(Object.keys(packageJson.peerDependencies ?? {}));
   const devDependencies = new Set(Object.keys(packageJson.devDependencies ?? {}));
@@ -545,22 +886,35 @@ export function checkBoundaries(root: string): Violation[] {
   for (const file of walkFiles(src)) {
     const rel = relative(root, file).split(sep).join("/");
     const source = readFileSync(file, "utf8");
-    const { program } = parseSync(file, source);
-    const ast = program as unknown as AstNode;
+    const parsed = parseSource(file, source, rel, out);
+    if (parsed === undefined) {
+      continue;
+    }
+    const { program: ast, comments } = parsed;
     const rows = moduleSpecifiersInProgram(ast);
+    const specStarts = new Set(
+      rows
+        .map((row) => {
+          const specNode =
+            row.node.type === "CallExpression"
+              ? (row.node["arguments"] as AstNode[] | undefined)?.[0]
+              : (row.node["source"] as AstNode | undefined);
+          return specNode?.start;
+        })
+        .filter((start): start is number => typeof start === "number"),
+    );
     const platform = platformBase(file)?.platform;
     const devFile = TEST_RE.test(rel);
     for (const row of rows) {
       const line = lineOf(source, row.start);
-      if (row.spec.startsWith("@meowl/") || row.spec.startsWith("@lingui/")) {
+      if (FORBIDDEN_PRODUCT_DEP_RE.test(row.spec) || row.spec.startsWith("@lingui/")) {
         out.push({
           file: rel,
           line,
           rule: "forbidden-import",
           message: `${row.spec} is forbidden`,
         });
-      }
-      if (
+      } else if (
         row.spec.startsWith("@qntx/") &&
         row.spec !== "@qntx/ui-tokens" &&
         !row.spec.startsWith("@qntx/ui-tokens/")
@@ -653,6 +1007,12 @@ export function checkBoundaries(root: string): Violation[] {
         }
       }
     }
+    if (!rel.endsWith(".gen.ts")) {
+      checkProductVocabularyAndAddresses(ast, comments, source, rel, specStarts, out);
+    }
+    if (!devFile && !rel.endsWith(".gen.ts")) {
+      checkNoJsxCopy(ast, source, rel, out);
+    }
     if (rel.endsWith(".types.ts")) {
       checkTypesContract(ast, source, rel, out);
     }
@@ -683,7 +1043,8 @@ export function checkBoundaries(root: string): Violation[] {
 }
 
 if (import.meta.main) {
-  const violations = checkBoundaries(join(import.meta.dirname, ".."));
+  const root = process.argv[2] ? resolve(process.argv[2]) : join(import.meta.dirname, "..");
+  const violations = checkBoundaries(root);
   for (const violation of violations) {
     console.error(`${violation.file}:${violation.line}  ${violation.rule}  ${violation.message}`);
   }

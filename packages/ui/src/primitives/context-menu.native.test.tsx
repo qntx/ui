@@ -25,7 +25,7 @@ beforeEach(() => {
 });
 
 const ITEMS = [
-  { key: "copy", label: "Copy NIP-05", icon: "copy" as const, onSelect: jest.fn() },
+  { key: "copy", label: "Copy handle", icon: "copy" as const, onSelect: jest.fn() },
   { key: "share", label: "Share profile", icon: "share" as const, onSelect: jest.fn() },
 ];
 
@@ -57,11 +57,11 @@ describe("ContextMenu (ios)", () => {
         <Text>dev@example.test</Text>
       </ContextMenu>,
     );
-    expect(screen.queryByTestId("ios-item-Copy NIP-05")).toBeNull();
+    expect(screen.queryByTestId("ios-item-Copy handle")).toBeNull();
     await fireEvent(screen.getByLabelText("Identity"), "longPress", {
       nativeEvent: { pageX: 10, pageY: 10 },
     });
-    const copy = screen.getByTestId("ios-item-Copy NIP-05");
+    const copy = screen.getByTestId("ios-item-Copy handle");
     expect(copy.props["accessibilityValue"]).toMatchObject({
       text: "role:default symbol:doc.on.doc",
     });
@@ -117,7 +117,7 @@ describe("ContextMenu (android)", () => {
     );
     const trigger = screen.getByLabelText("Identity");
     await fireEvent(trigger, "longPress", { nativeEvent: { pageX: 10, pageY: 10 } });
-    const item = await screen.findByText("Copy NIP-05");
+    const item = await screen.findByText("Copy handle");
     await fireEvent.press(item);
     expect(ITEMS[0]?.onSelect).toHaveBeenCalledTimes(1);
   });
@@ -138,7 +138,7 @@ describe("ContextMenu (android)", () => {
     );
     await fireEvent.press(screen.getByLabelText("Identity"));
     expect(onPress).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText("Copy NIP-05")).toBeNull();
+    expect(screen.queryByText("Copy handle")).toBeNull();
   });
 
   it("flattens a sheet submenu into a heading row above its children", async () => {

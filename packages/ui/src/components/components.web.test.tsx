@@ -683,7 +683,7 @@ describe("InfoSection / InfoRow (web)", () => {
     const { container } = renderUI(
       <InfoSection title="Author">
         <InfoRow label="Key">a</InfoRow>
-        <InfoRow label="NIP-05">b</InfoRow>
+        <InfoRow label="Handle">b</InfoRow>
       </InfoSection>,
     );
     expect(screen.getByText("Author").className).toContain("text-muted");

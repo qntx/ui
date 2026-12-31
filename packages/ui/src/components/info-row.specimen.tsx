@@ -6,7 +6,7 @@ import { Text } from "../primitives/text";
 import { View } from "../primitives/view";
 import { InfoRow } from "./info-section";
 
-const NPUB = "npub1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqeqqqqqx";
+const IDENTIFIER = "id-0123456789abcdef-0123456789abcdef-0123456789abcdef-01234567";
 
 const copyable = (value: string): ReactElement => (
   <View className="flex-row items-start gap-1.5">
@@ -32,7 +32,7 @@ export const specimens = defineSpecimens({
     LongMonoValue: () => {
       return (
         <View className="w-72">
-          <InfoRow label="Public key">{copyable(NPUB)}</InfoRow>
+          <InfoRow label="Identifier">{copyable(IDENTIFIER)}</InfoRow>
         </View>
       );
     },

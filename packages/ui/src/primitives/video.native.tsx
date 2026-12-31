@@ -228,7 +228,7 @@ export function Video({
   // the clip's duration so it appears as soon as metadata is known, even with autoplay off.
   const shown = isPlaying && remaining !== undefined && remaining > 0 ? remaining : duration;
 
-  // Without imeta dims a 16:9 placeholder holds the slot until sourceLoad reports the real
+  // Without declared dimensions a 16:9 placeholder holds the slot until sourceLoad reports the real
   // video track size; the cache makes that a one-time reflow.
   const boxRatio = aspectRatio ?? knownAspect(src) ?? measured ?? FALLBACK_ASPECT_RATIO;
   return (
