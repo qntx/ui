@@ -29,6 +29,10 @@ const theme = {
   accents: {
     copper: { light: "#8A4B16", dark: "#F2A35E" },
     default: { light: "#125729", dark: "#9EE6AE" },
+    cobalt: {
+      light: { solid: "#1F62F0", contrast: "#FFFFFF" },
+      dark: { solid: "#2C67EC", contrast: "#FFFFFF" },
+    },
   },
   radii: { ...core.theme.radii, card: 18 },
   fontFamily: {
