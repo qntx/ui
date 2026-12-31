@@ -16,14 +16,13 @@ export type SettingsSectionProps = {
   footer?: string | ReactNode | undefined;
   /** Marks the card as a radio group for choice rows — the title is its accessible name. */
   radioGroup?: boolean | undefined;
-  /** Sits on a `card` surface (a sheet): a borderless `surface` fill instead of a bordered card. */
+  /** Sits on a `card` surface (a sheet): a borderless `surface` fill instead of a `card` fill. */
   onCard?: boolean | undefined;
+  /** Draws a hairline outer outline; off by default per RFC 0008. */
+  outlined?: boolean | undefined;
   children?: ReactNode;
   testID?: string | undefined;
 };
-
-/** The card surface and border tokens shared by a section card and its virtualized slices. */
-const SECTION_CARD = "bg-card border-line";
 
 /**
  * Inset-grouped card: rows sit on `bg-card` inside a 16pt-radius card, 20pt between groups. Every
@@ -34,9 +33,11 @@ export function SettingsSection({
   footer,
   radioGroup,
   onCard,
+  outlined,
   children,
   testID,
 }: SettingsSectionProps): ReactElement {
+  const cn = useCn();
   const items = Children.toArray(children).map((child, index): ReactNode =>
     isValidElement<SettingsRowProps>(child) && child.type === SettingsRow
       ? cloneElement(child, { separator: index > 0 })
@@ -48,7 +49,12 @@ export function SettingsSection({
         <Text className="text-muted px-4 pb-1.5 text-xs">{title}</Text>
       )}
       {onCard === true ? (
-        <SquircleView className="bg-surface overflow-hidden rounded-xl">
+        <SquircleView
+          className={cn(
+            "bg-surface web:contrast-edge overflow-hidden rounded-xl",
+            outlined === true && "border-line native:border-hairline web:border",
+          )}
+        >
           <View
             role={radioGroup === true ? "radiogroup" : undefined}
             accessibilityLabel={radioGroup === true ? title : undefined}
@@ -57,7 +63,7 @@ export function SettingsSection({
           </View>
         </SquircleView>
       ) : (
-        <Card kind="group">
+        <Card kind="group" outlined={outlined}>
           <View
             role={radioGroup === true ? "radiogroup" : undefined}
             accessibilityLabel={radioGroup === true ? title : undefined}
@@ -76,22 +82,24 @@ export function SettingsSection({
 }
 
 export type SettingsSectionSliceProps = {
-  /** First row of the section card — draws and rounds the card's top edge. */
+  /** First row of the section card — rounds the card's top edge (and draws it when outlined). */
   first?: boolean | undefined;
-  /** Last row of the section card — draws and rounds the card's bottom edge. */
+  /** Last row of the section card — rounds the card's bottom edge (and draws it when outlined). */
   last?: boolean | undefined;
+  /** Draws hairline outer edges around the slice; off by default per RFC 0008. */
+  outlined?: boolean | undefined;
   children?: ReactNode;
   testID?: string | undefined;
 };
 
 /**
- * One row's slice of a `SettingsSection` card — the same surface and side borders, the top and
- * bottom edges only on the first and last slice — so a virtualized list can mount rows lazily
- * without wrapping them in one eager card.
+ * One row's slice of a `SettingsSection` card — matching surface and corners with optional outer
+ * borders — so a virtualized list can mount rows lazily without wrapping them in one eager card.
  */
 export function SettingsSectionSlice({
   first,
   last,
+  outlined,
   children,
   testID,
 }: SettingsSectionSliceProps): ReactElement {
@@ -99,10 +107,14 @@ export function SettingsSectionSlice({
   return (
     <SquircleView
       className={cn(
-        SECTION_CARD,
-        "native:border-x-hairline web:border-s web:border-e overflow-hidden",
-        first === true && "native:border-t-hairline web:border-t rounded-t-xl",
-        last === true && "native:border-b-hairline web:border-b rounded-b-xl",
+        "bg-card web:contrast-edge overflow-hidden",
+        first !== true && "web:contrast-edge-open-t",
+        last !== true && "web:contrast-edge-open-b",
+        outlined === true && "border-line native:border-x-hairline web:border-s web:border-e",
+        first === true && "rounded-t-xl",
+        first === true && outlined === true && "native:border-t-hairline web:border-t",
+        last === true && "rounded-b-xl",
+        last === true && outlined === true && "native:border-b-hairline web:border-b",
       )}
       testID={testID}
     >

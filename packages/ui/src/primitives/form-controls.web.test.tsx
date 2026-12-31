@@ -29,7 +29,7 @@ describe("Switch (web)", () => {
     expect(control.className).toContain("bg-line-strong");
     expect(control.className).not.toContain("bg-transparent");
     const thumb = control.querySelector("[class*='rounded-full']");
-    expect(thumb?.className).toContain("bg-on-primary");
+    expect(thumb?.className).toContain("bg-accent-contrast");
   });
 });
 

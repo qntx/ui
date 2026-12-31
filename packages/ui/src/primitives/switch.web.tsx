@@ -26,7 +26,7 @@ export function Switch({
         "data-checked:bg-accent data-disabled:opacity-50",
       )}
     >
-      <BaseSwitch.Thumb className="bg-on-primary absolute inset-s-0.5 top-1/2 size-5 -translate-y-1/2 rounded-full transition-transform data-checked:translate-x-4" />
+      <BaseSwitch.Thumb className="bg-accent-contrast absolute inset-s-0.5 top-1/2 size-5 -translate-y-1/2 rounded-full transition-transform data-checked:translate-x-4" />
     </BaseSwitch.Root>
   );
 }

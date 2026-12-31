@@ -21,5 +21,12 @@ export const specimens = defineSpecimens({
         </Card>
       );
     },
+    Outlined: () => {
+      return (
+        <Card kind="group" outlined className="p-4">
+          <Text className="text-ink text-body">Outlined card</Text>
+        </Card>
+      );
+    },
   },
 });
