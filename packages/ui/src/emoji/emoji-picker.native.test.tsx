@@ -94,6 +94,24 @@ function hasImageUri(node: unknown, uri: string): boolean {
   return Array.isArray(children) && children.some((child) => hasImageUri(child, uri));
 }
 
+function findGridRow(node: {
+  parent: { props?: Record<string, unknown>; children?: unknown[]; parent?: unknown } | null;
+}): {
+  children: ReadonlyArray<{ props?: Record<string, unknown> }>;
+} {
+  let cursor: { props?: Record<string, unknown>; children?: unknown[]; parent?: unknown } | null =
+    node.parent;
+  while (cursor !== null) {
+    if (cursor.props?.["className"] === "flex-row gap-1 pb-1") {
+      return {
+        children: (cursor.children ?? []) as ReadonlyArray<{ props?: Record<string, unknown> }>,
+      };
+    }
+    cursor = (cursor.parent ?? null) as typeof cursor;
+  }
+  throw new Error("Could not find grid row container");
+}
+
 function Harness({
   onSelect,
   onLongPressItem,
@@ -293,5 +311,84 @@ describe("EmojiPicker (native)", () => {
     expect(screen.queryByLabelText(":kept:")).not.toBeNull();
     expect(screen.queryByLabelText(":bad-still:")).toBeNull();
     expect(screen.getByLabelText("Second")).toBeDefined();
+  });
+
+  it("pads partial rows with hidden spacers, adds Android hitSlop=2, and guards NaN columns", async () => {
+    const partialSource: EmojiPickerSource = {
+      key: "partial",
+      label: "Partial",
+      skinTones: true,
+      sections: [
+        {
+          key: "three",
+          title: "Three",
+          items: [
+            { kind: "glyph", key: "1f600", glyph: "😀", label: "grin" },
+            { kind: "glyph", key: "1f44d", glyph: "👍", label: "thumbs" },
+            { kind: "glyph", key: "1f525", glyph: "🔥", label: "fire" },
+          ],
+        },
+        {
+          key: "one",
+          title: "One",
+          items: [{ kind: "glyph", key: "2728", glyph: "✨", label: "sparkle" }],
+        },
+      ],
+    };
+    const otherSource: EmojiPickerSource = {
+      key: "other",
+      label: "Other",
+      sections: [
+        {
+          key: "s",
+          title: "S",
+          items: [{ kind: "glyph", key: "1f60a", glyph: "😊", label: "blush" }],
+        },
+      ],
+    };
+
+    const { rerender } = await render(
+      <UiProvider strings={testStrings}>
+        <EmojiPicker.Root
+          sources={[partialSource, otherSource]}
+          strings={LOCALIZED}
+          onSelect={jest.fn()}
+        >
+          <EmojiPicker.Header>
+            <EmojiPicker.SkinTone />
+          </EmojiPicker.Header>
+          <EmojiPicker.Tabs />
+          <EmojiPicker.Grid columns={4} />
+        </EmojiPicker.Root>
+      </UiProvider>,
+    );
+
+    const grin = screen.getByLabelText("grin");
+    const threeRow = findGridRow(grin);
+    expect(threeRow.children).toHaveLength(4);
+    const threeSpacer = threeRow.children.at(-1);
+    expect(threeSpacer?.props?.["importantForAccessibility"]).toBe("no-hide-descendants");
+    expect(threeSpacer?.props?.["accessibilityElementsHidden"]).toBe(true);
+
+    const sparkle = screen.getByLabelText("sparkle");
+    const oneRow = findGridRow(sparkle);
+    expect(oneRow.children).toHaveLength(4);
+
+    // 44dp controls carry hitSlop=2 for >= 48dp Android touch targets.
+    expect(screen.getByLabelText("Partial").props["hitSlop"]).toBe(2);
+    expect(screen.getByLabelText("Three").props["hitSlop"]).toBe(2);
+    const toneToggle = screen.getByLabelText("Teinte");
+    expect(toneToggle.props["hitSlop"]).toBe(2);
+    await fireEvent.press(toneToggle);
+    expect(screen.getByLabelText("Foncee").props["hitSlop"]).toBe(2);
+
+    await rerender(
+      <UiProvider strings={testStrings}>
+        <EmojiPicker.Root sources={[partialSource]} strings={LOCALIZED} onSelect={jest.fn()}>
+          <EmojiPicker.Grid columns={Number.NaN} />
+        </EmojiPicker.Root>
+      </UiProvider>,
+    );
+    expect(findGridRow(screen.getByLabelText("grin")).children).toHaveLength(6);
   });
 });

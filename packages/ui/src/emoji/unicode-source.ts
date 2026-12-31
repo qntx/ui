@@ -55,7 +55,10 @@ export function createUnicodeEmojiSource({
   label,
   searchLimit = 120,
 }: UnicodeEmojiSourceOptions): EmojiPickerSource {
-  const boundedMax = Math.max(0, Math.min(MAX_RECENT_CAP, Math.floor(maxRecent)));
+  const normalizedMax = Number.isNaN(maxRecent) ? DEFAULT_MAX_RECENT : maxRecent;
+  const boundedMax = Math.max(0, Math.min(MAX_RECENT_CAP, Math.floor(normalizedMax)));
+  const safeSearchLimit = Number.isFinite(searchLimit) ? Math.max(1, Math.floor(searchLimit)) : 120;
+  const searchLocales = locale === "en" ? ["en"] : [locale, "en"];
   const recentSeen = new Set<string>();
   const recentItems: EmojiPickerItem[] = [];
   for (const rawKey of recent) {
@@ -111,8 +114,8 @@ export function createUnicodeEmojiSource({
         return [];
       }
       const unicodeHits = searchUnicodeEmoji(query, {
-        limit: searchLimit,
-        locales: [locale, "en"],
+        limit: safeSearchLimit,
+        locales: searchLocales,
       }).map((entry) => entryToItem(entry, locale, skinTone));
       const customHits = safeCustom.filter(
         (item) =>

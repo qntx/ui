@@ -510,4 +510,113 @@ describe("EmojiPicker (web)", () => {
     expect(cells).toHaveLength(1);
     expect(cells[0]?.getAttribute("aria-label")).toBe(":kept:");
   });
+
+  it("uses fixed column grid tracks and 2D ArrowUp/ArrowDown across partial rows", () => {
+    const onSelect = vi.fn();
+    const unicode = createUnicodeEmojiSource({
+      locale: "en",
+      recent: ["1f44d", "1f525"],
+      maxRecent: 2,
+      strings: LOCALIZED,
+    });
+    render(
+      <UiProvider strings={testStrings}>
+        <EmojiPicker.Root sources={[unicode]} strings={LOCALIZED} onSelect={onSelect}>
+          <EmojiPicker.Header>
+            <EmojiPicker.Search />
+          </EmojiPicker.Header>
+          <EmojiPicker.Grid columns={4} />
+        </EmojiPicker.Root>
+      </UiProvider>,
+    );
+
+    const recentSection = screen.getByTestId("emoji-picker-section-recent");
+    const recentRow = recentSection.querySelector("tr");
+    expect(recentRow?.style.gridTemplateColumns).toBe("repeat(4, minmax(0, 1fr))");
+
+    const cells = screen.getAllByRole("cell");
+    const input = screen.getByRole("searchbox", { name: "Rechercher" });
+
+    // Row 0 has indices 0, 1 (partial row in Recent); row 1 starts at index 2 (Smileys).
+    cells[0]!.focus();
+    fireEvent.keyDown(cells[0]!, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(cells[2]);
+
+    cells[1]!.focus();
+    fireEvent.keyDown(cells[1]!, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(cells[3]);
+
+    fireEvent.keyDown(cells[3]!, { key: "ArrowUp" });
+    expect(document.activeElement).toBe(cells[1]);
+
+    // From column 3 of row 1 (index 5), ArrowUp clamps to last cell of partial row 0 (index 1).
+    cells[5]!.focus();
+    fireEvent.keyDown(cells[5]!, { key: "ArrowUp" });
+    expect(document.activeElement).toBe(cells[1]);
+
+    cells[0]!.focus();
+    fireEvent.keyDown(cells[0]!, { key: "ArrowUp" });
+    expect(document.activeElement).toBe(input);
+  });
+
+  it("suppresses native search cancel button, wires contextmenu and onEndReached, and guards NaN", () => {
+    const onSelect = vi.fn();
+    const onLongPressItem = vi.fn();
+    const onEndReached = vi.fn();
+    const fortyKeys = Array.from(
+      { length: 40 },
+      (_, i) =>
+        createUnicodeEmojiSource({ locale: "en", strings: LOCALIZED }).sections[0]!.items[i]!.key,
+    );
+    const unicode = createUnicodeEmojiSource({
+      locale: "en",
+      recent: fortyKeys,
+      maxRecent: Number.NaN,
+      strings: LOCALIZED,
+    });
+    const pagedSource: EmojiPickerSource = {
+      ...unicode,
+      onEndReached,
+    };
+
+    render(
+      <UiProvider strings={testStrings}>
+        <EmojiPicker.Root
+          sources={[pagedSource]}
+          strings={LOCALIZED}
+          onSelect={onSelect}
+          onLongPressItem={onLongPressItem}
+        >
+          <EmojiPicker.Header>
+            <EmojiPicker.Search />
+          </EmojiPicker.Header>
+          <EmojiPicker.Grid columns={Number.NaN} />
+        </EmojiPicker.Root>
+      </UiProvider>,
+    );
+
+    const input = screen.getByRole("searchbox", { name: "Rechercher" });
+    expect(input.className).toContain("[&::-webkit-search-cancel-button]:appearance-none");
+
+    const recentSection = screen.getByTestId("emoji-picker-section-recent");
+    expect(recentSection.querySelectorAll("td")).toHaveLength(32);
+    expect(recentSection.querySelector("tr")?.style.gridTemplateColumns).toBe(
+      "repeat(8, minmax(0, 1fr))",
+    );
+
+    const firstCell = screen.getAllByRole("cell")[0]!;
+    fireEvent.contextMenu(firstCell);
+    expect(onLongPressItem).toHaveBeenCalledTimes(1);
+
+    const grid = screen.getByTestId("emoji-picker-grid");
+    Object.defineProperty(grid, "scrollHeight", { value: 1000, configurable: true });
+    Object.defineProperty(grid, "clientHeight", { value: 320, configurable: true });
+    Object.defineProperty(grid, "scrollTop", { value: 650, writable: true, configurable: true });
+    fireEvent.scroll(grid);
+    expect(onEndReached).toHaveBeenCalledTimes(1);
+
+    Object.defineProperty(grid, "scrollTop", { value: 660, writable: true, configurable: true });
+    fireEvent.scroll(grid);
+    expect(onEndReached).toHaveBeenCalledTimes(1);
+  });
 });

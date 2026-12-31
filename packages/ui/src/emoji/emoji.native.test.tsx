@@ -90,19 +90,57 @@ describe("emoji rendering (native)", () => {
   it("falls back to EmojiAlt for invalid URLs and unknown Unicode glyphs", async () => {
     await renderWithUi(
       <>
-        <Emoji glyph={"\u{E000}"} alt="Unknown" testID="unknown-unicode" />
+        <Emoji glyph={"\u{E000}"} size="xl" alt="Unknown" testID="unknown-unicode" />
         <EmojiImage
           src={["java", "script:alert(1)"].join("")}
           alt=":hostile:"
           testID="hostile-url"
         />
+        <EmojiImage src="/\\evil.example/a.png" alt=":backslash:" testID="backslash-url" />
         <EmojiImage src="" alt=":empty:" testID="empty-url" />
       </>,
       sampleAssets,
     );
-    expect(screen.getByTestId("unknown-unicode").props["children"]).toBe("\u{E000}");
+    const unknown = screen.getByTestId("unknown-unicode");
+    expect(unknown.props["children"]).toBe("\u{E000}");
+    expect(unknown.props["className"]).toContain("size-12");
     expect(screen.getByTestId("hostile-url").props["children"]).toBe(":hostile:");
+    expect(screen.getByTestId("backslash-url").props["children"]).toBe(":backslash:");
     expect(screen.getByTestId("empty-url").props["children"]).toBe(":empty:");
+  });
+
+  it("falls back to bundled art and releases animated slot when remote emoji errors", async () => {
+    const ids = Array.from({ length: 7 }, (_, i) => i);
+    await renderWithUi(
+      <>
+        <Emoji glyph="😀" animate size="lg" alt="Remote fail" testID="remote-fail-emoji" />
+        {ids.slice(1).map((i) => (
+          <Emoji
+            key={i}
+            glyph="😀"
+            animate
+            size="md"
+            alt={`Slot ${i}`}
+            testID={`native-slot-${i}`}
+          />
+        ))}
+      </>,
+      sampleAssets,
+    );
+
+    const remoteFail = screen.getByTestId("remote-fail-emoji");
+    expect(remoteFail.props["autoplay"]).toBe(true);
+    expect(screen.getByTestId("native-slot-6").props["autoplay"]).toBe(false);
+
+    await fireEvent(remoteFail, "error", { nativeEvent: { error: "network failed" } });
+
+    const fallback = screen.getByTestId("remote-fail-emoji");
+    expect(fallback.props["source"]).toStrictEqual([
+      expect.objectContaining({ __packager_asset: true }),
+    ]);
+    expect(fallback.props["autoplay"]).toBe(false);
+    expect(fallback.props["className"]).toContain("size-9");
+    expect(screen.getByTestId("native-slot-6").props["autoplay"]).toBe(true);
   });
 
   it("falls back to EmojiAlt when custom image fails to load", async () => {

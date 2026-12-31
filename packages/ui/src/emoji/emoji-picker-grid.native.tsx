@@ -11,7 +11,7 @@ import { Emoji } from "./emoji";
 import { EmojiImage } from "./emoji-image";
 import { useEmojiPickerContext } from "./emoji-picker-context";
 import type { EmojiPickerGridProps } from "./emoji-picker-grid.types";
-import { chunkItems } from "./emoji-picker-model";
+import { chunkItems, normalizeColumns } from "./emoji-picker-model";
 import type { EmojiPickerItem, EmojiPickerSection } from "./emoji-picker.types";
 
 type GridRow =
@@ -43,7 +43,7 @@ export function EmojiPickerGrid({
     strings,
   } = useEmojiPickerContext();
   const listRef = useRef<FlatList<GridRow>>(null);
-  const cols = Math.max(1, Math.floor(columns));
+  const cols = normalizeColumns(columns, 6);
   const searching = query.trim() !== "";
 
   const sections: ReadonlyArray<EmojiPickerSection> = searching
@@ -146,6 +146,9 @@ export function EmojiPickerGrid({
                   />
                 )}
               </Pressable>
+            ))}
+            {Array.from({ length: Math.max(0, cols - item.items.length) }, (_, padIndex) => (
+              <View key={`pad:${item.key}:${padIndex}`} aria-hidden className="flex-1" />
             ))}
           </View>
         );

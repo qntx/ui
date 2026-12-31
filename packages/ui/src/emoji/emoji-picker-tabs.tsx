@@ -48,6 +48,7 @@ export function EmojiPickerTabs({
                 feedback="control"
                 role="tab"
                 selected={selected}
+                hitSlop={2}
                 accessibilityLabel={source.label}
                 onPress={() => {
                   setActiveSourceKey(source.key);
@@ -86,6 +87,7 @@ export function EmojiPickerTabs({
                   feedback="control"
                   role="tab"
                   selected={selected}
+                  hitSlop={2}
                   accessibilityLabel={section.title}
                   onPress={() => {
                     selectCategory(section.key);

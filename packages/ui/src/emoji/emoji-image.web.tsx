@@ -9,34 +9,40 @@ import { EMOJI_BOX_CLASS, EMOJI_SIZE_PX } from "./emoji-size";
 import { safeEmojiUrl } from "./emoji-url";
 import { useAnimated } from "./use-animated";
 
-/** Custom/pack emoji image with reduced-motion freezing, slot gating, and `EmojiAlt` fallback. */
-export function EmojiImage({
-  src,
-  stillSrc,
+type EmojiImageFrameProps = {
+  readonly activeSrc: string;
+  readonly alt: string;
+  readonly size: NonNullable<EmojiImageProps["size"]>;
+  readonly playing: boolean;
+  readonly decorative: boolean;
+  readonly needsCanvasFreeze: boolean;
+  readonly boxPx: number;
+  readonly onOpen: EmojiImageProps["onOpen"];
+  readonly className: EmojiImageProps["className"];
+  readonly testID: EmojiImageProps["testID"];
+};
+
+function EmojiImageFrame({
+  activeSrc,
   alt,
-  size = "md",
-  animate = false,
-  decorative = false,
+  size,
+  playing,
+  decorative,
+  needsCanvasFreeze,
+  boxPx,
   onOpen,
   className,
   testID,
-}: EmojiImageProps): ReactElement {
+}: EmojiImageFrameProps): ReactElement {
   const cn = useCn();
-  const slotId = useId();
-  const safeSrc = safeEmojiUrl(src);
-  const safeStill = safeEmojiUrl(stillSrc);
-  const [failedSrc, setFailedSrc] = useState<string | undefined>(undefined);
-  const playing = useAnimated(slotId, animate && safeSrc !== undefined);
-  const boxPx = EMOJI_SIZE_PX[size];
-  const needsCanvasFreeze = animate && !playing && safeStill === undefined && safeSrc !== undefined;
+  const [failedSrc, setFailedSrc] = useState(false);
   const { bindImage, bindCanvas, frame, failed, handleLoad, handleError } = useStillFrame(
     !needsCanvasFreeze,
     boxPx,
     boxPx,
   );
 
-  const activeSrc = playing ? safeSrc : (safeStill ?? safeSrc);
-  if (activeSrc === undefined || failedSrc === activeSrc || failed) {
+  if (failedSrc || failed) {
     return <EmojiAlt alt={alt} size={size} className={className} testID={testID} />;
   }
 
@@ -58,7 +64,7 @@ export function EmojiImage({
           if (needsCanvasFreeze) {
             handleError();
           }
-          setFailedSrc(activeSrc);
+          setFailedSrc(true);
         }}
         className={cn("size-full object-contain", needsCanvasFreeze && frame.width > 0 && "hidden")}
       />
@@ -105,5 +111,46 @@ export function EmojiImage({
     >
       {imgElement}
     </span>
+  );
+}
+
+/** Custom/pack emoji image with reduced-motion freezing, slot gating, and `EmojiAlt` fallback. */
+export function EmojiImage({
+  src,
+  stillSrc,
+  alt,
+  size = "md",
+  animate = false,
+  decorative = false,
+  onOpen,
+  className,
+  testID,
+}: EmojiImageProps): ReactElement {
+  const slotId = useId();
+  const safeSrc = safeEmojiUrl(src);
+  const safeStill = safeEmojiUrl(stillSrc);
+  const playing = useAnimated(slotId, animate && safeSrc !== undefined);
+  const boxPx = EMOJI_SIZE_PX[size];
+  const needsCanvasFreeze = animate && !playing && safeStill === undefined && safeSrc !== undefined;
+
+  const activeSrc = playing ? safeSrc : (safeStill ?? safeSrc);
+  if (activeSrc === undefined) {
+    return <EmojiAlt alt={alt} size={size} className={className} testID={testID} />;
+  }
+
+  return (
+    <EmojiImageFrame
+      key={activeSrc}
+      activeSrc={activeSrc}
+      alt={alt}
+      size={size}
+      playing={playing}
+      decorative={decorative}
+      needsCanvasFreeze={needsCanvasFreeze}
+      boxPx={boxPx}
+      onOpen={onOpen}
+      className={className}
+      testID={testID}
+    />
   );
 }

@@ -4,6 +4,7 @@ import type { ReactElement } from "react";
 import { useCn } from "../provider/ui-hooks";
 import { resolveEmojiVisual } from "./emoji-resolve";
 import { EMOJI_BOX_CLASS, EMOJI_TEXT_CLASS } from "./emoji-size";
+import { safeEmojiUrl } from "./emoji-url";
 import type { EmojiProps } from "./emoji.types";
 import { useAnimated } from "./use-animated";
 import { useEmojiAssets } from "./use-emoji-assets";
@@ -23,9 +24,13 @@ export function Emoji({
   const slotId = useId();
   const assets = useEmojiAssets();
   const resolution = useEmojiResolution(glyph);
-  const canAnimate = animate && resolution?.type === "animated" && assets !== undefined;
-  const playing = useAnimated(slotId, canAnimate);
+  const animatedCandidate =
+    resolution?.type === "animated" && assets !== undefined
+      ? safeEmojiUrl(assets.animated(resolution.animated.sha256))
+      : undefined;
   const [failedSrc, setFailedSrc] = useState<string | undefined>(undefined);
+  const canAnimate = animate && animatedCandidate !== undefined && failedSrc !== animatedCandidate;
+  const playing = useAnimated(slotId, canAnimate);
 
   const label = alt ?? glyph;
   const visual = resolveEmojiVisual(glyph, resolution, assets, playing, undefined);

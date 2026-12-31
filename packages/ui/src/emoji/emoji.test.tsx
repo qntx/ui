@@ -200,6 +200,7 @@ describe("emoji rendering", () => {
       ["java", "script:alert(1)"].join(""),
       "data:text/html,<script>alert(1)</script>",
       "//evil.example/a.png",
+      String.raw`/\evil.example/a.png`,
       "vbscript:msgbox(1)",
     ];
     renderWithUi(
@@ -208,6 +209,7 @@ describe("emoji rendering", () => {
         <Emoji glyph={"\u{E000}"} alt="Unknown glyph" testID="unknown-unicode" />
         <Emoji glyph="not-an-emoji" testID="non-emoji-string" />
         <Emoji glyph="😀" alt="Broken unicode" testID="broken-unicode" />
+        <EmojiImage src="/emoji/ok.png" alt=":relative-ok:" testID="relative-ok" />
         {hostileUrls.map((url, index) => (
           <EmojiImage key={index} src={url} alt={`:bad${index}:`} testID={`bad-custom-${index}`} />
         ))}
@@ -223,6 +225,9 @@ describe("emoji rendering", () => {
     await waitFor(() => {
       expect(screen.getByTestId("provider-emoji").querySelector("img")).not.toBeNull();
     });
+    expect(screen.getByTestId("relative-ok").querySelector("img")?.getAttribute("src")).toBe(
+      "/emoji/ok.png",
+    );
     expect(screen.getByTestId("unknown-unicode").querySelector("img")).toBeNull();
     expect(screen.getByTestId("unknown-unicode").getAttribute("aria-label")).toBe("Unknown glyph");
     expect(screen.getByTestId("unknown-unicode").textContent).toBe("\u{E000}");
@@ -265,5 +270,40 @@ describe("emoji rendering", () => {
     renderWithUi(<Emoji glyph="😀" decorative testID="deco-emoji" />);
     const el = screen.getByTestId("deco-emoji");
     expect(el.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("resets EmojiImage still-frame failure when src changes under reduced motion", () => {
+    reducedMotion = true;
+    mockMatchMedia();
+    const { rerender } = renderWithUi(
+      <EmojiImage
+        src="https://cdn.example.test/custom/broken.webp"
+        alt=":recover:"
+        animate
+        testID="recover-img"
+      />,
+    );
+
+    const brokenImg = screen.getByTestId("recover-img").querySelector("img");
+    expect(brokenImg).not.toBeNull();
+    fireEvent.error(brokenImg!);
+    expect(screen.getByTestId("recover-img").dataset["slot"]).toBe("emoji-alt");
+
+    rerender(
+      <UiProvider strings={testStrings}>
+        <EmojiImage
+          src="https://cdn.example.test/custom/recovered.webp"
+          alt=":recover:"
+          animate
+          testID="recover-img"
+        />
+      </UiProvider>,
+    );
+
+    const recovered = screen.getByTestId("recover-img");
+    expect(recovered.dataset["slot"]).toBe("emoji-image");
+    expect(recovered.querySelector("img")?.getAttribute("src")).toBe(
+      "https://cdn.example.test/custom/recovered.webp",
+    );
   });
 });

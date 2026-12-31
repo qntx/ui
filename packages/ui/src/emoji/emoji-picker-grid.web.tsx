@@ -7,7 +7,7 @@ import { Emoji } from "./emoji";
 import { EmojiImage } from "./emoji-image";
 import { useEmojiPickerContext } from "./emoji-picker-context";
 import type { EmojiPickerGridProps } from "./emoji-picker-grid.types";
-import { chunkItems, nextGridIndex } from "./emoji-picker-model";
+import { chunkItems, nextGridIndex, normalizeColumns } from "./emoji-picker-model";
 import type { EmojiPickerItem, EmojiPickerSection } from "./emoji-picker.types";
 
 type IndexedItem = { readonly item: EmojiPickerItem; readonly index: number };
@@ -55,6 +55,7 @@ export function EmojiPickerGrid({
     query,
     results,
     selectItem,
+    longPressItem,
     animate,
     strings,
     gridFocusTicket,
@@ -63,7 +64,8 @@ export function EmojiPickerGrid({
   const [focusedIndex, setFocusedIndex] = useState(0);
   const cellRefs = useRef(new Map<number, HTMLTableCellElement>());
   const sectionRefs = useRef(new Map<string, HTMLElement>());
-  const cols = Math.max(1, Math.floor(columns));
+  const endReachedHeightRef = useRef(-1);
+  const cols = normalizeColumns(columns, 8);
   const searching = query.trim() !== "";
 
   const sections: ReadonlyArray<EmojiPickerSection> = searching
@@ -73,6 +75,7 @@ export function EmojiPickerGrid({
     : (activeSource?.sections ?? []);
 
   const { sections: indexedSections, total: totalItems } = buildIndexedSections(sections, cols);
+  const rowLengths = indexedSections.flatMap((section) => section.rows.map((row) => row.length));
   const activeFocused = totalItems === 0 ? 0 : Math.min(focusedIndex, totalItems - 1);
 
   useEffect(() => {
@@ -105,10 +108,29 @@ export function EmojiPickerGrid({
     );
   }
 
+  const onEndReached = activeSource?.onEndReached;
+
   return (
     <div
       data-slot="emoji-picker-grid"
       data-testid={testID ?? "emoji-picker-grid"}
+      onScroll={
+        onEndReached === undefined
+          ? undefined
+          : (event) => {
+              const el = event.currentTarget;
+              const remaining = el.scrollHeight - el.scrollTop - el.clientHeight;
+              const threshold = Math.max(48, el.clientHeight * 0.4);
+              if (remaining <= threshold) {
+                if (endReachedHeightRef.current !== el.scrollHeight) {
+                  endReachedHeightRef.current = el.scrollHeight;
+                  onEndReached();
+                }
+              } else {
+                endReachedHeightRef.current = -1;
+              }
+            }
+      }
       className={cn("max-h-80 overflow-y-auto px-3 pb-3", className)}
     >
       {indexedSections.map((section) => (
@@ -137,7 +159,11 @@ export function EmojiPickerGrid({
           <table role="grid" aria-label={section.title} className="w-full">
             <tbody className="flex flex-col gap-1">
               {section.rows.map((row) => (
-                <tr key={row[0]?.item.key ?? section.key} className="flex flex-row gap-1">
+                <tr
+                  key={row[0]?.item.key ?? section.key}
+                  className="grid gap-1"
+                  style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
+                >
                   {row.map(({ item, index }) => (
                     <td
                       key={item.key}
@@ -156,13 +182,21 @@ export function EmojiPickerGrid({
                       onClick={() => {
                         selectItem(item);
                       }}
+                      onContextMenu={
+                        longPressItem === undefined
+                          ? undefined
+                          : (event) => {
+                              event.preventDefault();
+                              longPressItem(item);
+                            }
+                      }
                       onKeyDown={(event) => {
                         if (event.key === "Enter" || event.key === " ") {
                           event.preventDefault();
                           selectItem(item);
                           return;
                         }
-                        const next = nextGridIndex(index, event.key, totalItems, cols);
+                        const next = nextGridIndex(index, event.key, rowLengths);
                         if (next === undefined) {
                           return;
                         }
@@ -174,7 +208,7 @@ export function EmojiPickerGrid({
                           cellRefs.current.get(next)?.focus();
                         }
                       }}
-                      className="hover:bg-hover focus-visible:outline-ink flex min-h-11 min-w-11 flex-1 cursor-pointer items-center justify-center rounded-xl p-1 focus-visible:outline-2 focus-visible:-outline-offset-2"
+                      className="hover:bg-hover focus-visible:outline-ink flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl p-1 focus-visible:outline-2 focus-visible:-outline-offset-2"
                     >
                       {item.kind === "glyph" ? (
                         <Emoji glyph={item.glyph} size="md" decorative animate={animate} />

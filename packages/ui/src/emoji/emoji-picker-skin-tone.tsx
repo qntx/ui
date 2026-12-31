@@ -45,6 +45,7 @@ export function EmojiPickerSkinTone({
         feedback="control"
         role="button"
         expanded={open}
+        hitSlop={2}
         accessibilityLabel={strings.skinToneLabel}
         onPress={() => {
           setOpen((prev) => !prev);
@@ -68,6 +69,7 @@ export function EmojiPickerSkinTone({
                 feedback="control"
                 role="radio"
                 checked={checked}
+                hitSlop={2}
                 accessibilityLabel={strings.skinTones[key]}
                 onPress={() => {
                   haptics.selection();

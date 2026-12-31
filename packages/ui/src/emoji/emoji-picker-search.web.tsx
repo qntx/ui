@@ -65,7 +65,7 @@ export function EmojiPickerSearch({
             requestGridFocus();
           }
         }}
-        className="text-ink text-body placeholder:text-muted w-full min-w-0 flex-1 border-0 bg-transparent outline-none"
+        className="text-ink text-body placeholder:text-muted w-full min-w-0 flex-1 border-0 bg-transparent outline-none [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-cancel-button]:appearance-none"
       />
       {query === "" ? null : (
         <Pressable

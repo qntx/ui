@@ -1,7 +1,7 @@
 const SAFE_IMAGE_DATA_URI =
   /^data:image\/(?:png|webp|gif|jpeg|avif|svg\+xml);base64,[A-Za-z0-9+/=]+$/i;
 const SAFE_HTTP_URL = /^https?:\/\/[^\s/$.?#].[^\s]*$/i;
-const SAFE_RELATIVE_PATH = /^\/(?!\/)[^\s]*$/;
+const SAFE_RELATIVE_PATH = /^\/(?![/\\])[^\s]*$/;
 
 function hasControlChar(value: string): boolean {
   for (let i = 0; i < value.length; i++) {

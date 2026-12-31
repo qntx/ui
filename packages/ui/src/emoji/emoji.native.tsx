@@ -9,6 +9,7 @@ import { Text } from "../primitives/text";
 import { useCn } from "../provider/ui-hooks";
 import { resolveEmojiVisual } from "./emoji-resolve";
 import { EMOJI_BOX_CLASS, EMOJI_TEXT_CLASS } from "./emoji-size";
+import { safeEmojiUrl } from "./emoji-url";
 import type { EmojiProps } from "./emoji.types";
 import { useAnimated } from "./use-animated";
 import { useEmojiAssets } from "./use-emoji-assets";
@@ -30,16 +31,32 @@ export function Emoji({
   const slotId = useId();
   const assets = useEmojiAssets();
   const resolution = useEmojiResolution(glyph);
-  const canAnimate = animate && resolution?.type === "animated" && assets !== undefined;
+  const animatedCandidate =
+    resolution?.type === "animated" && assets !== undefined
+      ? safeEmojiUrl(assets.animated(resolution.animated.sha256))
+      : undefined;
+  const stillCandidate =
+    resolution !== undefined && resolution.type !== "system" && assets !== undefined
+      ? safeEmojiUrl(assets.still(resolution.still.sha256))
+      : undefined;
+  const remoteKey = `${glyph}|${animatedCandidate ?? ""}|${stillCandidate ?? ""}`;
+  const [failedRemoteKey, setFailedRemoteKey] = useState<string | undefined>(undefined);
+  const remoteFailed = failedRemoteKey === remoteKey;
+  const canAnimate = animate && animatedCandidate !== undefined && !remoteFailed;
   const playing = useAnimated(slotId, canAnimate);
-  const [failedSrc, setFailedSrc] = useState<string | undefined>(undefined);
 
   const label = alt ?? glyph;
   const bundled =
     resolution !== undefined && resolution.type !== "system" ? bundledEmoji(resolution) : undefined;
-  const visual = resolveEmojiVisual(glyph, resolution, assets, playing, bundled);
+  const visual = resolveEmojiVisual(
+    glyph,
+    resolution,
+    remoteFailed ? undefined : assets,
+    playing,
+    bundled,
+  );
 
-  if (visual.kind === "image" && failedSrc !== visual.src) {
+  if (visual.kind === "image") {
     return (
       <UniImage
         source={{ uri: visual.src }}
@@ -52,7 +69,7 @@ export function Emoji({
         {...(decorative ? {} : { accessibilityLabel: label })}
         {...(testID === undefined ? {} : { testID })}
         onError={() => {
-          setFailedSrc(visual.src);
+          setFailedRemoteKey(remoteKey);
         }}
         className={cn(EMOJI_BOX_CLASS[size], className)}
       />
@@ -79,7 +96,7 @@ export function Emoji({
     <Text
       accessibilityLabel={decorative ? undefined : label}
       testID={testID}
-      className={cn(EMOJI_TEXT_CLASS[size], className)}
+      className={cn(EMOJI_BOX_CLASS[size], EMOJI_TEXT_CLASS[size], "text-center", className)}
     >
       {glyph}
     </Text>

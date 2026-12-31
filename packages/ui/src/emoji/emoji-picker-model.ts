@@ -254,8 +254,16 @@ export function sanitizePickerSources(
   return out;
 }
 
+/** Returns a positive integer column count, falling back when `columns` is absent or non-finite. */
+export function normalizeColumns(columns: number | undefined, fallback: number): number {
+  if (columns === undefined || !Number.isFinite(columns)) {
+    return fallback;
+  }
+  return Math.max(1, Math.floor(columns));
+}
+
 export function chunkItems<T>(items: ReadonlyArray<T>, columns: number): T[][] {
-  const size = Math.max(1, Math.floor(columns));
+  const size = normalizeColumns(columns, 1);
   const rows: T[][] = [];
   for (let i = 0; i < items.length; i += size) {
     rows.push(items.slice(i, i + size));
@@ -263,17 +271,31 @@ export function chunkItems<T>(items: ReadonlyArray<T>, columns: number): T[][] {
   return rows;
 }
 
-/** Roving-focus destination index for grid arrow/Home/End navigation, or `-1` to leave upward. */
+/**
+ * Roving-focus destination index using 2D `(row, col)` across sections and partial rows, or `-1` to
+ * leave upward.
+ */
 export function nextGridIndex(
   current: number,
   key: string,
-  total: number,
-  columns: number,
+  rowLengths: ReadonlyArray<number>,
 ): number | undefined {
-  if (total <= 0) {
+  let total = 0;
+  let row = -1;
+  let col = 0;
+  let rowStart = 0;
+  for (let r = 0; r < rowLengths.length; r += 1) {
+    const len = rowLengths[r] ?? 0;
+    if (row === -1 && current >= total && current < total + len) {
+      row = r;
+      col = current - total;
+      rowStart = total;
+    }
+    total += len;
+  }
+  if (total <= 0 || row === -1) {
     return undefined;
   }
-  const cols = Math.max(1, Math.floor(columns));
   if (key === "ArrowRight") {
     return Math.min(total - 1, current + 1);
   }
@@ -281,10 +303,26 @@ export function nextGridIndex(
     return Math.max(0, current - 1);
   }
   if (key === "ArrowDown") {
-    return Math.min(total - 1, current + cols);
+    if (row + 1 >= rowLengths.length) {
+      return current;
+    }
+    const nextLen = rowLengths[row + 1] ?? 0;
+    if (nextLen <= 0) {
+      return current;
+    }
+    const nextRowStart = rowStart + (rowLengths[row] ?? 0);
+    return nextRowStart + Math.min(col, nextLen - 1);
   }
   if (key === "ArrowUp") {
-    return current - cols < 0 ? -1 : current - cols;
+    if (row === 0) {
+      return -1;
+    }
+    const prevLen = rowLengths[row - 1] ?? 0;
+    if (prevLen <= 0) {
+      return -1;
+    }
+    const prevRowStart = rowStart - prevLen;
+    return prevRowStart + Math.min(col, prevLen - 1);
   }
   if (key === "Home") {
     return 0;
