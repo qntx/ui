@@ -4,6 +4,8 @@ Both packages, `@qntx/ui-tokens` and `@qntx/ui`, share one version.
 
 ## [Unreleased]
 
+## [0.2.0-next.2] - 2027-01-01
+
 - Add `@qntx/ui/emoji` (`Emoji`, `EmojiImage`, `EmojiAlt`, `EmojiText`, `EmojiAssetsProvider`,
   `useEmojiAssets`, `useEmojiResolution`) and `@qntx/ui/emoji-picker` (`EmojiPicker`,
   `createUnicodeEmojiSource`) as dedicated subpaths backed by optional peer `@qntx/ui-emoji`,
