@@ -67,4 +67,41 @@ export const specimens = defineSpecimens({
       "no visual case produces gallery-actions-Button-Default-375-light-ltr-default-hover-0.png",
     );
   });
+
+  it("accepts specimens for emoji subpath exports and rejects unknown components", () => {
+    const root = mkdtempSync(join(tmpdir(), "gallery-subpath-"));
+    roots.push(root);
+    mkdirSync(join(root, "packages/ui/src/emoji"), { recursive: true });
+    writeFileSync(join(root, "packages/ui/src/index.ts"), "export {};\n");
+    writeFileSync(
+      join(root, "packages/ui/src/emoji/index.ts"),
+      "export function Emoji(): null { return null; }\n",
+    );
+    writeFileSync(
+      join(root, "packages/ui/src/emoji/emoji.specimen.tsx"),
+      `import { defineSpecimens } from "../gallery/define-specimens";
+export const specimens = defineSpecimens({
+  group: "content",
+  component: "Emoji",
+  platforms: ["web"],
+  states: { Default: () => null },
+});
+`,
+    );
+    writeFileSync(
+      join(root, "packages/ui/src/emoji/unknown.specimen.tsx"),
+      `import { defineSpecimens } from "../gallery/define-specimens";
+export const specimens = defineSpecimens({
+  group: "content",
+  component: "UnknownEmojiThing",
+  platforms: ["web"],
+  states: { Default: () => null },
+});
+`,
+    );
+
+    const errors = checkGallery(root);
+    expect(errors.join("\n")).not.toContain("Emoji is not a component export");
+    expect(errors.join("\n")).toContain("UnknownEmojiThing is not a component export");
+  });
 });

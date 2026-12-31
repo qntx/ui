@@ -126,6 +126,47 @@ describe("checkBoundaries", () => {
     expect(checkBoundaries(root).map((violation) => violation.rule)).toContain("emoji-ui-barrel");
   });
 
+  // @spec EMOJI-RENDER
+  it("allows ui-emoji only inside packages/ui/src/emoji and keeps root isolated", () => {
+    const root = fixture({
+      "packages/ui/package.json": JSON.stringify({
+        dependencies: {},
+        peerDependencies: { "@qntx/ui-emoji": "0.2.0-next.0" },
+      }),
+      "packages/ui/src/index.ts": 'export { Emoji } from "./emoji/index";\n',
+      "packages/ui/src/components/widget.ts":
+        'import { glyphOf } from "@qntx/ui-emoji";\nimport { Emoji } from "../emoji/index";\nexport const x = [glyphOf, Emoji];\n',
+      "packages/ui/src/emoji/index.ts":
+        'import { glyphOf } from "@qntx/ui-emoji";\nimport { emojiLabel } from "@qntx/ui-emoji/catalog";\nexport const Emoji = [glyphOf, emojiLabel];\n',
+      "packages/ui-emoji/package.json": JSON.stringify({ dependencies: {} }),
+      "packages/ui-emoji/src/index.ts": "export {};\n",
+    });
+    const violations = checkBoundaries(root);
+    expect(
+      violations.filter((violation) => violation.file === "packages/ui/src/emoji/index.ts"),
+    ).toStrictEqual([]);
+    expect(
+      violations.some(
+        (violation) =>
+          violation.file === "packages/ui/src/index.ts" && violation.rule === "emoji-ui-barrel",
+      ),
+    ).toBe(true);
+    expect(
+      violations.some(
+        (violation) =>
+          violation.file === "packages/ui/src/components/widget.ts" &&
+          violation.rule === "forbidden-import",
+      ),
+    ).toBe(true);
+    expect(
+      violations.some(
+        (violation) =>
+          violation.file === "packages/ui/src/components/widget.ts" &&
+          violation.rule === "emoji-isolation",
+      ),
+    ).toBe(true);
+  });
+
   // @spec BOUNDARY-CHECK
   it("rejects_forbidden_categories_in_both_packages", () => {
     const emptyPkg = JSON.stringify({ dependencies: {}, peerDependencies: {} });

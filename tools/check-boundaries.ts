@@ -905,6 +905,8 @@ export function checkBoundaries(root: string): Violation[] {
     );
     const platform = platformBase(file)?.platform;
     const devFile = TEST_RE.test(rel);
+    const inEmoji = rel.startsWith("packages/ui/src/emoji/");
+    const emojiSrcAbs = resolve(root, UI_ROOT, "src", "emoji");
     for (const row of rows) {
       const line = lineOf(source, row.start);
       if (FORBIDDEN_PRODUCT_DEP_RE.test(row.spec) || row.spec.startsWith("@lingui/")) {
@@ -917,13 +919,16 @@ export function checkBoundaries(root: string): Violation[] {
       } else if (
         row.spec.startsWith("@qntx/") &&
         row.spec !== "@qntx/ui-tokens" &&
-        !row.spec.startsWith("@qntx/ui-tokens/")
+        !row.spec.startsWith("@qntx/ui-tokens/") &&
+        !(inEmoji && (row.spec === "@qntx/ui-emoji" || row.spec.startsWith("@qntx/ui-emoji/")))
       ) {
         out.push({
           file: rel,
           line,
           rule: "forbidden-import",
-          message: `packages/ui may import only @qntx/ui-tokens, not ${row.spec}`,
+          message: inEmoji
+            ? `packages/ui/src/emoji may import only @qntx/ui-tokens and @qntx/ui-emoji, not ${row.spec}`
+            : `packages/ui may import only @qntx/ui-tokens, not ${row.spec}`,
         });
       }
       if (row.spec.startsWith(".") || row.spec.startsWith("/")) {
@@ -936,6 +941,22 @@ export function checkBoundaries(root: string): Violation[] {
             rule: "no-relative-escape",
             message: `relative import ${row.spec} escapes packages/ui`,
           });
+        } else if (target === emojiSrcAbs || target.startsWith(emojiSrcAbs + sep)) {
+          if (rel === "packages/ui/src/index.ts") {
+            out.push({
+              file: rel,
+              line,
+              rule: "emoji-ui-barrel",
+              message: "the root barrel of @qntx/ui must not pull in emoji modules",
+            });
+          } else if (!inEmoji && !devFile && rel !== "packages/ui/src/gallery/specimens.gen.ts") {
+            out.push({
+              file: rel,
+              line,
+              rule: "emoji-isolation",
+              message: "only packages/ui/src/emoji/ may import emoji modules",
+            });
+          }
         }
       } else {
         const name = packageName(row.spec);

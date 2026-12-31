@@ -3,7 +3,12 @@ import { join } from "node:path";
 
 import type { Program } from "oxc-parser";
 
-import { checkCoverage, exportedComponents, parseBarrel } from "./check-gallery";
+import {
+  checkCoverage,
+  exportedComponents,
+  parseBarrel,
+  subpathExportedComponents,
+} from "./check-gallery";
 import {
   componentInventory,
   INVENTORY_PLATFORMS,
@@ -181,6 +186,7 @@ function parseRfc0005Catalogue(markdown: string) {
 
 type InventorySources = {
   readonly exports: ReadonlySet<string>;
+  readonly subpathExports?: ReadonlySet<string>;
   readonly registry: ReadonlySet<string>;
   readonly specimens: ReadonlyArray<SpecimenRecord>;
   readonly exemptions: Readonly<Record<string, string>>;
@@ -197,6 +203,7 @@ export function readInventorySources(root: string): InventorySources {
   const modules = barrelRuntimeModules(program);
   return {
     exports: exportedComponents(barrelPath, program),
+    subpathExports: subpathExportedComponents(root),
     registry: uniqueNames("component registry", [
       ...legacy,
       ...providers,
@@ -225,7 +232,12 @@ export function validateInventory(
   sources: InventorySources,
   items: ReadonlyArray<InventoryItem>,
 ): string[] {
-  const errors = checkCoverage(sources.exports, sources.specimens, sources.exemptions);
+  const errors = checkCoverage(
+    sources.exports,
+    sources.specimens,
+    sources.exemptions,
+    sources.subpathExports,
+  );
   const platforms = new Set<string>(INVENTORY_PLATFORMS);
   const { r6, outgoing, deferred } = sources;
   const behaviorPlatforms = new Map(
