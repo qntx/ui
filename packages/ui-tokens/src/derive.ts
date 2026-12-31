@@ -62,7 +62,8 @@ export function contrastRatio(foreground: string, background: string): number {
  * 1. If any surface contrast is unmeasurable (NaN), return `solid` so validation reports it.
  * 2. If `solid` already meets `minContrast` against every surface, return `solid` unchanged.
  * 3. Choose the higher-contrast pole (`#FFFFFF` or `#000000`) against the first surface (flipping to
- *    the opposite pole if the first pole cannot satisfy every surface).
+ *    the opposite pole if the first pole cannot satisfy every surface; returning `solid` unchanged
+ *    if neither pole can satisfy contradictory surfaces).
  * 4. Starting from `solid`'s lightness (clamped to the first surface's lightness if on the opposite
  *    side), run 24 steps of binary search toward the chosen pole in OKLCH space, clamping chroma
  *    into sRGB at each step, and return the closest uppercase `#RRGGBB` value meeting
@@ -92,9 +93,10 @@ export function deriveAccentFg(
   const primaryPole = lighten ? "#FFFFFF" : "#000000";
   if (!surfaces.every((s) => contrastRatio(primaryPole, s) >= minContrast)) {
     const alternatePole = lighten ? "#000000" : "#FFFFFF";
-    if (surfaces.every((s) => contrastRatio(alternatePole, s) >= minContrast)) {
-      lighten = !lighten;
+    if (!surfaces.every((s) => contrastRatio(alternatePole, s) >= minContrast)) {
+      return solid;
     }
+    lighten = !lighten;
   }
   const pole = lighten ? "#FFFFFF" : "#000000";
   const surfaceOklch = toOklch(firstSurface);
@@ -193,38 +195,44 @@ export function resolveTable(
   return raw;
 }
 
-/** Wide overlay for one appearance with `accent.*` mirrored from `primary` when linked. */
+/** Wide overlay for one appearance with `accent.*` mirrored and `accent.fg` re-derived when needed. */
 export function resolveWideOverlay(
   theme: ThemeTokens,
   themeName: ThemeName,
 ): Readonly<Record<string, string>> {
   const wide = theme.wide[themeName];
-  if (!accentFollowsPrimary(theme.colors, themeName, "web") || wide["primary"] === undefined) {
-    return wide;
-  }
-  const primaryEntry = theme.colors["primary"];
-  if (primaryEntry === undefined) {
+  const followsPrimary = accentFollowsPrimary(theme.colors, themeName, "web");
+  const mirrorPrimary = followsPrimary && wide["primary"] !== undefined;
+  if (!mirrorPrimary && wide["bg.surface"] === undefined) {
     return wide;
   }
   const webBase = resolveTable(theme.colors, themeName, "web");
-  const rawPrimary = pick(primaryEntry[themeName], "web");
+  const activeSolid = mirrorPrimary ? wide["primary"] : webBase["accent.solid"];
+  const rawPrimary =
+    theme.colors["primary"] === undefined
+      ? undefined
+      : pick(theme.colors["primary"][themeName], "web");
   const rawFg =
     theme.colors["accent.fg"] === undefined
       ? undefined
       : pick(theme.colors["accent.fg"][themeName], "web");
-  const baseFgWasPinnedSeparately =
-    rawFg !== undefined && rawFg !== NEUTRAL_INK[themeName] && rawFg !== rawPrimary;
-  const next: Record<string, string> = {
-    ...wide,
-    "accent.solid": wide["primary"],
-  };
-  if (wide["accent.fg"] === undefined && !baseFgWasPinnedSeparately) {
-    const surface = wide["bg.surface"] ?? webBase["bg.surface"];
-    next["accent.fg"] =
-      surface === undefined ? wide["primary"] : deriveAccentFg(wide["primary"], surface);
+  const baseFgWasPinned =
+    rawFg !== undefined &&
+    !(rawFg === NEUTRAL_INK[themeName] && activeSolid !== NEUTRAL_INK[themeName]) &&
+    !(mirrorPrimary && rawFg === rawPrimary);
+  const next: Record<string, string> = { ...wide };
+  if (mirrorPrimary && wide["primary"] !== undefined) {
+    next["accent.solid"] = wide["primary"];
+    if (wide["accent.contrast"] === undefined && wide["onPrimary"] !== undefined) {
+      next["accent.contrast"] = wide["onPrimary"];
+    }
   }
-  if (wide["accent.contrast"] === undefined && wide["onPrimary"] !== undefined) {
-    next["accent.contrast"] = wide["onPrimary"];
+  if (wide["accent.fg"] === undefined && !baseFgWasPinned && activeSolid !== undefined) {
+    const surface = wide["bg.surface"] ?? webBase["bg.surface"];
+    const derivedFg = surface === undefined ? activeSolid : deriveAccentFg(activeSolid, surface);
+    if (mirrorPrimary || derivedFg !== webBase["accent.fg"]) {
+      next["accent.fg"] = derivedFg;
+    }
   }
   return next;
 }
@@ -238,9 +246,10 @@ export function resolveThemeAccents(
     const resolveFor = (themeName: ThemeName): ResolvedAccent => {
       const webBase = resolveTable(theme.colors, themeName, "web");
       const nativeBase = resolveTable(theme.colors, themeName, "native");
+      const wideSurface = theme.wide[themeName]["bg.surface"];
       const surfaces = [
         ...new Set(
-          [webBase["bg.surface"], nativeBase["bg.surface"]].filter(
+          [webBase["bg.surface"], wideSurface, nativeBase["bg.surface"]].filter(
             (surface): surface is string => surface !== undefined,
           ),
         ),

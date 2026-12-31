@@ -223,7 +223,9 @@ export function emitTailwindCss(tokens: Tokens, scope: Scope = "all"): string {
     const linksFgToPrimary =
       followsPrimary &&
       resolved["accent.fg"] === resolved["primary"] &&
-      (wideOverlay["primary"] === undefined || wideOverlay["accent.fg"] === wideOverlay["primary"]);
+      !Object.hasOwn(t.wide[theme], "accent.fg") &&
+      (wideOverlay["accent.fg"] === undefined ||
+        wideOverlay["accent.fg"] === (wideOverlay["primary"] ?? resolved["primary"]));
     fgFollowsPrimary[theme] = linksFgToPrimary;
     for (const [key, value] of Object.entries(resolved)) {
       if (key === "accent.solid") {
@@ -252,14 +254,15 @@ export function emitTailwindCss(tokens: Tokens, scope: Scope = "all"): string {
     for (const [key, values] of Object.entries(t.shadows)) {
       rootLines.push(`--qntx-${themedStem(theme, shadowStem(key))}: ${values[theme]};`);
     }
-    const wideLines = Object.entries(t.wide[theme]).map(
-      ([key, value]) => `--qntx-${themedStem(theme, colorStem(key))}: ${value};`,
-    );
+    const wideLines = Object.entries(t.wide[theme])
+      .filter(([key]) => !hasAccent || (key !== "accent.fg" && key !== "accent.contrast"))
+      .map(([key, value]) => `--qntx-${themedStem(theme, colorStem(key))}: ${value};`);
     if (
       hasAccent &&
       !fgFollowsPrimary[theme] &&
       wideOverlay["accent.fg"] !== undefined &&
-      wideOverlay["accent.fg"] !== resolved["accent.fg"]
+      (Object.hasOwn(t.wide[theme], "accent.fg") ||
+        wideOverlay["accent.fg"] !== resolved["accent.fg"])
     ) {
       wideLines.push(
         `--qntx-${themedStem(theme, "accent-fg")}: var(--qntx-${choiceFgStem(theme)}, ${wideOverlay["accent.fg"]});`,
@@ -268,7 +271,8 @@ export function emitTailwindCss(tokens: Tokens, scope: Scope = "all"): string {
     if (
       hasAccent &&
       wideOverlay["accent.contrast"] !== undefined &&
-      wideOverlay["accent.contrast"] !== resolved["accent.contrast"]
+      (Object.hasOwn(t.wide[theme], "accent.contrast") ||
+        wideOverlay["accent.contrast"] !== resolved["accent.contrast"])
     ) {
       wideLines.push(
         `--qntx-${themedStem(theme, "accent-contrast")}: var(--qntx-${choiceContrastStem(theme)}, ${wideOverlay["accent.contrast"]});`,

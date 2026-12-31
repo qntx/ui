@@ -4,10 +4,17 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { contrastViolations } from "../src/contrast";
 import { core } from "../src/core";
-import { deriveAccentFg, resolveTable, srgbHex } from "../src/derive";
+import {
+  deriveAccentFg,
+  resolveTable,
+  resolveThemeAccents,
+  resolveWideOverlay,
+  srgbHex,
+} from "../src/derive";
 import { emitModule } from "../src/emit/module";
 import { emitTailwindCss } from "../src/emit/tailwind";
 import { emitUniwindCss } from "../src/emit/uniwind";
+import { extendTokens } from "../src/extend";
 import { resolveAccent, resolveAccentTokens } from "../src/roles";
 import type { ThemeName, ThemeTokens } from "../src/schema";
 import { declarations, NATIVE_ENTRY, utilities, WEB_ENTRY } from "./support";
@@ -641,5 +648,94 @@ describe("accent solid vs fg split", () => {
     expect(result.malformed).toStrictEqual([]);
     expect(result.belowFloor).toStrictEqual([]);
     expect(result.changedPassing).toStrictEqual([]);
+  });
+
+  const extractWideBlock = (css: string): string =>
+    (css.split("@media (min-width: 500px)").at(-1) ?? "").split("\n}\n")[0] ?? "";
+
+  const accentFgFor = (theme: ThemeTokens, name: string): string =>
+    resolveThemeAccents(theme)[name]?.dark.fg ?? "";
+
+  const wideAccentFgFor = (theme: ThemeTokens): string =>
+    resolveWideOverlay(theme, "dark")["accent.fg"] ?? "";
+
+  it("wraps wide accent.fg and accent.contrast overrides in choice variables without duplicates", () => {
+    const theme: ThemeTokens = {
+      ...splitTheme,
+      wide: {
+        light: {},
+        dark: {
+          "bg.canvas": "#101013",
+          "accent.fg": "#5CA0FF",
+          "accent.contrast": "#FFFFFF",
+        },
+      },
+      accents: {
+        green: {
+          light: { solid: "#008932", contrast: "#FFFFFF" },
+          dark: { solid: "#30D158", contrast: "#171717" },
+        },
+      },
+    };
+    const tokens = extendTokens(core, { theme });
+    for (const scope of ["all", "extension"] as const) {
+      const wideBlock = extractWideBlock(emitTailwindCss(tokens, scope));
+      expect(wideBlock).toContain("--qntx-dark-accent-fg: var(--qntx-choice-dark-fg, #5CA0FF);");
+      expect(wideBlock).not.toContain("--qntx-dark-accent-fg: #5CA0FF;");
+      expect(wideBlock.match(/--qntx-dark-accent-fg:/g)).toHaveLength(1);
+      expect(wideBlock).toContain(
+        "--qntx-dark-accent-contrast: var(--qntx-choice-dark-contrast, #FFFFFF);",
+      );
+      expect(wideBlock).not.toContain("--qntx-dark-accent-contrast: #FFFFFF;");
+      expect(wideBlock.match(/--qntx-dark-accent-contrast:/g)).toHaveLength(1);
+    }
+  });
+
+  it("derives accent.fg across wide bg.surface overrides while preserving explicit pins", () => {
+    const { "accent.fg": _omitted, ...colorsWithoutFg } = splitColors;
+    const theme: ThemeTokens = {
+      ...splitTheme,
+      colors: {
+        ...colorsWithoutFg,
+        "bg.surface": { light: "#FFFFFF", dark: "#101013" },
+      },
+      wide: {
+        light: {},
+        dark: { "bg.surface": "#1F1F24" },
+      },
+      accents: {
+        blue: {
+          light: "#1F62F0",
+          dark: { solid: "#2C67EC", contrast: "#FFFFFF" },
+        },
+      },
+    };
+    const tokens = extendTokens(core, { theme });
+    expect(contrastViolations(tokens)).toStrictEqual([]);
+
+    const blueFg = accentFgFor(theme, "blue");
+    expect(wcagContrast(blueFg, "#101013")).toBeGreaterThanOrEqual(4.5);
+    expect(wcagContrast(blueFg, "#1F1F24")).toBeGreaterThanOrEqual(4.5);
+
+    const wideFg = wideAccentFgFor(theme);
+    expect(wcagContrast(wideFg, "#1F1F24")).toBeGreaterThanOrEqual(4.5);
+
+    const wideBlock = extractWideBlock(emitTailwindCss(tokens, "extension"));
+    expect(wideBlock).toContain(`--qntx-dark-accent-fg: var(--qntx-choice-dark-fg, ${wideFg});`);
+    expect(wideBlock).not.toContain(`--qntx-dark-accent-fg: ${wideFg};`);
+
+    const pinnedTokens = {
+      ...core,
+      theme: {
+        ...theme,
+        colors: {
+          ...theme.colors,
+          "accent.fg": { light: "#1F62F0", dark: "#2C67EC" },
+        },
+      },
+    };
+    expect(contrastViolations(pinnedTokens)).toContain(
+      "dark wide accent fallback/bg.surface 3.33 < 4.5",
+    );
   });
 });
