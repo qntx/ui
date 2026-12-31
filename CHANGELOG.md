@@ -4,6 +4,17 @@ Both packages, `@qntx/ui-tokens` and `@qntx/ui`, share one version.
 
 ## [Unreleased]
 
+## [0.2.0-next.3] - 2027-01-01
+
+- Split per-accent solid fills (`accent.solid` / `--qntx-accent-solid`, verified `>= 4.5:1`
+  against `accent.contrast`) from foreground text and icons (`accent.fg` / `--qntx-accent-fg`,
+  verified `>= 4.5:1` against narrow web, wide web, and native `bg.surface`) across web CSS,
+  native Uniwind CSS, and JS exports (`resolveAccentTokens`), with OKLCH `deriveAccentFg`
+  auto-derivation and structured `{ solid, fg?, contrast? }` accent specs.
+- Make `Card`, `SettingsSection`, and `SettingsSectionSlice` borderless by default per RFC 0008
+  while preserving internal row dividers, `prefers-contrast: more` edges, and an opt-in
+  `outlined` prop.
+
 ## [0.2.0-next.2] - 2027-01-01
 
 - Add `@qntx/ui/emoji` (`Emoji`, `EmojiImage`, `EmojiAlt`, `EmojiText`, `EmojiAssetsProvider`,
