@@ -39,7 +39,7 @@ export function EmojiPickerSearch({
     <div
       data-slot="emoji-picker-search"
       className={cn(
-        "bg-surface flex min-h-11 flex-1 flex-row items-center gap-2 rounded-full ps-4 pe-1",
+        "bg-surface flex min-h-11 min-w-0 flex-1 flex-row items-center gap-2 rounded-full ps-4 pe-1",
         className,
       )}
     >
@@ -65,7 +65,7 @@ export function EmojiPickerSearch({
             requestGridFocus();
           }
         }}
-        className="text-ink text-body placeholder:text-muted min-w-0 flex-1 border-0 bg-transparent outline-none"
+        className="text-ink text-body placeholder:text-muted w-full min-w-0 flex-1 border-0 bg-transparent outline-none"
       />
       {query === "" ? null : (
         <Pressable
@@ -75,7 +75,7 @@ export function EmojiPickerSearch({
             setQuery("");
             inputRef.current?.focus();
           }}
-          className="min-h-11 min-w-11 items-center justify-center rounded-full"
+          className="min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full"
         >
           <Icon name="close" size="inline" className="text-muted" />
         </Pressable>

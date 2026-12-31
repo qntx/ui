@@ -55,7 +55,7 @@ export function EmojiPickerSearch({
           onPress={() => {
             setQuery("");
           }}
-          className="min-h-12 min-w-12 items-center justify-center rounded-full"
+          className="min-h-12 min-w-12 shrink-0 items-center justify-center rounded-full"
         >
           <Icon name="close" size="inline" className="text-muted" />
         </Pressable>

@@ -234,4 +234,280 @@ describe("EmojiPicker (web)", () => {
     );
     expect(bad).toBeTypeOf("function");
   });
+
+  it("scrolls again when re-selecting the already active category tab", () => {
+    const onSelect = vi.fn();
+    render(<PickerHarness onSelect={onSelect} />);
+
+    const animalsSection = screen.getByTestId("emoji-picker-section-animals");
+    const scrollSpy = vi.fn();
+    animalsSection.scrollIntoView = scrollSpy;
+
+    const animalsTab = screen.getByRole("tab", { name: "Animaux" });
+    fireEvent.click(animalsTab);
+    fireEvent.click(animalsTab);
+    expect(scrollSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it("applies uncontrolled skinTone to grid cells, search results, and onSelect payloads", () => {
+    const onSelect = vi.fn();
+    const unicode = createUnicodeEmojiSource({
+      locale: "en",
+      recent: ["1f44d"],
+      strings: LOCALIZED,
+    });
+    render(
+      <UiProvider strings={testStrings}>
+        <EmojiPicker.Root sources={[unicode]} strings={LOCALIZED} onSelect={onSelect}>
+          <EmojiPicker.Header>
+            <EmojiPicker.Search />
+            <EmojiPicker.SkinTone />
+          </EmojiPicker.Header>
+          <EmojiPicker.Tabs />
+          <EmojiPicker.Grid columns={4} />
+        </EmojiPicker.Root>
+      </UiProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Teinte" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Foncee" }));
+
+    const recentSection = screen.getByTestId("emoji-picker-section-recent");
+    const thumbs = recentSection.querySelector("td");
+    expect(thumbs?.textContent).toContain("👍🏿");
+    fireEvent.click(thumbs!);
+    expect(onSelect).toHaveBeenLastCalledWith(
+      expect.objectContaining({ kind: "glyph", key: "1f44d-1f3ff", glyph: "👍🏿" }),
+    );
+
+    const input = screen.getByRole("searchbox", { name: "Rechercher" });
+    fireEvent.change(input, { target: { value: "thumbs up" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onSelect).toHaveBeenLastCalledWith(
+      expect.objectContaining({ kind: "glyph", key: "1f44d-1f3ff", glyph: "👍🏿" }),
+    );
+
+    fireEvent.change(input, { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Teinte" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Defaut" }));
+    const resetThumbs = screen.getByTestId("emoji-picker-section-recent").querySelector("td");
+    expect(resetThumbs?.textContent).toContain("👍");
+    fireEvent.click(resetThumbs!);
+    expect(onSelect).toHaveBeenLastCalledWith(
+      expect.objectContaining({ kind: "glyph", key: "1f44d", glyph: "👍" }),
+    );
+  });
+
+  it("keeps controlled skinTone, source, and query synchronized with caller props", () => {
+    const onSelect = vi.fn();
+    const onToneRefused = vi.fn();
+    const onSourceRefused = vi.fn();
+    const onQueryRefused = vi.fn();
+    const unicode = createUnicodeEmojiSource({
+      locale: "en",
+      recent: ["1f44d"],
+      strings: LOCALIZED,
+    });
+
+    function ControlledReset() {
+      const [tone, setTone] = useState<SkinTone | undefined>(undefined);
+      return (
+        <UiProvider strings={testStrings}>
+          <button
+            type="button"
+            onClick={() => {
+              setTone(undefined);
+            }}
+          >
+            Reset tone
+          </button>
+          <EmojiPicker.Root
+            sources={[unicode, CUSTOM_SOURCE]}
+            strings={LOCALIZED}
+            skinTone={tone}
+            onSkinToneChange={setTone}
+            onSelect={onSelect}
+          >
+            <EmojiPicker.Header>
+              <EmojiPicker.Search />
+              <EmojiPicker.SkinTone />
+            </EmojiPicker.Header>
+            <EmojiPicker.Tabs />
+            <EmojiPicker.Grid columns={4} />
+          </EmojiPicker.Root>
+        </UiProvider>
+      );
+    }
+
+    const { unmount } = render(<ControlledReset />);
+    fireEvent.click(screen.getByRole("button", { name: "Teinte" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Foncee" }));
+    expect(screen.getByRole("button", { name: "Teinte" }).textContent).toBe("👋🏿");
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset tone" }));
+    expect(screen.getByRole("button", { name: "Teinte" }).textContent).toBe("👋");
+    expect(screen.getByTestId("emoji-picker-section-recent").querySelector("td")?.textContent).toBe(
+      "👍",
+    );
+    unmount();
+
+    render(
+      <UiProvider strings={testStrings}>
+        <EmojiPicker.Root
+          sources={[unicode, CUSTOM_SOURCE]}
+          strings={LOCALIZED}
+          skinTone={undefined}
+          onSkinToneChange={onToneRefused}
+          source="unicode"
+          onSourceChange={onSourceRefused}
+          query=""
+          onQueryChange={onQueryRefused}
+          onSelect={onSelect}
+        >
+          <EmojiPicker.Header>
+            <EmojiPicker.Search />
+            <EmojiPicker.SkinTone />
+          </EmojiPicker.Header>
+          <EmojiPicker.Tabs />
+          <EmojiPicker.Grid columns={4} />
+        </EmojiPicker.Root>
+      </UiProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Teinte" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Foncee" }));
+    expect(onToneRefused).toHaveBeenCalledWith("1f3ff");
+    expect(screen.getByRole("button", { name: "Teinte" }).textContent).toBe("👋");
+
+    fireEvent.click(screen.getByRole("tab", { name: "Pack" }));
+    expect(onSourceRefused).toHaveBeenCalledWith("pack");
+    expect(screen.getByTestId("emoji-picker-section-recent")).toBeDefined();
+
+    const input = screen.getByRole<HTMLInputElement>("searchbox", { name: "Rechercher" });
+    fireEvent.change(input, { target: { value: "fire" } });
+    expect(onQueryRefused).toHaveBeenCalledWith("fire");
+    expect(input.value).toBe("");
+  });
+
+  it("renders custom pack image section icons and rejects malformed boundary entries", () => {
+    const onSelect = vi.fn();
+    const hostileUrl = ["java", "script:alert(1)"].join("");
+    const packWithIcons: EmojiPickerSource = {
+      key: "icons",
+      label: "Icons",
+      sections: [
+        {
+          key: "s1",
+          title: "First",
+          icon: { src: "https://cdn.example.test/pack.webp", alt: ":pack:" },
+          items: [
+            {
+              kind: "image",
+              key: "good",
+              src: "https://cdn.example.test/good.webp",
+              label: ":good:",
+            },
+          ],
+        },
+        {
+          key: "s2",
+          title: "Second",
+          icon: { src: hostileUrl, alt: ":bad:" },
+          items: [
+            {
+              kind: "image",
+              key: "good-2",
+              src: "https://cdn.example.test/good2.webp",
+              label: ":good2:",
+            },
+          ],
+        },
+      ],
+    };
+
+    const { unmount } = render(
+      <UiProvider strings={testStrings}>
+        <EmojiPicker.Root sources={[packWithIcons]} strings={LOCALIZED} onSelect={onSelect}>
+          <EmojiPicker.Tabs />
+          <EmojiPicker.Grid columns={4} />
+        </EmojiPicker.Root>
+      </UiProvider>,
+    );
+
+    const firstTab = screen.getByRole("tab", { name: "First" });
+    const firstImg = firstTab.querySelector("img");
+    expect(firstImg?.getAttribute("src")).toBe("https://cdn.example.test/pack.webp");
+    expect(firstTab.textContent).not.toContain("First");
+
+    const secondTab = screen.getByRole("tab", { name: "Second" });
+    expect(secondTab.querySelector("img")).toBeNull();
+    expect(secondTab.textContent).toContain("Second");
+    unmount();
+
+    const untrustedSources = [
+      null,
+      { key: "no-sections", label: "Broken", sections: undefined },
+      {
+        key: "partial",
+        label: "Partial",
+        sections: [
+          {
+            key: "null-icon",
+            title: "Safe",
+            icon: null,
+            items: [
+              {
+                kind: "image",
+                key: "kept",
+                src: "https://cdn.example.test/kept.webp",
+                label: ":kept:",
+              },
+              {
+                kind: "image",
+                key: "hostile-still",
+                src: "https://cdn.example.test/valid.webp",
+                stillSrc: hostileUrl,
+                label: ":hostile-still:",
+              },
+              {
+                kind: "image",
+                key: "numeric-still",
+                src: "https://cdn.example.test/valid.webp",
+                stillSrc: 123,
+                label: ":numeric-still:",
+              },
+              {
+                kind: "image",
+                key: "string-width",
+                src: "https://cdn.example.test/valid.webp",
+                width: "100",
+                label: ":string-width:",
+              },
+              {
+                kind: "image",
+                key: "nan-height",
+                src: "https://cdn.example.test/valid.webp",
+                height: Number.NaN,
+                label: ":nan-height:",
+              },
+            ],
+          },
+          { key: "missing-items", title: "Empty", items: undefined },
+        ],
+      },
+    ] as unknown as ReadonlyArray<EmojiPickerSource>;
+
+    render(
+      <UiProvider strings={testStrings}>
+        <EmojiPicker.Root sources={untrustedSources} strings={LOCALIZED} onSelect={onSelect}>
+          <EmojiPicker.Tabs />
+          <EmojiPicker.Grid columns={4} />
+        </EmojiPicker.Root>
+      </UiProvider>,
+    );
+
+    const cells = screen.getAllByRole("cell");
+    expect(cells).toHaveLength(1);
+    expect(cells[0]?.getAttribute("aria-label")).toBe(":kept:");
+  });
 });

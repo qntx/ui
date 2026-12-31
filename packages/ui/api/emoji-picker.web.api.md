@@ -61,7 +61,7 @@ export type EmojiPickerItem = {
 };
 
 // @public
-function EmojiPickerRoot(input: EmojiPickerRootProps): ReactElement;
+function EmojiPickerRoot(props: EmojiPickerRootProps): ReactElement;
 
 // @public (undocumented)
 export type EmojiPickerRootProps = {

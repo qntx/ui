@@ -37,7 +37,10 @@ export function EmojiPickerSkinTone({
   const currentKey = skinTone ?? "default";
 
   return (
-    <View className={cn("relative flex-row items-center gap-1", className)} testID={testID}>
+    <View
+      className={cn("relative shrink-0 flex-row items-center gap-1", className)}
+      testID={testID}
+    >
       <Pressable
         feedback="control"
         role="button"
@@ -46,7 +49,7 @@ export function EmojiPickerSkinTone({
         onPress={() => {
           setOpen((prev) => !prev);
         }}
-        className="bg-surface min-h-11 min-w-11 items-center justify-center rounded-full"
+        className="bg-surface min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full"
       >
         <Text className="text-xl">{SWATCH_GLYPH[currentKey]}</Text>
       </Pressable>

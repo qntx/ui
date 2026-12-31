@@ -5,6 +5,7 @@ import { ScrollView } from "../primitives/scroll-view";
 import { Text } from "../primitives/text";
 import { View } from "../primitives/view";
 import { useCn } from "../provider/ui-hooks";
+import { EmojiImage } from "./emoji-image";
 import { useEmojiPickerContext } from "./emoji-picker-context";
 import type { EmojiPickerTabsProps } from "./emoji-picker.types";
 
@@ -94,17 +95,26 @@ export function EmojiPickerTabs({
                     selected && "bg-surface",
                   )}
                 >
-                  <Text
-                    numberOfLines={1}
-                    className={cn(
-                      "text-caption",
-                      selected ? "text-ink font-semibold" : "text-muted",
-                    )}
-                  >
-                    {section.icon !== undefined && "glyph" in section.icon
-                      ? section.icon.glyph
-                      : section.title}
-                  </Text>
+                  {section.icon !== undefined && "src" in section.icon ? (
+                    <EmojiImage
+                      src={section.icon.src}
+                      alt={section.icon.alt}
+                      size="sm"
+                      decorative
+                    />
+                  ) : (
+                    <Text
+                      numberOfLines={1}
+                      className={cn(
+                        "text-caption",
+                        selected ? "text-ink font-semibold" : "text-muted",
+                      )}
+                    >
+                      {section.icon !== undefined && "glyph" in section.icon
+                        ? section.icon.glyph
+                        : section.title}
+                    </Text>
+                  )}
                 </Pressable>
               );
             })}

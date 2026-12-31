@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import type { ReactElement } from "react";
 import { FlatList } from "react-native";
 
@@ -30,8 +31,18 @@ export function EmojiPickerGrid({
   testID,
 }: EmojiPickerGridProps): ReactElement {
   const cn = useCn();
-  const { activeSource, query, results, selectItem, longPressItem, animate, strings } =
-    useEmojiPickerContext();
+  const {
+    activeSource,
+    activeCategory,
+    categoryScrollTicket,
+    query,
+    results,
+    selectItem,
+    longPressItem,
+    animate,
+    strings,
+  } = useEmojiPickerContext();
+  const listRef = useRef<FlatList<GridRow>>(null);
   const cols = Math.max(1, Math.floor(columns));
   const searching = query.trim() !== "";
 
@@ -58,12 +69,31 @@ export function EmojiPickerGrid({
     }
   }
 
+  const targetIndex =
+    activeCategory === undefined
+      ? -1
+      : data.findIndex((row) => row.type === "header" && row.key === `h:${activeCategory}`);
+
+  useEffect(() => {
+    if (categoryScrollTicket === 0 || searching || targetIndex < 0) {
+      return;
+    }
+    listRef.current?.scrollToIndex({ index: targetIndex, animated: false });
+  }, [categoryScrollTicket, searching, targetIndex]);
+
   return (
     <FlatList
+      ref={listRef}
       data={data}
       keyExtractor={(item) => item.key}
       onEndReached={activeSource?.onEndReached}
       onEndReachedThreshold={0.4}
+      onScrollToIndexFailed={({ averageItemLength, index }) => {
+        listRef.current?.scrollToOffset({
+          offset: Math.max(0, averageItemLength * index),
+          animated: false,
+        });
+      }}
       className={cn("px-3 pb-3", className)}
       testID={testID ?? "emoji-picker-grid"}
       ListEmptyComponent={

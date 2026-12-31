@@ -1,4 +1,6 @@
+import { normalizeSequence } from "@qntx/ui-emoji";
 import type { SkinTone } from "@qntx/ui-emoji";
+import { baseEmojiKey, emojiEntry, tonedEmoji } from "@qntx/ui-emoji/catalog";
 
 import type { EmojiPickerItem, EmojiPickerSection, EmojiPickerSource } from "./emoji-picker.types";
 import { safeEmojiUrl } from "./emoji-url";
@@ -15,10 +17,6 @@ export const SKIN_TONE_CHOICES: ReadonlyArray<SkinTone | undefined> = [
 export const DEFAULT_MAX_RECENT = 32;
 export const MAX_RECENT_CAP = 64;
 
-function isPositiveDimension(value: number | undefined): boolean {
-  return value === undefined || (Number.isFinite(value) && value > 0);
-}
-
 function readString(raw: unknown, field: string): string {
   if (typeof raw !== "object" || raw === null) {
     return "";
@@ -27,12 +25,81 @@ function readString(raw: unknown, field: string): string {
   return typeof value === "string" ? value : "";
 }
 
-function readNumber(raw: unknown, field: string): number | undefined {
+function readOptionalDimension(
+  raw: unknown,
+  field: string,
+): { ok: true; value?: number } | { ok: false } {
+  if (typeof raw !== "object" || raw === null) {
+    return { ok: false };
+  }
+  const value: unknown = Reflect.get(raw, field);
+  if (value === undefined) {
+    return { ok: true };
+  }
+  if (typeof value === "number" && Number.isFinite(value) && value > 0) {
+    return { ok: true, value };
+  }
+  return { ok: false };
+}
+
+function sanitizeSectionIcon(raw: unknown): EmojiPickerSection["icon"] {
   if (typeof raw !== "object" || raw === null) {
     return undefined;
   }
-  const value: unknown = Reflect.get(raw, field);
-  return typeof value === "number" ? value : undefined;
+  const rawGlyph: unknown = Reflect.get(raw, "glyph");
+  if (typeof rawGlyph === "string" && rawGlyph.trim() !== "") {
+    return { glyph: rawGlyph };
+  }
+  const rawSrc: unknown = Reflect.get(raw, "src");
+  const rawAlt: unknown = Reflect.get(raw, "alt");
+  if (typeof rawSrc === "string" && typeof rawAlt === "string" && rawAlt.trim() !== "") {
+    const src = safeEmojiUrl(rawSrc);
+    if (src !== undefined) {
+      return { src, alt: rawAlt };
+    }
+  }
+  return undefined;
+}
+
+/** Applies a Fitzpatrick skin tone to a Unicode catalog glyph item; leaves other items unchanged. */
+export function applySkinToneToItem(
+  item: EmojiPickerItem,
+  tone: SkinTone | undefined,
+): EmojiPickerItem {
+  if (item.kind !== "glyph") {
+    return item;
+  }
+  const entry = emojiEntry(baseEmojiKey(normalizeSequence(item.glyph)));
+  if (entry === undefined) {
+    return item;
+  }
+  const { key, glyph } = tonedEmoji(entry, tone);
+  if (key === item.key && glyph === item.glyph) {
+    return item;
+  }
+  return { ...item, key, glyph };
+}
+
+/** Applies a Fitzpatrick skin tone across a list of picker items. */
+export function applySkinToneToItems(
+  items: ReadonlyArray<EmojiPickerItem>,
+  tone: SkinTone | undefined,
+): EmojiPickerItem[] {
+  return items.map((item) => applySkinToneToItem(item, tone));
+}
+
+/** Applies a Fitzpatrick skin tone to every section of a picker source. */
+export function applySkinToneToSource(
+  source: EmojiPickerSource,
+  tone: SkinTone | undefined,
+): EmojiPickerSource {
+  return {
+    ...source,
+    sections: source.sections.map((section) => ({
+      ...section,
+      items: applySkinToneToItems(section.items, tone),
+    })),
+  };
 }
 
 /** Validates one picker item at the boundary; returns `undefined` for malformed or hostile items. */
@@ -54,15 +121,25 @@ export function sanitizePickerItem(raw: unknown): EmojiPickerItem | undefined {
     return { kind: "glyph", key, glyph, label };
   }
   if (kind === "image") {
-    const src = safeEmojiUrl(readString(raw, "src"));
+    const rawSrc: unknown = Reflect.get(raw, "src");
+    const src = typeof rawSrc === "string" ? safeEmojiUrl(rawSrc) : undefined;
     if (src === undefined) {
       return undefined;
     }
-    const rawStill = readString(raw, "stillSrc");
-    const stillSrc = rawStill === "" ? undefined : safeEmojiUrl(rawStill);
-    const width = readNumber(raw, "width");
-    const height = readNumber(raw, "height");
-    if (!isPositiveDimension(width) || !isPositiveDimension(height)) {
+    const rawStill: unknown = Reflect.get(raw, "stillSrc");
+    let stillSrc: string | undefined;
+    if (rawStill !== undefined) {
+      if (typeof rawStill !== "string") {
+        return undefined;
+      }
+      stillSrc = safeEmojiUrl(rawStill);
+      if (stillSrc === undefined) {
+        return undefined;
+      }
+    }
+    const width = readOptionalDimension(raw, "width");
+    const height = readOptionalDimension(raw, "height");
+    if (!width.ok || !height.ok) {
       return undefined;
     }
     return {
@@ -71,8 +148,8 @@ export function sanitizePickerItem(raw: unknown): EmojiPickerItem | undefined {
       src,
       label,
       ...(stillSrc === undefined ? {} : { stillSrc }),
-      ...(width === undefined ? {} : { width }),
-      ...(height === undefined ? {} : { height }),
+      ...(width.value === undefined ? {} : { width: width.value }),
+      ...(height.value === undefined ? {} : { height: height.value }),
     };
   }
   return undefined;
@@ -80,9 +157,13 @@ export function sanitizePickerItem(raw: unknown): EmojiPickerItem | undefined {
 
 /** Filters malformed entries and deduplicates items by `key`, keeping the first valid entry. */
 export function sanitizePickerItems(items: ReadonlyArray<EmojiPickerItem>): EmojiPickerItem[] {
+  const candidateItems: unknown = items;
+  if (!Array.isArray(candidateItems)) {
+    return [];
+  }
   const seen = new Set<string>();
   const out: EmojiPickerItem[] = [];
-  for (const raw of items) {
+  for (const raw of candidateItems) {
     const item = sanitizePickerItem(raw);
     if (item === undefined || seen.has(item.key)) {
       continue;
@@ -97,31 +178,78 @@ export function sanitizePickerItems(items: ReadonlyArray<EmojiPickerItem>): Emoj
 export function sanitizePickerSources(
   sources: ReadonlyArray<EmojiPickerSource>,
 ): EmojiPickerSource[] {
+  const candidateSources: unknown = sources;
+  if (!Array.isArray(candidateSources)) {
+    return [];
+  }
   const seenSources = new Set<string>();
   const out: EmojiPickerSource[] = [];
-  for (const source of sources) {
-    const key = source.key.trim();
-    const label = source.label.trim();
+  for (const rawSource of candidateSources) {
+    if (typeof rawSource !== "object" || rawSource === null) {
+      continue;
+    }
+    const key = readString(rawSource, "key").trim();
+    const label = readString(rawSource, "label").trim();
     if (key === "" || label === "" || seenSources.has(key)) {
+      continue;
+    }
+    const rawSections: unknown = Reflect.get(rawSource, "sections");
+    if (!Array.isArray(rawSections)) {
       continue;
     }
     seenSources.add(key);
     const seenSections = new Set<string>();
     const sections: EmojiPickerSection[] = [];
-    for (const section of source.sections) {
-      const sKey = section.key.trim();
-      const title = section.title.trim();
+    for (const rawSection of rawSections) {
+      if (typeof rawSection !== "object" || rawSection === null) {
+        continue;
+      }
+      const sKey = readString(rawSection, "key").trim();
+      const title = readString(rawSection, "title").trim();
       if (sKey === "" || title === "" || seenSections.has(sKey)) {
         continue;
       }
-      seenSections.add(sKey);
-      const items = sanitizePickerItems(section.items);
+      const rawItems: unknown = Reflect.get(rawSection, "items");
+      if (!Array.isArray(rawItems)) {
+        continue;
+      }
+      const items = sanitizePickerItems(rawItems);
       if (items.length === 0) {
         continue;
       }
-      sections.push({ ...section, key: sKey, title, items });
+      seenSections.add(sKey);
+      const icon = sanitizeSectionIcon(Reflect.get(rawSection, "icon"));
+      sections.push({
+        key: sKey,
+        title,
+        items,
+        ...(icon === undefined ? {} : { icon }),
+      });
     }
-    out.push({ ...source, key, label, sections });
+    const rawSearch: unknown = Reflect.get(rawSource, "search");
+    const rawOnEndReached: unknown = Reflect.get(rawSource, "onEndReached");
+    const rawSkinTones: unknown = Reflect.get(rawSource, "skinTones");
+    const search =
+      typeof rawSearch === "function"
+        ? (query: string): ReadonlyArray<EmojiPickerItem> => {
+            const result: unknown = Reflect.apply(rawSearch, rawSource, [query]);
+            return Array.isArray(result) ? sanitizePickerItems(result) : [];
+          }
+        : undefined;
+    const onEndReached =
+      typeof rawOnEndReached === "function"
+        ? (): void => {
+            Reflect.apply(rawOnEndReached, rawSource, []);
+          }
+        : undefined;
+    out.push({
+      key,
+      label,
+      sections,
+      ...(search === undefined ? {} : { search }),
+      ...(rawSkinTones === true ? { skinTones: true } : {}),
+      ...(onEndReached === undefined ? {} : { onEndReached }),
+    });
   }
   return out;
 }

@@ -16,6 +16,7 @@ export type EmojiPickerContextValue = {
   readonly skinTone: SkinTone | undefined;
   readonly setSkinTone: (tone: SkinTone | undefined) => void;
   readonly activeCategory: string | undefined;
+  readonly categoryScrollTicket: number;
   readonly selectCategory: (key: string) => void;
   readonly selectItem: (item: EmojiPickerItem) => void;
   readonly longPressItem: ((item: EmojiPickerItem) => void) | undefined;

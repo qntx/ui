@@ -51,6 +51,7 @@ export function EmojiPickerGrid({
   const {
     activeSource,
     activeCategory,
+    categoryScrollTicket,
     query,
     results,
     selectItem,
@@ -81,14 +82,14 @@ export function EmojiPickerGrid({
   }, [gridFocusTicket, totalItems]);
 
   useEffect(() => {
-    if (searching || activeCategory === undefined) {
+    if (categoryScrollTicket === 0 || searching || activeCategory === undefined) {
       return;
     }
     const target = sectionRefs.current.get(activeCategory);
     if (target !== undefined && typeof target.scrollIntoView === "function") {
       target.scrollIntoView({ block: "start" });
     }
-  }, [activeCategory, searching]);
+  }, [activeCategory, categoryScrollTicket, searching]);
 
   if (searching && results.length === 0) {
     return (

@@ -2,6 +2,7 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { useState } from "react";
+import { FlatList } from "react-native";
 
 import { testStrings } from "../../test-support/strings";
 import { UiProvider } from "../provider/ui-provider";
@@ -71,6 +72,28 @@ const CUSTOM_SOURCE: EmojiPickerSource = {
   ],
 };
 
+function hasImageUri(node: unknown, uri: string): boolean {
+  if (typeof node !== "object" || node === null) {
+    return false;
+  }
+  const props: unknown = Reflect.get(node, "props");
+  if (typeof props === "object" && props !== null) {
+    const src: unknown = Reflect.get(props, "source");
+    const candidates = Array.isArray(src) ? src : [src];
+    for (const candidate of candidates) {
+      if (
+        typeof candidate === "object" &&
+        candidate !== null &&
+        Reflect.get(candidate, "uri") === uri
+      ) {
+        return true;
+      }
+    }
+  }
+  const children: unknown = Reflect.get(node, "children");
+  return Array.isArray(children) && children.some((child) => hasImageUri(child, uri));
+}
+
 function Harness({
   onSelect,
   onLongPressItem,
@@ -133,5 +156,142 @@ describe("EmojiPicker (native)", () => {
       nativeEvent: { pageX: 10, pageY: 20 },
     });
     expect(onLongPress).toHaveBeenCalledTimes(1);
+  });
+
+  it("scrolls the FlatList when pressing and re-pressing a category tab", async () => {
+    const scrollToIndexSpy = jest
+      .spyOn(FlatList.prototype, "scrollToIndex")
+      .mockReturnValue(undefined);
+    const scrollToOffsetSpy = jest
+      .spyOn(FlatList.prototype, "scrollToOffset")
+      .mockReturnValue(undefined);
+    try {
+      const unicode = createUnicodeEmojiSource({ locale: "en", strings: LOCALIZED });
+      await render(
+        <UiProvider strings={testStrings}>
+          <EmojiPicker.Root sources={[unicode]} strings={LOCALIZED} onSelect={jest.fn()}>
+            <EmojiPicker.Tabs />
+            <EmojiPicker.Grid columns={4} />
+          </EmojiPicker.Root>
+        </UiProvider>,
+      );
+
+      const list = screen.getByTestId("emoji-picker-grid");
+      const data = list.props["data"] as ReadonlyArray<{ key: string }>;
+      const animalsIndex = data.findIndex((row) => row.key === "h:animals");
+      expect(animalsIndex).toBeGreaterThan(0);
+
+      const animalsTab = screen.getByLabelText("Animaux");
+      await fireEvent.press(animalsTab);
+      expect(scrollToIndexSpy).toHaveBeenCalledTimes(1);
+      expect(scrollToIndexSpy).toHaveBeenLastCalledWith({ index: animalsIndex, animated: false });
+
+      await fireEvent.press(animalsTab);
+      expect(scrollToIndexSpy).toHaveBeenCalledTimes(2);
+      expect(scrollToIndexSpy).toHaveBeenLastCalledWith({ index: animalsIndex, animated: false });
+
+      const onScrollToIndexFailed = list.props["onScrollToIndexFailed"] as
+        | ((info: {
+            index: number;
+            highestMeasuredFrameIndex: number;
+            averageItemLength: number;
+          }) => void)
+        | undefined;
+      expect(onScrollToIndexFailed).toBeDefined();
+      onScrollToIndexFailed?.({ index: 5, highestMeasuredFrameIndex: 2, averageItemLength: 48 });
+      expect(scrollToOffsetSpy).toHaveBeenCalledWith({ offset: 240, animated: false });
+    } finally {
+      scrollToIndexSpy.mockRestore();
+      scrollToOffsetSpy.mockRestore();
+    }
+  });
+
+  it("applies uncontrolled skinTone to grid cells and onSelect payloads", async () => {
+    const onSelect = jest.fn();
+    const unicode = createUnicodeEmojiSource({
+      locale: "en",
+      recent: ["1f44d"],
+      strings: LOCALIZED,
+    });
+    await render(
+      <UiProvider strings={testStrings}>
+        <EmojiPicker.Root sources={[unicode]} strings={LOCALIZED} onSelect={onSelect}>
+          <EmojiPicker.Header>
+            <EmojiPicker.Search />
+            <EmojiPicker.SkinTone />
+          </EmojiPicker.Header>
+          <EmojiPicker.Tabs />
+          <EmojiPicker.Grid columns={4} />
+        </EmojiPicker.Root>
+      </UiProvider>,
+    );
+
+    await fireEvent.press(screen.getByLabelText("Teinte"));
+    await fireEvent.press(screen.getByLabelText("Foncee"));
+    await fireEvent.press(screen.getByLabelText("thumbs up"));
+    expect(onSelect).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "glyph", key: "1f44d-1f3ff", glyph: "👍🏿" }),
+    );
+  });
+
+  it("renders custom pack image section icons and rejects malformed boundary entries", async () => {
+    const hostileUrl = ["java", "script:alert(1)"].join("");
+    const untrustedSources = [
+      {
+        key: "icons",
+        label: "Icons",
+        sections: [
+          {
+            key: "s1",
+            title: "First",
+            icon: { src: "https://cdn.example.test/pack.webp", alt: ":pack:" },
+            items: [
+              {
+                kind: "image",
+                key: "kept",
+                src: "https://cdn.example.test/kept.webp",
+                label: ":kept:",
+              },
+              {
+                kind: "image",
+                key: "bad-still",
+                src: "https://cdn.example.test/valid.webp",
+                stillSrc: hostileUrl,
+                label: ":bad-still:",
+              },
+            ],
+          },
+          {
+            key: "s2",
+            title: "Second",
+            icon: null,
+            items: [
+              {
+                kind: "image",
+                key: "ok2",
+                src: "https://cdn.example.test/ok2.webp",
+                label: ":ok2:",
+              },
+            ],
+          },
+          { key: "missing-items", title: "Empty", items: undefined },
+        ],
+      },
+    ] as unknown as ReadonlyArray<EmojiPickerSource>;
+
+    await render(
+      <UiProvider strings={testStrings}>
+        <EmojiPicker.Root sources={untrustedSources} strings={LOCALIZED} onSelect={jest.fn()}>
+          <EmojiPicker.Tabs />
+          <EmojiPicker.Grid columns={4} />
+        </EmojiPicker.Root>
+      </UiProvider>,
+    );
+
+    const firstTab = screen.getByLabelText("First");
+    expect(hasImageUri(firstTab, "https://cdn.example.test/pack.webp")).toBe(true);
+    expect(screen.queryByLabelText(":kept:")).not.toBeNull();
+    expect(screen.queryByLabelText(":bad-still:")).toBeNull();
+    expect(screen.getByLabelText("Second")).toBeDefined();
   });
 });
