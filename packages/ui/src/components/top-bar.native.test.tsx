@@ -5,6 +5,7 @@ import type * as ReactModule from "react";
 import type * as RNModule from "react-native";
 import { Platform } from "react-native";
 
+import { testStrings } from "../../test-support/strings";
 import { Text } from "../primitives/text";
 import { View } from "../primitives/view";
 import { UiProvider } from "../provider/ui-provider";
@@ -35,7 +36,7 @@ jest.mock("uniwind", () => ({
 }));
 
 async function renderBar(ui: ReactElement): Promise<void> {
-  await render(<UiProvider>{ui}</UiProvider>);
+  await render(<UiProvider strings={testStrings}>{ui}</UiProvider>);
 }
 
 afterEach(async () => {

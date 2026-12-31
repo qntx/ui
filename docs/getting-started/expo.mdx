@@ -64,10 +64,12 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { Button, Sheet, Text, UiProvider, View } from "@qntx/ui";
 
+import { strings } from "./strings";
+
 export function App() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <UiProvider>
+      <UiProvider strings={strings}>
         <View className="flex-1 items-center justify-center gap-4 p-6">
           <Text>Expo app</Text>
           <Button label="Continue" onPress={() => undefined} />

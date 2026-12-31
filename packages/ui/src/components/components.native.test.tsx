@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, jest } from "@jest/globals";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react-native";
 import type { ReactElement, ReactNode } from "react";
 
+import { testStrings } from "../../test-support/strings";
 import { haptics } from "../platform/haptics";
 import { NavigationContext } from "../platform/navigation";
 import type { Navigation } from "../platform/navigation";
@@ -22,7 +23,6 @@ import { ErrorState } from "./error-state";
 import { IconButton } from "./icon-button";
 import { NoticeRow } from "./notice-row";
 import { ProgressRing } from "./progress-ring";
-import { QrCode } from "./qr-code";
 import { RelativeTime } from "./relative-time";
 import { SegmentedControl } from "./segmented-control";
 import { SettingsRow } from "./settings-row";
@@ -47,7 +47,7 @@ afterEach(async () => {
 });
 
 async function renderUI(ui: ReactElement): Promise<void> {
-  await render(<UiProvider>{ui}</UiProvider>);
+  await render(<UiProvider strings={testStrings}>{ui}</UiProvider>);
 }
 
 function testFallback(testID: string): ReactElement {
@@ -193,7 +193,7 @@ describe("Avatar (native)", () => {
 
   it("shows the fallback again when the src changes", async () => {
     const { rerender } = await render(
-      <UiProvider>
+      <UiProvider strings={testStrings}>
         <Avatar
           name="bob"
           fallback={testFallback("bob-art")}
@@ -208,7 +208,7 @@ describe("Avatar (native)", () => {
     });
     expect(screen.queryByTestId("bob-art")).toBeNull();
     await rerender(
-      <UiProvider>
+      <UiProvider strings={testStrings}>
         <Avatar
           name="bob"
           fallback={testFallback("bob-art")}
@@ -413,7 +413,7 @@ describe("Counter (native)", () => {
     expect(screen.getByText("45.2K")).toBeOnTheScreen();
     await cleanup();
     await render(
-      <UiProvider locale="zh-Hans">
+      <UiProvider strings={testStrings} locale="zh-Hans">
         <Counter value={45200} />
       </UiProvider>,
     );
@@ -433,21 +433,6 @@ describe("RelativeTime (native)", () => {
     } finally {
       jest.restoreAllMocks();
     }
-  });
-});
-
-describe("QrCode (native)", () => {
-  it("renders a non-empty deterministic path", async () => {
-    await renderUI(<QrCode value="npub1abc" size={100} accessibilityLabel="Account QR" />);
-    expect(screen.getByLabelText("Account QR")).toBeOnTheScreen();
-  });
-
-  it("paints fixed scrim-coloured modules on an on-scrim card, centred by default", async () => {
-    await renderUI(<QrCode value="npub1abc" size={100} accessibilityLabel="Account QR" />);
-    const card = screen.getByLabelText("Account QR").parent;
-    expect(card?.props["className"]).toContain("bg-on-scrim");
-    expect(card?.props["className"]).toContain("self-center");
-    expect(screen.getByLabelText("Account QR").props["colorClassName"]).toBe("text-scrim");
   });
 });
 

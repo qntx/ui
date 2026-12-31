@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import type { HTMLAttributes, ReactElement, ReactNode } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 
+import { testStrings } from "../../test-support/strings";
 import { NavigationContext } from "../platform/navigation";
 import type { Navigation } from "../platform/navigation";
 import { UiProvider } from "../provider/ui-provider";
@@ -104,7 +105,7 @@ function makeNavigation(): Navigation {
 
 function renderViewer(ui: ReactElement): ReturnType<typeof render> {
   return render(
-    <UiProvider>
+    <UiProvider strings={testStrings}>
       <NavigationContext value={makeNavigation()}>{ui}</NavigationContext>
     </UiProvider>,
   );

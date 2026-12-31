@@ -1,8 +1,8 @@
 /**
- * Rewrites a bare `localhost` media URL to `hostname`, keeping scheme, port and path — the nip27
- * content lexer only treats hostnames containing a dot as media. Any other hostname (a dotted IP or
- * a real domain) passes through untouched, as does a non-absolute URI (e.g. a bundled asset path),
- * which carries no host to rewrite.
+ * Rewrites a bare `localhost` media URL to `hostname`, keeping scheme, port and path — for parsers
+ * that require a dotted hostname. Any other hostname (a dotted IP or a real domain) passes through
+ * untouched, as does a non-absolute URI (e.g. a bundled asset path), which carries no host to
+ * rewrite.
  */
 export function mediaHost(url: string, hostname: string): string {
   let parsed: URL;

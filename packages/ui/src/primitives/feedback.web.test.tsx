@@ -2,13 +2,14 @@ import { render, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { describe, expect, it } from "vite-plus/test";
 
+import { testStrings } from "../../test-support/strings";
 import { UiProvider } from "../provider/ui-provider";
 import { Glass } from "./glass";
 import { Skeleton } from "./skeleton";
 import { Spinner } from "./spinner";
 
 function renderUI(ui: ReactElement): ReturnType<typeof render> {
-  return render(<UiProvider>{ui}</UiProvider>);
+  return render(<UiProvider strings={testStrings}>{ui}</UiProvider>);
 }
 
 describe("Spinner (web)", () => {

@@ -2,11 +2,12 @@ import { render, screen, within } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 
+import { testStrings } from "../../test-support/strings";
 import { UiProvider } from "../provider/ui-provider";
 import { ErrorState } from "./error-state";
 
 function renderUI(ui: ReactElement): ReturnType<typeof render> {
-  return render(<UiProvider>{ui}</UiProvider>);
+  return render(<UiProvider strings={testStrings}>{ui}</UiProvider>);
 }
 
 describe("ErrorState accessibility (web)", () => {

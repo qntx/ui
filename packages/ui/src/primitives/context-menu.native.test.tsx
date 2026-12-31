@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 
+import { testStrings } from "../../test-support/strings";
 import { UiProvider } from "../provider/ui-provider";
 import { ContextMenu } from "./context-menu";
 import { ContextMenu as AndroidContextMenu } from "./context-menu.android";
@@ -24,7 +25,7 @@ beforeEach(() => {
 });
 
 const ITEMS = [
-  { key: "copy", label: "Copy NIP-05", icon: "copy" as const, onSelect: jest.fn() },
+  { key: "copy", label: "Copy handle", icon: "copy" as const, onSelect: jest.fn() },
   { key: "share", label: "Share profile", icon: "share" as const, onSelect: jest.fn() },
 ];
 
@@ -56,11 +57,11 @@ describe("ContextMenu (ios)", () => {
         <Text>dev@example.test</Text>
       </ContextMenu>,
     );
-    expect(screen.queryByTestId("ios-item-Copy NIP-05")).toBeNull();
+    expect(screen.queryByTestId("ios-item-Copy handle")).toBeNull();
     await fireEvent(screen.getByLabelText("Identity"), "longPress", {
       nativeEvent: { pageX: 10, pageY: 10 },
     });
-    const copy = screen.getByTestId("ios-item-Copy NIP-05");
+    const copy = screen.getByTestId("ios-item-Copy handle");
     expect(copy.props["accessibilityValue"]).toMatchObject({
       text: "role:default symbol:doc.on.doc",
     });
@@ -108,7 +109,7 @@ describe("ContextMenu (ios)", () => {
 describe("ContextMenu (android)", () => {
   it("opens the bottom sheet on long-press and fires the item", async () => {
     await render(
-      <UiProvider>
+      <UiProvider strings={testStrings}>
         <AndroidContextMenu feedback="control" accessibilityLabel="Identity" items={ITEMS}>
           <Text>dev@example.test</Text>
         </AndroidContextMenu>
@@ -116,7 +117,7 @@ describe("ContextMenu (android)", () => {
     );
     const trigger = screen.getByLabelText("Identity");
     await fireEvent(trigger, "longPress", { nativeEvent: { pageX: 10, pageY: 10 } });
-    const item = await screen.findByText("Copy NIP-05");
+    const item = await screen.findByText("Copy handle");
     await fireEvent.press(item);
     expect(ITEMS[0]?.onSelect).toHaveBeenCalledTimes(1);
   });
@@ -124,7 +125,7 @@ describe("ContextMenu (android)", () => {
   it("forwards taps on the content to onPress without opening the sheet", async () => {
     const onPress = jest.fn();
     await render(
-      <UiProvider>
+      <UiProvider strings={testStrings}>
         <AndroidContextMenu
           feedback="control"
           accessibilityLabel="Identity"
@@ -137,13 +138,13 @@ describe("ContextMenu (android)", () => {
     );
     await fireEvent.press(screen.getByLabelText("Identity"));
     expect(onPress).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText("Copy NIP-05")).toBeNull();
+    expect(screen.queryByText("Copy handle")).toBeNull();
   });
 
   it("flattens a sheet submenu into a heading row above its children", async () => {
     const onChild = jest.fn();
     await render(
-      <UiProvider>
+      <UiProvider strings={testStrings}>
         <AndroidContextMenu
           feedback="control"
           accessibilityLabel="More"

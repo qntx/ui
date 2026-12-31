@@ -1,6 +1,7 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 
+import { testStrings } from "../../test-support/strings";
 import { UiProvider } from "../provider/ui-provider";
 import { ActionSheet } from "./action-sheet";
 import type { MenuItem } from "./menu.types";
@@ -13,7 +14,7 @@ async function renderSheet(
   onOpenChange = jest.fn(),
 ) {
   return render(
-    <UiProvider>
+    <UiProvider strings={testStrings}>
       <ActionSheet open={open} onOpenChange={onOpenChange} title="Actions" items={items} />
     </UiProvider>,
   );
@@ -98,7 +99,7 @@ describe("ActionSheet (native)", () => {
 
   it("renders the custom header above the rows", async () => {
     await render(
-      <UiProvider>
+      <UiProvider strings={testStrings}>
         <ActionSheet
           open
           onOpenChange={() => undefined}

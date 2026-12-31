@@ -168,10 +168,11 @@ validation and native direct colour reads. An unknown or missing accent uses the
 import { ThemeSync, UiProvider } from "@qntx/ui";
 
 import * as themeTokens from "./generated/theme";
+import { strings } from "./strings";
 
 export function Root({ children }: { children: React.ReactNode }) {
   return (
-    <UiProvider classes={themeTokens.classes}>
+    <UiProvider classes={themeTokens.classes} strings={strings}>
       <ThemeSync theme="system" accent="copper" textSize="default" tokens={themeTokens} />
       {children}
     </UiProvider>

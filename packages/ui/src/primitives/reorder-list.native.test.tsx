@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import type { ReactElement } from "react";
 import { usePanGesture } from "react-native-gesture-handler";
 
+import { testStrings } from "../../test-support/strings";
 import { useReducedMotion } from "../hooks/use-reduced-motion";
 import { UiProvider } from "../provider/ui-provider";
 import { ReorderList } from "./reorder-list";
@@ -47,7 +48,7 @@ const ROW_HEIGHT = 44;
 
 function tree(items: typeof ITEMS, onMove: jest.Mock): ReactElement {
   return (
-    <UiProvider>
+    <UiProvider strings={testStrings}>
       <ReorderList
         items={items}
         keyOf={(item) => item.key}

@@ -53,12 +53,29 @@ function uniqueNames(source: string, names: string[]): Set<string> {
   return result;
 }
 
-type Scope = "wallet" | "shell";
+type Scope = "shell";
 
 function parseRfc0005Outgoing(markdown: string, modules: Map<string, string[]>) {
   const section = /### R4\.[\s\S]*?(?=\n### |\n## |$)/.exec(markdown)?.[0];
   if (section === undefined) {
     throw new Error("RFC 0005 R4 section is missing");
+  }
+  const walletSentence = /^1\. ([^.]+)\./m.exec(section)?.[1];
+  if (!walletSentence) {
+    throw new Error("RFC 0005 R4 wallet step is missing or malformed");
+  }
+  const walletNames = [...walletSentence.matchAll(/`[^`]+`/g)].map(([token]) => token.slice(1, -1));
+  if (walletNames.length === 0) {
+    throw new Error("RFC 0005 R4 wallet names are missing");
+  }
+  for (const name of uniqueNames("RFC 0005 R4", walletNames)) {
+    const moduleName = [...modules].find(([, exports]) => exports.includes(name))?.[0];
+    if (moduleName !== undefined) {
+      throw new Error(`RFC 0005 R4 removed wallet name ${name} is still exported by the barrel`);
+    }
+  }
+  if (modules.has("./generated/asset-logos.gen")) {
+    throw new Error("RFC 0005 R4 removed module ./generated/asset-logos.gen is still exported");
   }
   const outgoing = new Map<string, Scope>();
   function step(scope: Scope, sentence: string | undefined, proseModules: string[]) {
@@ -90,7 +107,6 @@ function parseRfc0005Outgoing(markdown: string, modules: Map<string, string[]>) 
       }
     }
   }
-  step("wallet", /^1\. ([^.]+)\./m.exec(section)?.[1], ["./generated/asset-logos.gen"]);
   step("shell", /^2\. ([^.]+)\./m.exec(section)?.[1], [
     "./platform/tab-bar-accessory",
     "./platform/leave-guard",
@@ -277,9 +293,6 @@ export function validateInventory(
     if (scope === "shell" && (item.ownerIssue !== 72 || item.studyIssue !== 70)) {
       errors.push(`${item.name}: #72 owns outgoing shell exports studied in #70`);
     }
-    if (scope === "wallet" && (item.ownerIssue !== 31 || item.studyIssue !== 66)) {
-      errors.push(`${item.name}: #31 owns outgoing wallet exports studied in #66`);
-    }
     if (item.name === "Button" && (item.ownerIssue !== 48 || item.studyIssue !== 66)) {
       errors.push("Button: #48 owns the pilot studied in #66");
     }
@@ -295,8 +308,8 @@ export function validateInventory(
     if (item.disposition === "foundation" && foundationOwner !== 73) {
       errors.push(`${item.name}: foundation disposition requires a #73 foundation`);
     }
-    if (scope !== "wallet" && item.ownerIssue === 31) {
-      errors.push(`${item.name}: #31 only owns outgoing wallet exports`);
+    if (item.ownerIssue === 31) {
+      errors.push(`${item.name}: #31 wallet exports have been removed`);
     }
     if (scope !== "shell" && item.ownerIssue === 72) {
       errors.push(`${item.name}: #72 only owns outgoing shell exports`);

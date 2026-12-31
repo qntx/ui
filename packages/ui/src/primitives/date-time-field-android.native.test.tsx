@@ -1,6 +1,7 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import { render, screen } from "@testing-library/react-native";
 
+import { testStrings } from "../../test-support/strings";
 import { UiProvider } from "../provider/ui-provider";
 import { DateTimeField } from "./date-time-field.android";
 
@@ -11,7 +12,7 @@ jest.mock("uniwind", () => jest.requireActual("../../testing/uniwind"));
 describe("DateTimeField (android)", () => {
   it("floors the field row with min-h so a wrapped value can grow it", async () => {
     await render(
-      <UiProvider>
+      <UiProvider strings={testStrings}>
         <DateTimeField
           value={new Date(2030, 5, 15, 12, 30, 0, 0)}
           onChange={() => undefined}

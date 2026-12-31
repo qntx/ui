@@ -5,9 +5,13 @@ import type { SpinnerGlyph } from "../primitives/spinner.types";
 import type { UiStrings } from "./strings";
 import { UiContext } from "./ui-context";
 
-/** The default texts, with the provider's translations applied. */
+/** The product's supplied UI strings. Throws when called outside `UiProvider`. */
 export function useUiStrings(): UiStrings {
-  return use(UiContext).strings;
+  const { strings } = use(UiContext);
+  if (strings === undefined) {
+    throw new Error("useUiStrings must be called within a UiProvider");
+  }
+  return strings;
 }
 
 /** The locale formatters use. */

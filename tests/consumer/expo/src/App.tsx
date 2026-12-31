@@ -20,6 +20,7 @@ import {
   UiProvider,
   View,
 } from "@qntx/ui";
+import type { UiStrings } from "@qntx/ui";
 import { Button } from "@qntx/ui/button";
 
 import * as themeTokens from "./generated/theme";
@@ -116,6 +117,33 @@ function ConsumerScreen() {
   );
 }
 
+const CONSUMER_STRINGS: UiStrings = {
+  audioPosition: "Audio position",
+  back: "Back",
+  cancel: "Cancel",
+  close: "Close",
+  copyDetails: "Copy details",
+  hidePanel: "Hide panel",
+  imageOptions: "Image options",
+  loading: "Loading",
+  moveDown: "Move down",
+  moveUp: "Move up",
+  next: "Next",
+  now: "now",
+  pause: "Pause",
+  play: "Play",
+  previous: "Previous",
+  reorderHint: "Press the up or down arrow to move",
+  retry: "Retry",
+  showPanel: "Show panel",
+  somethingWentWrong: "Something went wrong",
+  unmute: "Unmute",
+  avatarAlt: (name) => `${name}'s avatar`,
+  andOthers: (names, others) => `${names} and ${others} ${others === 1 ? "other" : "others"}`,
+  imagePosition: (position, count) => `Image ${position} of ${count}`,
+  movedTo: (position, count) => `Moved to position ${position} of ${count}`,
+};
+
 export function App({
   theme = "light",
   accent,
@@ -125,7 +153,7 @@ export function App({
 }) {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <UiProvider classes={themeTokens.classes}>
+      <UiProvider classes={themeTokens.classes} strings={CONSUMER_STRINGS}>
         <ThemeSync accent={accent} textSize="default" theme={theme} tokens={themeTokens} />
         <ScopedTheme theme={theme === "light" ? "dark" : "light"}>
           <ScopedTheme theme={theme}>

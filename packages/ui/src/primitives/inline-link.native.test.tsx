@@ -45,7 +45,7 @@ describe("InlineLink (native)", () => {
       <Providers navigation={navigation}>
         <Text>
           see{" "}
-          <InlineLink href="/users/npub1abc" accessibilityLabel="profile">
+          <InlineLink href="/users/alice" accessibilityLabel="profile">
             @name
           </InlineLink>{" "}
           for details

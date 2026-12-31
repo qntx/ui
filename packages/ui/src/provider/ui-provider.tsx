@@ -5,15 +5,14 @@ import type { ClassRegistry } from "@qntx/ui-tokens/build";
 import { cn, createCn } from "../cn";
 import { classes as coreClasses } from "../generated/tokens.gen";
 import type { SpinnerGlyph } from "../primitives/spinner.types";
-import { defaultStrings } from "./strings";
 import type { UiStrings } from "./strings";
 import { UiContext } from "./ui-context";
 import type { UiContextValue } from "./ui-context";
 
-/** The one product configuration `@qntx/ui` reads. Every field is optional. */
+/** The one product configuration `@qntx/ui` reads. `strings` is required. */
 export type UiConfig = {
-  /** Translations of the default texts; missing keys keep their English default. */
-  readonly strings?: Partial<UiStrings> | undefined;
+  /** Complete set of user-facing strings; no default copy is bundled. */
+  readonly strings: UiStrings;
   /** BCP 47 locale for dates, lists and counts. Default `en`. */
   readonly locale?: string | undefined;
   /** The product extension's class registry (`emitModule` writes it), so `useCn` merges its names. */
@@ -33,7 +32,7 @@ export function UiProvider({
   children,
 }: UiProviderProps): ReactElement {
   const value: UiContextValue = {
-    strings: { ...defaultStrings, ...strings },
+    strings,
     locale,
     cn: classes === undefined ? cn : createCn(coreClasses, classes),
     spinner,

@@ -10,6 +10,7 @@ import {
   usePanGesture,
 } from "react-native-gesture-handler";
 
+import { testStrings } from "../../test-support/strings";
 import { ChipRow } from "../components/chip-row";
 import { Audio } from "../primitives/audio";
 import { ScrollView } from "../primitives/scroll-view";
@@ -174,7 +175,7 @@ it("only the claimed drag wins", async () => {
     onScrubEnd: release,
   };
   const view = await render(
-    <UiProvider>
+    <UiProvider strings={testStrings}>
       <GestureDetector gesture={pan}>
         <View testID="parent">
           <GestureDetector gesture={pager}>
@@ -302,7 +303,7 @@ it("only the claimed drag wins", async () => {
   parent.events.end();
   expect(pans).toHaveBeenCalledTimes(1);
   await view.rerender(
-    <UiProvider>
+    <UiProvider strings={testStrings}>
       <GestureBoundary pan={pan} pager={pager}>
         <Sheet open title="Panel" onOpenChange={jest.fn()}>
           <Slider variant="scrubber" {...slider} />

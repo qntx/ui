@@ -4,8 +4,8 @@ export type VideoProps = {
   src: MediaSource;
   poster?: MediaSource | undefined;
   /**
-   * Width / height of the box, e.g. imeta dims. Without it a 16:9 placeholder holds the slot until
-   * media metadata reports the real ratio.
+   * Width / height of the box when known. Without it a 16:9 placeholder holds the slot until media
+   * metadata reports the real ratio.
    */
   aspectRatio?: number | undefined;
   /** Muted autoplay while this video is the topmost visible candidate (MEDIA-AUTOPLAY). */

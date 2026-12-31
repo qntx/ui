@@ -124,14 +124,11 @@ describe("Link (native)", () => {
     expect(navigation.replace).not.toHaveBeenCalled();
   });
 
-  it("a forced non-http href (nostr:) is inert", async () => {
+  it("a forced non-http href (custom:) is inert", async () => {
     const navigation = makeNavigation();
     await render(
       <Providers navigation={navigation}>
-        <Link
-          feedback="row"
-          href={testHttp("nostr:note1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqy352ehh")}
-        >
+        <Link feedback="row" href={testHttp("custom:item-12345")}>
           <Text>site</Text>
         </Link>
       </Providers>,

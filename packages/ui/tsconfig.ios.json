@@ -6,6 +6,6 @@
     "noEmit": false,
     "emitDeclarationOnly": true
   },
-  "include": ["src", "testing"],
+  "include": ["src", "testing", "test-support/strings.ts"],
   "exclude": ["src/**/*.web.*"]
 }

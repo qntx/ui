@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 
+import { testStrings } from "../../test-support/strings";
 import { UiProvider } from "../provider/ui-provider";
 import { ReorderList } from "./reorder-list";
 import { Text } from "./text";
@@ -16,7 +17,7 @@ const ITEMS = [
 function Harness({ onMove }: { onMove: (from: number, to: number) => void }): ReactElement {
   const [items, setItems] = useState(ITEMS);
   return (
-    <UiProvider>
+    <UiProvider strings={testStrings}>
       <ReorderList
         items={items}
         keyOf={(item) => item.key}

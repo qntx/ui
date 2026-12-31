@@ -7,6 +7,6 @@
     "noEmit": false,
     "emitDeclarationOnly": true
   },
-  "include": ["src"],
+  "include": ["src", "test-support/strings.ts"],
   "exclude": ["src/**/*.native.*", "src/**/*.ios.*", "src/**/*.android.*"]
 }

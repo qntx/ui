@@ -10,21 +10,6 @@ export const PARITY_REASONS: ReadonlyArray<ParityReason> = [
       "Only isolated subpixel rasterization of the unchanged explore glyph differs; the specimen, glyph data, sizes and colours are the same, so this is gallery-frame raster noise rather than a product change.",
   },
   {
-    match: /^gallery-content-Amount-Units-375-(light|dark)\.png$/,
-    reason:
-      "Only isolated subpixel rasterization inside the nested unit spans differs; the Amount specimen, markup, typography tokens and colours are unchanged.",
-  },
-  {
-    match: /^gallery-content-AssetMark-/,
-    reason:
-      "USDC and Base brand artwork stays out of the org package for licensing reasons (RFC §9.1); the specimen uses neutral generated coin and square logo stand-ins instead.",
-  },
-  {
-    match: /^gallery-content-NetworkMark-/,
-    reason:
-      "The Base brand mark stays out of the org package for licensing reasons (RFC §9.1); the specimen uses a neutral generated square logo stand-in instead.",
-  },
-  {
     match:
       /^gallery-(content-ReorderList-Single|forms-Slider-Default|forms-TextField-Multiline|identity-Avatar-Fallback|media-Audio-(Idle|LongDuration|PlayingShaped)|settings-SettingsRow-Bare)-375-dark\.png$/,
     reason:

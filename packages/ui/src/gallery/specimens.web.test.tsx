@@ -2,6 +2,7 @@ import { render } from "@testing-library/react";
 import type { ComponentType } from "react";
 import { expect, it, vi } from "vite-plus/test";
 
+import { testStrings } from "../../test-support/strings";
 import { NavigationContext } from "../platform/navigation";
 import type { Navigation } from "../platform/navigation";
 import { UiProvider } from "../provider/ui-provider";
@@ -30,7 +31,7 @@ const CASES = specimens
 
 it.each(CASES)("%s renders", (_name, State) => {
   const { container } = render(
-    <UiProvider>
+    <UiProvider strings={testStrings}>
       <NavigationContext value={navigation}>
         <State />
       </NavigationContext>

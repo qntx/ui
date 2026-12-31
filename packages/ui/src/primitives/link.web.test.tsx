@@ -144,14 +144,11 @@ describe("Link (web)", () => {
     expect(navigation.push).not.toHaveBeenCalled();
   });
 
-  it("a forced non-http href (nostr:) is inert", () => {
+  it("a forced non-http href (custom:) is inert", () => {
     const navigation = makeNavigation();
     render(
       <Providers navigation={navigation}>
-        <Link
-          feedback="row"
-          href={testHttp("nostr:note1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqy352ehh")}
-        >
+        <Link feedback="row" href={testHttp("custom:item-12345")}>
           site
         </Link>
       </Providers>,

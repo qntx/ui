@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { testStrings } from "../../test-support/strings";
 import { NavigationContext } from "../platform/navigation";
 import type { Navigation } from "../platform/navigation";
 import { UiProvider } from "../provider/ui-provider";
@@ -19,7 +20,7 @@ const NAV: Navigation = {
 };
 
 const ITEMS = [
-  { key: "copy", label: "Copy NIP-05", onSelect: vi.fn() },
+  { key: "copy", label: "Copy handle", onSelect: vi.fn() },
   { key: "share", label: "Share profile", onSelect: vi.fn() },
 ];
 
@@ -42,7 +43,7 @@ function stubBreakpoint(width: number): void {
 
 function renderMenu(onPress?: () => void): ReactElement {
   return (
-    <UiProvider>
+    <UiProvider strings={testStrings}>
       <NavigationContext value={NAV}>
         <ContextMenu
           feedback="control"
@@ -71,7 +72,7 @@ describe("ContextMenu (web)", () => {
     fireEvent.contextMenu(screen.getByRole("button", { name: "Identity" }));
     const menu = await screen.findByRole("menu");
     expect(menu).not.toBeNull();
-    fireEvent.click(screen.getByRole("menuitem", { name: "Copy NIP-05" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Copy handle" }));
     expect(ITEMS[0]?.onSelect).toHaveBeenCalledTimes(1);
   });
 
@@ -88,7 +89,7 @@ describe("ContextMenu (web)", () => {
     stubBreakpoint(360);
     render(renderMenu());
     fireEvent.contextMenu(screen.getByRole("button", { name: "Identity" }));
-    const item = await screen.findByRole("menuitem", { name: "Copy NIP-05" });
+    const item = await screen.findByRole("menuitem", { name: "Copy handle" });
     fireEvent.click(item);
     // The sheet runs the selection after its dismiss animation.
     await waitFor(() => {

@@ -227,7 +227,7 @@ function expectedOverlayText(shot: VisualShot): string | undefined {
   const text: Record<string, string> = {
     "ActionSheet/Default": "Mark read",
     "ConfirmDialog/Default": "Delete post?",
-    "ContextMenu/Default": "Copy NIP-05",
+    "ContextMenu/Default": "Copy handle",
     "ContextMenu/Kinds": "Copy text",
     "ContextMenu/LongLabel": "A menu item label long enough to wrap well past the row's edge",
     "Dialog/Default": "Dialog title",

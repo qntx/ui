@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { testStrings } from "../../test-support/strings";
 import { Text } from "../primitives/text";
 import { UiProvider } from "../provider/ui-provider";
 import { TopBarScreen } from "./top-bar";
@@ -13,7 +14,7 @@ vi.mock("../hooks/use-reduced-transparency", () => ({
 }));
 
 function renderBar(ui: ReactElement): void {
-  render(<UiProvider>{ui}</UiProvider>);
+  render(<UiProvider strings={testStrings}>{ui}</UiProvider>);
 }
 
 afterEach(() => {

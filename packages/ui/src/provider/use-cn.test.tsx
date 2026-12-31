@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vite-plus/test";
 
+import { testStrings } from "../../test-support/strings";
 import { Text } from "../primitives/text";
 import { UiProvider } from "./ui-provider";
 
@@ -10,6 +11,7 @@ describe("useCn", () => {
   it("merges product typography names without dropping color classes", () => {
     render(
       <UiProvider
+        strings={testStrings}
         classes={{ typography: ["test-lg"], radii: [], sizes: [], zIndex: [], shadows: [] }}
       >
         <Text className="text-test-lg text-muted">hello</Text>

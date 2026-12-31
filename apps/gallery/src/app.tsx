@@ -5,6 +5,7 @@ import { appHref, NavigationContext, ThemeSync, ToastHost, UiProvider } from "@q
 import type { AppHref, Navigation, ResolvedTheme } from "@qntx/ui";
 
 import { GalleryScreen } from "./screen";
+import { GALLERY_STRINGS } from "./strings";
 import { LARGEST_TEXT_SCALE_VARS } from "./text-scale-vars";
 
 type Route = {
@@ -134,7 +135,7 @@ export function App(): ReactElement {
 
   return (
     <NavigationContext value={navigation}>
-      <UiProvider>
+      <UiProvider strings={GALLERY_STRINGS}>
         <ThemeSync theme={route.theme} textSize="default" />
         <GalleryScreen
           group={route.group}

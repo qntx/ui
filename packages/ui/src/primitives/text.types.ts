@@ -17,8 +17,8 @@ export type TextProps = {
   /** The smallest fraction of the font size `adjustsFontSizeToFit` may reach. */
   minimumFontScale?: number | undefined;
   /**
-   * Single-line truncation mode — `"clip"` drops the ellipsis (e.g. a split npub head); `"middle"`
-   * is native-only (CSS has no middle ellipsis; web renders a tail ellipsis).
+   * Single-line truncation mode — `"clip"` drops the ellipsis (e.g. a split identifier prefix);
+   * `"middle"` is native-only (CSS has no middle ellipsis; web renders a tail ellipsis).
    */
   ellipsizeMode?: "tail" | "clip" | "middle" | undefined;
   selectable?: boolean | undefined;

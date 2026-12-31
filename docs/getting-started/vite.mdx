@@ -24,10 +24,12 @@ import { useState } from "react";
 
 import { Button, TextField, UiProvider, View } from "@qntx/ui";
 
+import { strings } from "./strings";
+
 export function App() {
   const [value, setValue] = useState("");
   return (
-    <UiProvider>
+    <UiProvider strings={strings}>
       <View className="gap-4 p-6">
         <Button label="Continue" variant="secondary" />
         <TextField value={value} onChangeText={setValue} label="Name" />

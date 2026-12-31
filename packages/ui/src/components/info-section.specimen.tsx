@@ -6,7 +6,7 @@ import { Text } from "../primitives/text";
 import { View } from "../primitives/view";
 import { InfoRow, InfoSection } from "./info-section";
 
-const NPUB = "npub1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqeqqqqqx";
+const IDENTIFIER = "id-0123456789abcdef-0123456789abcdef-0123456789abcdef-01234567";
 
 const copyable = (value: string): ReactElement => (
   <View className="flex-row items-start gap-1.5">
@@ -27,7 +27,7 @@ export const specimens = defineSpecimens({
             <InfoRow label="Name">
               <Text className="text-ink text-lg font-bold">Alice</Text>
             </InfoRow>
-            <InfoRow label="Public key">{copyable(NPUB)}</InfoRow>
+            <InfoRow label="Identifier">{copyable(IDENTIFIER)}</InfoRow>
           </InfoSection>
         </View>
       );
@@ -50,8 +50,8 @@ export const specimens = defineSpecimens({
             <InfoRow label="Client">
               <Text className="text-ink text-body">ui-web</Text>
             </InfoRow>
-            <InfoRow label="Proof of work">
-              <Text className="text-ink text-body">NIP-13 difficulty 24</Text>
+            <InfoRow label="Checksum">
+              <Text className="text-ink text-body">Verified level 24</Text>
             </InfoRow>
           </InfoSection>
         </View>
@@ -62,7 +62,7 @@ export const specimens = defineSpecimens({
         <View className="w-72">
           <InfoSection title="A section heading long enough to wrap in the gallery">
             <InfoRow label="A row label long enough to wrap across two lines">
-              {copyable(NPUB)}
+              {copyable(IDENTIFIER)}
             </InfoRow>
           </InfoSection>
         </View>

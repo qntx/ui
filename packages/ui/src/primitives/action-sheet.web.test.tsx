@@ -3,6 +3,7 @@ import type { ReactElement } from "react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { testStrings } from "../../test-support/strings";
 import { NavigationContext } from "../platform/navigation";
 import type { Navigation } from "../platform/navigation";
 import { UiProvider } from "../provider/ui-provider";
@@ -26,7 +27,7 @@ function makeNavigation(): Navigation {
 function Harness({ align }: { align?: "start" | "center" | undefined }): ReactElement {
   const [open, setOpen] = useState(true);
   return (
-    <UiProvider>
+    <UiProvider strings={testStrings}>
       <NavigationContext value={makeNavigation()}>
         <ActionSheet
           open={open}
@@ -51,7 +52,7 @@ function Harness({ align }: { align?: "start" | "center" | undefined }): ReactEl
 function OwnershipHarness(): ReactElement {
   const [open, setOpen] = useState(true);
   return (
-    <UiProvider>
+    <UiProvider strings={testStrings}>
       <NavigationContext value={makeNavigation()}>
         <ScopedTheme theme="dark">
           <ActionSheet

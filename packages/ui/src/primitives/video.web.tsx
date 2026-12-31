@@ -155,7 +155,7 @@ export function Video({
     }
   }, [muted]);
 
-  // Without imeta dims a 16:9 placeholder holds the slot until metadata reports the real size;
+  // Without declared dimensions a 16:9 placeholder holds the slot until metadata reports the real size;
   // the cache makes that a one-time reflow.
   const boxRatio = aspectRatio ?? knownAspect(src) ?? measured ?? 16 / 9;
   // The badge counts down while the preview plays; paused, ended or not yet started it shows

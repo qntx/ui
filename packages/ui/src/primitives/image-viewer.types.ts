@@ -7,7 +7,7 @@ import type { MenuItem } from "./menu.types";
 export type ImageViewerItem = {
   src: MediaSource;
   alt: string;
-  /** The note's declared imeta mime when known — the viewer menu keys GIF actions off it. */
+  /** The image's declared MIME type when known — the viewer menu keys GIF actions off it. */
   mime?: string | undefined;
   placeholder?: ImagePlaceholder | undefined;
 };

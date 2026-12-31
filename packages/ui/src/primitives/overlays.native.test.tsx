@@ -5,6 +5,7 @@ import { ScrollView as RNScrollView } from "react-native";
 import type * as Reanimated from "react-native-reanimated";
 import { useSharedValue } from "react-native-reanimated";
 
+import { testStrings } from "../../test-support/strings";
 import { UiProvider } from "../provider/ui-provider";
 import { ScrollDefaultsContext, ScrollRegistrationContext } from "../scroll/scroll-context";
 import { ScrollInset } from "../scroll/scroll-inset";
@@ -40,7 +41,7 @@ it("portals cannot drive the page", async () => {
   function Page({ open }: { open: boolean }): ReactElement {
     const props = { open, onOpenChange: jest.fn(), title: "Panel" };
     return (
-      <UiProvider>
+      <UiProvider strings={testStrings}>
         <ScrollRegistrationContext value={owner.register}>
           <ScrollDefaultsContext
             value={{ scrollOffset, contentPaddingTop: 123, onScrollBeginDrag: drag }}

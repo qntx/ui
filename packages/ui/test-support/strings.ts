@@ -1,0 +1,28 @@
+import type { UiStrings } from "../src/provider/strings";
+
+export const testStrings: UiStrings = {
+  audioPosition: "Audio position",
+  back: "Back",
+  cancel: "Cancel",
+  close: "Close",
+  copyDetails: "Copy details",
+  hidePanel: "Hide panel",
+  imageOptions: "Image options",
+  loading: "Loading",
+  moveDown: "Move down",
+  moveUp: "Move up",
+  next: "Next",
+  now: "now",
+  pause: "Pause",
+  play: "Play",
+  previous: "Previous",
+  reorderHint: "Press the up or down arrow to move",
+  retry: "Retry",
+  showPanel: "Show panel",
+  somethingWentWrong: "Something went wrong",
+  unmute: "Unmute",
+  avatarAlt: (name) => `${name}'s avatar`,
+  andOthers: (names, others) => `${names} and ${others} ${others === 1 ? "other" : "others"}`,
+  imagePosition: (position, count) => `Image ${position} of ${count}`,
+  movedTo: (position, count) => `Moved to position ${position} of ${count}`,
+};

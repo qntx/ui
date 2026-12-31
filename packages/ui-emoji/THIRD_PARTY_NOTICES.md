@@ -326,11 +326,3 @@ Attribution 4.0 International) — <https://creativecommons.org/licenses/by/4.0/
 <https://lucide.dev/license>. Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022
 as part of Feather (MIT); all other copyright (c) for Lucide are held by Lucide Contributors 2022.
 Unmodified except colour normalisation and moving the stroke attributes onto a wrapping group.
-
-## cryptocurrency-icons
-
-The SVG logos under `packages/ui/logos/` (`btc.svg` and `eth.svg`) are copied from
-`spothq/cryptocurrency-icons` (`svg/color/btc.svg` and `svg/color/eth.svg` at
-`1a63530be6e374711a8554f31b17e4cb92c25fa5`). The repository is published under CC0 1.0 —
-<https://creativecommons.org/publicdomain/zero/1.0/>. The ETH logo's two nested `<g>` wrappers are
-flattened into each path's own `fill` with identical pixels; `btc.svg` is unmodified.
