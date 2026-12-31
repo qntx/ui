@@ -71,6 +71,8 @@ export function hasCompilerMemoCache(source: string, filename = "chunk.js"): boo
 export const compilerCacheAllowlist: Readonly<Record<string, string>> = {
   "dist/native/components/top-bar-scroll.js":
     "compiler emits no events for this use-only context hook: it returns undefined or the three TopBarScrollContext fields without JSX or a recognised stateful hook",
+  "dist/native/emoji/emoji-picker-context.js":
+    "compiler emits no events for this use-only context hook: returns the EmojiPickerContext value unchanged",
   "dist/native/emoji/use-emoji-assets.js":
     "compiler emits no events for this use-only context hook: returns the EmojiAssetsContext value unchanged",
   "dist/native/hooks/token-color.native.js":
@@ -117,6 +119,8 @@ export const compilerCacheAllowlist: Readonly<Record<string, string>> = {
     "compiler emits no events for this use-only context hook: returns ScrollDragContext unchanged",
   "dist/web/components/top-bar-scroll.mjs":
     "compiler emits no events for this use-only context hook: it returns undefined or the three TopBarScrollContext fields without JSX or a recognised stateful hook",
+  "dist/web/emoji/emoji-picker-context.mjs":
+    "compiler emits no events for this use-only context hook: returns the EmojiPickerContext value unchanged",
   "dist/web/emoji/use-emoji-assets.mjs":
     "compiler emits no events for this use-only context hook: returns the EmojiAssetsContext value unchanged",
   "dist/web/gestures/shell-gesture-blocker.web.mjs":

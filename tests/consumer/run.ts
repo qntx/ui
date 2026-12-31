@@ -1000,6 +1000,16 @@ const testEmojiSubpaths = (
     [
       'import { createRoot } from "react-dom/client";',
       'import { Emoji, EmojiAlt, EmojiAssetsProvider, EmojiImage, EmojiText } from "@qntx/ui/emoji";',
+      'import { createUnicodeEmojiSource, EmojiPicker } from "@qntx/ui/emoji-picker";',
+      'import type { EmojiPickerStrings } from "@qntx/ui/emoji-picker";',
+      "const strings: EmojiPickerStrings = {",
+      '  searchLabel: "Search", searchPlaceholder: "Search", clearSearch: "Clear", recent: "Recent",',
+      '  categoriesLabel: "Categories", sourceTabsLabel: "Sources", skinToneLabel: "Skin tone",',
+      '  resultsLabel: "Results", emptyTitle: "None",',
+      '  categories: { smileys: "S", people: "P", animals: "A", food: "F", travel: "T", activities: "Ac", objects: "O", symbols: "Sy", flags: "Fl" },',
+      '  skinTones: { default: "D", "1f3fb": "1", "1f3fc": "2", "1f3fd": "3", "1f3fe": "4", "1f3ff": "5" },',
+      "};",
+      'const unicode = createUnicodeEmojiSource({ locale: "en", strings });',
       'const root = document.querySelector("#root");',
       "if (root !== null) {",
       "  createRoot(root).render(",
@@ -1008,6 +1018,10 @@ const testEmojiSubpaths = (
       '      <EmojiImage src={undefined} alt=":missing:" />',
       '      <EmojiAlt alt=":alt:" />',
       '      <EmojiText parts={[{ type: "text", text: "ok" }]} />',
+      "      <EmojiPicker.Root sources={[unicode]} strings={strings} onSelect={() => undefined}>",
+      "        <EmojiPicker.Header><EmojiPicker.Search /><EmojiPicker.SkinTone /></EmojiPicker.Header>",
+      "        <EmojiPicker.Tabs /><EmojiPicker.Grid />",
+      "      </EmojiPicker.Root>",
       "    </EmojiAssetsProvider>,",
       "  );",
       "}",
@@ -1015,9 +1029,12 @@ const testEmojiSubpaths = (
   );
   requireSuccess(execute(["bun", "install"], directory), "emoji consumer install");
   requireSuccess(execute(["bun", "run", "typecheck"], directory), "emoji consumer typecheck");
-  report.assert(true, "@qntx/ui/emoji typechecks with @qntx/ui-emoji installed");
+  report.assert(
+    true,
+    "@qntx/ui/emoji and @qntx/ui/emoji-picker typecheck with @qntx/ui-emoji installed",
+  );
   requireSuccess(execute(["bun", "run", "build"], directory), "emoji consumer build");
-  report.assert(true, "@qntx/ui/emoji builds with Vite");
+  report.assert(true, "@qntx/ui/emoji and @qntx/ui/emoji-picker build with Vite");
 };
 
 const FIXTURE_TESTS: Record<FixtureName, (directory: string) => void | Promise<void>> = {

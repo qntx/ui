@@ -108,7 +108,11 @@ function testingEntries(): Record<string, string> {
 
 const pack: PackUserConfig[] = [
   {
-    entry: { index: "src/index.ts", "emoji/index": "src/emoji/index.ts" },
+    entry: {
+      index: "src/index.ts",
+      "emoji/index": "src/emoji/index.ts",
+      "emoji/picker": "src/emoji/picker.ts",
+    },
     platform: "neutral",
     tsconfig: "tsconfig.web.json",
     fixedExtension: true,
@@ -163,6 +167,7 @@ const pack: PackUserConfig[] = [
       index: "src/index.ts",
       "components/button": "src/components/button.tsx",
       "emoji/index": "src/emoji/index.ts",
+      "emoji/picker": "src/emoji/picker.ts",
     },
     platform: "neutral",
     tsconfig: "tsconfig.ios.json",

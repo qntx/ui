@@ -71,6 +71,20 @@
         "default": "./dist/web/emoji/index.mjs"
       }
     },
+    "./emoji-picker": {
+      "browser": {
+        "types": "./dist/web/emoji/picker.d.mts",
+        "default": "./dist/web/emoji/picker.mjs"
+      },
+      "react-native": {
+        "types": "./dist/native/emoji/picker.d.ts",
+        "default": "./dist/native/emoji/picker.js"
+      },
+      "default": {
+        "types": "./dist/web/emoji/picker.d.mts",
+        "default": "./dist/web/emoji/picker.mjs"
+      }
+    },
     "./gallery": {
       "types": "./dist/gallery.d.mts",
       "default": "./dist/gallery.mjs"
