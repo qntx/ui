@@ -1,10 +1,17 @@
 import { wideControls } from "../components";
-import { resolveTable } from "../derive";
+import {
+  accentFollowsPrimary,
+  resolveTable,
+  resolveThemeAccents,
+  resolveWideOverlay,
+} from "../derive";
 import { white, black } from "../primitives";
-import type { FontFallback, ThemeTokens, Tokens } from "../schema";
+import type { FontFallback, ThemeName, ThemeTokens, Tokens } from "../schema";
 import {
   validate,
   choiceStem,
+  choiceFgStem,
+  choiceContrastStem,
   themedStem,
   textScaleStem,
   shadowStem,
@@ -73,6 +80,43 @@ function cardEdgeUtilities(wideQuery: string): string[] {
   ];
 }
 
+/**
+ * High-contrast outline drawn only under `prefers-contrast: more` so borderless cards stay
+ * distinct.
+ */
+function contrastEdgeUtilities(): string[] {
+  return [
+    "@utility contrast-edge {",
+    "  @media (prefers-contrast: more) {",
+    "    position: relative;",
+    "    &::after {",
+    '      content: "";',
+    "      position: absolute;",
+    "      inset: 0;",
+    "      pointer-events: none;",
+    "      border: 1px solid var(--color-border-default);",
+    "      border-radius: inherit;",
+    "      corner-shape: inherit;",
+    "    }",
+    "  }",
+    "}",
+    "@utility contrast-edge-open-t {",
+    "  @media (prefers-contrast: more) {",
+    "    &::after {",
+    "      border-top-width: 0;",
+    "    }",
+    "  }",
+    "}",
+    "@utility contrast-edge-open-b {",
+    "  @media (prefers-contrast: more) {",
+    "    &::after {",
+    "      border-bottom-width: 0;",
+    "    }",
+    "  }",
+    "}",
+  ];
+}
+
 function fontFallbackFaces(fontFamily: ThemeTokens["fontFamily"] | undefined): string[] {
   const faces = new Map<string, FontFallback>();
   for (const family of Object.values(fontFamily ?? {})) {
@@ -105,7 +149,8 @@ export function emitTailwindCss(tokens: Tokens, scope: Scope = "all"): string {
   const t = scales(tokens, scope);
   const all = scope === "all";
   const wideQuery = `(min-width: ${px(tokens.breakpoints.sm)})`;
-  const colorKeys = Object.keys(t.colors);
+  const hasAccent = Object.hasOwn(t.colors, "accent.solid");
+  const colorKeys = Object.keys(resolveTable(t.colors, "light", "web"));
   const themeVars = all
     ? [
         ...THEME_RESETS,
@@ -133,6 +178,12 @@ export function emitTailwindCss(tokens: Tokens, scope: Scope = "all"): string {
       ];
   const inline = [
     ...colorKeys.map((key) => `--color-${colorStem(key)}: var(--${PREFIX}-${colorStem(key)});`),
+    ...(hasAccent
+      ? [
+          `--color-accent-solid: var(--${PREFIX}-accent-solid);`,
+          `--text-color-accent: var(--${PREFIX}-accent-fg);`,
+        ]
+      : []),
     ...Object.keys(t.shadows)
       .map(shadowStem)
       .map((key) => `--${key}: var(--${PREFIX}-${key});`),
@@ -164,32 +215,73 @@ export function emitTailwindCss(tokens: Tokens, scope: Scope = "all"): string {
     );
   }
   const wideColors: string[] = [];
+  const fgFollowsPrimary: Partial<Record<ThemeName, boolean>> = {};
   for (const theme of THEMES) {
-    for (const [key, value] of Object.entries(resolveTable(t.colors, theme, "web"))) {
-      const color =
-        key === "accent.solid"
-          ? `var(--qntx-${choiceStem(theme)}, var(--qntx-${themedStem(theme, "primary")}))`
-          : value;
-      rootLines.push(`--qntx-${themedStem(theme, colorStem(key))}: ${color};`);
+    const resolved = resolveTable(t.colors, theme, "web");
+    const followsPrimary = hasAccent && accentFollowsPrimary(t.colors, theme, "web");
+    const wideOverlay = hasAccent ? resolveWideOverlay(tokens.theme, theme) : t.wide[theme];
+    const linksFgToPrimary =
+      followsPrimary &&
+      resolved["accent.fg"] === resolved["primary"] &&
+      (wideOverlay["primary"] === undefined || wideOverlay["accent.fg"] === wideOverlay["primary"]);
+    fgFollowsPrimary[theme] = linksFgToPrimary;
+    for (const [key, value] of Object.entries(resolved)) {
+      if (key === "accent.solid") {
+        const solidDefault = followsPrimary ? `var(--qntx-${themedStem(theme, "primary")})` : value;
+        rootLines.push(
+          `--qntx-${themedStem(theme, "accent")}: var(--qntx-${choiceStem(theme)}, ${solidDefault});`,
+          `--qntx-${themedStem(theme, "accent-solid")}: var(--qntx-${themedStem(theme, "accent")});`,
+        );
+        continue;
+      }
+      if (key === "accent.fg") {
+        const fgDefault = linksFgToPrimary ? `var(--qntx-${themedStem(theme, "primary")})` : value;
+        rootLines.push(
+          `--qntx-${themedStem(theme, "accent-fg")}: var(--qntx-${choiceFgStem(theme)}, ${fgDefault});`,
+        );
+        continue;
+      }
+      if (key === "accent.contrast") {
+        rootLines.push(
+          `--qntx-${themedStem(theme, "accent-contrast")}: var(--qntx-${choiceContrastStem(theme)}, ${value});`,
+        );
+        continue;
+      }
+      rootLines.push(`--qntx-${themedStem(theme, colorStem(key))}: ${value};`);
     }
     for (const [key, values] of Object.entries(t.shadows)) {
       rootLines.push(`--qntx-${themedStem(theme, shadowStem(key))}: ${values[theme]};`);
     }
-    wideColors.push(
-      ...block(
-        ":root",
-        indent(
-          Object.entries(t.wide[theme]).map(
-            ([key, value]) => `--qntx-${themedStem(theme, colorStem(key))}: ${value};`,
-          ),
-          "    ",
-        ),
-        "  ",
-      ),
+    const wideLines = Object.entries(t.wide[theme]).map(
+      ([key, value]) => `--qntx-${themedStem(theme, colorStem(key))}: ${value};`,
     );
+    if (
+      hasAccent &&
+      !fgFollowsPrimary[theme] &&
+      wideOverlay["accent.fg"] !== undefined &&
+      wideOverlay["accent.fg"] !== resolved["accent.fg"]
+    ) {
+      wideLines.push(
+        `--qntx-${themedStem(theme, "accent-fg")}: var(--qntx-${choiceFgStem(theme)}, ${wideOverlay["accent.fg"]});`,
+      );
+    }
+    if (
+      hasAccent &&
+      wideOverlay["accent.contrast"] !== undefined &&
+      wideOverlay["accent.contrast"] !== resolved["accent.contrast"]
+    ) {
+      wideLines.push(
+        `--qntx-${themedStem(theme, "accent-contrast")}: var(--qntx-${choiceContrastStem(theme)}, ${wideOverlay["accent.contrast"]});`,
+      );
+    }
+    wideColors.push(...block(":root", indent(wideLines, "    "), "  "));
   }
   const bindings = THEMES.flatMap((theme) => {
-    const keys = [...colorKeys.map(colorStem), ...Object.keys(t.shadows).map(shadowStem)];
+    const keys = [
+      ...colorKeys.map(colorStem),
+      ...(hasAccent ? ["accent-solid"] : []),
+      ...Object.keys(t.shadows).map(shadowStem),
+    ];
     if (keys.length === 0) {
       return [];
     }
@@ -204,10 +296,16 @@ export function emitTailwindCss(tokens: Tokens, scope: Scope = "all"): string {
   // variable so every descendant uses the selected stack.
   const fontBoundary =
     t.fontFamily === undefined ? [] : block(":root", ["  font-family: var(--font-sans);"]);
-  const accents = Object.entries(t.accents).flatMap(([name, choice]) =>
+  const resolvedAccents =
+    Object.keys(t.accents).length > 0 ? resolveThemeAccents(tokens.theme) : {};
+  const accents = Object.entries(resolvedAccents).flatMap(([name, choice]) =>
     block(
       `[data-accent="${name}"]`,
-      THEMES.map((theme) => `  --qntx-${choiceStem(theme)}: ${choice[theme]};`),
+      THEMES.flatMap((theme) => [
+        `  --qntx-${choiceStem(theme)}: ${choice[theme].solid};`,
+        `  --qntx-${choiceFgStem(theme)}: ${choice[theme].fg};`,
+        `  --qntx-${choiceContrastStem(theme)}: ${choice[theme].contrast};`,
+      ]),
     ),
   );
   const zs = zUtilities(t.zIndex);
@@ -223,6 +321,7 @@ export function emitTailwindCss(tokens: Tokens, scope: Scope = "all"): string {
       ? [
           "@utility text-code { font-family: var(--font-mono); }",
           ...cardEdgeUtilities(wideQuery),
+          ...contrastEdgeUtilities(),
           "",
         ]
       : []),

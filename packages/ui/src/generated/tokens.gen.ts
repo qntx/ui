@@ -107,6 +107,7 @@ export const colorRoles = {
   "accent-contrast": "accent.contrast",
   "accent-solid-hover": "accent.solidHover",
   "panel": "panel",
+  "accent-solid": "accent.solid",
 } as const;
 
 export type ColorClass = `${"bg" | "text" | "border"}-${keyof typeof colorRoles}`;

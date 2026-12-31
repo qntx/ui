@@ -3,6 +3,7 @@ export type { Core } from "./core";
 export { extendTokens } from "./extend";
 export type { Extended, NewKeysOnly } from "./extend";
 export { contrastViolations } from "./contrast";
+export { deriveAccentFg } from "./derive";
 export { emitTailwindCss } from "./emit/tailwind";
 export { emitUniwindCss } from "./emit/uniwind";
 export { emitModule } from "./emit/module";

@@ -5,10 +5,26 @@
 ```ts
 
 // @public (undocumented)
-export type AccentChoices = Readonly<Record<string, ThemedString>>;
+export type AccentChoices = Readonly<Record<string, Readonly<Record<ThemeName_2, AccentChoiceValue>>>>;
+
+// @public (undocumented)
+export type AccentChoiceValue = string | AccentSpec;
+
+// @public
+export type AccentDefinition = Readonly<Record<ThemeName_2, AccentValue>>;
 
 // @public (undocumented)
 export const accents: {};
+
+// @public
+export type AccentSpec = {
+    readonly solid: string;
+    readonly fg?: string | undefined;
+    readonly contrast?: string | undefined;
+};
+
+// @public
+export type AccentValue = string | AccentSpec;
 
 // @public
 export type Breakpoints = Readonly<Record<"sm" | "md" | "lg" | "xl", number>>;
@@ -310,6 +326,16 @@ export const radii: {
 export function resolveAccent(choices: AccentChoices, choice: string | undefined, theme: ThemeName_2, primary: string): string;
 
 // @public
+export function resolveAccentTokens(choices: AccentChoices, choice: string | undefined, theme: ThemeName_2, fallback: ResolvedAccent): ResolvedAccent;
+
+// @public
+export type ResolvedAccent = {
+    readonly solid: string;
+    readonly fg: string;
+    readonly contrast: string;
+};
+
+// @public
 type RuntimeColorValues = Readonly<Record<string, string>> & {
     readonly primary: string;
     readonly "bg.canvas": string;
@@ -331,9 +357,6 @@ export const sizes: {
         readonly native: 12;
     };
 };
-
-// @public (undocumented)
-type ThemedString = Readonly<Record<ThemeName_2, string>>;
 
 // @public (undocumented)
 export type ThemeName = (typeof themeNames)[number];

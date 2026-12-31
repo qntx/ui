@@ -1,5 +1,5 @@
 import { controls } from "../components";
-import { resolveTable, withPrimary } from "../derive";
+import { resolveTable, resolveThemeAccents, resolveWideOverlay } from "../derive";
 import type { ClassRegistry, Tokens } from "../schema";
 import { HEADER, kebab, scales, colorStem, validate, THEMES } from "./shared";
 import type { Scope } from "./shared";
@@ -57,14 +57,24 @@ export function emitModule(tokens: Tokens, scope: Scope = "all"): string {
       THEMES.map((theme) => [theme, resolveTable(t.colors, theme, "native")]),
     ),
   };
+  const themed = scope === "all" || tokens.extension?.theme !== undefined;
+  const accents = Object.keys(t.accents).length > 0 ? resolveThemeAccents(tokens.theme) : {};
   const entries: Array<[string, unknown]> = [
     ["colors", colors],
-    ["wide", Object.fromEntries(THEMES.map((name) => [name, withPrimary(t.wide[name])]))],
+    [
+      "wide",
+      Object.fromEntries(
+        THEMES.map((name) => [
+          name,
+          themed ? resolveWideOverlay(tokens.theme, name) : t.wide[name],
+        ]),
+      ),
+    ],
     ["breakpoints", tokens.breakpoints],
     ["radii", t.radii],
     ["sizes", t.sizes],
     ["typography", t.typography],
-    ["accents", t.accents],
+    ["accents", accents],
   ];
   if (scope === "all") {
     entries.push(
@@ -84,9 +94,12 @@ export function emitModule(tokens: Tokens, scope: Scope = "all"): string {
 }
 
 export function emitMetadata(tokens: Tokens): string {
-  const colorRoles = Object.fromEntries(
+  const colorRoles: Record<string, string> = Object.fromEntries(
     Object.keys(tokens.theme.colors).map((key) => [colorStem(key), key]),
   );
+  if (Object.hasOwn(tokens.theme.colors, "accent.solid")) {
+    colorRoles["accent-solid"] = "accent.solid";
+  }
   return `${moduleSource([
     ["classes", classRegistry(tokens)],
     ["breakpoints", tokens.breakpoints],

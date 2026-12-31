@@ -5,7 +5,23 @@
 ```ts
 
 // @public (undocumented)
-export type AccentChoices = Readonly<Record<string, ThemedString>>;
+export type AccentChoices = Readonly<Record<string, Readonly<Record<ThemeName, AccentChoiceValue>>>>;
+
+// @public (undocumented)
+export type AccentChoiceValue = string | AccentSpec;
+
+// @public
+export type AccentDefinition = Readonly<Record<ThemeName, AccentValue>>;
+
+// @public
+export type AccentSpec = {
+    readonly solid: string;
+    readonly fg?: string | undefined;
+    readonly contrast?: string | undefined;
+};
+
+// @public
+export type AccentValue = string | AccentSpec;
 
 // @public (undocumented)
 type Added<B, E> = { readonly [K in keyof B]: B[K] & (K extends keyof E ? E[K] : unknown); };
@@ -792,6 +808,9 @@ export type CoreTokens = Foundation & TokenScales & {
     readonly theme: ThemeTokens;
 };
 
+// @public
+export function deriveAccentFg(solid: string, surface: string | ReadonlyArray<string>, minContrast?: number): string;
+
 // @public (undocumented)
 export function emitModule(tokens: Tokens, scope?: Scope): string;
 
@@ -895,6 +914,13 @@ const platformSuffixes: {
 type RejectKnownCollisions<Table, Keys> = string extends Keys ? Table : { readonly [N in keyof Table]: N extends Keys ? never : Table[N]; };
 
 // @public
+export type ResolvedAccent = {
+    readonly solid: string;
+    readonly fg: string;
+    readonly contrast: string;
+};
+
+// @public
 export type RuntimeColorValues = Readonly<Record<string, string>> & {
     readonly primary: string;
     readonly "bg.canvas": string;
@@ -938,7 +964,7 @@ export type ThemeName = "light" | "dark";
 export type ThemeTokens = {
     readonly colors: Readonly<Record<string, ThemeColor>>;
     readonly wide: WideColors;
-    readonly accents: Readonly<Record<string, ThemedString>>;
+    readonly accents: Readonly<Record<string, AccentDefinition>>;
     readonly radii: Readonly<Record<string, number>>;
     readonly shadows: Readonly<Record<string, ThemedString>>;
     readonly fontFamily: Readonly<Record<"sans" | "mono", FontFamily>>;

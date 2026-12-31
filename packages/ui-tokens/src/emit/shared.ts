@@ -81,6 +81,8 @@ const tokenName = (key: string): boolean => /^[a-zA-Z0-9]+(?:[.-][a-zA-Z0-9]+)*$
 
 export const textScaleStem = "text-scale";
 export const choiceStem = (theme: ThemeName): string => `choice-${theme}`;
+export const choiceFgStem = (theme: ThemeName): string => `choice-${theme}-fg`;
+export const choiceContrastStem = (theme: ThemeName): string => `choice-${theme}-contrast`;
 export const themedStem = (theme: ThemeName, key: string): string => `${theme}-${key}`;
 export const shadowStem = (key: string): string => `shadow-${kebab(key)}`;
 const radiusStem = (key: string): string => `radius-${key}`;
@@ -120,11 +122,15 @@ function validateBindings(theme: ThemeTokens): void {
   const reserved = new Set([
     "white",
     "black",
+    "accent-solid",
     textScaleStem,
     ...shadows,
     ...[...dynamicRadii].flatMap((key) => [radiusStem(key), squircleStem(key)]),
     ...THEMES.flatMap((name) => [
       choiceStem(name),
+      choiceFgStem(name),
+      choiceContrastStem(name),
+      themedStem(name, "accent-solid"),
       ...[...colors, ...shadows].map((key) => themedStem(name, key)),
     ]),
   ]);
@@ -190,6 +196,9 @@ export function validateRequiredTables(theme: ThemeTokens): void {
     }
   }
   for (const key of Object.keys(stems)) {
+    if (key === "accent.fg") {
+      continue;
+    }
     if (theme.colors[key] === undefined) {
       throw new Error(`missing light role ${key}`);
     }
@@ -259,10 +268,43 @@ export function validateThemeValues(theme: ThemeTokens): void {
       throw new Error(`invalid token name ${key}`);
     }
     for (const themeName of THEMES) {
-      if (typeof accent[themeName] !== "string" || accent[themeName] === "") {
-        throw new Error(`missing accents.${key}.${themeName}`);
+      const value = accent[themeName];
+      const path = `accents.${key}.${themeName}`;
+      if (typeof value === "string") {
+        if (value === "") {
+          throw new Error(`missing ${path}`);
+        }
+        checkColor(path, value);
+        continue;
       }
-      checkColor(`accents.${key}.${themeName}`, accent[themeName]);
+      if (
+        value === undefined ||
+        value === null ||
+        typeof value !== "object" ||
+        Array.isArray(value)
+      ) {
+        throw new Error(`missing ${path}`);
+      }
+      for (const field of Object.keys(value)) {
+        if (field !== "solid" && field !== "fg" && field !== "contrast") {
+          throw new Error(`unknown ${path} key ${field}`);
+        }
+      }
+      if (typeof value.solid !== "string" || value.solid === "") {
+        throw new Error(`missing ${path}.solid`);
+      }
+      if (parse(value.solid) === undefined) {
+        throw new Error(`invalid ${path}.solid`);
+      }
+      for (const optionalField of ["fg", "contrast"] as const) {
+        const entry = value[optionalField];
+        if (entry === undefined) {
+          continue;
+        }
+        if (typeof entry !== "string" || entry === "" || parse(entry) === undefined) {
+          throw new Error(`invalid ${path}.${optionalField}`);
+        }
+      }
     }
   }
   for (const name of ["sans", "mono"] as const) {
