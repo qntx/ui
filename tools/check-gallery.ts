@@ -107,15 +107,35 @@ function checkOrphanBaselines(root: string, specimens: SpecimenRecord[], errors:
   }
 }
 
+const SUBPATH_BARRELS = [
+  "packages/ui/src/emoji/index.ts",
+  "packages/ui/src/emoji/picker.ts",
+] as const;
+
+export function subpathExportedComponents(root: string): Set<string> {
+  const names = new Set<string>();
+  for (const rel of SUBPATH_BARRELS) {
+    const path = join(root, rel);
+    if (!existsSync(path)) {
+      continue;
+    }
+    for (const name of exportedComponents(path)) {
+      names.add(name);
+    }
+  }
+  return names;
+}
+
 export function checkCoverage(
   components: ReadonlySet<string>,
   specimens: ReadonlyArray<SpecimenRecord>,
   exemptions: Readonly<Record<string, string>>,
+  subpathComponents: ReadonlySet<string> = new Set(),
 ): string[] {
   const errors: string[] = [];
   const covered = new Set<string>();
   for (const specimen of specimens) {
-    if (!components.has(specimen.component)) {
+    if (!components.has(specimen.component) && !subpathComponents.has(specimen.component)) {
       errors.push(`${specimen.file}: ${specimen.component} is not a component export of @qntx/ui`);
     }
     covered.add(specimen.component);
@@ -142,8 +162,9 @@ export function checkCoverage(
 
 export function checkGallery(root: string): string[] {
   const components = exportedComponents(join(root, "packages", "ui", "src", "index.ts"));
+  const subpathComponents = subpathExportedComponents(root);
   const specimens = collectSpecimens(root);
-  const errors = checkCoverage(components, specimens, GALLERY_EXEMPTIONS);
+  const errors = checkCoverage(components, specimens, GALLERY_EXEMPTIONS, subpathComponents);
   checkOrphanBaselines(root, specimens, errors);
   return errors;
 }

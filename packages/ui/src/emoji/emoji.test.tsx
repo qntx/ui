@@ -1,0 +1,269 @@
+// @spec EMOJI-RENDER
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+
+import { testStrings } from "../../test-support/strings";
+import { ItemVisibilityContext } from "../media/item-visibility";
+import { UiProvider } from "../provider/ui-provider";
+import { Emoji, EmojiAlt, EmojiAssetsProvider, EmojiImage, EmojiText } from "./index";
+import type { EmojiAssets } from "./index";
+
+let reducedMotion = false;
+
+function mockMatchMedia(): void {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query === "(prefers-reduced-motion: reduce)" ? reducedMotion : false,
+    media: query,
+    onchange: null,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    dispatchEvent: vi.fn(() => true),
+  }));
+}
+
+const sampleAssets: EmojiAssets = {
+  still: (sha256) => `https://cdn.example.test/still/${sha256}.webp`,
+  animated: (sha256) => `https://cdn.example.test/anim/${sha256}.webp`,
+};
+
+function renderWithUi(node: React.ReactElement, assets?: EmojiAssets) {
+  const inner =
+    assets === undefined ? node : <EmojiAssetsProvider value={assets}>{node}</EmojiAssetsProvider>;
+  return render(<UiProvider strings={testStrings}>{inner}</UiProvider>);
+}
+
+describe("emoji rendering", () => {
+  beforeEach(() => {
+    reducedMotion = false;
+    mockMatchMedia();
+  });
+
+  it("renders_unicode_and_custom_emoji", async () => {
+    const onOpen = vi.fn();
+    renderWithUi(
+      <div>
+        <Emoji glyph="😀" animate alt="Grinning face" size="lg" testID="unicode-emoji" />
+        <EmojiImage
+          src="https://cdn.example.test/custom/wave.webp"
+          stillSrc="https://cdn.example.test/custom/wave-still.webp"
+          alt=":wave:"
+          animate
+          size="md"
+          onOpen={onOpen}
+          testID="custom-emoji"
+        />
+        <EmojiAlt alt=":missing:" size="sm" testID="alt-only" />
+        <EmojiText
+          testID="emoji-text"
+          parts={[
+            { type: "text", text: "Hello " },
+            { type: "glyph", glyph: "😀" },
+            { type: "text", text: " " },
+            { type: "image", src: "https://cdn.example.test/custom/spark.webp", alt: ":spark:" },
+          ]}
+        />
+      </div>,
+      sampleAssets,
+    );
+
+    const unicode = screen.getByTestId("unicode-emoji");
+    await waitFor(() => {
+      const img = unicode.querySelector("img");
+      expect(img).not.toBeNull();
+      expect(img?.getAttribute("src")).toContain("/anim/");
+      expect(img?.getAttribute("alt")).toBe("Grinning face");
+    });
+    expect(unicode.dataset["slot"]).toBe("emoji");
+    expect(unicode.dataset["animated"]).toBe("true");
+
+    const custom = screen.getByTestId("custom-emoji");
+    expect(custom.dataset["slot"]).toBe("emoji-image");
+    expect(custom.dataset["animated"]).toBe("true");
+    const customImg = custom.querySelector("img");
+    expect(customImg?.getAttribute("src")).toBe("https://cdn.example.test/custom/wave.webp");
+    expect(customImg?.getAttribute("alt")).toBe(":wave:");
+    fireEvent.click(custom);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+
+    const altOnly = screen.getByTestId("alt-only");
+    expect(altOnly.dataset["slot"]).toBe("emoji-alt");
+    expect(altOnly.dataset["broken"]).toBe("true");
+    expect(altOnly.textContent).toBe(":missing:");
+
+    const text = screen.getByTestId("emoji-text");
+    expect(text.textContent).toContain("Hello");
+    expect(text.querySelector('[data-slot="emoji"]')).not.toBeNull();
+    expect(text.querySelector('img[alt=":spark:"]')).not.toBeNull();
+  });
+
+  it("renders static frames when reduced motion is active", async () => {
+    reducedMotion = true;
+    mockMatchMedia();
+    renderWithUi(
+      <div>
+        <Emoji glyph="😀" animate alt="Grinning face" testID="reduced-unicode" />
+        <EmojiImage
+          src="https://cdn.example.test/custom/wave.webp"
+          stillSrc="https://cdn.example.test/custom/wave-still.webp"
+          alt=":wave:"
+          animate
+          testID="reduced-custom"
+        />
+      </div>,
+      sampleAssets,
+    );
+
+    const unicode = screen.getByTestId("reduced-unicode");
+    await waitFor(() => {
+      const img = unicode.querySelector("img");
+      expect(img).not.toBeNull();
+      expect(img?.getAttribute("src")).toContain("/still/");
+    });
+    expect(unicode.dataset["still"]).toBe("true");
+    expect(Object.hasOwn(unicode.dataset, "animated")).toBe(false);
+
+    const custom = screen.getByTestId("reduced-custom");
+    expect(custom.dataset["still"]).toBe("true");
+    expect(custom.querySelector("img")?.getAttribute("src")).toBe(
+      "https://cdn.example.test/custom/wave-still.webp",
+    );
+  });
+
+  it("enforces the six-slot playback cap and frees slots on unmount", () => {
+    const ids = Array.from({ length: 7 }, (_, i) => i);
+    const { rerender } = renderWithUi(
+      <div>
+        {ids.map((i) => (
+          <EmojiImage
+            key={i}
+            src={`https://cdn.example.test/custom/${i}.webp`}
+            stillSrc={`https://cdn.example.test/custom/${i}-still.webp`}
+            alt={`:c${i}:`}
+            animate
+            testID={`slot-${i}`}
+          />
+        ))}
+      </div>,
+    );
+
+    const animatedCount = ids.filter(
+      (i) => screen.getByTestId(`slot-${i}`).dataset["animated"] === "true",
+    ).length;
+    expect(animatedCount).toBe(6);
+    expect(screen.getByTestId("slot-6").dataset["still"]).toBe("true");
+
+    rerender(
+      <UiProvider strings={testStrings}>
+        <div>
+          {ids.slice(1).map((i) => (
+            <EmojiImage
+              key={i}
+              src={`https://cdn.example.test/custom/${i}.webp`}
+              stillSrc={`https://cdn.example.test/custom/${i}-still.webp`}
+              alt={`:c${i}:`}
+              animate
+              testID={`slot-${i}`}
+            />
+          ))}
+        </div>
+      </UiProvider>,
+    );
+    expect(screen.getByTestId("slot-6").dataset["animated"]).toBe("true");
+  });
+
+  it("stays static when item visibility is false", () => {
+    renderWithUi(
+      <ItemVisibilityContext value={{ index: 0, visible: false }}>
+        <EmojiImage
+          src="https://cdn.example.test/custom/hidden.webp"
+          stillSrc="https://cdn.example.test/custom/hidden-still.webp"
+          alt=":hidden:"
+          animate
+          testID="hidden-emoji"
+        />
+      </ItemVisibilityContext>,
+    );
+    const el = screen.getByTestId("hidden-emoji");
+    expect(el.dataset["still"]).toBe("true");
+    expect(el.querySelector("img")?.getAttribute("src")).toBe(
+      "https://cdn.example.test/custom/hidden-still.webp",
+    );
+  });
+
+  it("falls back to accessible glyph or shortcode on missing, unknown, hostile, or failed assets", async () => {
+    const hostileUrls = [
+      "",
+      "   ",
+      undefined,
+      ["java", "script:alert(1)"].join(""),
+      "data:text/html,<script>alert(1)</script>",
+      "//evil.example/a.png",
+      "vbscript:msgbox(1)",
+    ];
+    renderWithUi(
+      <div>
+        <Emoji glyph="😀" testID="provider-emoji" />
+        <Emoji glyph={"\u{E000}"} alt="Unknown glyph" testID="unknown-unicode" />
+        <Emoji glyph="not-an-emoji" testID="non-emoji-string" />
+        <Emoji glyph="😀" alt="Broken unicode" testID="broken-unicode" />
+        {hostileUrls.map((url, index) => (
+          <EmojiImage key={index} src={url} alt={`:bad${index}:`} testID={`bad-custom-${index}`} />
+        ))}
+        <EmojiImage
+          src="https://cdn.example.test/custom/missing.webp"
+          alt=":missing-img:"
+          testID="error-custom"
+        />
+      </div>,
+      sampleAssets,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("provider-emoji").querySelector("img")).not.toBeNull();
+    });
+    expect(screen.getByTestId("unknown-unicode").querySelector("img")).toBeNull();
+    expect(screen.getByTestId("unknown-unicode").getAttribute("aria-label")).toBe("Unknown glyph");
+    expect(screen.getByTestId("unknown-unicode").textContent).toBe("\u{E000}");
+
+    expect(screen.getByTestId("non-emoji-string").querySelector("img")).toBeNull();
+    expect(screen.getByTestId("non-emoji-string").textContent).toBe("not-an-emoji");
+
+    const brokenUnicode = screen.getByTestId("broken-unicode");
+    await waitFor(() => {
+      expect(brokenUnicode.querySelector("img")).not.toBeNull();
+    });
+    fireEvent.error(brokenUnicode.querySelector("img")!);
+    expect(brokenUnicode.querySelector("img")).toBeNull();
+    expect(brokenUnicode.dataset["broken"]).toBe("true");
+    expect(brokenUnicode.getAttribute("aria-label")).toBe("Broken unicode");
+    expect(brokenUnicode.textContent).toBe("😀");
+
+    for (let index = 0; index < hostileUrls.length; index++) {
+      const node = screen.getByTestId(`bad-custom-${index}`);
+      expect(node.dataset["slot"]).toBe("emoji-alt");
+      expect(node.dataset["broken"]).toBe("true");
+      expect(node.textContent).toBe(`:bad${index}:`);
+    }
+
+    const errorCustom = screen.getByTestId("error-custom");
+    fireEvent.error(errorCustom.querySelector("img")!);
+    expect(screen.getByTestId("error-custom").dataset["slot"]).toBe("emoji-alt");
+    expect(screen.getByTestId("error-custom").textContent).toBe(":missing-img:");
+  });
+
+  it("renders system glyph without img when no EmojiAssetsProvider is mounted", () => {
+    renderWithUi(<Emoji glyph="😀" alt="Smile" testID="plain-glyph" />);
+    const el = screen.getByTestId("plain-glyph");
+    expect(el.querySelector("img")).toBeNull();
+    expect(el.textContent).toBe("😀");
+    expect(el.getAttribute("aria-label")).toBe("Smile");
+  });
+
+  it("hides decorative emoji from assistive tech", () => {
+    renderWithUi(<Emoji glyph="😀" decorative testID="deco-emoji" />);
+    const el = screen.getByTestId("deco-emoji");
+    expect(el.getAttribute("aria-hidden")).toBe("true");
+  });
+});

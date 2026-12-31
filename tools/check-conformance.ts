@@ -125,7 +125,32 @@ function packageEntries(root: string, names: Set<string>): string[] {
     "./native.css",
     "./package.json",
   ]);
+  const subpathModules: Readonly<Record<string, string>> = {
+    "./emoji": "emoji/index",
+    "./emoji-picker": "emoji/picker",
+  };
   for (const key of Object.keys(pkg.exports)) {
+    const modulePath = subpathModules[key];
+    if (modulePath !== undefined) {
+      const web = {
+        types: `./dist/web/${modulePath}.d.mts`,
+        default: `./dist/web/${modulePath}.mjs`,
+      };
+      const native = {
+        types: `./dist/native/${modulePath}.d.ts`,
+        default: `./dist/native/${modulePath}.js`,
+      };
+      const expected = { browser: web, "react-native": native, default: web };
+      if (JSON.stringify(Reflect.get(pkg.exports, key)) !== JSON.stringify(expected)) {
+        errors.push(
+          `${key}: ${manifest}: missing or incorrect export conditions (types first, web default)`,
+        );
+      }
+      if (!existsSync(join(root, `packages/ui/src/${modulePath}.ts`))) {
+        errors.push(`${key}: missing entry packages/ui/src/${modulePath}.ts`);
+      }
+      continue;
+    }
     if (!auxiliary.has(key) && !entries.has(key)) {
       errors.push(`${manifest}: unregistered subpath ${key}`);
     }

@@ -7,7 +7,15 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
@@ -189,6 +197,10 @@ const testVite = async (directory: string): Promise<void> => {
     "installed tree has no react-native, Expo, uniwind, or native peer packages",
     forbidden.join("\n"),
   );
+  report.assert(
+    !existsSync(join(directory, "node_modules", "@qntx", "ui-emoji")),
+    "optional peer @qntx/ui-emoji is not installed for root @qntx/ui consumers",
+  );
 
   const build = execute(["bun", "run", "build"], directory);
   requireSuccess(build, "vite build");
@@ -212,6 +224,18 @@ const testVite = async (directory: string): Promise<void> => {
       `${name} subpath isolation in dist/${entry}/modules.txt`,
       unrelated.join("\n"),
     );
+    if (name === "Button") {
+      const emojiModules = modules.filter((id) => id.includes("emoji"));
+      const jsText = walkFiles(isolated)
+        .filter((file) => file.endsWith(".js"))
+        .map((file) => readFileSync(file, "utf8"))
+        .join("\n");
+      report.assert(
+        emojiModules.length === 0 && !jsText.includes("@qntx/ui-emoji"),
+        "Button bundle pulls zero @qntx/ui-emoji modules or references",
+        emojiModules.join("\n"),
+      );
+    }
     const bytes = walkFiles(isolated)
       .filter((file) => file.endsWith(".js"))
       .reduce((sum, file) => sum + gzipSync(readFileSync(file)).length, 0);
@@ -906,6 +930,96 @@ const testExpo = (directory: string): void => {
   }
 };
 
+const testEmojiSubpaths = (
+  packPaths: { readonly ui: string; readonly tokens: string; readonly emoji: string },
+  temporaryRoot: string,
+): void => {
+  const report = new FixtureReporter("emoji");
+  const directory = mkdtempSync(join(temporaryRoot, "emoji-"));
+  const manifest = {
+    name: "qntx-consumer-emoji",
+    version: "0.0.0",
+    private: true,
+    type: "module",
+    scripts: {
+      build: "vite build",
+      typecheck: "tsc --noEmit",
+    },
+    dependencies: {
+      "@qntx/ui": `file:${packPaths.ui}`,
+      "@qntx/ui-emoji": `file:${packPaths.emoji}`,
+      "@qntx/ui-tokens": `file:${packPaths.tokens}`,
+      react: "19.3.1",
+      "react-dom": "19.3.1",
+    },
+    devDependencies: {
+      "@types/react": "19.3.4",
+      "@types/react-dom": "19.3.0",
+      "@vitejs/plugin-react": "6.4.0",
+      typescript: "7.1.2",
+      vite: "8.3.8",
+    },
+    overrides: {
+      "@qntx/ui": `file:${packPaths.ui}`,
+      "@qntx/ui-emoji": `file:${packPaths.emoji}`,
+      "@qntx/ui-tokens": `file:${packPaths.tokens}`,
+    },
+  };
+  writeFileSync(join(directory, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+  writeFileSync(
+    join(directory, "tsconfig.json"),
+    `${JSON.stringify(
+      {
+        compilerOptions: {
+          target: "ES2023",
+          lib: ["ES2023", "DOM"],
+          module: "ESNext",
+          moduleResolution: "bundler",
+          jsx: "react-jsx",
+          strict: true,
+          noEmit: true,
+          skipLibCheck: true,
+        },
+        include: ["src"],
+      },
+      null,
+      2,
+    )}\n`,
+  );
+  writeFileSync(
+    join(directory, "vite.config.ts"),
+    'import react from "@vitejs/plugin-react";\nimport { defineConfig } from "vite";\nexport default defineConfig({ plugins: [react()] });\n',
+  );
+  writeFileSync(
+    join(directory, "index.html"),
+    '<!doctype html><html lang="en"><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>\n',
+  );
+  mkdirSync(join(directory, "src"), { recursive: true });
+  writeFileSync(
+    join(directory, "src", "main.tsx"),
+    [
+      'import { createRoot } from "react-dom/client";',
+      'import { Emoji, EmojiAlt, EmojiAssetsProvider, EmojiImage, EmojiText } from "@qntx/ui/emoji";',
+      'const root = document.querySelector("#root");',
+      "if (root !== null) {",
+      "  createRoot(root).render(",
+      "    <EmojiAssetsProvider value={{ still: () => undefined, animated: () => undefined }}>",
+      '      <Emoji glyph="😀" alt="smile" />',
+      '      <EmojiImage src={undefined} alt=":missing:" />',
+      '      <EmojiAlt alt=":alt:" />',
+      '      <EmojiText parts={[{ type: "text", text: "ok" }]} />',
+      "    </EmojiAssetsProvider>,",
+      "  );",
+      "}",
+    ].join("\n"),
+  );
+  requireSuccess(execute(["bun", "install"], directory), "emoji consumer install");
+  requireSuccess(execute(["bun", "run", "typecheck"], directory), "emoji consumer typecheck");
+  report.assert(true, "@qntx/ui/emoji typechecks with @qntx/ui-emoji installed");
+  requireSuccess(execute(["bun", "run", "build"], directory), "emoji consumer build");
+  report.assert(true, "@qntx/ui/emoji builds with Vite");
+};
+
 const FIXTURE_TESTS: Record<FixtureName, (directory: string) => void | Promise<void>> = {
   vite: testVite,
   next: testNext,
@@ -941,6 +1055,15 @@ const main = async (): Promise<number> => {
       } catch (error) {
         console.error(`1 ${fixture}: ${error instanceof Error ? error.message : String(error)}`);
         results.push({ fixture, code: 1 });
+      }
+    }
+    if (selected === undefined || selected === "vite") {
+      try {
+        testEmojiSubpaths(packs, temporaryRoot);
+        console.log("0 emoji: all assertions passed");
+      } catch (error) {
+        console.error(`1 emoji: ${error instanceof Error ? error.message : String(error)}`);
+        results.push({ fixture: "vite", code: 1 });
       }
     }
   } catch (error) {

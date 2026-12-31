@@ -36,6 +36,8 @@ const config: UserConfig = defineConfig({
     extensions: [".web.tsx", ".web.ts", ".tsx", ".ts", ".mts", ".mjs", ".jsx", ".js", ".json"],
     alias: [
       { find: /^@qntx\/ui\/gallery$/, replacement: join(UI_SRC, "gallery", "index.ts") },
+      { find: /^@qntx\/ui\/emoji$/, replacement: join(UI_SRC, "emoji", "index.ts") },
+      { find: /^@qntx\/ui\/emoji-picker$/, replacement: join(UI_SRC, "emoji", "picker.ts") },
       { find: /^@qntx\/ui$/, replacement: join(UI_SRC, "index.ts") },
     ],
   },

@@ -57,6 +57,20 @@
         "default": "./dist/web/components/button.mjs"
       }
     },
+    "./emoji": {
+      "browser": {
+        "types": "./dist/web/emoji/index.d.mts",
+        "default": "./dist/web/emoji/index.mjs"
+      },
+      "react-native": {
+        "types": "./dist/native/emoji/index.d.ts",
+        "default": "./dist/native/emoji/index.js"
+      },
+      "default": {
+        "types": "./dist/web/emoji/index.d.mts",
+        "default": "./dist/web/emoji/index.mjs"
+      }
+    },
     "./gallery": {
       "types": "./dist/gallery.d.mts",
       "default": "./dist/gallery.mjs"
@@ -73,8 +87,8 @@
     "access": "public"
   },
   "scripts": {
-    "build": "vp run @qntx/ui-tokens#build && vp pack",
-    "test": "vp run @qntx/ui-tokens#build && vp test --coverage && jest --coverage",
+    "build": "vp run @qntx/ui-tokens#build && vp run @qntx/ui-emoji#build && vp pack",
+    "test": "vp run @qntx/ui-tokens#build && vp run @qntx/ui-emoji#build && vp test --coverage && jest --coverage",
     "check:pkg": "vp pack && bun ../../tools/check-dist-deps.ts . && bun ../../tools/check-api.ts . && bun ../../tools/check-compiled-output.ts && bun ../../tools/check-worklets.ts && bun ../../tools/check-pack.ts && publint && attw --pack . --profile esm-only --exclude-entrypoints ./web.css ./native.css './testing/*'",
     "gen:icons": "bun scripts/gen-icons.ts"
   },
@@ -95,6 +109,7 @@
     "@expo/ui": "58.2.1",
     "@jest/globals": "30.5.2",
     "@lodev09/react-native-true-sheet": "4.2.3",
+    "@qntx/ui-emoji": "0.2.0-next.0",
     "@react-native-masked-view/masked-view": "0.3.2",
     "@react-native/jest-preset": "0.88.2",
     "@rolldown/plugin-babel": "0.3.2",
@@ -141,6 +156,7 @@
   "peerDependencies": {
     "@expo/ui": "~58.2.1",
     "@lodev09/react-native-true-sheet": "~4.2.3",
+    "@qntx/ui-emoji": "0.2.0-next.0",
     "@react-native-masked-view/masked-view": "~0.3.2",
     "expo-audio": "~58.0.12",
     "expo-blur": "~58.0.7",
@@ -169,6 +185,9 @@
       "optional": true
     },
     "@lodev09/react-native-true-sheet": {
+      "optional": true
+    },
+    "@qntx/ui-emoji": {
       "optional": true
     },
     "@react-native-masked-view/masked-view": {
