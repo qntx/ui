@@ -13,6 +13,7 @@ export function Switch({
   testID,
 }: SwitchProps): ReactElement {
   const accent = useResolveClassNames("bg-accent");
+  const accentContrast = useResolveClassNames("bg-accent-contrast");
   const line = useResolveClassNames("bg-line-strong");
   const thumb = useResolveClassNames("bg-on-scrim");
   return (
@@ -28,7 +29,7 @@ export function Switch({
       accessibilityLabel={label}
       testID={testID}
       trackColor={{ true: accent.backgroundColor, false: line.backgroundColor }}
-      thumbColor={thumb.backgroundColor}
+      thumbColor={value ? accentContrast.backgroundColor : thumb.backgroundColor}
     />
   );
 }

@@ -42,13 +42,18 @@ export function emitUniwindCss(tokens: Tokens, scope: Scope = "all"): string {
   validate(tokens);
   const t = scales(tokens, scope);
   const all = scope === "all";
-  const colorKeys = Object.keys(t.colors);
+  const hasAccent = Object.hasOwn(t.colors, "accent.solid");
+  const colorKeys = Object.keys(resolveTable(t.colors, "light", "native"));
   const variants: string[] = [];
   for (const theme of THEMES) {
+    const resolved = resolveTable(t.colors, theme, "native");
+    const accentSolid = resolved["accent.solid"];
+    const accentFg = resolved["accent.fg"];
     const lines = [
-      ...Object.entries(resolveTable(t.colors, theme, "native")).map(
-        ([key, value]) => `--color-${colorStem(key)}: ${value};`,
-      ),
+      ...Object.entries(resolved).map(([key, value]) => `--color-${colorStem(key)}: ${value};`),
+      ...(hasAccent && accentSolid !== undefined && accentFg !== undefined
+        ? [`--color-accent-solid: ${accentSolid};`, `--text-color-accent: ${accentFg};`]
+        : []),
       ...Object.entries(t.shadows).map(
         ([key, values]) => `--${shadowStem(key)}: ${values[theme]};`,
       ),
@@ -100,6 +105,7 @@ export function emitUniwindCss(tokens: Tokens, scope: Scope = "all"): string {
   // Register the themeable colours after the namespace reset so Tailwind emits colour utilities.
   const placeholders = [
     ...colorKeys.map((key) => `--color-${colorStem(key)}: unset;`),
+    ...(hasAccent ? ["--color-accent-solid: unset;", "--text-color-accent: unset;"] : []),
     ...Object.keys(t.shadows).map((name) => `--${shadowStem(name)}: unset;`),
     ...(all ? [`--color-white: ${white};`, `--color-black: ${black};`] : []),
   ];

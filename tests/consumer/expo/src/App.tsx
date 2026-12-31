@@ -87,6 +87,13 @@ function ConsumerScreen() {
         </View>
       </ContextMenu>
       <View className="bg-accent h-2 w-2" testID="consumer-native-accent-probe" />
+      <View className="bg-accent-solid h-2 w-2" testID="consumer-native-accent-solid-probe" />
+      <Text className="text-accent" testID="consumer-native-accent-fg-probe">
+        Accent fg probe
+      </Text>
+      <Text className="text-accent-contrast" testID="consumer-native-accent-contrast-probe">
+        Accent contrast probe
+      </Text>
       <View className="bg-product-fill rounded-card p-3" testID="consumer-native-product-surface">
         <Text className="text-product font-sans" testID="consumer-native-product-text">
           Native product token surface

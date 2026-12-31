@@ -7,7 +7,7 @@ import {
   accents as neutralAccents,
   breakpoints as neutralBreakpoints,
   colors as neutralColors,
-  resolveAccent,
+  resolveAccentTokens,
   themeNames,
   wide as neutralWide,
 } from "@qntx/ui-tokens";
@@ -70,16 +70,35 @@ export function ThemeSync({
       subscription.remove();
     };
   }, [theme]);
-  // SET-ACCENT: both themes' accent variable, so a later theme switch keeps the choice.
+  // SET-ACCENT: both themes' accent variables, so a later theme switch keeps the choice.
   useLayoutEffect(() => {
     for (const name of themeNames) {
+      const palette = tokens.colors.native[name];
+      const neutral = neutralColors.native[name];
+      const solid =
+        palette["accent.solid"] !== undefined && palette["accent.solid"] !== neutral["accent.solid"]
+          ? palette["accent.solid"]
+          : palette.primary;
+      const fg =
+        palette["accent.fg"] !== undefined && palette["accent.fg"] !== neutral["accent.fg"]
+          ? palette["accent.fg"]
+          : solid;
+      const contrast =
+        palette["accent.contrast"] !== undefined &&
+        palette["accent.contrast"] !== neutral["accent.contrast"]
+          ? palette["accent.contrast"]
+          : (palette["onPrimary"] ?? neutral["accent.contrast"]);
+      const resolved = resolveAccentTokens(tokens.accents, accent, name, {
+        solid,
+        fg,
+        contrast,
+      });
       Uniwind.updateCSSVariables(name, {
-        "--color-accent": resolveAccent(
-          tokens.accents,
-          accent,
-          name,
-          tokens.colors.native[name].primary,
-        ),
+        "--color-accent": resolved.solid,
+        "--color-accent-solid": resolved.solid,
+        "--color-accent-fg": resolved.fg,
+        "--text-color-accent": resolved.fg,
+        "--color-accent-contrast": resolved.contrast,
       });
     }
   }, [accent, tokens]);

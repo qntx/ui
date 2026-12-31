@@ -40,15 +40,27 @@ export type UniwindMock = {
  * ```
  */
 export function createUniwindMock(extensionLightColors: UniwindMockThemeColors = {}): UniwindMock {
+  const hasExplicitAccentFg = Object.hasOwn(extensionLightColors, "accent.fg");
   const lightColors: UniwindMockThemeColors = Object.fromEntries([
     ...Object.entries(colorRoles).map(([stem, role]) => [stem, colors.native.light[role]] as const),
-    ...Object.entries(extensionLightColors).map(
-      ([role, value]) =>
-        [
-          role.replaceAll(".", "-").replaceAll(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`),
-          value,
-        ] as const,
-    ),
+    ...Object.entries(extensionLightColors).flatMap(([role, value]) => {
+      const stem = role
+        .replaceAll(".", "-")
+        .replaceAll(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+      if (role === "accent.solid") {
+        return hasExplicitAccentFg
+          ? ([
+              ["accent", value],
+              [stem, value],
+            ] as const)
+          : ([
+              ["accent", value],
+              [stem, value],
+              ["accent-fg", value],
+            ] as const);
+      }
+      return [[stem, value]] as const;
+    }),
   ]);
 
   return {
@@ -59,12 +71,16 @@ export function createUniwindMock(extensionLightColors: UniwindMockThemeColors =
         if (match === null) {
           continue;
         }
-        const color = lightColors[match[2] ?? ""];
-        if (color === undefined) {
-          continue;
-        }
+        const stem = match[2] ?? "";
         const prop = COLOR_PROPS[match[1] ?? ""];
         if (prop === undefined) {
+          continue;
+        }
+        const color =
+          match[1] === "text" && stem === "accent"
+            ? (lightColors["accent-fg"] ?? lightColors["accent"])
+            : lightColors[stem];
+        if (color === undefined) {
           continue;
         }
         style[prop] = match[3] === undefined ? color : withAlpha(color, Number(match[3]) / 100);

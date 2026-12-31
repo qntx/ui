@@ -2,14 +2,28 @@ import { afterEach, describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { Platform } from "react-native";
 
+import type * as UniwindModule from "../../testing/uniwind";
+import { createUniwindMock } from "../../testing/uniwind";
 import { haptics } from "../platform/haptics";
 import { Checkbox } from "./checkbox";
 import { Slider } from "./slider";
 import { Switch } from "./switch";
 
+let mockActiveUniwind: ReturnType<typeof createUniwindMock> | undefined;
+
+jest.mock("uniwind", () => {
+  const actual = jest.requireActual<typeof UniwindModule>("../../testing/uniwind");
+  return {
+    ...actual,
+    useResolveClassNames: (className: string) =>
+      (mockActiveUniwind ?? actual).useResolveClassNames(className),
+  };
+});
+
 describe("Switch (native)", () => {
   afterEach(() => {
     Platform.OS = "ios";
+    mockActiveUniwind = undefined;
   });
 
   it("exposes switch state and reports changes", async () => {
@@ -43,6 +57,26 @@ describe("Switch (native)", () => {
     await render(<Switch value={false} onValueChange={jest.fn()} label="N" />);
     expect(screen.getByRole("switch")).toHaveProp("thumbTintColor", "#FFFFFF");
   });
+
+  it.each([
+    ["dark green", "#30D158", "#171717"],
+    ["dark neutral", "#F5F5F5", "#111111"],
+    ["dark blue", "#2C67EC", "#FFFFFF"],
+  ])(
+    "uses on-scrim unchecked and accent-contrast checked for %s",
+    async (_name, solid, contrast) => {
+      mockActiveUniwind = createUniwindMock({
+        "accent.solid": solid,
+        "accent.contrast": contrast,
+      });
+      const { rerender } = await render(
+        <Switch value={false} onValueChange={jest.fn()} label="N" />,
+      );
+      expect(screen.getByRole("switch")).toHaveProp("thumbTintColor", "#FFFFFF");
+      await rerender(<Switch value onValueChange={jest.fn()} label="N" />);
+      expect(screen.getByRole("switch")).toHaveProp("thumbTintColor", contrast);
+    },
+  );
 });
 
 describe("Checkbox (native)", () => {

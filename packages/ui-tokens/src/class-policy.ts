@@ -38,6 +38,9 @@ const EXACT_CLASSES = [
   "card-edge",
   "card-edge-open-t",
   "card-edge-open-b",
+  "contrast-edge",
+  "contrast-edge-open-t",
+  "contrast-edge-open-b",
   "border-t-hairline",
   "border-x-hairline",
   "border-b-hairline",
@@ -140,7 +143,10 @@ export function classPolicy(tokens: Tokens): ClassPolicy {
     platformSuffixRe: new RegExp(
       `\\.(${[...platformSuffixes.web, ...platformSuffixes.native].join("|")})\\.tsx?$`,
     ),
-    semanticColorNames: new Set(Object.keys(tokens.theme.colors).map(colorStem)),
+    semanticColorNames: new Set([
+      ...Object.keys(tokens.theme.colors).map(colorStem),
+      ...(Object.hasOwn(tokens.theme.colors, "accent.solid") ? ["accent-solid", "accent-fg"] : []),
+    ]),
     builtinColorNames: new Set(["transparent", "current"]),
     colorUtilityPrefixes: ["bg", "text", "border"],
     allowedVariants: new Set([

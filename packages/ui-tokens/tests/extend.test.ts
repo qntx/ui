@@ -697,3 +697,29 @@ it("catches a broken wide contrast pair", () => {
   });
   expect(() => emitTailwindCss(weak)).toThrow("mark/tile");
 });
+
+describe("structured accent validation", () => {
+  it("rejects malformed structured accent entries before output", () => {
+    const cases: ReadonlyArray<readonly [string, unknown]> = [
+      ["missing accents.cobalt.dark.solid", { solid: "" }],
+      ["invalid accents.cobalt.dark.fg", { solid: "#2C67EC", fg: "not-a-color" }],
+      ["invalid accents.cobalt.dark.contrast", { solid: "#2C67EC", contrast: "not-a-color" }],
+      ["unknown accents.cobalt.dark key extra", { solid: "#2C67EC", extra: "#FFFFFF" }],
+    ];
+    for (const [message, badDark] of cases) {
+      const theme = {
+        ...customTheme,
+        accents: {
+          cobalt: {
+            light: { solid: "#1F62F0", contrast: "#FFFFFF" },
+            dark: badDark,
+          },
+        },
+      };
+      expect(() =>
+        // @ts-expect-error -- malformed runtime accent input must fail validation
+        extendTokens(core, { theme }),
+      ).toThrow(message);
+    }
+  });
+});

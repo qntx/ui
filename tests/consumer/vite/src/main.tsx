@@ -193,6 +193,13 @@ function App() {
           {resolveAccent(themeTokens.accents, accent, theme, palette["accent.solid"])}
         </output>
         <View className="bg-accent h-2 w-2" testID="consumer-accent-probe" />
+        <View className="bg-accent-solid h-2 w-2" testID="consumer-accent-solid-probe" />
+        <Text className="text-accent" testID="consumer-accent-fg-probe">
+          Accent fg probe
+        </Text>
+        <Text className="text-accent-contrast" testID="consumer-accent-contrast-probe">
+          Accent contrast probe
+        </Text>
         <View
           className="min-h-control-md px-control-md flex-row gap-3"
           testID="consumer-control-probe"

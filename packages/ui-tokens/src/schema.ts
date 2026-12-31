@@ -39,11 +39,33 @@ export type FontFamily = {
   readonly fallback: FontFallback | null;
 };
 
+/** Structured per-appearance accent values; `fg` is auto-derived when omitted. */
+export type AccentSpec = {
+  readonly solid: string;
+  readonly fg?: string | undefined;
+  readonly contrast?: string | undefined;
+};
+
+/** Either a shorthand hex/CSS colour string or a structured accent specification. */
+export type AccentValue = string | AccentSpec;
+
+/** One accent choice across light and dark appearances. */
+export type AccentDefinition = Readonly<Record<ThemeName, AccentValue>>;
+
+/** An accent choice with `solid`, `fg` and `contrast` all resolved. */
+export type ResolvedAccent = {
+  readonly solid: string;
+  readonly fg: string;
+  readonly contrast: string;
+};
+
+export type AccentChoiceValue = string | AccentSpec;
+
 /** The complete, replaceable theme of a product. */
 export type ThemeTokens = {
   readonly colors: Readonly<Record<string, ThemeColor>>;
   readonly wide: WideColors;
-  readonly accents: Readonly<Record<string, ThemedString>>;
+  readonly accents: Readonly<Record<string, AccentDefinition>>;
   readonly radii: Readonly<Record<string, number>>;
   readonly shadows: Readonly<Record<string, ThemedString>>;
   readonly fontFamily: Readonly<Record<"sans" | "mono", FontFamily>>;
@@ -60,7 +82,9 @@ export type PlatformColors = Readonly<
   Record<Platform, Readonly<Record<ThemeName, RuntimeColorValues>>>
 >;
 
-export type AccentChoices = Readonly<Record<string, ThemedString>>;
+export type AccentChoices = Readonly<
+  Record<string, Readonly<Record<ThemeName, AccentChoiceValue>>>
+>;
 
 type TextMetrics = { readonly size: number; readonly lineHeight: number };
 

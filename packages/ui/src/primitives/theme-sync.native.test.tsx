@@ -79,6 +79,10 @@ const customTokens: ThemeSyncTokens = {
   breakpoints,
   accents: {
     copper: { light: "#8A4B16", dark: "#F2A35E" },
+    cobalt: {
+      light: { solid: "#1F62F0", fg: "#1F62F0", contrast: "#FFFFFF" },
+      dark: { solid: "#2C67EC", fg: "#3E7BFF", contrast: "#FFFFFF" },
+    },
   },
 };
 
@@ -374,16 +378,78 @@ describe("ThemeSync (native)", () => {
       <ThemeSync accent="copper" textSize="default" theme="dark" tokens={customTokens} />,
     );
     expect(mockUpdateCSSVariables.mock.calls).toStrictEqual([
-      ["light", { "--color-accent": "#8A4B16" }],
-      ["dark", { "--color-accent": "#F2A35E" }],
+      [
+        "light",
+        {
+          "--color-accent": "#8A4B16",
+          "--color-accent-solid": "#8A4B16",
+          "--color-accent-fg": "#8A4B16",
+          "--text-color-accent": "#8A4B16",
+          "--color-accent-contrast": "#FFFFFF",
+        },
+      ],
+      [
+        "dark",
+        {
+          "--color-accent": "#F2A35E",
+          "--color-accent-solid": "#F2A35E",
+          "--color-accent-fg": "#F2A35E",
+          "--text-color-accent": "#F2A35E",
+          "--color-accent-contrast": "#111111",
+        },
+      ],
+    ]);
+
+    await rerender(
+      <ThemeSync accent="cobalt" textSize="default" theme="dark" tokens={customTokens} />,
+    );
+    expect(mockUpdateCSSVariables.mock.calls.slice(2)).toStrictEqual([
+      [
+        "light",
+        {
+          "--color-accent": "#1F62F0",
+          "--color-accent-solid": "#1F62F0",
+          "--color-accent-fg": "#1F62F0",
+          "--text-color-accent": "#1F62F0",
+          "--color-accent-contrast": "#FFFFFF",
+        },
+      ],
+      [
+        "dark",
+        {
+          "--color-accent": "#2C67EC",
+          "--color-accent-solid": "#2C67EC",
+          "--color-accent-fg": "#3E7BFF",
+          "--text-color-accent": "#3E7BFF",
+          "--color-accent-contrast": "#FFFFFF",
+        },
+      ],
     ]);
 
     await rerender(
       <ThemeSync accent="missing" textSize="default" theme="dark" tokens={customTokens} />,
     );
-    expect(mockUpdateCSSVariables.mock.calls.slice(2)).toStrictEqual([
-      ["light", { "--color-accent": "#5936B8" }],
-      ["dark", { "--color-accent": "#C7B8FF" }],
+    expect(mockUpdateCSSVariables.mock.calls.slice(4)).toStrictEqual([
+      [
+        "light",
+        {
+          "--color-accent": "#5936B8",
+          "--color-accent-solid": "#5936B8",
+          "--color-accent-fg": "#5936B8",
+          "--text-color-accent": "#5936B8",
+          "--color-accent-contrast": "#FFFFFF",
+        },
+      ],
+      [
+        "dark",
+        {
+          "--color-accent": "#C7B8FF",
+          "--color-accent-solid": "#C7B8FF",
+          "--color-accent-fg": "#C7B8FF",
+          "--text-color-accent": "#C7B8FF",
+          "--color-accent-contrast": "#111111",
+        },
+      ],
     ]);
   });
 });

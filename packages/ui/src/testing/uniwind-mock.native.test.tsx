@@ -21,4 +21,26 @@ describe("uniwind jest mock", () => {
     const missing: Parameters<TokenColor>[0] = "bg-missing";
     expect(mock.useResolveClassNames(`${missing} text-body rounded-xl`)).toStrictEqual({});
   });
+
+  it("resolves text-accent to accent.fg and bg-accent/bg-accent-solid to accent.solid", () => {
+    const mock = createUniwindMock({
+      "accent.solid": "#2C67EC",
+      "accent.fg": "#3E7BFF",
+    });
+    expect(mock.useResolveClassNames("text-accent")).toStrictEqual({ color: "#3E7BFF" });
+    expect(mock.useResolveClassNames("bg-accent")).toStrictEqual({ backgroundColor: "#2C67EC" });
+    expect(mock.useResolveClassNames("bg-accent-solid")).toStrictEqual({
+      backgroundColor: "#2C67EC",
+    });
+  });
+
+  it("mirrors accent.solid to accent-fg when accent.fg is omitted and preserves explicit overrides", () => {
+    const partial = createUniwindMock({ "accent.solid": "#2C67EC" });
+    expect(partial.useResolveClassNames("text-accent")).toStrictEqual({ color: "#2C67EC" });
+    expect(partial.useResolveClassNames("text-accent-fg")).toStrictEqual({ color: "#2C67EC" });
+
+    const fgFirst = createUniwindMock({ "accent.fg": "#3E7BFF", "accent.solid": "#2C67EC" });
+    expect(fgFirst.useResolveClassNames("text-accent")).toStrictEqual({ color: "#3E7BFF" });
+    expect(fgFirst.useResolveClassNames("text-accent-fg")).toStrictEqual({ color: "#3E7BFF" });
+  });
 });

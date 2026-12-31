@@ -193,6 +193,8 @@
   --color-accent-contrast: unset;
   --color-accent-solid-hover: unset;
   --color-panel: unset;
+  --color-accent-solid: unset;
+  --text-color-accent: unset;
   --shadow-float: unset;
   --shadow-popover: unset;
   --color-white: #FFFFFF;
@@ -605,6 +607,8 @@
       --color-accent-contrast: #FFFFFF;
       --color-accent-solid-hover: #303030;
       --color-panel: #FFFFFF;
+      --color-accent-solid: #171717;
+      --text-color-accent: #171717;
       --shadow-float: rgba(0,0,0,0) 0 0 0;
       --shadow-popover: rgba(0,0,0,0.06) 0 2px 4px, rgba(0,0,0,0.10) 0 8px 24px;
       --qntx-radius-card: 12px;
@@ -662,6 +666,8 @@
       --color-accent-contrast: #111111;
       --color-accent-solid-hover: #DEDEDE;
       --color-panel: #171717;
+      --color-accent-solid: #F5F5F5;
+      --text-color-accent: #F5F5F5;
       --shadow-float: rgba(0,0,0,0) 0 0 0;
       --shadow-popover: rgba(0,0,0,0.24) 0 2px 4px, rgba(0,0,0,0.32) 0 8px 24px;
       --qntx-radius-card: 12px;

@@ -65,6 +65,22 @@ describe.each(["iOS", "Android"] as const)("%s packed Uniwind", (platform) => {
           backgroundColor: expected.toLowerCase(),
         });
       }
+      await app.rerender(<App theme={theme} accent="cobalt" />);
+      const cobaltSolid = light ? "#1f62f0" : "#2c67ec";
+      const cobaltFg = light ? "#1f62f0" : "#3b78fe";
+      const cobaltContrast = "#ffffff";
+      expect(screen.getByTestId("consumer-native-accent-probe")).toHaveStyle({
+        backgroundColor: cobaltSolid,
+      });
+      expect(screen.getByTestId("consumer-native-accent-solid-probe")).toHaveStyle({
+        backgroundColor: cobaltSolid,
+      });
+      expect(screen.getByTestId("consumer-native-accent-fg-probe")).toHaveStyle({
+        color: cobaltFg,
+      });
+      expect(screen.getByTestId("consumer-native-accent-contrast-probe")).toHaveStyle({
+        color: cobaltContrast,
+      });
     });
 
     test("consumer theme reaches every surface", async () => {

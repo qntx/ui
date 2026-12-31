@@ -266,7 +266,7 @@ describe("ErrorState (web)", () => {
 });
 
 describe("SettingsSectionSlice (web)", () => {
-  it("draws side borders always and the card's top edge on the first slice", () => {
+  it("renders borderless by default with top rounding on the first slice", () => {
     renderUI(
       <SettingsSectionSlice first testID="slice">
         <SettingsRow title="One" />
@@ -274,51 +274,139 @@ describe("SettingsSectionSlice (web)", () => {
     );
     const slice = screen.getByTestId("slice");
     expect(slice.className).toContain("bg-card");
-    expect(slice.className).toContain("border-s");
-    expect(slice.className).toContain("border-e");
-    expect(slice.className).toContain("border-t");
+    expect(slice.className).toContain("overflow-hidden");
     expect(slice.className).toContain("rounded-t-xl");
+    expect(slice.className).toContain("web:contrast-edge");
+    expect(slice.className).toContain("web:contrast-edge-open-b");
+    expect(slice.className).not.toContain("web:contrast-edge-open-t");
+    expect(slice.className).not.toContain("border-line");
+    expect(slice.className).not.toContain("border-s");
+    expect(slice.className).not.toContain("border-e");
+    expect(slice.className).not.toContain("border-t");
     expect(slice.className).not.toContain("border-b");
     expect(slice.className).not.toContain("rounded-b-xl");
   });
 
-  it("draws only the side borders on a middle slice", () => {
+  it("renders borderless with open contrast edges on a middle slice", () => {
     renderUI(
       <SettingsSectionSlice testID="slice">
         <SettingsRow title="One" />
       </SettingsSectionSlice>,
     );
     const slice = screen.getByTestId("slice");
-    expect(slice.className).toContain("border-s");
-    expect(slice.className).toContain("border-e");
+    expect(slice.className).toContain("web:contrast-edge");
+    expect(slice.className).toContain("web:contrast-edge-open-t");
+    expect(slice.className).toContain("web:contrast-edge-open-b");
+    expect(slice.className).not.toContain("border-line");
+    expect(slice.className).not.toContain("border-s");
+    expect(slice.className).not.toContain("border-e");
     expect(slice.className).not.toContain("border-t");
     expect(slice.className).not.toContain("border-b");
     expect(slice.className).not.toContain("rounded-t-xl");
     expect(slice.className).not.toContain("rounded-b-xl");
   });
 
-  it("draws and rounds the bottom edge on the last slice", () => {
+  it("renders borderless with bottom rounding on the last slice", () => {
     renderUI(
       <SettingsSectionSlice last testID="slice">
         <SettingsRow title="One" />
       </SettingsSectionSlice>,
     );
     const slice = screen.getByTestId("slice");
-    expect(slice.className).toContain("border-b");
     expect(slice.className).toContain("rounded-b-xl");
+    expect(slice.className).toContain("web:contrast-edge");
+    expect(slice.className).toContain("web:contrast-edge-open-t");
+    expect(slice.className).not.toContain("web:contrast-edge-open-b");
+    expect(slice.className).not.toContain("border-line");
+    expect(slice.className).not.toContain("border-s");
+    expect(slice.className).not.toContain("border-e");
     expect(slice.className).not.toContain("border-t");
+    expect(slice.className).not.toContain("border-b");
     expect(slice.className).not.toContain("rounded-t-xl");
+  });
+
+  it("draws side borders and top/bottom edges when outlined is true", () => {
+    const { rerender } = renderUI(
+      <SettingsSectionSlice first outlined testID="slice">
+        <SettingsRow title="One" />
+      </SettingsSectionSlice>,
+    );
+    let slice = screen.getByTestId("slice");
+    expect(slice.className).toContain("border-line");
+    expect(slice.className).toContain("border-s");
+    expect(slice.className).toContain("border-e");
+    expect(slice.className).toContain("border-t");
+    expect(slice.className).not.toContain("border-b");
+    expect(slice.className).not.toContain("web:contrast-edge");
+
+    rerender(
+      <SettingsSectionSlice outlined testID="slice">
+        <SettingsRow title="One" />
+      </SettingsSectionSlice>,
+    );
+    slice = screen.getByTestId("slice");
+    expect(slice.className).toContain("border-line");
+    expect(slice.className).toContain("border-s");
+    expect(slice.className).toContain("border-e");
+    expect(slice.className).not.toContain("web:contrast-edge");
+    expect(slice.className).not.toContain("web:contrast-edge-open-t");
+    expect(slice.className).not.toContain("web:contrast-edge-open-b");
+
+    rerender(
+      <SettingsSectionSlice last outlined testID="slice">
+        <SettingsRow title="One" />
+      </SettingsSectionSlice>,
+    );
+    slice = screen.getByTestId("slice");
+    expect(slice.className).toContain("border-line");
+    expect(slice.className).toContain("border-s");
+    expect(slice.className).toContain("border-e");
+    expect(slice.className).toContain("border-b");
+    expect(slice.className).not.toContain("border-t");
+    expect(slice.className).not.toContain("web:contrast-edge");
+
+    rerender(
+      <SettingsSectionSlice first last outlined testID="slice">
+        <SettingsRow title="One" />
+      </SettingsSectionSlice>,
+    );
+    slice = screen.getByTestId("slice");
+    expect(slice.className).toContain("border-line");
+    expect(slice.className).toContain("border-t");
+    expect(slice.className).toContain("border-b");
+    expect(slice.className).not.toContain("web:contrast-edge");
   });
 });
 
 describe("SettingsSection / SettingsRow (web)", () => {
-  it("renders the section title", () => {
-    renderUI(
-      <SettingsSection title="Appearance">
+  it("renders a borderless card by default while keeping internal row dividers", () => {
+    const { container } = renderUI(
+      <SettingsSection title="Appearance" testID="section">
         <SettingsRow title="Theme" />
+        <SettingsRow title="Language" />
       </SettingsSection>,
     );
     expect(screen.getByText("Appearance")).toBeDefined();
+    const card = container.querySelector(".bg-card");
+    expect(card).not.toBeNull();
+    expect(card?.className).toContain("web:contrast-edge");
+    expect(card?.className).not.toContain("border-line");
+    expect(card?.className).not.toContain("web:border");
+    expect(card?.className).not.toContain("native:border-hairline");
+    expect(container.querySelectorAll(".bg-line")).toHaveLength(1);
+  });
+
+  it("supports opt-in outlined on SettingsSection", () => {
+    const { container } = renderUI(
+      <SettingsSection title="Appearance" outlined>
+        <SettingsRow title="Theme" />
+      </SettingsSection>,
+    );
+    const card = container.querySelector(".bg-card");
+    expect(card?.className).toContain("border-line");
+    expect(card?.className).toContain("web:border");
+    expect(card?.className).toContain("native:border-hairline");
+    expect(card?.className).not.toContain("web:contrast-edge");
   });
 
   it("shows a chevron only when the row is pressable", () => {
@@ -691,13 +779,27 @@ describe("InfoSection / InfoRow (web)", () => {
     expect(container.querySelectorAll(".inset-s-4")).toHaveLength(1);
   });
 
-  it("fills an on-card settings group instead of drawing a bordered card", () => {
-    const { container } = renderUI(
+  it("fills an on-card settings group borderless by default and supports outlined", () => {
+    const { container, rerender } = renderUI(
       <SettingsSection onCard>
         <SettingsRow title="Best" />
       </SettingsSection>,
     );
-    expect(container.querySelector(".bg-surface")).not.toBeNull();
+    const surface = container.querySelector(".bg-surface");
+    expect(surface).not.toBeNull();
+    expect(surface?.className).toContain("web:contrast-edge");
+    expect(surface?.className).not.toContain("border-line");
     expect(container.querySelector(".bg-card")).toBeNull();
+
+    rerender(
+      <SettingsSection onCard outlined>
+        <SettingsRow title="Best" />
+      </SettingsSection>,
+    );
+    const outlinedSurface = container.querySelector(".bg-surface");
+    expect(outlinedSurface?.className).toContain("border-line");
+    expect(outlinedSurface?.className).toContain("web:border");
+    expect(outlinedSurface?.className).toContain("native:border-hairline");
+    expect(outlinedSurface?.className).not.toContain("web:contrast-edge");
   });
 });

@@ -278,7 +278,7 @@ describe("EmptyState / ErrorState (native)", () => {
 });
 
 describe("SettingsSectionSlice (native)", () => {
-  it("draws side borders always and the card's top edge on the first slice", async () => {
+  it("renders borderless by default with top rounding on the first slice", async () => {
     await renderUI(
       <SettingsSectionSlice first testID="slice">
         <SettingsRow title="One" />
@@ -286,53 +286,99 @@ describe("SettingsSectionSlice (native)", () => {
     );
     const slice = screen.getByTestId("slice");
     expect(slice).toHaveProp("className", expect.stringContaining("bg-card"));
-    expect(slice).toHaveProp("className", expect.stringContaining("native:border-x-hairline"));
-    expect(slice).toHaveProp("className", expect.stringContaining("native:border-t-hairline"));
     expect(slice).toHaveProp("className", expect.stringContaining("rounded-t-xl"));
+    expect(slice).toHaveProp("className", expect.not.stringContaining("border-line"));
+    expect(slice).toHaveProp("className", expect.not.stringContaining("native:border-x-hairline"));
+    expect(slice).toHaveProp("className", expect.not.stringContaining("native:border-t-hairline"));
     expect(slice).toHaveProp("className", expect.not.stringContaining("native:border-b-hairline"));
     expect(slice).toHaveProp("className", expect.not.stringContaining("rounded-b-xl"));
   });
 
-  it("draws only the side borders on a middle slice", async () => {
+  it("renders borderless on a middle slice", async () => {
     await renderUI(
       <SettingsSectionSlice testID="slice">
         <SettingsRow title="One" />
       </SettingsSectionSlice>,
     );
     const slice = screen.getByTestId("slice");
-    expect(slice).toHaveProp("className", expect.stringContaining("native:border-x-hairline"));
+    expect(slice).toHaveProp("className", expect.not.stringContaining("border-line"));
+    expect(slice).toHaveProp("className", expect.not.stringContaining("native:border-x-hairline"));
     expect(slice).toHaveProp("className", expect.not.stringContaining("native:border-t-hairline"));
     expect(slice).toHaveProp("className", expect.not.stringContaining("native:border-b-hairline"));
     expect(slice).toHaveProp("className", expect.not.stringContaining("rounded-t-xl"));
     expect(slice).toHaveProp("className", expect.not.stringContaining("rounded-b-xl"));
   });
 
-  it("draws and rounds the bottom edge on the last slice", async () => {
+  it("renders borderless with bottom rounding on the last slice", async () => {
     await renderUI(
       <SettingsSectionSlice last testID="slice">
         <SettingsRow title="One" />
       </SettingsSectionSlice>,
     );
     const slice = screen.getByTestId("slice");
-    expect(slice).toHaveProp("className", expect.stringContaining("native:border-b-hairline"));
     expect(slice).toHaveProp("className", expect.stringContaining("rounded-b-xl"));
+    expect(slice).toHaveProp("className", expect.not.stringContaining("border-line"));
+    expect(slice).toHaveProp("className", expect.not.stringContaining("native:border-x-hairline"));
     expect(slice).toHaveProp("className", expect.not.stringContaining("native:border-t-hairline"));
+    expect(slice).toHaveProp("className", expect.not.stringContaining("native:border-b-hairline"));
     expect(slice).toHaveProp("className", expect.not.stringContaining("rounded-t-xl"));
+  });
+
+  it("draws side borders and top/bottom edges when outlined is true", async () => {
+    await renderUI(
+      <SettingsSectionSlice first outlined testID="slice">
+        <SettingsRow title="One" />
+      </SettingsSectionSlice>,
+    );
+    let slice = screen.getByTestId("slice");
+    expect(slice).toHaveProp("className", expect.stringContaining("border-line"));
+    expect(slice).toHaveProp("className", expect.stringContaining("native:border-x-hairline"));
+    expect(slice).toHaveProp("className", expect.stringContaining("native:border-t-hairline"));
+    expect(slice).toHaveProp("className", expect.not.stringContaining("native:border-b-hairline"));
+
+    await cleanup();
+    await renderUI(
+      <SettingsSectionSlice last outlined testID="slice">
+        <SettingsRow title="One" />
+      </SettingsSectionSlice>,
+    );
+    slice = screen.getByTestId("slice");
+    expect(slice).toHaveProp("className", expect.stringContaining("border-line"));
+    expect(slice).toHaveProp("className", expect.stringContaining("native:border-x-hairline"));
+    expect(slice).toHaveProp("className", expect.stringContaining("native:border-b-hairline"));
+    expect(slice).toHaveProp("className", expect.not.stringContaining("native:border-t-hairline"));
   });
 });
 
 describe("SettingsSection / SettingsRow (native)", () => {
-  it("renders a pressable row and a control row", async () => {
+  it("renders a borderless card while keeping internal row dividers", async () => {
     const onPress = jest.fn();
     await renderUI(
-      <SettingsSection title="Appearance">
+      <SettingsSection title="Appearance" testID="section">
         <SettingsRow title="Theme" onPress={onPress} />
         <SettingsRow title="Version" value="1.0" />
       </SettingsSection>,
     );
+    const section = screen.getByTestId("section");
+    const serialized = JSON.stringify(section.toJSON());
+    expect(serialized).toContain("bg-card");
+    expect(serialized).not.toContain("border-line");
+    expect(serialized).not.toContain("native:border-hairline");
+    expect(serialized).toContain("bg-line");
     await fireEvent.press(screen.getByRole("button", { name: "Theme" }));
     expect(onPress).toHaveBeenCalledTimes(1);
     expect(screen.getByText("1.0")).toBeOnTheScreen();
+  });
+
+  it("supports opt-in outlined on SettingsSection", async () => {
+    await renderUI(
+      <SettingsSection title="Appearance" outlined testID="section">
+        <SettingsRow title="Theme" />
+      </SettingsSection>,
+    );
+    const serialized = JSON.stringify(screen.getByTestId("section").toJSON());
+    expect(serialized).toContain("border-line");
+    expect(serialized).toContain("native:border-hairline");
   });
 
   it("marks a checked radio row as selected in its accessibility state", async () => {

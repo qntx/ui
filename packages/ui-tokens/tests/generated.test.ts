@@ -19,9 +19,16 @@ function metricFallback(family: FontFamily): FontFallback {
 }
 
 function themedWebValue(theme: string, key: string, value: string): string {
-  return key === "accent.solid"
-    ? `var(--qntx-choice-${theme}, var(--qntx-${theme}-primary))`
-    : value;
+  if (key === "accent.solid") {
+    return `var(--qntx-choice-${theme}, var(--qntx-${theme}-primary))`;
+  }
+  if (key === "accent.fg") {
+    return `var(--qntx-choice-${theme}-fg, var(--qntx-${theme}-primary))`;
+  }
+  if (key === "accent.contrast") {
+    return `var(--qntx-choice-${theme}-contrast, ${value})`;
+  }
+  return value;
 }
 
 describe("generated outputs", () => {
@@ -172,6 +179,7 @@ describe("generated outputs", () => {
       "motion",
       "radii",
       "resolveAccent",
+      "resolveAccentTokens",
       "sizes",
       "themeNames",
       "typography",
@@ -181,6 +189,7 @@ describe("generated outputs", () => {
       "classPolicy",
       "contrastViolations",
       "core",
+      "deriveAccentFg",
       "emitModule",
       "emitTailwindCss",
       "emitUniwindCss",

@@ -334,6 +334,9 @@ const testVite = async (directory: string): Promise<void> => {
         productRadius: string;
         accent: string | undefined;
         accentFill: string;
+        accentSolidFill: string;
+        accentFgColor: string;
+        accentContrastColor: string;
         meta: string | undefined;
         bodySize: string;
         bodyLine: string;
@@ -352,6 +355,13 @@ const testVite = async (directory: string): Promise<void> => {
           const product = document.querySelector('[data-testid="consumer-product-surface"]');
           const productText = document.querySelector('[data-testid="consumer-product-text"]');
           const accentProbe = document.querySelector('[data-testid="consumer-accent-probe"]');
+          const accentSolidProbe = document.querySelector(
+            '[data-testid="consumer-accent-solid-probe"]',
+          );
+          const accentFgProbe = document.querySelector('[data-testid="consumer-accent-fg-probe"]');
+          const accentContrastProbe = document.querySelector(
+            '[data-testid="consumer-accent-contrast-probe"]',
+          );
           const controlProbe = document.querySelector('[data-testid="consumer-control-probe"]');
           const bodyProbe = document.querySelector('[data-testid="consumer-body-probe"]');
           const readingProbe = document.querySelector('[data-testid="consumer-reading-probe"]');
@@ -362,6 +372,9 @@ const testVite = async (directory: string): Promise<void> => {
             !(product instanceof HTMLElement) ||
             !(productText instanceof HTMLElement) ||
             !(accentProbe instanceof HTMLElement) ||
+            !(accentSolidProbe instanceof HTMLElement) ||
+            !(accentFgProbe instanceof HTMLElement) ||
+            !(accentContrastProbe instanceof HTMLElement) ||
             !(controlProbe instanceof HTMLElement) ||
             !(bodyProbe instanceof HTMLElement) ||
             !(readingProbe instanceof HTMLElement) ||
@@ -391,6 +404,9 @@ const testVite = async (directory: string): Promise<void> => {
             productRadius: productStyle.borderRadius,
             accent: document.documentElement.dataset["accent"],
             accentFill: getComputedStyle(accentProbe).backgroundColor,
+            accentSolidFill: getComputedStyle(accentSolidProbe).backgroundColor,
+            accentFgColor: getComputedStyle(accentFgProbe).color,
+            accentContrastColor: getComputedStyle(accentContrastProbe).color,
             meta:
               document.querySelector('meta[name="theme-color"]')?.getAttribute("content") ??
               undefined,
@@ -537,6 +553,21 @@ portal: ${JSON.stringify(portal)}`,
               JSON.stringify(selected),
             );
           }
+          await page.goto(`http://127.0.0.1:${PREVIEW_PORT}/?theme=${theme}&accent=cobalt`);
+          const expectedCobalt =
+            theme === "light"
+              ? { solid: "#1F62F0", fg: "#1F62F0", contrast: "#FFFFFF" }
+              : { solid: "#2C67EC", fg: "#3B78FE", contrast: "#FFFFFF" };
+          await expect(jsAccent).toHaveText(expectedCobalt.solid);
+          const cobalt = await readColors();
+          report.assert(
+            cobalt.accentFill === rgb(expectedCobalt.solid) &&
+              cobalt.accentSolidFill === rgb(expectedCobalt.solid) &&
+              cobalt.accentFgColor === rgb(expectedCobalt.fg) &&
+              cobalt.accentContrastColor === rgb(expectedCobalt.contrast),
+            `resolves split cobalt solid/fg/contrast on web (${theme}, ${width}px)`,
+            JSON.stringify({ expectedCobalt, cobalt }),
+          );
         }
       }
     } finally {

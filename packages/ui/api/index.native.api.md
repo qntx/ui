@@ -160,6 +160,7 @@ export function Card(input: CardProps): ReactElement;
 // @public (undocumented)
 export type CardProps = {
     readonly kind: "feed" | "group";
+    readonly outlined?: boolean | undefined;
     readonly className?: string | undefined;
     readonly children?: ReactNode;
     readonly testID?: string | undefined;
@@ -271,6 +272,7 @@ const colorRoles: {
     readonly "accent-contrast": "accent.contrast";
     readonly "accent-solid-hover": "accent.solidHover";
     readonly panel: "panel";
+    readonly "accent-solid": "accent.solid";
 };
 
 // @public (undocumented)
@@ -1570,6 +1572,7 @@ export type SettingsSectionProps = {
     footer?: string | ReactNode | undefined;
     radioGroup?: boolean | undefined;
     onCard?: boolean | undefined;
+    outlined?: boolean | undefined;
     children?: ReactNode;
     testID?: string | undefined;
 };
@@ -1581,6 +1584,7 @@ export function SettingsSectionSlice(input: SettingsSectionSliceProps): ReactEle
 export type SettingsSectionSliceProps = {
     first?: boolean | undefined;
     last?: boolean | undefined;
+    outlined?: boolean | undefined;
     children?: ReactNode;
     testID?: string | undefined;
 };
