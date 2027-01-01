@@ -18,13 +18,14 @@ export function EmojiAlt(input: EmojiAltProps): ReactElement;
 export type EmojiAltProps = {
     readonly alt: string;
     readonly size?: EmojiSize | undefined;
+    readonly decorative?: boolean | undefined;
     readonly className?: string | undefined;
     readonly testID?: string | undefined;
 };
 
 // @public
 export type EmojiAssets = {
-    readonly still: (sha256: string) => string | undefined;
+    readonly still: (sha256: string, bundled: boolean) => string | undefined;
     readonly animated: (sha256: string) => string | undefined;
 };
 
@@ -49,6 +50,9 @@ export type EmojiImageProps = {
     readonly animate?: boolean | undefined;
     readonly decorative?: boolean | undefined;
     readonly onOpen?: (() => void) | undefined;
+    readonly onLongPress?: (() => void) | undefined;
+    readonly onLoad?: (() => void) | undefined;
+    readonly onError?: (() => void) | undefined;
     readonly className?: string | undefined;
     readonly testID?: string | undefined;
 };

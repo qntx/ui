@@ -20,6 +20,7 @@ describe("pack inventory", () => {
     const { files, error } = packList(root, "packages/ui-emoji");
     expect(error).toBeUndefined();
     expect(files).toContain("package.json");
+    expect(files).toContain("dist/manifest.json");
     expect(files.some((file) => /^dist\/assets\/160\/[0-9a-f]{64}\.webp$/u.test(file))).toBe(true);
     expect(
       files.some(

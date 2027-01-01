@@ -31,32 +31,24 @@ export function Emoji({
   const slotId = useId();
   const assets = useEmojiAssets();
   const resolution = useEmojiResolution(glyph);
+  const bundled =
+    resolution !== undefined && resolution.type !== "system" ? bundledEmoji(resolution) : undefined;
   const animatedCandidate =
     resolution?.type === "animated" && assets !== undefined
       ? safeEmojiUrl(assets.animated(resolution.animated.sha256))
       : undefined;
-  const stillCandidate =
-    resolution !== undefined && resolution.type !== "system" && assets !== undefined
-      ? safeEmojiUrl(assets.still(resolution.still.sha256))
-      : undefined;
-  const remoteKey = `${glyph}|${animatedCandidate ?? ""}|${stillCandidate ?? ""}`;
-  const [failedRemoteKey, setFailedRemoteKey] = useState<string | undefined>(undefined);
-  const remoteFailed = failedRemoteKey === remoteKey;
-  const canAnimate = animate && animatedCandidate !== undefined && !remoteFailed;
+  const [failedAnimSrc, setFailedAnimSrc] = useState<string | undefined>(undefined);
+  const [failedStillSrc, setFailedStillSrc] = useState<string | undefined>(undefined);
+  const canAnimate =
+    animate && animatedCandidate !== undefined && failedAnimSrc !== animatedCandidate;
   const playing = useAnimated(slotId, canAnimate);
 
   const label = alt ?? glyph;
-  const bundled =
-    resolution !== undefined && resolution.type !== "system" ? bundledEmoji(resolution) : undefined;
-  const visual = resolveEmojiVisual(
-    glyph,
-    resolution,
-    remoteFailed ? undefined : assets,
-    playing,
-    bundled,
-  );
+  const visual = resolveEmojiVisual(glyph, resolution, assets, playing, bundled);
+  const failed =
+    visual.kind === "image" && (failedAnimSrc === visual.src || failedStillSrc === visual.src);
 
-  if (visual.kind === "image") {
+  if (visual.kind === "image" && !failed) {
     return (
       <UniImage
         source={{ uri: visual.src }}
@@ -69,7 +61,11 @@ export function Emoji({
         {...(decorative ? {} : { accessibilityLabel: label })}
         {...(testID === undefined ? {} : { testID })}
         onError={() => {
-          setFailedRemoteKey(remoteKey);
+          if (visual.animated) {
+            setFailedAnimSrc(visual.src);
+          } else {
+            setFailedStillSrc(visual.src);
+          }
         }}
         className={cn(EMOJI_BOX_CLASS[size], className)}
       />

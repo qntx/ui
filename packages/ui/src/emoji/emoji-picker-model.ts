@@ -2,8 +2,23 @@ import { normalizeSequence } from "@qntx/ui-emoji";
 import type { SkinTone } from "@qntx/ui-emoji";
 import { baseEmojiKey, emojiEntry, tonedEmoji } from "@qntx/ui-emoji/catalog";
 
-import type { EmojiPickerItem, EmojiPickerSection, EmojiPickerSource } from "./emoji-picker.types";
+import type {
+  EmojiPickerEmpty,
+  EmojiPickerItem,
+  EmojiPickerSection,
+  EmojiPickerSectionAction,
+  EmojiPickerSectionLayout,
+  EmojiPickerSource,
+} from "./emoji-picker.types";
 import { safeEmojiUrl } from "./emoji-url";
+
+export const PACK_COLUMNS = 4;
+export const MEDIA_COLUMNS = 2;
+export const DEFAULT_MEDIA_ROW_WIDTH = 320;
+export const MEDIA_GAP = 4;
+const MEDIA_ROW_MIN = 80;
+const MEDIA_ROW_MAX = 240;
+const MIN_MEDIA_CELL_WIDTH = 48;
 
 export const SKIN_TONE_CHOICES: ReadonlyArray<SkinTone | undefined> = [
   undefined,
@@ -40,6 +55,51 @@ function readOptionalDimension(
     return { ok: true, value };
   }
   return { ok: false };
+}
+
+function readOptionalTrimmedString(raw: unknown, field: string): string | undefined {
+  const value = readString(raw, field).trim();
+  return value === "" ? undefined : value;
+}
+
+function sanitizeSectionLayout(raw: unknown): EmojiPickerSectionLayout | undefined {
+  return raw === "emoji" || raw === "pack" || raw === "media" ? raw : undefined;
+}
+
+function sanitizeSectionAction(raw: unknown): EmojiPickerSectionAction | undefined {
+  if (typeof raw !== "object" || raw === null) {
+    return undefined;
+  }
+  const label = readOptionalTrimmedString(raw, "label");
+  const rawOnPress: unknown = Reflect.get(raw, "onPress");
+  if (label === undefined || typeof rawOnPress !== "function") {
+    return undefined;
+  }
+  const disabled = Reflect.get(raw, "disabled") === true;
+  const testID = readOptionalTrimmedString(raw, "testID");
+  return {
+    label,
+    onPress: () => {
+      Reflect.apply(rawOnPress, raw, []);
+    },
+    ...(disabled ? { disabled: true } : {}),
+    ...(testID === undefined ? {} : { testID }),
+  };
+}
+
+function sanitizeSourceEmpty(raw: unknown): EmojiPickerEmpty | undefined {
+  if (typeof raw !== "object" || raw === null) {
+    return undefined;
+  }
+  const title = readOptionalTrimmedString(raw, "title");
+  if (title === undefined) {
+    return undefined;
+  }
+  const description = readOptionalTrimmedString(raw, "description");
+  return {
+    title,
+    ...(description === undefined ? {} : { description }),
+  };
 }
 
 function sanitizeSectionIcon(raw: unknown): EmojiPickerSection["icon"] {
@@ -214,21 +274,31 @@ export function sanitizePickerSources(
         continue;
       }
       const items = sanitizePickerItems(rawItems);
-      if (items.length === 0) {
+      const action = sanitizeSectionAction(Reflect.get(rawSection, "action"));
+      if (items.length === 0 && action === undefined) {
         continue;
       }
       seenSections.add(sKey);
       const icon = sanitizeSectionIcon(Reflect.get(rawSection, "icon"));
+      const layout = sanitizeSectionLayout(Reflect.get(rawSection, "layout"));
+      const kicker = readOptionalTrimmedString(rawSection, "kicker");
+      const subtitle = readOptionalTrimmedString(rawSection, "subtitle");
       sections.push({
         key: sKey,
         title,
         items,
         ...(icon === undefined ? {} : { icon }),
+        ...(layout === undefined ? {} : { layout }),
+        ...(kicker === undefined ? {} : { kicker }),
+        ...(subtitle === undefined ? {} : { subtitle }),
+        ...(action === undefined ? {} : { action }),
       });
     }
     const rawSearch: unknown = Reflect.get(rawSource, "search");
     const rawOnEndReached: unknown = Reflect.get(rawSource, "onEndReached");
     const rawSkinTones: unknown = Reflect.get(rawSource, "skinTones");
+    const rawLoading = Reflect.get(rawSource, "loading") === true;
+    const empty = sanitizeSourceEmpty(Reflect.get(rawSource, "empty"));
     const search =
       typeof rawSearch === "function"
         ? (query: string): ReadonlyArray<EmojiPickerItem> => {
@@ -248,6 +318,8 @@ export function sanitizePickerSources(
       sections,
       ...(search === undefined ? {} : { search }),
       ...(rawSkinTones === true ? { skinTones: true } : {}),
+      ...(rawLoading ? { loading: true } : {}),
+      ...(empty === undefined ? {} : { empty }),
       ...(onEndReached === undefined ? {} : { onEndReached }),
     });
   }
@@ -269,6 +341,78 @@ export function chunkItems<T>(items: ReadonlyArray<T>, columns: number): T[][] {
     rows.push(items.slice(i, i + size));
   }
   return rows;
+}
+
+const safeAspect = (aspect: number | undefined): number =>
+  aspect !== undefined && Number.isFinite(aspect) && aspect > 0 ? aspect : 1;
+
+const clampMediaHeight = (height: number): number =>
+  Math.min(MEDIA_ROW_MAX, Math.max(MEDIA_ROW_MIN, height));
+
+/** Aspect ratio (`width / height`) for a picker item; defaults to square (`1`) when absent. */
+export function mediaItemAspect(item: EmojiPickerItem): number {
+  if (
+    item.kind === "image" &&
+    item.width !== undefined &&
+    item.height !== undefined &&
+    item.width > 0 &&
+    item.height > 0
+  ) {
+    return item.width / item.height;
+  }
+  return 1;
+}
+
+/**
+ * Justified geometry for a 1–2 item media row: shares row width across item aspects and clamps
+ * height to `[80, 240]` so rows do not reflow while remote media loads.
+ */
+export function mediaRowLayout(
+  aspects: ReadonlyArray<number>,
+  rowWidth: number,
+): {
+  readonly height: number;
+  readonly widths: ReadonlyArray<number>;
+  readonly stacked: boolean;
+} {
+  if (aspects.length === 0) {
+    return { height: MEDIA_ROW_MIN, widths: [], stacked: false };
+  }
+  const available = Number.isFinite(rowWidth) && rowWidth > 0 ? rowWidth : DEFAULT_MEDIA_ROW_WIDTH;
+  if (aspects.length === 1) {
+    const aspect = safeAspect(aspects[0]);
+    const height = clampMediaHeight(available / aspect);
+    const scaled = height > available / aspect ? available : aspect * height;
+    const width = Math.min(available, Math.max(MIN_MEDIA_CELL_WIDTH, scaled));
+    return { height, widths: [width], stacked: false };
+  }
+  const first = safeAspect(aspects[0]);
+  const second = safeAspect(aspects[1]);
+  const maxAspect = Math.max(first, second);
+  const normFirst = first / maxAspect;
+  const normSecond = second / maxAspect;
+  const normSum = normFirst + normSecond;
+  const pairBudget = available - MEDIA_GAP;
+  const rawFirst = pairBudget > 0 ? pairBudget * (normFirst / normSum) : 0;
+  const rawSecond = pairBudget > 0 ? Math.max(0, pairBudget - rawFirst) : 0;
+  if (
+    pairBudget < MIN_MEDIA_CELL_WIDTH * 2 ||
+    Math.min(rawFirst, rawSecond) < MIN_MEDIA_CELL_WIDTH
+  ) {
+    const height = clampMediaHeight(Math.min(available / first, available / second));
+    return { height, widths: [available, available], stacked: true };
+  }
+  const scaledSum = maxAspect * normSum;
+  const naturalHeight = Number.isFinite(scaledSum)
+    ? pairBudget / scaledSum
+    : pairBudget / maxAspect / normSum;
+  const height = clampMediaHeight(naturalHeight);
+  if (naturalHeight > MEDIA_ROW_MAX) {
+    const w1 = Math.min(rawFirst, Math.max(MIN_MEDIA_CELL_WIDTH, first * height));
+    const w2 = Math.min(rawSecond, Math.max(MIN_MEDIA_CELL_WIDTH, second * height));
+    return { height, widths: [w1, w2], stacked: false };
+  }
+  return { height, widths: [rawFirst, rawSecond], stacked: false };
 }
 
 /**

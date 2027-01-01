@@ -28,14 +28,14 @@ export function resolveEmojiVisual(
       return { kind: "image", src: animatedUrl, animated: true };
     }
   }
+  if (typeof bundled === "number") {
+    return { kind: "bundled", assetId: bundled, animated: false };
+  }
   if (assets !== undefined) {
-    const stillUrl = safeEmojiUrl(assets.still(resolution.still.sha256));
+    const stillUrl = safeEmojiUrl(assets.still(resolution.still.sha256, resolution.still.bundled));
     if (stillUrl !== undefined) {
       return { kind: "image", src: stillUrl, animated: false };
     }
-  }
-  if (typeof bundled === "number") {
-    return { kind: "bundled", assetId: bundled, animated: false };
   }
   return { kind: "glyph", glyph };
 }

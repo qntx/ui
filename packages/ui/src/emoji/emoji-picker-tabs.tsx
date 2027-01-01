@@ -27,7 +27,9 @@ export function EmojiPickerTabs({
   } = useEmojiPickerContext();
 
   const showSources = sources.length > 1;
-  const showCategories = query.trim() === "" && (activeSource?.sections.length ?? 0) > 1;
+  const showCategories =
+    (query.trim() === "" || activeSource?.search === undefined) &&
+    (activeSource?.sections.length ?? 0) > 1;
   if (!showSources && !showCategories) {
     return undefined;
   }

@@ -258,6 +258,485 @@ describe("checkVersions", () => {
     );
   });
 
+  it("accepts the three-package lockstep workspace with exact optional @qntx/ui-emoji peer", () => {
+    const root = fixture({
+      ...workspace(
+        {},
+        { version: "0.2.0-next.3" },
+        {
+          version: "0.2.0-next.3",
+          dependencies: { "@qntx/ui-tokens": "0.2.0-next.3" },
+          devDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+          peerDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+          peerDependenciesMeta: { "@qntx/ui-emoji": { optional: true } },
+        },
+      ),
+      "packages/ui-emoji/package.json": {
+        name: "@qntx/ui-emoji",
+        version: "0.2.0-next.3",
+        publishConfig: {},
+      },
+    });
+    expect(checkVersions(root)).toStrictEqual([]);
+  });
+
+  it("rejects @qntx/ui-emoji version drift from lockstep", () => {
+    const root = fixture({
+      ...workspace(
+        {},
+        { version: "0.2.0-next.3" },
+        {
+          version: "0.2.0-next.3",
+          dependencies: { "@qntx/ui-tokens": "0.2.0-next.3" },
+          devDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+          peerDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+          peerDependenciesMeta: { "@qntx/ui-emoji": { optional: true } },
+        },
+      ),
+      "packages/ui-emoji/package.json": {
+        name: "@qntx/ui-emoji",
+        version: "0.2.0-next.2",
+        publishConfig: {},
+      },
+    });
+    expect(checkVersions(root).join("\n")).toContain(
+      "publishable workspace packages must share one version",
+    );
+  });
+
+  it("rejects missing, non-optional, ranged, drifted, optionalDependency, or aliased runtime @qntx/ui-emoji in packages/ui", () => {
+    const missingPeer = fixture({
+      ...workspace(
+        {},
+        { version: "0.2.0-next.3" },
+        {
+          version: "0.2.0-next.3",
+          dependencies: { "@qntx/ui-tokens": "0.2.0-next.3" },
+          devDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+        },
+      ),
+      "packages/ui-emoji/package.json": {
+        name: "@qntx/ui-emoji",
+        version: "0.2.0-next.3",
+        publishConfig: {},
+      },
+    });
+    expect(checkVersions(missingPeer).join("\n")).toContain(
+      "peerDependencies.@qntx/ui-emoji must be declared at lockstep version 0.2.0-next.3",
+    );
+
+    const missingMeta = fixture({
+      ...workspace(
+        {},
+        { version: "0.2.0-next.3" },
+        {
+          version: "0.2.0-next.3",
+          dependencies: { "@qntx/ui-tokens": "0.2.0-next.3" },
+          devDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+          peerDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+        },
+      ),
+      "packages/ui-emoji/package.json": {
+        name: "@qntx/ui-emoji",
+        version: "0.2.0-next.3",
+        publishConfig: {},
+      },
+    });
+    expect(checkVersions(missingMeta).join("\n")).toContain(
+      "peerDependenciesMeta.@qntx/ui-emoji.optional must be true",
+    );
+
+    const nonOptionalMeta = fixture({
+      ...workspace(
+        {},
+        { version: "0.2.0-next.3" },
+        {
+          version: "0.2.0-next.3",
+          dependencies: { "@qntx/ui-tokens": "0.2.0-next.3" },
+          devDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+          peerDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+          peerDependenciesMeta: { "@qntx/ui-emoji": { optional: false } },
+        },
+      ),
+      "packages/ui-emoji/package.json": {
+        name: "@qntx/ui-emoji",
+        version: "0.2.0-next.3",
+        publishConfig: {},
+      },
+    });
+    expect(checkVersions(nonOptionalMeta).join("\n")).toContain(
+      "peerDependenciesMeta.@qntx/ui-emoji.optional must be true",
+    );
+
+    const rangedPeer = fixture({
+      ...workspace(
+        {},
+        { version: "0.2.0-next.3" },
+        {
+          version: "0.2.0-next.3",
+          dependencies: { "@qntx/ui-tokens": "0.2.0-next.3" },
+          devDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+          peerDependencies: { "@qntx/ui-emoji": "^0.2.0-next.3" },
+          peerDependenciesMeta: { "@qntx/ui-emoji": { optional: true } },
+        },
+      ),
+      "packages/ui-emoji/package.json": {
+        name: "@qntx/ui-emoji",
+        version: "0.2.0-next.3",
+        publishConfig: {},
+      },
+    });
+    expect(checkVersions(rangedPeer).join("\n")).toContain(
+      "peerDependencies.@qntx/ui-emoji must be the lockstep version 0.2.0-next.3",
+    );
+
+    const workspacePeer = fixture({
+      ...workspace(
+        {},
+        { version: "0.2.0-next.3" },
+        {
+          version: "0.2.0-next.3",
+          dependencies: { "@qntx/ui-tokens": "0.2.0-next.3" },
+          devDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+          peerDependencies: { "@qntx/ui-emoji": "workspace:*" },
+          peerDependenciesMeta: { "@qntx/ui-emoji": { optional: true } },
+        },
+      ),
+      "packages/ui-emoji/package.json": {
+        name: "@qntx/ui-emoji",
+        version: "0.2.0-next.3",
+        publishConfig: {},
+      },
+    });
+    expect(checkVersions(workspacePeer).join("\n")).toContain(
+      "peerDependencies.@qntx/ui-emoji must not use the workspace protocol",
+    );
+
+    const driftedPeer = fixture({
+      ...workspace(
+        {},
+        { version: "0.2.0-next.3" },
+        {
+          version: "0.2.0-next.3",
+          dependencies: { "@qntx/ui-tokens": "0.2.0-next.3" },
+          devDependencies: { "@qntx/ui-emoji": "0.2.0-next.2" },
+          peerDependencies: { "@qntx/ui-emoji": "0.2.0-next.2" },
+          peerDependenciesMeta: { "@qntx/ui-emoji": { optional: true } },
+        },
+      ),
+      "packages/ui-emoji/package.json": {
+        name: "@qntx/ui-emoji",
+        version: "0.2.0-next.3",
+        publishConfig: {},
+      },
+    });
+    expect(checkVersions(driftedPeer).join("\n")).toContain(
+      "peerDependencies.@qntx/ui-emoji must be the lockstep version 0.2.0-next.3",
+    );
+
+    const runtimeDep = fixture({
+      ...workspace(
+        {},
+        { version: "0.2.0-next.3" },
+        {
+          version: "0.2.0-next.3",
+          dependencies: {
+            "@qntx/ui-tokens": "0.2.0-next.3",
+            "@qntx/ui-emoji": "0.2.0-next.3",
+          },
+          devDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+          peerDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+          peerDependenciesMeta: { "@qntx/ui-emoji": { optional: true } },
+        },
+      ),
+      "packages/ui-emoji/package.json": {
+        name: "@qntx/ui-emoji",
+        version: "0.2.0-next.3",
+        publishConfig: {},
+      },
+    });
+    expect(checkVersions(runtimeDep).join("\n")).toContain(
+      "@qntx/ui-emoji must be an optional peerDependency, not a runtime dependency",
+    );
+
+    const optionalDep = fixture({
+      ...workspace(
+        {},
+        { version: "0.2.0-next.3" },
+        {
+          version: "0.2.0-next.3",
+          dependencies: { "@qntx/ui-tokens": "0.2.0-next.3" },
+          optionalDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+          devDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+          peerDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+          peerDependenciesMeta: { "@qntx/ui-emoji": { optional: true } },
+        },
+      ),
+      "packages/ui-emoji/package.json": {
+        name: "@qntx/ui-emoji",
+        version: "0.2.0-next.3",
+        publishConfig: {},
+      },
+    });
+    expect(checkVersions(optionalDep).join("\n")).toContain(
+      "optionalDependencies.@qntx/ui-emoji: @qntx/ui-emoji must be an optional peerDependency, not a runtime dependency",
+    );
+
+    const aliasedDep = fixture({
+      ...workspace(
+        {},
+        { version: "0.2.0-next.3" },
+        {
+          version: "0.2.0-next.3",
+          dependencies: {
+            "@qntx/ui-tokens": "0.2.0-next.3",
+            "emoji-data": "npm:@qntx/ui-emoji@0.2.0-next.3",
+          },
+          devDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+          peerDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+          peerDependenciesMeta: { "@qntx/ui-emoji": { optional: true } },
+        },
+      ),
+      "packages/ui-emoji/package.json": {
+        name: "@qntx/ui-emoji",
+        version: "0.2.0-next.3",
+        publishConfig: {},
+      },
+    });
+    expect(checkVersions(aliasedDep).join("\n")).toContain(
+      "dependencies.emoji-data: @qntx/ui-emoji must be an optional peerDependency, not a runtime dependency",
+    );
+
+    const aliasedOptionalDep = fixture({
+      ...workspace(
+        {},
+        { version: "0.2.0-next.3" },
+        {
+          version: "0.2.0-next.3",
+          dependencies: { "@qntx/ui-tokens": "0.2.0-next.3" },
+          optionalDependencies: {
+            "emoji-data": "npm:@qntx/ui-emoji@0.2.0-next.3",
+          },
+          devDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+          peerDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+          peerDependenciesMeta: { "@qntx/ui-emoji": { optional: true } },
+        },
+      ),
+      "packages/ui-emoji/package.json": {
+        name: "@qntx/ui-emoji",
+        version: "0.2.0-next.3",
+        publishConfig: {},
+      },
+    });
+    expect(checkVersions(aliasedOptionalDep).join("\n")).toContain(
+      "optionalDependencies.emoji-data: @qntx/ui-emoji must be an optional peerDependency, not a runtime dependency",
+    );
+
+    const optionalDepRange = fixture({
+      ...workspace(
+        {},
+        { version: "0.2.0-next.3" },
+        {
+          version: "0.2.0-next.3",
+          dependencies: { "@qntx/ui-tokens": "0.2.0-next.3" },
+          optionalDependencies: { "some-opt": "^1.0.0" },
+          devDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+          peerDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+          peerDependenciesMeta: { "@qntx/ui-emoji": { optional: true } },
+        },
+      ),
+      "packages/ui-emoji/package.json": {
+        name: "@qntx/ui-emoji",
+        version: "0.2.0-next.3",
+        publishConfig: {},
+      },
+    });
+    expect(checkVersions(optionalDepRange).join("\n")).toContain(
+      "optionalDependencies.some-opt@^1.0.0 is not an exact version",
+    );
+
+    const emojiKeyOtherTarget = fixture({
+      ...workspace(
+        {},
+        { version: "0.2.0-next.3" },
+        {
+          version: "0.2.0-next.3",
+          dependencies: {
+            "@qntx/ui-tokens": "0.2.0-next.3",
+            "@qntx/ui-emoji": "npm:other-data@1.0.0",
+          },
+          devDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+          peerDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+          peerDependenciesMeta: { "@qntx/ui-emoji": { optional: true } },
+        },
+      ),
+      "packages/ui-emoji/package.json": {
+        name: "@qntx/ui-emoji",
+        version: "0.2.0-next.3",
+        publishConfig: {},
+      },
+    });
+    const emojiKeyOtherErrors = checkVersions(emojiKeyOtherTarget).join("\n");
+    expect(emojiKeyOtherErrors).toContain(
+      "dependencies.@qntx/ui-emoji must be the lockstep version 0.2.0-next.3",
+    );
+    expect(emojiKeyOtherErrors).toContain(
+      "dependencies.@qntx/ui-emoji: @qntx/ui-emoji must be an optional peerDependency, not a runtime dependency",
+    );
+
+    const emojiKeyOtherOptional = fixture({
+      ...workspace(
+        {},
+        { version: "0.2.0-next.3" },
+        {
+          version: "0.2.0-next.3",
+          dependencies: { "@qntx/ui-tokens": "0.2.0-next.3" },
+          optionalDependencies: { "@qntx/ui-emoji": "npm:other-data@1.0.0" },
+          devDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+          peerDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+          peerDependenciesMeta: { "@qntx/ui-emoji": { optional: true } },
+        },
+      ),
+      "packages/ui-emoji/package.json": {
+        name: "@qntx/ui-emoji",
+        version: "0.2.0-next.3",
+        publishConfig: {},
+      },
+    });
+    const emojiKeyOptErrors = checkVersions(emojiKeyOtherOptional).join("\n");
+    expect(emojiKeyOptErrors).toContain(
+      "optionalDependencies.@qntx/ui-emoji must be the lockstep version 0.2.0-next.3",
+    );
+    expect(emojiKeyOptErrors).toContain(
+      "optionalDependencies.@qntx/ui-emoji: @qntx/ui-emoji must be an optional peerDependency, not a runtime dependency",
+    );
+
+    const tokensAliasedAway = fixture({
+      ...workspace(
+        {},
+        { version: "0.2.0-next.3" },
+        {
+          version: "0.2.0-next.3",
+          dependencies: { "@qntx/ui-tokens": "npm:other-tokens@1.0.0" },
+          devDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+          peerDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+          peerDependenciesMeta: { "@qntx/ui-emoji": { optional: true } },
+        },
+      ),
+      "packages/ui-emoji/package.json": {
+        name: "@qntx/ui-emoji",
+        version: "0.2.0-next.3",
+        publishConfig: {},
+      },
+    });
+    expect(checkVersions(tokensAliasedAway).join("\n")).toContain(
+      "dependencies.@qntx/ui-tokens must be the lockstep version 0.2.0-next.3",
+    );
+
+    const tokensPackedTarball = fixture({
+      ...workspace(
+        {},
+        { version: "0.2.0-next.3" },
+        {
+          version: "0.2.0-next.3",
+          dependencies: { "@qntx/ui-tokens": "file:../packs/qntx-ui-tokens-0.2.0-next.3.tgz" },
+          devDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+          peerDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+          peerDependenciesMeta: { "@qntx/ui-emoji": { optional: true } },
+        },
+      ),
+      "packages/ui-emoji/package.json": {
+        name: "@qntx/ui-emoji",
+        version: "0.2.0-next.3",
+        publishConfig: {},
+      },
+    });
+    expect(checkVersions(tokensPackedTarball).join("\n")).toContain(
+      "dependencies.@qntx/ui-tokens@file:../packs/qntx-ui-tokens-0.2.0-next.3.tgz is not an exact version",
+    );
+
+    const nonFixtureTarball = fixture({
+      ...workspace(
+        {},
+        { version: "0.2.0-next.3" },
+        {
+          version: "0.2.0-next.3",
+          dependencies: {
+            "@qntx/ui-tokens": "0.2.0-next.3",
+            "some-pkg": "file:../packs/some-pkg-1.0.0.tgz",
+          },
+          devDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+          peerDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+          peerDependenciesMeta: { "@qntx/ui-emoji": { optional: true } },
+        },
+      ),
+      "packages/ui-emoji/package.json": {
+        name: "@qntx/ui-emoji",
+        version: "0.2.0-next.3",
+        publishConfig: {},
+      },
+    });
+    expect(checkVersions(nonFixtureTarball).join("\n")).toContain(
+      "dependencies.some-pkg@file:../packs/some-pkg-1.0.0.tgz is not an exact version",
+    );
+
+    const internalAliasOtherKey = fixture({
+      ...workspace(
+        {},
+        { version: "0.2.0-next.3" },
+        {
+          version: "0.2.0-next.3",
+          dependencies: {
+            "@qntx/ui-tokens": "0.2.0-next.3",
+            tok: "npm:@qntx/ui-tokens@0.2.0-next.3",
+          },
+          devDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+          peerDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+          peerDependenciesMeta: { "@qntx/ui-emoji": { optional: true } },
+        },
+      ),
+      "packages/ui-emoji/package.json": {
+        name: "@qntx/ui-emoji",
+        version: "0.2.0-next.3",
+        publishConfig: {},
+      },
+    });
+    expect(checkVersions(internalAliasOtherKey).join("\n")).toContain(
+      "dependencies.tok must not alias internal package @qntx/ui-tokens",
+    );
+  });
+
+  it("rejects @qntx/ui-emoji version drift in bun.lock", () => {
+    const root = fixture({
+      ...workspace(
+        {},
+        { version: "0.2.0-next.3" },
+        {
+          version: "0.2.0-next.3",
+          dependencies: { "@qntx/ui-tokens": "0.2.0-next.3" },
+          devDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+          peerDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+          peerDependenciesMeta: { "@qntx/ui-emoji": { optional: true } },
+        },
+      ),
+      "packages/ui-emoji/package.json": {
+        name: "@qntx/ui-emoji",
+        version: "0.2.0-next.3",
+        publishConfig: {},
+      },
+      "bun.lock": {
+        workspaces: {
+          "packages/ui-tokens": { version: "0.2.0-next.3" },
+          "packages/ui-emoji": { version: "0.2.0-next.2" },
+          "packages/ui": { version: "0.2.0-next.3" },
+        },
+      },
+    });
+    expect(checkVersions(root).join("\n")).toContain(
+      "bun.lock: workspaces.packages/ui-emoji has version 0.2.0-next.2, expected 0.2.0-next.3",
+    );
+  });
+
   it("passes the real tree through the Bun entrypoint", () => {
     const result = spawnSync("bun", ["tools/check-versions.ts"], {
       cwd: join(import.meta.dirname, ".."),

@@ -8,6 +8,7 @@ import { join } from "node:path";
 
 const EXACT = /^\d+\.\d+\.\d+(?:-[\w.]+)?$/;
 const NPM_ALIAS = /^npm:(.+)@(\d+\.\d+\.\d+(?:-[\w.]+)?)$/;
+const NPM_ALIAS_TARGET = /^npm:(@[^/@]+\/[^/@]+|[^/@]+)(?:@.*)?$/;
 const PACKED_TARBALL = /^file:\.\.\/packs\/.+-(\d+\.\d+\.\d+(?:-[\w.]+)?)\.tgz$/;
 const NUMERIC = String.raw`(?:0|[1-9]\d*)`;
 const STABLE_VERSION = new RegExp(`^${NUMERIC}\\.${NUMERIC}\\.${NUMERIC}$`);
@@ -19,8 +20,10 @@ type Manifest = {
   private?: boolean;
   workspaces?: string[];
   dependencies?: Record<string, string>;
+  optionalDependencies?: Record<string, string>;
   devDependencies?: Record<string, string>;
   peerDependencies?: Record<string, string>;
+  peerDependenciesMeta?: Record<string, { optional?: boolean }>;
   overrides?: Record<string, string>;
   publishConfig?: unknown;
 };
@@ -28,6 +31,7 @@ type Manifest = {
 type ManifestFile = {
   readonly path: string;
   readonly manifest: Manifest;
+  readonly fixture: boolean;
 };
 
 type SpecEntry = {
@@ -78,14 +82,18 @@ function manifests(root: string): ManifestFile[] {
     return [];
   }
   const rootManifest = readManifest(rootPath);
-  const files: ManifestFile[] = [{ path: "package.json", manifest: rootManifest }];
+  const files: ManifestFile[] = [{ path: "package.json", manifest: rootManifest, fixture: false }];
   const seen = new Set<string>([rootPath]);
   for (const pattern of rootManifest.workspaces ?? []) {
     for (const directory of workspaceDirectories(root, pattern)) {
       const path = join(directory, "package.json");
       if (!seen.has(path) && existsSync(path)) {
         seen.add(path);
-        files.push({ path: path.slice(root.length + 1), manifest: readManifest(path) });
+        files.push({
+          path: path.slice(root.length + 1),
+          manifest: readManifest(path),
+          fixture: false,
+        });
       }
     }
   }
@@ -94,14 +102,21 @@ function manifests(root: string): ManifestFile[] {
     for (const entry of readdirSync(consumer, { withFileTypes: true })) {
       const path = join(consumer, entry.name, "package.json");
       if (entry.isDirectory() && existsSync(path)) {
-        files.push({ path: path.slice(root.length + 1), manifest: readManifest(path) });
+        files.push({
+          path: path.slice(root.length + 1),
+          manifest: readManifest(path),
+          fixture: true,
+        });
       }
     }
   }
   return files;
 }
 
-function parseSpec(spec: string): { identity?: string; normalized?: string; valid: boolean } {
+function parseSpec(
+  spec: string,
+  allowPackedTarball = false,
+): { identity?: string; normalized?: string; valid: boolean } {
   if (spec === "workspace:*") {
     return { valid: true };
   }
@@ -110,6 +125,9 @@ function parseSpec(spec: string): { identity?: string; normalized?: string; vali
   }
   const packed = PACKED_TARBALL.exec(spec);
   if (packed !== null) {
+    if (!allowPackedTarball) {
+      return { valid: false };
+    }
     const [, version] = packed;
     if (version === undefined) {
       return { valid: false };
@@ -125,6 +143,15 @@ function parseSpec(spec: string): { identity?: string; normalized?: string; vali
     return { identity: target, normalized: version, valid: true };
   }
   return { valid: false };
+}
+
+function runtimeIdentity(key: string, spec: string): string {
+  const parsed = parseSpec(spec);
+  if (parsed.identity !== undefined) {
+    return parsed.identity;
+  }
+  const target = NPM_ALIAS_TARGET.exec(spec)?.[1];
+  return target ?? key;
 }
 
 function peerFloor(spec: string): string | undefined {
@@ -148,9 +175,14 @@ export function checkVersions(
     }
   }
   const byIdentity = new Map<string, SpecEntry[]>();
-  for (const { path, manifest } of files) {
+  for (const { path, manifest, fixture } of files) {
     const isPublishable = manifest.private !== true && manifest.publishConfig !== undefined;
-    for (const kind of ["dependencies", "devDependencies", "overrides"] as const) {
+    for (const kind of [
+      "dependencies",
+      "optionalDependencies",
+      "devDependencies",
+      "overrides",
+    ] as const) {
       for (const [key, spec] of Object.entries(manifest[kind] ?? {})) {
         if (isPublishable && spec === "workspace:*") {
           errors.push(
@@ -158,15 +190,29 @@ export function checkVersions(
           );
           continue;
         }
-        const parsed = parseSpec(spec);
+        const parsed = parseSpec(spec, fixture);
         if (!parsed.valid) {
           errors.push(`${path}: ${kind}.${key}@${spec} is not an exact version`);
           continue;
         }
-        const internalVersion = internalVersions.get(key);
-        if (isPublishable && internalVersion !== undefined && spec !== internalVersion) {
+        const declaredInternalVersion = internalVersions.get(key);
+        if (
+          isPublishable &&
+          declaredInternalVersion !== undefined &&
+          spec !== declaredInternalVersion
+        ) {
           errors.push(
-            `${path}: ${kind}.${key} must be the lockstep version ${internalVersion}, got ${spec}`,
+            `${path}: ${kind}.${key} must be the lockstep version ${declaredInternalVersion}, got ${spec}`,
+          );
+        }
+        if (
+          isPublishable &&
+          parsed.identity !== undefined &&
+          parsed.identity !== key &&
+          internalVersions.has(parsed.identity)
+        ) {
+          errors.push(
+            `${path}: ${kind}.${key} must not alias internal package ${parsed.identity} (${spec})`,
           );
         }
         if (spec === "workspace:*" || parsed.normalized === undefined) {
@@ -220,6 +266,31 @@ export function checkVersions(
     errors.push(`${identity} has more than one version: ${details}`);
   }
   for (const { path, manifest } of publishable) {
+    if (manifest.name === "@qntx/ui") {
+      const emojiVersion = internalVersions.get("@qntx/ui-emoji");
+      if (emojiVersion !== undefined) {
+        if (manifest.peerDependencies?.["@qntx/ui-emoji"] === undefined) {
+          errors.push(
+            `${path}: peerDependencies.@qntx/ui-emoji must be declared at lockstep version ${emojiVersion}`,
+          );
+        }
+        if (manifest.peerDependenciesMeta?.["@qntx/ui-emoji"]?.optional !== true) {
+          errors.push(`${path}: peerDependenciesMeta.@qntx/ui-emoji.optional must be true`);
+        }
+        for (const runtimeKind of ["dependencies", "optionalDependencies"] as const) {
+          for (const [depKey, depSpec] of Object.entries(manifest[runtimeKind] ?? {})) {
+            if (
+              depKey === "@qntx/ui-emoji" ||
+              runtimeIdentity(depKey, depSpec) === "@qntx/ui-emoji"
+            ) {
+              errors.push(
+                `${path}: ${runtimeKind}.${depKey}: @qntx/ui-emoji must be an optional peerDependency, not a runtime dependency`,
+              );
+            }
+          }
+        }
+      }
+    }
     const { version } = manifest;
     if (version === undefined || (!STABLE_VERSION.test(version) && !NEXT_VERSION.test(version))) {
       errors.push(

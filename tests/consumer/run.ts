@@ -669,6 +669,35 @@ const testAstro = (directory: string): void => {
     }
     report.assert(resolvesAssetExport, "the bundled still asset subpath resolves through exports");
   }
+  let manifestPath: string | undefined;
+  try {
+    manifestPath = createRequire(join(directory, "package.json")).resolve(
+      "@qntx/ui-emoji/manifest.json",
+    );
+  } catch {
+    manifestPath = undefined;
+  }
+  report.assert(manifestPath !== undefined, "the emoji manifest subpath resolves through exports");
+  if (manifestPath !== undefined) {
+    const manifestJson = JSON.parse(readFileSync(manifestPath, "utf8")) as {
+      version?: number;
+      emoji?: Record<string, { b160?: { sha256?: string } }>;
+    };
+    const b160Files = new Set<string>();
+    for (const entry of Object.values(manifestJson.emoji ?? {})) {
+      if (typeof entry.b160?.sha256 === "string") {
+        b160Files.add(`${entry.b160.sha256}.webp`);
+      }
+    }
+    const assetSet = new Set(assets);
+    const matchesAssets =
+      b160Files.size === assetSet.size && [...b160Files].every((file) => assetSet.has(file));
+    report.assert(
+      manifestJson.version === 1 && matchesAssets,
+      "manifest.json version is 1 and unique b160 keys equal all 1,574 bundled assets",
+      `version=${String(manifestJson.version)} b160=${b160Files.size} assets=${assetSet.size}`,
+    );
+  }
   const emojiManifest = JSON.parse(readFileSync(join(emojiPackage, "package.json"), "utf8")) as {
     dependencies?: Record<string, string>;
     optionalDependencies?: Record<string, string>;

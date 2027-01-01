@@ -15,3 +15,14 @@ export function owns(event: InteractiveEvent): boolean {
   }
   return target.closest(INTERACTIVE) === currentTarget;
 }
+
+const SECONDARY_ACTION = "[data-secondary-action]";
+
+export function insideSecondaryAction(event: InteractiveEvent): boolean {
+  const { target, currentTarget } = event;
+  if (!(target instanceof Element) || !(currentTarget instanceof Element)) {
+    return false;
+  }
+  const secondary = target.closest(SECONDARY_ACTION);
+  return secondary !== null && currentTarget.contains(secondary);
+}

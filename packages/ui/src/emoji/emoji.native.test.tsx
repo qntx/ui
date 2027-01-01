@@ -155,4 +155,269 @@ describe("emoji rendering (native)", () => {
     await fireEvent(img, "error", { nativeEvent: { error: "load failed" } });
     expect(screen.getByTestId("broken-custom").props["children"]).toBe(":broken:");
   });
+
+  it("prefers bundled still over remote assets.still for base emoji and uses assets.still for unbundled skin tones", async () => {
+    const stillSpy = jest.fn(
+      (sha256: string, _bundled: boolean) => `https://cdn.example.test/still/${sha256}.webp`,
+    );
+    const assets: EmojiAssets = {
+      still: stillSpy,
+      animated: () => undefined,
+    };
+    await renderWithUi(
+      <>
+        <Emoji glyph="😀" alt="Base grinning" testID="native-base" />
+        <Emoji glyph="👍🏽" alt="Toned thumbs up" testID="native-toned" />
+      </>,
+      assets,
+    );
+
+    const base = screen.getByTestId("native-base");
+    expect(base.props["source"]).toStrictEqual([
+      expect.objectContaining({ __packager_asset: true }),
+    ]);
+
+    const toned = screen.getByTestId("native-toned");
+    expect(toned.props["source"]).toStrictEqual([
+      expect.objectContaining({
+        uri: expect.stringMatching(/^https:\/\/cdn\.example\.test\/still\/[0-9a-f]{64}\.webp$/),
+      }),
+    ]);
+    expect(stillSpy).toHaveBeenCalledWith(expect.any(String), false);
+    expect(stillSpy).not.toHaveBeenCalledWith(expect.any(String), true);
+  });
+
+  it("fires EmojiImage onLoad and onError and sizes inner image to size-full when onOpen is set", async () => {
+    const onLoad = jest.fn();
+    const onError = jest.fn();
+    const onOpen = jest.fn();
+    await renderWithUi(
+      <>
+        <EmojiImage
+          src="https://cdn.example.test/custom/sticker.webp"
+          alt=":sticker:"
+          size="2xl"
+          className="size-40"
+          onOpen={onOpen}
+          onLoad={onLoad}
+          testID="native-sticker"
+        />
+        <EmojiImage
+          src="https://cdn.example.test/custom/broken2.webp"
+          alt=":broken2:"
+          onError={onError}
+          testID="native-broken2"
+        />
+      </>,
+    );
+
+    const sticker = screen.getByTestId("native-sticker");
+    expect(sticker.props["className"]).toContain("size-40");
+    const innerImg = screen
+      .getAllByLabelText(":sticker:")
+      .find((node) => node.props["source"] !== undefined);
+    expect(innerImg).toBeDefined();
+    expect(innerImg?.props["className"]).toBe("size-full");
+    await fireEvent(innerImg!, "load", { nativeEvent: {} });
+    expect(onLoad).toHaveBeenCalledTimes(1);
+
+    const broken = screen.getByTestId("native-broken2");
+    await fireEvent(broken, "error", { nativeEvent: { error: "boom" } });
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("native-broken2").props["children"]).toBe(":broken2:");
+  });
+
+  it("supports native onLongPress without capturing taps and keeps onOpen independent", async () => {
+    const onOpen = jest.fn();
+    const onLongPress = jest.fn();
+    await renderWithUi(
+      <>
+        <EmojiImage
+          src="https://cdn.example.test/custom/lp.webp"
+          alt=":sticker-lp:"
+          size="2xl"
+          className="size-40"
+          onLongPress={onLongPress}
+          testID="native-lp"
+        />
+        <EmojiImage
+          src="https://cdn.example.test/custom/both.webp"
+          alt=":sticker-both:"
+          onOpen={onOpen}
+          onLongPress={onLongPress}
+          testID="native-both"
+        />
+      </>,
+    );
+
+    const lp = screen.getByTestId("native-lp");
+    expect(lp.props["className"]).toContain("size-40");
+    expect(lp.props["onPress"]).toBeUndefined();
+    const lpInner = lp.children[0] as { props?: Record<string, unknown> };
+    expect(lpInner.props?.["className"]).toBe("size-full");
+    await fireEvent(lp, "longPress", { nativeEvent: { pageX: 10, pageY: 20 } });
+    expect(onLongPress).toHaveBeenCalledTimes(1);
+    expect(onLongPress).toHaveBeenLastCalledWith();
+
+    const both = screen.getByTestId("native-both");
+    await fireEvent.press(both);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    await fireEvent(both, "longPress", { nativeEvent: { pageX: 10, pageY: 20 } });
+    expect(onLongPress).toHaveBeenCalledTimes(2);
+  });
+
+  it("retries native EmojiImage fresh when src transitions A fail to B load to A retry", async () => {
+    const onLoad = jest.fn();
+    const onError = jest.fn();
+    const { rerender } = await renderWithUi(
+      <EmojiImage
+        src="https://cdn.example.test/custom/a.webp"
+        alt=":retry:"
+        onLoad={onLoad}
+        onError={onError}
+        testID="retry-img"
+      />,
+    );
+
+    await fireEvent(screen.getByTestId("retry-img"), "error", {
+      nativeEvent: { error: "failed A" },
+    });
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("retry-img").props["children"]).toBe(":retry:");
+
+    await rerender(
+      <UiProvider strings={testStrings}>
+        <EmojiImage
+          src="https://cdn.example.test/custom/b.webp"
+          alt=":retry:"
+          onLoad={onLoad}
+          onError={onError}
+          testID="retry-img"
+        />
+      </UiProvider>,
+    );
+    const imgB = screen.getByTestId("retry-img");
+    expect(imgB.props["source"]).toStrictEqual([{ uri: "https://cdn.example.test/custom/b.webp" }]);
+    await fireEvent(imgB, "load", { nativeEvent: {} });
+    expect(onLoad).toHaveBeenCalledTimes(1);
+
+    await rerender(
+      <UiProvider strings={testStrings}>
+        <EmojiImage
+          src="https://cdn.example.test/custom/a.webp"
+          alt=":retry:"
+          onLoad={onLoad}
+          onError={onError}
+          testID="retry-img"
+        />
+      </UiProvider>,
+    );
+    const imgA = screen.getByTestId("retry-img");
+    expect(imgA.props["source"]).toStrictEqual([{ uri: "https://cdn.example.test/custom/a.webp" }]);
+    await fireEvent(imgA, "load", { nativeEvent: {} });
+    expect(onLoad).toHaveBeenCalledTimes(2);
+  });
+
+  it("falls back from failed native animation to unbundled still and releases the playback slot", async () => {
+    const ids = Array.from({ length: 6 }, (_, i) => i);
+    await renderWithUi(
+      <>
+        <Emoji glyph="👍🏽" animate alt="Toned anim" testID="toned-anim" />
+        {ids.map((i) => (
+          <Emoji key={i} glyph="😀" animate alt={`Slot ${i}`} testID={`toned-slot-${i}`} />
+        ))}
+      </>,
+      sampleAssets,
+    );
+
+    const toned = screen.getByTestId("toned-anim");
+    expect(toned.props["source"]).toStrictEqual([
+      expect.objectContaining({ uri: expect.stringContaining("/anim/") }),
+    ]);
+    expect(toned.props["autoplay"]).toBe(true);
+    expect(screen.getByTestId("toned-slot-5").props["autoplay"]).toBe(false);
+
+    await fireEvent(toned, "error", { nativeEvent: { error: "anim failed" } });
+
+    const stillFallback = screen.getByTestId("toned-anim");
+    expect(stillFallback.props["source"]).toStrictEqual([
+      expect.objectContaining({ uri: expect.stringContaining("/still/") }),
+    ]);
+    expect(stillFallback.props["autoplay"]).toBe(false);
+    expect(screen.getByTestId("toned-slot-5").props["autoplay"]).toBe(true);
+
+    await fireEvent(stillFallback, "error", { nativeEvent: { error: "still failed" } });
+    expect(screen.getByTestId("toned-anim").props["children"]).toBe("👍🏽");
+    expect(screen.getByTestId("toned-slot-5").props["autoplay"]).toBe(true);
+  });
+
+  it("keeps interactive decorative native EmojiImage hosts accessible while hiding inner art and bare decorative EmojiAlt", async () => {
+    const onOpen = jest.fn();
+    const onLongPress = jest.fn();
+    await renderWithUi(
+      <>
+        <EmojiImage
+          src="https://cdn.example.test/custom/d1.webp"
+          alt=":deco-open:"
+          decorative
+          onOpen={onOpen}
+          testID="native-deco-open"
+        />
+        <EmojiImage
+          src="https://cdn.example.test/custom/d2.webp"
+          alt=":deco-lp:"
+          decorative
+          onLongPress={onLongPress}
+          testID="native-deco-lp"
+        />
+        <EmojiImage src={undefined} alt=":deco-missing:" decorative testID="native-deco-missing" />
+        <EmojiImage
+          src="https://cdn.example.test/custom/err.webp"
+          alt=":deco-err:"
+          decorative
+          testID="native-deco-err"
+        />
+        <EmojiAlt alt=":readable:" testID="native-readable-alt" />
+      </>,
+    );
+
+    const decoOpen = screen.getByTestId("native-deco-open");
+    expect(decoOpen.props["accessible"]).toBe(true);
+    expect(decoOpen.props["accessibilityLabel"]).toBe(":deco-open:");
+    const decoOpenImg = decoOpen.children[0] as { props?: Record<string, unknown> };
+    expect(decoOpenImg.props?.["accessibilityElementsHidden"]).toBe(true);
+    expect(decoOpenImg.props?.["importantForAccessibility"]).toBe("no");
+    expect(decoOpenImg.props?.["accessibilityLabel"]).toBe("");
+
+    const decoLp = screen.getByTestId("native-deco-lp");
+    expect(decoLp.props["accessible"]).toBe(true);
+    expect(decoLp.props["accessibilityLabel"]).toBe(":deco-lp:");
+    const decoLpImg = decoLp.children[0] as { props?: Record<string, unknown> };
+    expect(decoLpImg.props?.["accessibilityElementsHidden"]).toBe(true);
+    expect(decoLpImg.props?.["importantForAccessibility"]).toBe("no");
+
+    const missing = screen.getByTestId("native-deco-missing", { includeHiddenElements: true });
+    expect(missing.props["accessible"]).toBe(false);
+    expect(missing.props["accessibilityElementsHidden"]).toBe(true);
+    expect(missing.props["importantForAccessibility"]).toBe("no");
+    expect(missing.props["accessibilityLabel"]).toBeUndefined();
+
+    await fireEvent(
+      screen.getByTestId("native-deco-err", { includeHiddenElements: true }),
+      "error",
+      {
+        nativeEvent: { error: "err" },
+      },
+    );
+    const errored = screen.getByTestId("native-deco-err", { includeHiddenElements: true });
+    expect(errored.props["accessible"]).toBe(false);
+    expect(errored.props["accessibilityElementsHidden"]).toBe(true);
+    expect(errored.props["importantForAccessibility"]).toBe("no");
+    expect(errored.props["accessibilityLabel"]).toBeUndefined();
+
+    const readable = screen.getByTestId("native-readable-alt");
+    expect(readable.props["accessible"]).toBe(true);
+    expect(readable.props["accessibilityLabel"]).toBe(":readable:");
+    expect(readable.props["children"]).toBe(":readable:");
+  });
 });

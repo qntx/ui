@@ -1,10 +1,11 @@
 // @spec EMOJI-PICKER
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { testStrings } from "../../test-support/strings";
 import { UiProvider } from "../provider/ui-provider";
+import { mediaRowLayout, sanitizePickerSources } from "./emoji-picker-model";
 import { createUnicodeEmojiSource, EmojiPicker } from "./picker";
 import type { EmojiPickerItem, EmojiPickerSource, EmojiPickerStrings, SkinTone } from "./picker";
 
@@ -124,6 +125,16 @@ function PickerHarness({
       </EmojiPicker.Root>
     </UiProvider>
   );
+}
+
+function mockGridPadding(paddingPx: string): ReturnType<typeof vi.spyOn> {
+  const origGetComputedStyle = globalThis.getComputedStyle;
+  return vi.spyOn(globalThis, "getComputedStyle").mockImplementation((el: Element) => {
+    if (el instanceof HTMLElement && el.dataset["testid"] === "emoji-picker-grid") {
+      return { paddingLeft: paddingPx, paddingRight: paddingPx } as CSSStyleDeclaration;
+    }
+    return origGetComputedStyle(el);
+  });
 }
 
 describe("EmojiPicker (web)", () => {
@@ -618,5 +629,942 @@ describe("EmojiPicker (web)", () => {
     Object.defineProperty(grid, "scrollTop", { value: 660, writable: true, configurable: true });
     fireEvent.scroll(grid);
     expect(onEndReached).toHaveBeenCalledTimes(1);
+  });
+
+  it("resets endReachedHeightRef when activeSource key changes with identical scrollHeight", () => {
+    const onEndReachedA = vi.fn();
+    const onEndReachedB = vi.fn();
+    const sourceA: EmojiPickerSource = {
+      key: "page-a",
+      label: "Page A",
+      sections: [
+        {
+          key: "sec-a",
+          title: "Section A",
+          items: [{ kind: "glyph", key: "1f600", glyph: "😀", label: "grin" }],
+        },
+      ],
+      onEndReached: onEndReachedA,
+    };
+    const sourceB: EmojiPickerSource = {
+      key: "page-b",
+      label: "Page B",
+      sections: [
+        {
+          key: "sec-b",
+          title: "Section B",
+          items: [{ kind: "glyph", key: "1f525", glyph: "🔥", label: "fire" }],
+        },
+      ],
+      onEndReached: onEndReachedB,
+    };
+
+    render(
+      <UiProvider strings={testStrings}>
+        <EmojiPicker.Root sources={[sourceA, sourceB]} strings={LOCALIZED} onSelect={vi.fn()}>
+          <EmojiPicker.Tabs />
+          <EmojiPicker.Grid columns={4} />
+        </EmojiPicker.Root>
+      </UiProvider>,
+    );
+
+    const grid = screen.getByTestId("emoji-picker-grid");
+    Object.defineProperty(grid, "scrollHeight", { value: 1000, configurable: true });
+    Object.defineProperty(grid, "clientHeight", { value: 320, configurable: true });
+    Object.defineProperty(grid, "scrollTop", { value: 650, writable: true, configurable: true });
+
+    fireEvent.scroll(grid);
+    expect(onEndReachedA).toHaveBeenCalledTimes(1);
+    Object.defineProperty(grid, "scrollTop", { value: 660, writable: true, configurable: true });
+    fireEvent.scroll(grid);
+    expect(onEndReachedA).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("tab", { name: "Page B" }));
+    Object.defineProperty(grid, "scrollTop", { value: 650, writable: true, configurable: true });
+    fireEvent.scroll(grid);
+    expect(onEndReachedB).toHaveBeenCalledTimes(1);
+    Object.defineProperty(grid, "scrollTop", { value: 660, writable: true, configurable: true });
+    fireEvent.scroll(grid);
+    expect(onEndReachedB).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows non-searchable source sections even when a search query is active", () => {
+    const unicode = createUnicodeEmojiSource({ locale: "en", strings: LOCALIZED });
+    const mediaOnly: EmojiPickerSource = {
+      key: "media-only",
+      label: "Media",
+      sections: [
+        {
+          key: "favs",
+          title: "Saved media",
+          items: [
+            {
+              kind: "image",
+              key: "m1",
+              src: "https://cdn.example.test/m1.webp",
+              label: "clip one",
+              width: 300,
+              height: 150,
+            },
+          ],
+        },
+      ],
+    };
+
+    render(
+      <UiProvider strings={testStrings}>
+        <EmojiPicker.Root sources={[unicode, mediaOnly]} strings={LOCALIZED} onSelect={vi.fn()}>
+          <EmojiPicker.Header>
+            <EmojiPicker.Search />
+          </EmojiPicker.Header>
+          <EmojiPicker.Tabs />
+          <EmojiPicker.Grid columns={4} />
+        </EmojiPicker.Root>
+      </UiProvider>,
+    );
+
+    const input = screen.getByRole("searchbox", { name: "Rechercher" });
+    fireEvent.change(input, { target: { value: "fire" } });
+    fireEvent.click(screen.getByRole("tab", { name: "Media" }));
+    expect(screen.getByTestId("emoji-picker-section-favs").textContent).toContain("Saved media");
+    expect(screen.getByRole("cell", { name: "clip one" })).toBeDefined();
+  });
+
+  it("computes justified mediaRowLayout geometry matching aspect ratios and clamping", () => {
+    expect(mediaRowLayout([], 404)).toStrictEqual({ height: 80, widths: [], stacked: false });
+    expect(mediaRowLayout([1, 3], 404)).toStrictEqual({
+      height: 100,
+      widths: [100, 300],
+      stacked: false,
+    });
+    expect(mediaRowLayout([0.5, 0.5], 404).height).toBe(240);
+    expect(mediaRowLayout([0.5, 0.5], 404).stacked).toBe(false);
+
+    const widePair = mediaRowLayout([4, 4], 404);
+    expect(widePair).toStrictEqual({ height: 80, widths: [200, 200], stacked: false });
+    expect(widePair.widths[0]! + widePair.widths[1]! + 4).toBeLessThanOrEqual(404);
+
+    const equalTwoToOne = mediaRowLayout([2, 2], 260);
+    expect(equalTwoToOne).toStrictEqual({ height: 80, widths: [128, 128], stacked: false });
+    expect(equalTwoToOne.widths[0]! + equalTwoToOne.widths[1]! + 4).toBeLessThanOrEqual(260);
+
+    const unequal = mediaRowLayout([500 / 100, 100 / 100], 320);
+    expect(unequal.height).toBe(80);
+    expect(unequal.stacked).toBe(false);
+    expect(unequal.widths[0]!).toBeGreaterThanOrEqual(48);
+    expect(unequal.widths[1]!).toBeGreaterThanOrEqual(48);
+    expect(unequal.widths[0]! + unequal.widths[1]! + 4).toBeLessThanOrEqual(320);
+
+    const extreme = mediaRowLayout([1e308, 1], 320);
+    expect(extreme.stacked).toBe(true);
+    expect(extreme.height).toBe(80);
+    expect(extreme.widths).toStrictEqual([320, 320]);
+    expect(extreme.widths.every((w) => Number.isFinite(w))).toBe(true);
+    expect(extreme.widths.every((w) => w <= 320)).toBe(true);
+
+    const bothExtreme = mediaRowLayout([1e308, 1e308], 320);
+    expect(bothExtreme.stacked).toBe(false);
+    expect(bothExtreme.widths).toStrictEqual([158, 158]);
+    expect(bothExtreme.widths[0]! + bothExtreme.widths[1]! + 4).toBeLessThanOrEqual(320);
+
+    const steepUnequal = mediaRowLayout([10, 1], 320);
+    expect(steepUnequal.stacked).toBe(true);
+    expect(steepUnequal.height).toBe(80);
+    expect(steepUnequal.widths).toStrictEqual([320, 320]);
+
+    const tinyWidth = mediaRowLayout([1, 1], 4);
+    expect(tinyWidth.stacked).toBe(true);
+    expect(tinyWidth.widths).toStrictEqual([4, 4]);
+
+    const wide = mediaRowLayout([16 / 9], 380);
+    expect(wide.stacked).toBe(false);
+    expect(wide.height).toBeCloseTo(380 / (16 / 9));
+    expect(wide.widths[0]).toBeCloseTo(380);
+    expect(mediaRowLayout([0.5], 380)).toStrictEqual({
+      height: 240,
+      widths: [120],
+      stacked: false,
+    });
+    expect(mediaRowLayout([1], 100)).toStrictEqual({
+      height: 100,
+      widths: [100],
+      stacked: false,
+    });
+    const hugeSingle = mediaRowLayout([1e308], 320).widths[0]!;
+    expect(Number.isFinite(hugeSingle)).toBe(true);
+    expect(hugeSingle).toBeLessThanOrEqual(320);
+    const tinySingle = mediaRowLayout([1e-308], 320).widths[0]!;
+    expect(Number.isFinite(tinySingle)).toBe(true);
+    expect(tinySingle).toBeLessThanOrEqual(320);
+    const narrowSingle = mediaRowLayout([2], 4).widths[0]!;
+    expect(Number.isFinite(narrowSingle)).toBe(true);
+    expect(narrowSingle).toBeLessThanOrEqual(4);
+    expect(mediaRowLayout([Number.NaN, -2], 404)).toStrictEqual({
+      height: 200,
+      widths: [200, 200],
+      stacked: false,
+    });
+  });
+
+  it("fits unequal, extreme, and odd media items cleanly within the web grid", () => {
+    const onSelect = vi.fn();
+    const mediaSource: EmojiPickerSource = {
+      key: "media-fit",
+      label: "Media Fit",
+      sections: [
+        {
+          key: "fit-sec",
+          title: "Fit",
+          layout: "media",
+          items: [
+            {
+              kind: "image",
+              key: "u1",
+              src: "https://cdn.example.test/u1.webp",
+              label: "u-wide",
+              width: 500,
+              height: 100,
+            },
+            {
+              kind: "image",
+              key: "u2",
+              src: "https://cdn.example.test/u2.webp",
+              label: "u-square",
+              width: 100,
+              height: 100,
+            },
+            {
+              kind: "image",
+              key: "e1",
+              src: "https://cdn.example.test/e1.webp",
+              label: "e-huge",
+              width: 1e308,
+              height: 1,
+            },
+            {
+              kind: "image",
+              key: "e2",
+              src: "https://cdn.example.test/e2.webp",
+              label: "e-unit",
+              width: 1,
+              height: 1,
+            },
+            {
+              kind: "image",
+              key: "odd",
+              src: "https://cdn.example.test/odd.webp",
+              label: "odd-last",
+              width: 300,
+              height: 100,
+            },
+          ],
+        },
+      ],
+    };
+
+    render(
+      <UiProvider strings={testStrings}>
+        <EmojiPicker.Root sources={[mediaSource]} strings={LOCALIZED} onSelect={onSelect}>
+          <EmojiPicker.Grid columns={8} />
+        </EmojiPicker.Root>
+      </UiProvider>,
+    );
+
+    const rows = screen.getByTestId("emoji-picker-section-fit-sec").querySelectorAll("tr");
+    expect(rows).toHaveLength(4);
+    expect(rows[0]?.querySelectorAll("td")).toHaveLength(2);
+    expect(rows[1]?.querySelectorAll("td")).toHaveLength(1);
+    expect(rows[2]?.querySelectorAll("td")).toHaveLength(1);
+    expect(rows[3]?.querySelectorAll("td")).toHaveLength(1);
+
+    const uWide = screen.getByRole("cell", { name: "u-wide" });
+    const uSquare = screen.getByRole("cell", { name: "u-square" });
+    const wWide = Number(uWide.style.width.replace("px", ""));
+    const wSquare = Number(uSquare.style.width.replace("px", ""));
+    expect(Number.isFinite(wWide)).toBe(true);
+    expect(Number.isFinite(wSquare)).toBe(true);
+    expect(wWide + wSquare + 4).toBeLessThanOrEqual(320);
+
+    const eHuge = screen.getByRole("cell", { name: "e-huge" });
+    const eUnit = screen.getByRole("cell", { name: "e-unit" });
+    expect(Number.isFinite(Number(eHuge.style.width.replace("px", "")))).toBe(true);
+    expect(Number.isFinite(Number(eUnit.style.width.replace("px", "")))).toBe(true);
+    expect(Number(eHuge.style.width.replace("px", ""))).toBeLessThanOrEqual(320);
+    expect(Number(eUnit.style.width.replace("px", ""))).toBeLessThanOrEqual(320);
+
+    const oddCell = screen.getByRole("cell", { name: "odd-last" });
+    expect(Number.isFinite(Number(oddCell.style.width.replace("px", "")))).toBe(true);
+    expect(Number(oddCell.style.width.replace("px", ""))).toBeLessThanOrEqual(320);
+
+    for (const cell of [uWide, uSquare, eHuge, eUnit, oddCell]) {
+      fireEvent.click(cell);
+    }
+    expect(onSelect).toHaveBeenCalledTimes(5);
+  });
+
+  it("navigates stacked media pairs vertically across resize transitions on web", () => {
+    const callbacks: ResizeObserverCallback[] = [];
+    class ControlledResizeObserver implements ResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        callbacks.push(callback);
+      }
+      observe(): void {
+        // controlled manually by test
+      }
+      unobserve(): void {
+        // controlled manually by test
+      }
+      disconnect(): void {
+        // controlled manually by test
+      }
+    }
+    vi.stubGlobal("ResizeObserver", ControlledResizeObserver);
+    const styleSpy = mockGridPadding("0px");
+
+    try {
+      const mediaSource: EmojiPickerSource = {
+        key: "stacked-nav",
+        label: "Stacked",
+        sections: [
+          {
+            key: "stack-sec",
+            title: "Stack",
+            layout: "media",
+            items: [
+              {
+                kind: "image",
+                key: "s1",
+                src: "https://cdn.example.test/s1.webp",
+                label: "item-0",
+                width: 1000,
+                height: 100,
+              },
+              {
+                kind: "image",
+                key: "s2",
+                src: "https://cdn.example.test/s2.webp",
+                label: "item-1",
+                width: 100,
+                height: 100,
+              },
+              {
+                kind: "image",
+                key: "s3",
+                src: "https://cdn.example.test/s3.webp",
+                label: "item-2",
+                width: 300,
+                height: 100,
+              },
+            ],
+          },
+        ],
+        search: () => [],
+      };
+
+      render(
+        <UiProvider strings={testStrings}>
+          <EmojiPicker.Root sources={[mediaSource]} strings={LOCALIZED} onSelect={vi.fn()}>
+            <EmojiPicker.Header>
+              <EmojiPicker.Search />
+            </EmojiPicker.Header>
+            <EmojiPicker.Grid columns={8} />
+          </EmojiPicker.Root>
+        </UiProvider>,
+      );
+
+      const grid = screen.getByTestId("emoji-picker-grid");
+      const input = screen.getByRole("searchbox", { name: "Rechercher" });
+      let currentWidth = 320;
+      Object.defineProperty(grid, "clientWidth", {
+        get: () => currentWidth,
+        configurable: true,
+      });
+
+      const triggerResize = (nextWidth: number): void => {
+        currentWidth = nextWidth;
+        act(() => {
+          for (const cb of callbacks) {
+            cb([], {} as ResizeObserver);
+          }
+        });
+      };
+
+      triggerResize(320);
+      let rows = screen.getByTestId("emoji-picker-section-stack-sec").querySelectorAll("tr");
+      expect(rows).toHaveLength(3);
+      expect(rows[0]?.querySelectorAll("td")).toHaveLength(1);
+      expect(rows[1]?.querySelectorAll("td")).toHaveLength(1);
+      expect(rows[2]?.querySelectorAll("td")).toHaveLength(1);
+
+      const c0 = screen.getByRole("cell", { name: "item-0" });
+      const c1 = screen.getByRole("cell", { name: "item-1" });
+      const c2 = screen.getByRole("cell", { name: "item-2" });
+
+      c0.focus();
+      fireEvent.keyDown(c0, { key: "ArrowDown" });
+      expect(document.activeElement).toBe(c1);
+      fireEvent.keyDown(c1, { key: "ArrowDown" });
+      expect(document.activeElement).toBe(c2);
+      fireEvent.keyDown(c2, { key: "ArrowUp" });
+      expect(document.activeElement).toBe(c1);
+      fireEvent.keyDown(c1, { key: "ArrowUp" });
+      expect(document.activeElement).toBe(c0);
+      fireEvent.keyDown(c0, { key: "ArrowUp" });
+      expect(document.activeElement).toBe(input);
+
+      c0.focus();
+      fireEvent.keyDown(c0, { key: "ArrowRight" });
+      expect(document.activeElement).toBe(c1);
+      fireEvent.keyDown(c1, { key: "ArrowRight" });
+      expect(document.activeElement).toBe(c2);
+
+      triggerResize(600);
+      rows = screen.getByTestId("emoji-picker-section-stack-sec").querySelectorAll("tr");
+      expect(rows).toHaveLength(2);
+      expect(rows[0]?.querySelectorAll("td")).toHaveLength(2);
+      expect(rows[1]?.querySelectorAll("td")).toHaveLength(1);
+
+      const p0 = screen.getByRole("cell", { name: "item-0" });
+      const p1 = screen.getByRole("cell", { name: "item-1" });
+      const p2 = screen.getByRole("cell", { name: "item-2" });
+      p0.focus();
+      fireEvent.keyDown(p0, { key: "ArrowDown" });
+      expect(document.activeElement).toBe(p2);
+      p0.focus();
+      fireEvent.keyDown(p0, { key: "ArrowRight" });
+      expect(document.activeElement).toBe(p1);
+      fireEvent.keyDown(p1, { key: "ArrowUp" });
+      expect(document.activeElement).toBe(input);
+
+      triggerResize(320);
+      rows = screen.getByTestId("emoji-picker-section-stack-sec").querySelectorAll("tr");
+      expect(rows).toHaveLength(3);
+      const s0 = screen.getByRole("cell", { name: "item-0" });
+      const s1 = screen.getByRole("cell", { name: "item-1" });
+      s0.focus();
+      fireEvent.keyDown(s0, { key: "ArrowDown" });
+      expect(document.activeElement).toBe(s1);
+    } finally {
+      styleSpy.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("preserves grid focus across media stacking reflows without stealing search focus", () => {
+    const callbacks: ResizeObserverCallback[] = [];
+    class ControlledResizeObserver implements ResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        callbacks.push(callback);
+      }
+      observe(): void {
+        // controlled manually by test
+      }
+      unobserve(): void {
+        // controlled manually by test
+      }
+      disconnect(): void {
+        // controlled manually by test
+      }
+    }
+    vi.stubGlobal("ResizeObserver", ControlledResizeObserver);
+    const styleSpy = mockGridPadding("0px");
+
+    try {
+      const mediaSource: EmojiPickerSource = {
+        key: "reflow-focus",
+        label: "Reflow",
+        sections: [
+          {
+            key: "rf-sec",
+            title: "Reflow",
+            layout: "media",
+            items: [
+              {
+                kind: "image",
+                key: "r1",
+                src: "https://cdn.example.test/r1.webp",
+                label: "item-0",
+                width: 1000,
+                height: 100,
+              },
+              {
+                kind: "image",
+                key: "r2",
+                src: "https://cdn.example.test/r2.webp",
+                label: "item-1",
+                width: 100,
+                height: 100,
+              },
+              {
+                kind: "image",
+                key: "r3",
+                src: "https://cdn.example.test/r3.webp",
+                label: "item-2",
+                width: 300,
+                height: 100,
+              },
+            ],
+          },
+        ],
+        search: () => [],
+      };
+
+      render(
+        <UiProvider strings={testStrings}>
+          <EmojiPicker.Root sources={[mediaSource]} strings={LOCALIZED} onSelect={vi.fn()}>
+            <EmojiPicker.Header>
+              <EmojiPicker.Search />
+            </EmojiPicker.Header>
+            <EmojiPicker.Grid columns={8} />
+          </EmojiPicker.Root>
+        </UiProvider>,
+      );
+
+      const grid = screen.getByTestId("emoji-picker-grid");
+      const input = screen.getByRole("searchbox", { name: "Rechercher" });
+      let currentWidth = 320;
+      Object.defineProperty(grid, "clientWidth", {
+        get: () => currentWidth,
+        configurable: true,
+      });
+
+      const triggerResize = (nextWidth: number): void => {
+        currentWidth = nextWidth;
+        act(() => {
+          for (const cb of callbacks) {
+            cb([], {} as ResizeObserver);
+          }
+        });
+      };
+
+      triggerResize(320);
+      screen.getByRole("cell", { name: "item-1" }).focus();
+      expect(document.activeElement).toBe(screen.getByRole("cell", { name: "item-1" }));
+
+      triggerResize(600);
+      const widenedItem1 = screen.getByRole("cell", { name: "item-1" });
+      expect(document.activeElement).toBe(widenedItem1);
+      fireEvent.keyDown(widenedItem1, { key: "ArrowLeft" });
+      expect(document.activeElement).toBe(screen.getByRole("cell", { name: "item-0" }));
+
+      widenedItem1.focus();
+      triggerResize(320);
+      const narrowedItem1 = screen.getByRole("cell", { name: "item-1" });
+      expect(document.activeElement).toBe(narrowedItem1);
+      fireEvent.keyDown(narrowedItem1, { key: "ArrowDown" });
+      expect(document.activeElement).toBe(screen.getByRole("cell", { name: "item-2" }));
+
+      input.focus();
+      triggerResize(600);
+      expect(document.activeElement).toBe(input);
+      triggerResize(320);
+      expect(document.activeElement).toBe(input);
+    } finally {
+      styleSpy.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("measures computed horizontal padding and uses pixel media gaps on web", () => {
+    const callbacks: ResizeObserverCallback[] = [];
+    class ControlledResizeObserver implements ResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        callbacks.push(callback);
+      }
+      observe(): void {
+        // controlled manually by test
+      }
+      unobserve(): void {
+        // controlled manually by test
+      }
+      disconnect(): void {
+        // controlled manually by test
+      }
+    }
+    vi.stubGlobal("ResizeObserver", ControlledResizeObserver);
+    const styleSpy = mockGridPadding("32px");
+
+    try {
+      const mediaSource: EmojiPickerSource = {
+        key: "padded-media",
+        label: "Padded",
+        sections: [
+          {
+            key: "pad-sec",
+            title: "Pad",
+            layout: "media",
+            items: [
+              {
+                kind: "image",
+                key: "a1",
+                src: "https://cdn.example.test/a1.webp",
+                label: "sq-1",
+                width: 100,
+                height: 100,
+              },
+              {
+                kind: "image",
+                key: "a2",
+                src: "https://cdn.example.test/a2.webp",
+                label: "sq-2",
+                width: 100,
+                height: 100,
+              },
+            ],
+          },
+        ],
+      };
+
+      render(
+        <UiProvider strings={testStrings}>
+          <EmojiPicker.Root sources={[mediaSource]} strings={LOCALIZED} onSelect={vi.fn()}>
+            <EmojiPicker.Grid columns={8} className="px-8" />
+          </EmojiPicker.Root>
+        </UiProvider>,
+      );
+
+      const grid = screen.getByTestId("emoji-picker-grid");
+      Object.defineProperty(grid, "clientWidth", { value: 344, configurable: true });
+      act(() => {
+        for (const cb of callbacks) {
+          cb([], {} as ResizeObserver);
+        }
+      });
+
+      const cell1 = screen.getByRole("cell", { name: "sq-1" });
+      const cell2 = screen.getByRole("cell", { name: "sq-2" });
+      expect(cell1.style.width).toBe("138px");
+      expect(cell2.style.width).toBe("138px");
+      const row = screen.getByTestId("emoji-picker-section-pad-sec").querySelector("tr")!;
+      expect(row.style.gap).toBe("4px");
+    } finally {
+      styleSpy.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("preserves empty actionable pack headers without an empty grid while keeping ordinary empty sources", () => {
+    const onEdit = vi.fn();
+    const onRemove = vi.fn();
+    const packsSource: EmojiPickerSource = {
+      key: "packs",
+      label: "Packs",
+      sections: [
+        {
+          key: "empty-edit-pack",
+          title: "Saved Empty",
+          layout: "pack",
+          action: { label: "Edit", testID: "empty-edit", onPress: onEdit },
+          items: [],
+        },
+        {
+          key: "empty-remove-pack",
+          title: "Locked Empty",
+          layout: "pack",
+          action: {
+            label: "Remove",
+            testID: "empty-remove",
+            disabled: true,
+            onPress: onRemove,
+          },
+          items: [],
+        },
+        {
+          key: "no-action-empty",
+          title: "Drop Me",
+          layout: "pack",
+          items: [],
+        },
+      ],
+    };
+    const emptySource: EmojiPickerSource = {
+      key: "ordinary-empty",
+      label: "Empty",
+      sections: [],
+      empty: { title: "Nothing here", description: "Add items" },
+    };
+
+    const sanitized = sanitizePickerSources([packsSource]);
+    expect(sanitized[0]?.sections.map((section) => section.key)).toStrictEqual([
+      "empty-edit-pack",
+      "empty-remove-pack",
+    ]);
+
+    render(
+      <UiProvider strings={testStrings}>
+        <EmojiPicker.Root
+          sources={[packsSource, emptySource]}
+          strings={LOCALIZED}
+          onSelect={vi.fn()}
+        >
+          <EmojiPicker.Tabs />
+          <EmojiPicker.Grid columns={8} />
+        </EmojiPicker.Root>
+      </UiProvider>,
+    );
+
+    const editSection = screen.getByTestId("emoji-picker-section-empty-edit-pack");
+    expect(editSection.textContent).toContain("Saved Empty");
+    expect(editSection.querySelector('table[role="grid"]')).toBeNull();
+    fireEvent.click(screen.getByTestId("empty-edit"));
+    expect(onEdit).toHaveBeenCalledTimes(1);
+
+    const removeSection = screen.getByTestId("emoji-picker-section-empty-remove-pack");
+    expect(removeSection.textContent).toContain("Locked Empty");
+    expect(removeSection.querySelector('table[role="grid"]')).toBeNull();
+    fireEvent.click(screen.getByTestId("empty-remove"));
+    expect(onRemove).not.toHaveBeenCalled();
+
+    expect(screen.queryByTestId("emoji-picker-section-no-action-empty")).toBeNull();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Empty" }));
+    expect(screen.getByText("Nothing here")).toBeDefined();
+  });
+
+  it("consumes each ArrowDown focus ticket once across query updates and pagination", () => {
+    const unicode = createUnicodeEmojiSource({ locale: "en", strings: LOCALIZED });
+    render(
+      <UiProvider strings={testStrings}>
+        <EmojiPicker.Root sources={[unicode]} strings={LOCALIZED} onSelect={vi.fn()}>
+          <EmojiPicker.Header>
+            <EmojiPicker.Search />
+          </EmojiPicker.Header>
+          <EmojiPicker.Grid columns={4} />
+        </EmojiPicker.Root>
+      </UiProvider>,
+    );
+
+    const input = screen.getByRole("searchbox", { name: "Rechercher" });
+    input.focus();
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    const firstCell = screen.getByTestId("emoji-picker-grid").querySelectorAll("td")[0]!;
+    expect(document.activeElement).toBe(firstCell);
+
+    fireEvent.keyDown(firstCell, { key: "ArrowUp" });
+    expect(document.activeElement).toBe(input);
+
+    fireEvent.change(input, { target: { value: "fire" } });
+    expect(document.activeElement).toBe(input);
+
+    const pagedItems = (count: number): EmojiPickerSource => ({
+      key: "paged",
+      label: "Paged",
+      sections: [
+        {
+          key: "p",
+          title: "Items",
+          items: Array.from({ length: count }, (_, idx) => ({
+            kind: "glyph" as const,
+            key: `k-${idx}`,
+            glyph: "😀",
+            label: `item-${idx}`,
+          })),
+        },
+      ],
+    });
+    const paged = render(
+      <UiProvider strings={testStrings}>
+        <EmojiPicker.Root sources={[pagedItems(2)]} strings={LOCALIZED} onSelect={vi.fn()}>
+          <EmojiPicker.Header>
+            <EmojiPicker.Search />
+          </EmojiPicker.Header>
+          <EmojiPicker.Grid columns={4} />
+        </EmojiPicker.Root>
+      </UiProvider>,
+    );
+    const pagedInput = paged.getByRole("searchbox", { name: "Rechercher" });
+    pagedInput.focus();
+    fireEvent.keyDown(pagedInput, { key: "ArrowDown" });
+    const cell0 = paged.getByRole("cell", { name: "item-0" });
+    fireEvent.keyDown(cell0, { key: "ArrowRight" });
+    const cell1 = paged.getByRole("cell", { name: "item-1" });
+    expect(document.activeElement).toBe(cell1);
+
+    paged.rerender(
+      <UiProvider strings={testStrings}>
+        <EmojiPicker.Root sources={[pagedItems(4)]} strings={LOCALIZED} onSelect={vi.fn()}>
+          <EmojiPicker.Header>
+            <EmojiPicker.Search />
+          </EmojiPicker.Header>
+          <EmojiPicker.Grid columns={4} />
+        </EmojiPicker.Root>
+      </UiProvider>,
+    );
+    expect(document.activeElement).toBe(paged.getByRole("cell", { name: "item-1" }));
+    paged.unmount();
+  });
+
+  it("renders pack layout, media justified rows, section metadata/action, loading, and source empty state", () => {
+    const onEdit = vi.fn();
+    const onDisabled = vi.fn();
+    const packSource: EmojiPickerSource = {
+      key: "packs",
+      label: "Packs",
+      loading: true,
+      search: () => [
+        { kind: "image", key: "o1", src: "https://cdn.example.test/o1.webp", label: ":o1:" },
+      ],
+      sections: [
+        {
+          key: "p1",
+          title: "Owls",
+          kicker: "Custom",
+          subtitle: "2 items",
+          layout: "pack",
+          action: { label: "Edit", testID: "edit-owls", onPress: onEdit },
+          items: [
+            {
+              kind: "image",
+              key: "o1",
+              src: "https://cdn.example.test/o1.webp",
+              label: ":o1:",
+            },
+            {
+              kind: "image",
+              key: "o2",
+              src: "https://cdn.example.test/o2.webp",
+              label: ":o2:",
+            },
+          ],
+        },
+        {
+          key: "p2",
+          title: "Friends",
+          layout: "pack",
+          action: { label: "Remove", testID: "rm-friends", disabled: true, onPress: onDisabled },
+          items: [
+            {
+              kind: "image",
+              key: "f1",
+              src: "https://cdn.example.test/f1.webp",
+              label: ":f1:",
+            },
+          ],
+        },
+      ],
+    };
+    const mediaSource: EmojiPickerSource = {
+      key: "media",
+      label: "GIFs",
+      sections: [
+        {
+          key: "m-sec",
+          title: "Saved",
+          layout: "media",
+          items: [
+            {
+              kind: "image",
+              key: "g1",
+              src: "https://cdn.example.test/g1.webp",
+              label: "wide gif",
+              width: 300,
+              height: 100,
+            },
+            {
+              kind: "image",
+              key: "g2",
+              src: "https://cdn.example.test/g2.webp",
+              label: "square gif",
+              width: 100,
+              height: 100,
+            },
+          ],
+        },
+      ],
+    };
+    const emptySource: EmojiPickerSource = {
+      key: "empty",
+      label: "Empty",
+      sections: [],
+      empty: { title: "No GIFs yet", description: "Save one to see it here" },
+    };
+
+    render(
+      <UiProvider strings={testStrings}>
+        <EmojiPicker.Root
+          sources={[packSource, mediaSource, emptySource]}
+          strings={LOCALIZED}
+          onSelect={vi.fn()}
+        >
+          <EmojiPicker.Tabs />
+          <EmojiPicker.Grid columns={8} />
+        </EmojiPicker.Root>
+      </UiProvider>,
+    );
+
+    const p1 = screen.getByTestId("emoji-picker-section-p1");
+    expect(p1.textContent).toContain("Custom");
+    expect(p1.textContent).toContain("2 items");
+    expect(p1.querySelector("tr")?.style.gridTemplateColumns).toBe("repeat(4, minmax(0, 1fr))");
+    fireEvent.click(screen.getByTestId("edit-owls"));
+    expect(onEdit).toHaveBeenCalledTimes(1);
+
+    const disabledAction = screen.getByTestId("rm-friends");
+    fireEvent.click(disabledAction);
+    expect(onDisabled).not.toHaveBeenCalled();
+
+    expect(screen.getByTestId("emoji-picker-loading")).toBeDefined();
+
+    const searchRender = render(
+      <UiProvider strings={testStrings}>
+        <EmojiPicker.Root sources={[packSource]} strings={LOCALIZED} query="o1" onSelect={vi.fn()}>
+          <EmojiPicker.Grid columns={4} />
+        </EmojiPicker.Root>
+      </UiProvider>,
+    );
+    expect(screen.queryAllByTestId("emoji-picker-loading")).toHaveLength(1);
+    searchRender.unmount();
+
+    fireEvent.click(screen.getByRole("tab", { name: "GIFs" }));
+    const mediaCell1 = screen.getByRole("cell", { name: "wide gif" });
+    const mediaCell2 = screen.getByRole("cell", { name: "square gif" });
+    expect(mediaCell1.style.width).not.toBe("");
+    expect(mediaCell1.style.height).toBe(mediaCell2.style.height);
+    expect(Number(mediaCell1.style.width.replace("px", ""))).toBeGreaterThan(
+      Number(mediaCell2.style.width.replace("px", "")),
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: "Empty" }));
+    expect(screen.getByText("No GIFs yet")).toBeDefined();
+    expect(screen.getByText("Save one to see it here")).toBeDefined();
+  });
+
+  it("sanitizes malformed layout, action, kicker, subtitle, and empty fields safely", () => {
+    const hostile = [
+      {
+        key: "bad-source",
+        label: "Bad",
+        loading: "yes",
+        empty: { title: "   ", description: 42 },
+        sections: [
+          {
+            key: "s1",
+            title: "Safe",
+            layout: "bogus",
+            kicker: 123,
+            subtitle: "  ",
+            action: { label: "Broken", onPress: "nope" },
+            items: [{ kind: "glyph", key: "1f600", glyph: "😀", label: "grin" }],
+          },
+          {
+            key: "s2",
+            title: "NoLabelAction",
+            action: { label: "", onPress: vi.fn() },
+            items: [{ kind: "glyph", key: "1f525", glyph: "🔥", label: "fire" }],
+          },
+        ],
+      } as unknown as EmojiPickerSource,
+    ];
+    render(
+      <UiProvider strings={testStrings}>
+        <EmojiPicker.Root sources={hostile} strings={LOCALIZED} onSelect={vi.fn()}>
+          <EmojiPicker.Grid columns={4} />
+        </EmojiPicker.Root>
+      </UiProvider>,
+    );
+    expect(screen.queryByTestId("emoji-picker-loading")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Broken" })).toBeNull();
+    const s1 = screen.getByTestId("emoji-picker-section-s1");
+    expect(s1.querySelector("tr")?.style.gridTemplateColumns).toBe("repeat(4, minmax(0, 1fr))");
   });
 });

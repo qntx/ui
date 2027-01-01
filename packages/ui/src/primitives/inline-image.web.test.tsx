@@ -77,4 +77,31 @@ describe("InlineImage (web)", () => {
     fireEvent.error(host.querySelector("img") as Element);
     expect(screen.getByTestId("emoji").textContent).toBe(":wave:");
   });
+
+  it("redraws the canvas when src changes to a different image with the same dimensions", () => {
+    const drawImage = vi.fn();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+      clearRect: vi.fn(),
+      drawImage,
+    } as unknown as CanvasRenderingContext2D);
+    try {
+      const { rerender } = render(
+        <InlineImage src={testMedia("https://x.test/a.png")} alt=":a:" testID="emoji" />,
+      );
+      const firstImg = screen.getByTestId("emoji").querySelector("img")!;
+      Object.defineProperty(firstImg, "naturalWidth", { value: 32, configurable: true });
+      Object.defineProperty(firstImg, "naturalHeight", { value: 32, configurable: true });
+      fireEvent.load(firstImg);
+      expect(drawImage).toHaveBeenCalledTimes(1);
+
+      rerender(<InlineImage src={testMedia("https://x.test/b.png")} alt=":b:" testID="emoji" />);
+      const secondImg = screen.getByTestId("emoji").querySelector("img")!;
+      Object.defineProperty(secondImg, "naturalWidth", { value: 32, configurable: true });
+      Object.defineProperty(secondImg, "naturalHeight", { value: 32, configurable: true });
+      fireEvent.load(secondImg);
+      expect(drawImage).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
 });

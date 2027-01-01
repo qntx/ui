@@ -1,32 +1,106 @@
 // @spec EMOJI-RENDER
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { testStrings } from "../../test-support/strings";
 import { ItemVisibilityContext } from "../media/item-visibility";
+import { NavigationContext } from "../platform/navigation";
+import type { Navigation } from "../platform/navigation";
+import { PressableSurface } from "../primitives/pressable-surface";
 import { UiProvider } from "../provider/ui-provider";
 import { Emoji, EmojiAlt, EmojiAssetsProvider, EmojiImage, EmojiText } from "./index";
 import type { EmojiAssets } from "./index";
 
+const GIF_DATA_URI =
+  "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+
 let reducedMotion = false;
+const motionListeners = new Set<(event: MediaQueryListEvent) => void>();
 
 function mockMatchMedia(): void {
   vi.stubGlobal("matchMedia", (query: string) => ({
     matches: query === "(prefers-reduced-motion: reduce)" ? reducedMotion : false,
     media: query,
     onchange: null,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
+    addEventListener: (_type: string, listener: (event: MediaQueryListEvent) => void) => {
+      if (query === "(prefers-reduced-motion: reduce)") {
+        motionListeners.add(listener);
+      }
+    },
+    removeEventListener: (_type: string, listener: (event: MediaQueryListEvent) => void) => {
+      if (query === "(prefers-reduced-motion: reduce)") {
+        motionListeners.delete(listener);
+      }
+    },
     addListener: vi.fn(),
     removeListener: vi.fn(),
     dispatchEvent: vi.fn(() => true),
   }));
 }
 
+function setReducedMotion(next: boolean): void {
+  reducedMotion = next;
+  const event = {
+    matches: next,
+    media: "(prefers-reduced-motion: reduce)",
+  } as MediaQueryListEvent;
+  for (const listener of motionListeners) {
+    listener(event);
+  }
+}
+
+function stubCanvas2d(): {
+  readonly clearRect: ReturnType<typeof vi.fn>;
+  readonly drawImage: ReturnType<typeof vi.fn>;
+} {
+  const clearRect = vi.fn();
+  const drawImage = vi.fn();
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+    clearRect,
+    drawImage,
+  } as unknown as CanvasRenderingContext2D);
+  return { clearRect, drawImage };
+}
+
+function setNaturalSize(img: HTMLImageElement, width: number, height: number): void {
+  Object.defineProperty(img, "naturalWidth", { value: width, configurable: true });
+  Object.defineProperty(img, "naturalHeight", { value: height, configurable: true });
+}
+
+function mockHostRect(el: HTMLElement, width: number, height: number): void {
+  vi.spyOn(el, "getBoundingClientRect").mockReturnValue({
+    x: 0,
+    y: 0,
+    width,
+    height,
+    top: 0,
+    right: width,
+    bottom: height,
+    left: 0,
+    toJSON: () => ({}),
+  });
+}
+
+function makeNavigation(): Navigation {
+  return {
+    push: vi.fn((_href: string): void => undefined),
+    replace: vi.fn((_href: string): void => undefined),
+    setSearch: vi.fn(),
+    back: vi.fn((): void => undefined),
+    canGoBack: () => false,
+    preload: vi.fn((_href: string): void => undefined),
+    home: () => undefined,
+    pushOverlay: () => () => undefined,
+  };
+}
+
 const sampleAssets: EmojiAssets = {
   still: (sha256) => `https://cdn.example.test/still/${sha256}.webp`,
   animated: (sha256) => `https://cdn.example.test/anim/${sha256}.webp`,
 };
+
+const bundledRoutedStill = (sha256: string, bundled: boolean): string =>
+  bundled ? `/emoji/160/${sha256}.webp` : `https://cdn.example.test/still/${sha256}.webp`;
 
 function renderWithUi(node: React.ReactElement, assets?: EmojiAssets) {
   const inner =
@@ -37,7 +111,12 @@ function renderWithUi(node: React.ReactElement, assets?: EmojiAssets) {
 describe("emoji rendering", () => {
   beforeEach(() => {
     reducedMotion = false;
+    motionListeners.clear();
     mockMatchMedia();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it("renders_unicode_and_custom_emoji", async () => {
@@ -379,5 +458,571 @@ describe("emoji rendering", () => {
     expect(broken.querySelector("img")).toBeNull();
     expect(broken.dataset["broken"]).toBe("true");
     expect(screen.getByTestId("anim-slot-5").dataset["animated"]).toBe("true");
+  });
+
+  it("passes bundled flag to EmojiAssets.still for bundled vs unbundled emoji", async () => {
+    const stillSpy = vi.fn(bundledRoutedStill);
+    const assets: EmojiAssets = {
+      still: stillSpy,
+      animated: () => undefined,
+    };
+    renderWithUi(
+      <div>
+        <Emoji glyph="😀" alt="Grinning face" testID="bundled-flag-true" />
+        <Emoji glyph="👍🏽" alt="Thumbs up medium" testID="bundled-flag-false" />
+      </div>,
+      assets,
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByTestId("bundled-flag-true").querySelector("img")?.getAttribute("src"),
+      ).toMatch(/^\/emoji\/160\/[0-9a-f]{64}\.webp$/);
+      expect(
+        screen.getByTestId("bundled-flag-false").querySelector("img")?.getAttribute("src"),
+      ).toMatch(/^https:\/\/cdn\.example\.test\/still\/[0-9a-f]{64}\.webp$/);
+    });
+    expect(stillSpy).toHaveBeenCalledWith(expect.any(String), true);
+    expect(stillSpy).toHaveBeenCalledWith(expect.any(String), false);
+  });
+
+  it("fires EmojiImage onLoad and onError and stops propagation on onOpen click", () => {
+    const onLoad = vi.fn();
+    const onError = vi.fn();
+    const onOpen = vi.fn();
+    const onParentClick = vi.fn();
+    renderWithUi(
+      // oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- tests stopPropagation against an enclosing card click handler
+      <div onClick={onParentClick}>
+        <EmojiImage
+          src="https://cdn.example.test/custom/ok.webp"
+          alt=":ok:"
+          onLoad={onLoad}
+          onOpen={onOpen}
+          testID="img-load-open"
+        />
+        <EmojiImage
+          src="https://cdn.example.test/custom/fail.webp"
+          alt=":fail:"
+          onError={onError}
+          testID="img-error"
+        />
+      </div>,
+    );
+
+    const okContainer = screen.getByTestId("img-load-open");
+    fireEvent.load(okContainer.querySelector("img")!);
+    expect(onLoad).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(okContainer);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onParentClick).not.toHaveBeenCalled();
+
+    const failImg = screen.getByTestId("img-error").querySelector("img")!;
+    fireEvent.error(failImg);
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("img-error").dataset["slot"]).toBe("emoji-alt");
+  });
+
+  it("freezes animated images without stillSrc on initial autoplay-off and live pause without double-firing onLoad", async () => {
+    const { drawImage } = stubCanvas2d();
+    const onLoadStill = vi.fn();
+    const onLoadLive = vi.fn();
+
+    renderWithUi(
+      <div>
+        <EmojiImage
+          src={GIF_DATA_URI}
+          alt=":gif-still:"
+          animate={false}
+          onLoad={onLoadStill}
+          testID="gif-still"
+        />
+        <EmojiImage
+          src={GIF_DATA_URI}
+          alt=":gif-live:"
+          animate
+          onLoad={onLoadLive}
+          testID="gif-live"
+        />
+      </div>,
+    );
+
+    const stillHost = screen.getByTestId("gif-still");
+    const stillImg = stillHost.querySelector("img")!;
+    expect(stillHost.dataset["still"]).toBe("true");
+    expect(stillImg.className).toContain("hidden");
+    await waitFor(() => {
+      expect(onLoadStill).toHaveBeenCalledTimes(1);
+    });
+    const stillCanvas = stillHost.querySelector("canvas");
+    expect(stillCanvas).not.toBeNull();
+    expect(stillCanvas!.width).toBeGreaterThan(0);
+    expect(stillCanvas!.height).toBeGreaterThan(0);
+    expect(drawImage).toHaveBeenCalledTimes(1);
+    expect(drawImage.mock.calls[0]?.[0]).toBe(stillImg);
+
+    const liveHost = screen.getByTestId("gif-live");
+    const liveImg = liveHost.querySelector("img")!;
+    expect(liveHost.dataset["animated"]).toBe("true");
+    expect(liveImg.className).not.toContain("hidden");
+    expect(liveHost.querySelector("canvas")).toBeNull();
+    await waitFor(() => {
+      expect(onLoadLive).toHaveBeenCalledTimes(1);
+    });
+    expect(drawImage).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      setReducedMotion(true);
+    });
+
+    expect(liveHost.dataset["still"]).toBe("true");
+    expect(liveImg.className).toContain("hidden");
+    expect(liveHost.querySelector("canvas")).not.toBeNull();
+    expect(drawImage).toHaveBeenCalledTimes(2);
+    expect(drawImage.mock.calls[1]?.[0]).toBe(liveImg);
+    expect(onLoadLive).toHaveBeenCalledTimes(1);
+  });
+
+  it("supports web onLongPress via contextmenu while keeping onOpen click independent", () => {
+    const onOpen = vi.fn();
+    const onLongPress = vi.fn();
+    const onParentContext = vi.fn();
+    const onParentClick = vi.fn();
+    renderWithUi(
+      // oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- verifies stopPropagation against parent handlers
+      <div onClick={onParentClick} onContextMenu={onParentContext}>
+        <EmojiImage
+          src="https://cdn.example.test/custom/lp.webp"
+          alt=":lp:"
+          onLongPress={onLongPress}
+          testID="web-lp"
+        />
+        <EmojiImage
+          src="https://cdn.example.test/custom/both.webp"
+          alt=":both:"
+          onOpen={onOpen}
+          onLongPress={onLongPress}
+          testID="web-both"
+        />
+      </div>,
+    );
+
+    const lp = screen.getByTestId("web-lp");
+    const prevented = !fireEvent.contextMenu(lp);
+    expect(prevented).toBe(true);
+    expect(onLongPress).toHaveBeenCalledTimes(1);
+    expect(onParentContext).not.toHaveBeenCalled();
+
+    const both = screen.getByTestId("web-both");
+    fireEvent.click(both);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onLongPress).toHaveBeenCalledTimes(1);
+    expect(onParentClick).not.toHaveBeenCalled();
+
+    fireEvent.contextMenu(both);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onLongPress).toHaveBeenCalledTimes(2);
+    expect(onParentContext).not.toHaveBeenCalled();
+  });
+
+  it("keeps interactive decorative EmojiImage hosts labeled while hiding inner art and bare decorative EmojiAlt", () => {
+    const onOpen = vi.fn();
+    const onLongPress = vi.fn();
+    renderWithUi(
+      <div>
+        <EmojiImage
+          src="https://cdn.example.test/custom/d1.webp"
+          alt=":deco-open:"
+          decorative
+          onOpen={onOpen}
+          testID="deco-open"
+        />
+        <EmojiImage
+          src="https://cdn.example.test/custom/d2.webp"
+          alt=":deco-lp:"
+          decorative
+          onLongPress={onLongPress}
+          testID="deco-lp"
+        />
+        <EmojiImage src={undefined} alt=":deco-missing:" decorative testID="deco-missing" />
+        <EmojiImage
+          src="https://cdn.example.test/custom/err.webp"
+          alt=":deco-err:"
+          decorative
+          testID="deco-err"
+        />
+        <EmojiAlt alt=":plain-alt:" testID="plain-alt" />
+        <EmojiAlt alt=":hidden-alt:" decorative testID="hidden-alt" />
+      </div>,
+    );
+
+    const decoOpen = screen.getByTestId("deco-open");
+    expect(decoOpen.getAttribute("aria-label")).toBe(":deco-open:");
+    expect(decoOpen.getAttribute("aria-hidden")).toBeNull();
+    expect(decoOpen.querySelector("img")?.getAttribute("alt")).toBe("");
+    expect(decoOpen.querySelector("img")?.getAttribute("aria-hidden")).toBe("true");
+
+    const decoLp = screen.getByTestId("deco-lp");
+    expect(decoLp.getAttribute("aria-label")).toBe(":deco-lp:");
+    expect(decoLp.getAttribute("aria-hidden")).toBeNull();
+    expect(decoLp.getAttribute("role")).toBe("img");
+    expect(decoLp.querySelector("img")?.getAttribute("alt")).toBe("");
+    expect(decoLp.querySelector("img")?.getAttribute("aria-hidden")).toBe("true");
+
+    expect(screen.getByTestId("deco-missing").getAttribute("aria-hidden")).toBe("true");
+    fireEvent.error(screen.getByTestId("deco-err").querySelector("img")!);
+    expect(screen.getByTestId("deco-err").dataset["slot"]).toBe("emoji-alt");
+    expect(screen.getByTestId("deco-err").getAttribute("aria-hidden")).toBe("true");
+
+    expect(screen.getByTestId("plain-alt").getAttribute("aria-hidden")).toBeNull();
+    expect(screen.getByTestId("hidden-alt").getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("clamps frozen canvas bitmaps to at least 1px and uses rendered bounds for extreme ratios and stickers", () => {
+    const { drawImage } = stubCanvas2d();
+    const onLoadWide = vi.fn();
+    const onLoadTall = vi.fn();
+    const onLoadMedia = vi.fn();
+    const onLoadSticker = vi.fn();
+
+    renderWithUi(
+      <div>
+        <EmojiImage
+          src="https://cdn.example.test/custom/wide.gif"
+          alt=":wide:"
+          size="2xl"
+          animate={false}
+          onLoad={onLoadWide}
+          testID="wide-unmeasured"
+        />
+        <EmojiImage
+          src="https://cdn.example.test/custom/tall.gif"
+          alt=":tall:"
+          size="2xl"
+          animate={false}
+          onLoad={onLoadTall}
+          testID="tall-unmeasured"
+        />
+        <EmojiImage
+          src="https://cdn.example.test/custom/wide-box.gif"
+          alt=":wide-box:"
+          size="2xl"
+          animate={false}
+          onLoad={onLoadMedia}
+          testID="wide-measured"
+        />
+        <EmojiImage
+          src="https://cdn.example.test/custom/sticker.gif"
+          alt=":sticker:"
+          size="2xl"
+          className="size-40"
+          animate={false}
+          onLoad={onLoadSticker}
+          testID="sticker-measured"
+        />
+      </div>,
+    );
+
+    const wideHost = screen.getByTestId("wide-unmeasured");
+    const wideImg = wideHost.querySelector("img")!;
+    setNaturalSize(wideImg, 1600, 10);
+    fireEvent.load(wideImg);
+    expect(onLoadWide).toHaveBeenCalledTimes(1);
+    expect(wideImg.className).toContain("hidden");
+    const wideCanvas = wideHost.querySelector("canvas");
+    expect(wideCanvas).not.toBeNull();
+    expect(wideCanvas!.width).toBe(64);
+    expect(wideCanvas!.height).toBe(1);
+
+    const tallHost = screen.getByTestId("tall-unmeasured");
+    const tallImg = tallHost.querySelector("img")!;
+    setNaturalSize(tallImg, 10, 1600);
+    fireEvent.load(tallImg);
+    expect(onLoadTall).toHaveBeenCalledTimes(1);
+    expect(tallImg.className).toContain("hidden");
+    const tallCanvas = tallHost.querySelector("canvas");
+    expect(tallCanvas).not.toBeNull();
+    expect(tallCanvas!.width).toBe(1);
+    expect(tallCanvas!.height).toBe(64);
+
+    const mediaHost = screen.getByTestId("wide-measured");
+    mockHostRect(mediaHost, 320, 80);
+    const mediaImg = mediaHost.querySelector("img")!;
+    setNaturalSize(mediaImg, 1600, 10);
+    fireEvent.load(mediaImg);
+    expect(onLoadMedia).toHaveBeenCalledTimes(1);
+    const mediaCanvas = mediaHost.querySelector("canvas");
+    expect(mediaCanvas).not.toBeNull();
+    expect(mediaCanvas!.width).toBe(320);
+    expect(mediaCanvas!.height).toBe(2);
+
+    const stickerHost = screen.getByTestId("sticker-measured");
+    mockHostRect(stickerHost, 160, 160);
+    const stickerImg = stickerHost.querySelector("img")!;
+    setNaturalSize(stickerImg, 160, 160);
+    fireEvent.load(stickerImg);
+    expect(onLoadSticker).toHaveBeenCalledTimes(1);
+    const stickerCanvas = stickerHost.querySelector("canvas");
+    expect(stickerCanvas).not.toBeNull();
+    expect(stickerCanvas!.width).toBe(160);
+    expect(stickerCanvas!.height).toBe(160);
+    expect(drawImage).toHaveBeenCalledWith(wideImg, 0, 0, 64, 1);
+    expect(drawImage).toHaveBeenCalledWith(tallImg, 0, 0, 1, 64);
+    expect(drawImage).toHaveBeenCalledWith(mediaImg, 0, 0, 320, 2);
+    expect(drawImage).toHaveBeenCalledWith(stickerImg, 0, 0, 160, 160);
+  });
+
+  it("freezes extreme aspect ratios cleanly on live playing-to-paused transition with one onLoad each", () => {
+    const { drawImage } = stubCanvas2d();
+    const onLoadWide = vi.fn();
+    const onLoadTall = vi.fn();
+
+    renderWithUi(
+      <div>
+        <EmojiImage
+          src="https://cdn.example.test/custom/live-wide.gif"
+          alt=":live-wide:"
+          size="2xl"
+          animate
+          onLoad={onLoadWide}
+          testID="live-wide"
+        />
+        <EmojiImage
+          src="https://cdn.example.test/custom/live-tall.gif"
+          alt=":live-tall:"
+          size="2xl"
+          animate
+          onLoad={onLoadTall}
+          testID="live-tall"
+        />
+      </div>,
+    );
+
+    const wideHost = screen.getByTestId("live-wide");
+    mockHostRect(wideHost, 320, 80);
+    const wideImg = wideHost.querySelector("img")!;
+    setNaturalSize(wideImg, 1600, 10);
+    fireEvent.load(wideImg);
+
+    const tallHost = screen.getByTestId("live-tall");
+    const tallImg = tallHost.querySelector("img")!;
+    setNaturalSize(tallImg, 10, 1600);
+    fireEvent.load(tallImg);
+
+    expect(wideHost.dataset["animated"]).toBe("true");
+    expect(tallHost.dataset["animated"]).toBe("true");
+    expect(wideHost.querySelector("canvas")).toBeNull();
+    expect(tallHost.querySelector("canvas")).toBeNull();
+    expect(onLoadWide).toHaveBeenCalledTimes(1);
+    expect(onLoadTall).toHaveBeenCalledTimes(1);
+    expect(drawImage).toHaveBeenCalledTimes(0);
+
+    act(() => {
+      setReducedMotion(true);
+    });
+
+    expect(wideHost.dataset["still"]).toBe("true");
+    expect(wideImg.className).toContain("hidden");
+    expect(wideHost.querySelector("canvas")?.width).toBe(320);
+    expect(wideHost.querySelector("canvas")?.height).toBe(2);
+
+    expect(tallHost.dataset["still"]).toBe("true");
+    expect(tallImg.className).toContain("hidden");
+    expect(tallHost.querySelector("canvas")?.width).toBe(1);
+    expect(tallHost.querySelector("canvas")?.height).toBe(64);
+
+    expect(drawImage).toHaveBeenCalledTimes(2);
+    expect(onLoadWide).toHaveBeenCalledTimes(1);
+    expect(onLoadTall).toHaveBeenCalledTimes(1);
+  });
+
+  it("preserves PressableSurface click ownership for onLongPress-only EmojiImage with secondary keyboard keys", () => {
+    const nav = makeNavigation();
+    const onCardMenu = vi.fn();
+    const onStickerMenu = vi.fn();
+
+    renderWithUi(
+      <NavigationContext value={nav}>
+        <PressableSurface href="/notes/1" onLongPress={onCardMenu} testID="card-surface">
+          <EmojiImage
+            src="https://cdn.example.test/custom/sticker.webp"
+            alt=":sticker:"
+            onLongPress={onStickerMenu}
+            testID="surface-sticker"
+          />
+        </PressableSurface>
+      </NavigationContext>,
+    );
+
+    const sticker = screen.getByTestId("surface-sticker");
+    expect(sticker.tagName).not.toBe("BUTTON");
+    expect(sticker.getAttribute("role")).toBe("img");
+    expect(sticker.getAttribute("aria-label")).toBe(":sticker:");
+    expect(sticker.tabIndex).toBe(0);
+
+    fireEvent.click(sticker);
+    expect(nav.push).toHaveBeenCalledTimes(1);
+    expect(nav.push).toHaveBeenCalledWith("/notes/1");
+    expect(onStickerMenu).not.toHaveBeenCalled();
+    expect(onCardMenu).not.toHaveBeenCalled();
+
+    const contextPrevented = !fireEvent.contextMenu(sticker);
+    expect(contextPrevented).toBe(true);
+    expect(onStickerMenu).toHaveBeenCalledTimes(1);
+    expect(onCardMenu).not.toHaveBeenCalled();
+
+    sticker.focus();
+    const shiftF10Prevented = !fireEvent.keyDown(sticker, { key: "F10", shiftKey: true });
+    expect(shiftF10Prevented).toBe(true);
+    expect(onStickerMenu).toHaveBeenCalledTimes(2);
+    expect(onCardMenu).not.toHaveBeenCalled();
+
+    const menuKeyPrevented = !fireEvent.keyDown(sticker, { key: "ContextMenu" });
+    expect(menuKeyPrevented).toBe(true);
+    expect(onStickerMenu).toHaveBeenCalledTimes(3);
+    expect(onCardMenu).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(sticker, { key: "Enter" });
+    fireEvent.keyDown(sticker, { key: " " });
+    expect(onStickerMenu).toHaveBeenCalledTimes(3);
+  });
+
+  it("redraws replacement canvas and rebinds ResizeObserver when paused EmojiImage swaps span to button", () => {
+    const activeObserved = new Set<Element>();
+    const disconnected: Element[] = [];
+    const callbacks = new Set<ResizeObserverCallback>();
+    class TrackingResizeObserver implements ResizeObserver {
+      private readonly cb: ResizeObserverCallback;
+      private readonly targets: Element[] = [];
+      constructor(callback: ResizeObserverCallback) {
+        this.cb = callback;
+        callbacks.add(callback);
+      }
+      observe(target: Element): void {
+        this.targets.push(target);
+        activeObserved.add(target);
+      }
+      unobserve(target: Element): void {
+        activeObserved.delete(target);
+      }
+      disconnect(): void {
+        for (const target of this.targets) {
+          activeObserved.delete(target);
+          disconnected.push(target);
+        }
+        callbacks.delete(this.cb);
+      }
+    }
+    vi.stubGlobal("ResizeObserver", TrackingResizeObserver);
+    const { drawImage } = stubCanvas2d();
+
+    try {
+      const { rerender } = renderWithUi(
+        <EmojiImage
+          src="https://cdn.example.test/custom/same.gif"
+          alt=":same:"
+          size="lg"
+          animate={false}
+          testID="swap-host"
+        />,
+      );
+
+      const initialHost = screen.getByTestId("swap-host");
+      expect(initialHost.tagName).toBe("SPAN");
+      expect(activeObserved.has(initialHost)).toBe(true);
+      const initialImg = initialHost.querySelector("img")!;
+      setNaturalSize(initialImg, 64, 64);
+      fireEvent.load(initialImg);
+      expect(drawImage).toHaveBeenCalledTimes(1);
+
+      rerender(
+        <UiProvider strings={testStrings}>
+          <EmojiImage
+            src="https://cdn.example.test/custom/same.gif"
+            alt=":same:"
+            size="lg"
+            animate={false}
+            onOpen={vi.fn()}
+            testID="swap-host"
+          />
+        </UiProvider>,
+      );
+
+      const nextHost = screen.getByTestId("swap-host");
+      expect(nextHost.tagName).toBe("BUTTON");
+      expect(disconnected).toContain(initialHost);
+      expect(activeObserved.has(nextHost)).toBe(true);
+
+      const replacementImg = nextHost.querySelector("img")!;
+      setNaturalSize(replacementImg, 64, 64);
+      fireEvent.load(replacementImg);
+      expect(drawImage).toHaveBeenCalledTimes(2);
+
+      mockHostRect(nextHost, 120, 120);
+      act(() => {
+        for (const cb of callbacks) {
+          cb([], {} as ResizeObserver);
+        }
+      });
+
+      const replacementCanvas = nextHost.querySelector("canvas");
+      expect(replacementCanvas).not.toBeNull();
+      expect(replacementCanvas!.width).toBe(120);
+      expect(replacementCanvas!.height).toBe(120);
+      expect(drawImage).toHaveBeenCalledTimes(3);
+      expect(drawImage).toHaveBeenLastCalledWith(replacementImg, 0, 0, 120, 120);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("excludes onLongPress-only EmojiImage from PressableSurface touch-hold timer while preserving quick tap", () => {
+    vi.useFakeTimers();
+    const nav = makeNavigation();
+    const onCardMenu = vi.fn();
+    const onStickerMenu = vi.fn();
+
+    try {
+      renderWithUi(
+        <NavigationContext value={nav}>
+          <PressableSurface href="/notes/1" onLongPress={onCardMenu} testID="card-surface">
+            <EmojiImage
+              src="https://cdn.example.test/custom/sticker.webp"
+              alt=":sticker:"
+              onLongPress={onStickerMenu}
+              testID="surface-sticker"
+            />
+          </PressableSurface>
+        </NavigationContext>,
+      );
+
+      const sticker = screen.getByTestId("surface-sticker");
+      const card = screen.getByTestId("card-surface");
+
+      fireEvent.pointerDown(sticker, { pointerType: "touch", clientX: 20, clientY: 20 });
+      act(() => {
+        vi.advanceTimersByTime(400);
+      });
+      fireEvent.contextMenu(sticker);
+      expect(onStickerMenu).toHaveBeenCalledTimes(1);
+      expect(onCardMenu).toHaveBeenCalledTimes(0);
+
+      fireEvent.pointerDown(sticker, { pointerType: "touch", clientX: 20, clientY: 20 });
+      fireEvent.pointerUp(sticker, { pointerType: "touch", clientX: 20, clientY: 20 });
+      fireEvent.click(sticker);
+      expect(nav.push).toHaveBeenCalledTimes(1);
+      expect(nav.push).toHaveBeenCalledWith("/notes/1");
+      expect(onStickerMenu).toHaveBeenCalledTimes(1);
+      expect(onCardMenu).toHaveBeenCalledTimes(0);
+
+      fireEvent.pointerDown(card, { pointerType: "touch", clientX: 5, clientY: 5 });
+      act(() => {
+        vi.advanceTimersByTime(400);
+      });
+      expect(onCardMenu).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
