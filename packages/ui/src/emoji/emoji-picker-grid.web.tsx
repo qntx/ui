@@ -62,10 +62,19 @@ type IndexedSection = {
 };
 type MeasuredMetrics = {
   readonly contentTop: number;
-  readonly headerHeights: Readonly<Record<string, number>>;
+  readonly headerHeights: ReadonlyMap<string, number>;
   readonly emojiRowHeight: number;
   readonly packRowHeight: number;
+  readonly emojiCellMinWidth: number;
+  readonly packCellMinWidth: number;
   readonly gridGap: number;
+  readonly gridColGap: number;
+};
+type GridGeometry = {
+  readonly width: number;
+  readonly hasMeasuredWidth: boolean;
+  readonly viewportHeight: number;
+  readonly measured: MeasuredMetrics;
 };
 
 const DEFAULT_VIEWPORT_HEIGHT = 320;
@@ -78,11 +87,37 @@ const MEASURE_TOLERANCE_PX = 0.5;
 
 const INITIAL_MEASURED: MeasuredMetrics = {
   contentTop: 0,
-  headerHeights: {},
+  headerHeights: new Map<string, number>(),
   emojiRowHeight: EMOJI_ROW_HEIGHT,
   packRowHeight: 0,
+  emojiCellMinWidth: 0,
+  packCellMinWidth: 0,
   gridGap: GRID_ROW_GAP,
+  gridColGap: GRID_ROW_GAP,
 };
+const INITIAL_GEOMETRY: GridGeometry = {
+  width: DEFAULT_MEDIA_ROW_WIDTH,
+  hasMeasuredWidth: false,
+  viewportHeight: DEFAULT_VIEWPORT_HEIGHT,
+  measured: INITIAL_MEASURED,
+};
+
+function fitColumns(
+  requestedCols: number,
+  gridWidth: number,
+  hasMeasuredWidth: boolean,
+  minCellWidth: number,
+  colGap: number,
+): number {
+  if (!hasMeasuredWidth || minCellWidth <= 0 || gridWidth <= 0) {
+    return requestedCols;
+  }
+  const stride = minCellWidth + colGap;
+  return Math.max(
+    1,
+    Math.min(requestedCols, Math.floor((gridWidth + colGap + MEASURE_TOLERANCE_PX) / stride)),
+  );
+}
 
 function parsePx(value: string | undefined): number {
   if (value === undefined) {
@@ -104,6 +139,7 @@ function buildIndexedSections(
   sections: ReadonlyArray<EmojiPickerSection>,
   cols: number,
   gridWidth: number,
+  hasMeasuredWidth: boolean,
   measured: MeasuredMetrics,
 ): {
   readonly sections: IndexedSection[];
@@ -116,17 +152,31 @@ function buildIndexedSections(
   const indexed: IndexedSection[] = [];
   const flatRows: DisplayRow[] = [];
   const sectionTops = new Map<string, number>();
+  const emojiCols = fitColumns(
+    cols,
+    gridWidth,
+    hasMeasuredWidth,
+    measured.emojiCellMinWidth,
+    measured.gridColGap,
+  );
+  const packCols = fitColumns(
+    PACK_COLUMNS,
+    gridWidth,
+    hasMeasuredWidth,
+    measured.packCellMinWidth,
+    measured.gridColGap,
+  );
 
   for (const section of sections) {
     const layout = section.layout ?? "emoji";
     const sectionCols =
-      layout === "pack" ? PACK_COLUMNS : layout === "media" ? MEDIA_COLUMNS : cols;
+      layout === "pack" ? packCols : layout === "media" ? MEDIA_COLUMNS : emojiCols;
     const hasHeaderExtras =
       section.kicker !== undefined ||
       section.subtitle !== undefined ||
       section.action !== undefined;
     const headerHeight =
-      measured.headerHeights[section.key] ??
+      measured.headerHeights.get(section.key) ??
       (hasHeaderExtras ? EXTENDED_HEADER_HEIGHT : SIMPLE_HEADER_HEIGHT);
     const sectionTop = y;
     sectionTops.set(section.key, sectionTop);
@@ -189,7 +239,7 @@ function buildIndexedSections(
             ? measured.packRowHeight
             : Math.max(
                 measured.emojiRowHeight,
-                (gridWidth - (PACK_COLUMNS - 1) * measured.gridGap) / PACK_COLUMNS,
+                (gridWidth - (sectionCols - 1) * measured.gridColGap) / sectionCols,
               )
           : measured.emojiRowHeight;
       for (const row of rawRows) {
@@ -326,6 +376,36 @@ function findRowForItem(
   return undefined;
 }
 
+function isItemVisibleInViewport(
+  flatRows: ReadonlyArray<DisplayRow>,
+  targetIndex: number,
+  currentTop: number,
+  viewportHeight: number,
+): boolean {
+  const row = findRowForItem(flatRows, targetIndex);
+  return row !== undefined && row.bottom > currentTop && row.top < currentTop + viewportHeight;
+}
+
+function computeReflowAnchorTop(
+  sections: ReadonlyArray<EmojiPickerSection>,
+  cols: number,
+  nextGeometry: GridGeometry,
+  targetIndex: number,
+  currentTop: number,
+): number | undefined {
+  const nextBuilt = buildIndexedSections(
+    sections,
+    cols,
+    nextGeometry.width,
+    nextGeometry.hasMeasuredWidth,
+    nextGeometry.measured,
+  );
+  const focusedRow = findRowForItem(nextBuilt.flatRows, targetIndex);
+  return focusedRow === undefined
+    ? undefined
+    : anchorTopForRow(focusedRow, currentTop, nextGeometry.viewportHeight);
+}
+
 function anchorTopForRow(
   row: DisplayRow,
   currentTop: number,
@@ -355,33 +435,51 @@ function reconcileMeasuredMetrics(
     changed = true;
   }
 
-  const nextHeaders: Record<string, number> = { ...prev.headerHeights };
+  const nextHeaders = new Map(prev.headerHeights);
   for (const [key, headerEl] of headerRefs) {
     const rect = headerEl.getBoundingClientRect();
     if (rect.height > 0) {
-      const oldHeight = prev.headerHeights[key];
+      const oldHeight = prev.headerHeights.get(key);
       if (oldHeight === undefined || changedByTolerance(oldHeight, rect.height)) {
-        nextHeaders[key] = rect.height;
+        nextHeaders.set(key, rect.height);
         changed = true;
       }
     }
   }
 
   let nextEmojiRow = prev.emojiRowHeight;
+  let nextEmojiCellMinWidth = prev.emojiCellMinWidth;
   if (emojiRow !== undefined) {
     const rect = emojiRow.getBoundingClientRect();
     if (rect.height > 0 && changedByTolerance(prev.emojiRowHeight, rect.height)) {
       nextEmojiRow = rect.height;
       changed = true;
     }
+    const firstCell = emojiRow.firstElementChild;
+    if (firstCell instanceof HTMLElement) {
+      const minW = parsePx(globalThis.getComputedStyle(firstCell).minWidth);
+      if (minW > 0 && changedByTolerance(prev.emojiCellMinWidth, minW)) {
+        nextEmojiCellMinWidth = minW;
+        changed = true;
+      }
+    }
   }
 
   let nextPackRow = prev.packRowHeight;
+  let nextPackCellMinWidth = prev.packCellMinWidth;
   if (packRow !== undefined) {
     const rect = packRow.getBoundingClientRect();
     if (rect.height > 0 && changedByTolerance(prev.packRowHeight, rect.height)) {
       nextPackRow = rect.height;
       changed = true;
+    }
+    const firstCell = packRow.firstElementChild;
+    if (firstCell instanceof HTMLElement) {
+      const minW = parsePx(globalThis.getComputedStyle(firstCell).minWidth);
+      if (minW > 0 && changedByTolerance(prev.packCellMinWidth, minW)) {
+        nextPackCellMinWidth = minW;
+        changed = true;
+      }
     }
   }
 
@@ -394,6 +492,16 @@ function reconcileMeasuredMetrics(
     }
   }
 
+  let nextColGap = prev.gridColGap;
+  const colGapRow = emojiRow ?? packRow;
+  if (colGapRow !== undefined) {
+    const rawColGap = parsePx(globalThis.getComputedStyle(colGapRow).columnGap);
+    if (rawColGap > 0 && changedByTolerance(prev.gridColGap, rawColGap)) {
+      nextColGap = rawColGap;
+      changed = true;
+    }
+  }
+
   if (!changed) {
     return prev;
   }
@@ -402,7 +510,10 @@ function reconcileMeasuredMetrics(
     headerHeights: nextHeaders,
     emojiRowHeight: nextEmojiRow,
     packRowHeight: nextPackRow,
+    emojiCellMinWidth: nextEmojiCellMinWidth,
+    packCellMinWidth: nextPackCellMinWidth,
     gridGap: nextGap,
+    gridColGap: nextColGap,
   };
 }
 
@@ -437,7 +548,6 @@ export function EmojiPickerGrid({
     gridFocusTicket,
     index: 0,
   });
-  const [gridHasFocus, setGridHasFocus] = useState(false);
   const [scrollState, setScrollState] = useState({
     scope: scrollScopeKey,
     categoryTicket: categoryScrollTicket,
@@ -445,9 +555,7 @@ export function EmojiPickerGrid({
     top: 0,
     syncVersion: 0,
   });
-  const [gridWidth, setGridWidth] = useState(DEFAULT_MEDIA_ROW_WIDTH);
-  const [viewportHeight, setViewportHeight] = useState(DEFAULT_VIEWPORT_HEIGHT);
-  const [measured, setMeasured] = useState<MeasuredMetrics>(INITIAL_MEASURED);
+  const [geometry, setGeometry] = useState<GridGeometry>(INITIAL_GEOMETRY);
   const gridRef = useRef<HTMLDivElement>(null);
   const observerRef = useRef<ResizeObserver | undefined>(undefined);
   const observedNodesRef = useRef(new Set<Element>());
@@ -457,10 +565,14 @@ export function EmojiPickerGrid({
   const emojiBodyRef = useRef<HTMLTableSectionElement | undefined>(undefined);
   const emojiRowRef = useRef<HTMLTableRowElement | undefined>(undefined);
   const packRowRef = useRef<HTMLTableRowElement | undefined>(undefined);
+  const gridHasFocusRef = useRef(false);
+  const focusedIndexRef = useRef(0);
+  const reflowPendingRef = useRef(false);
   const endReachedItemCountRef = useRef(-1);
   const consumedFocusTicketRef = useRef(0);
   const consumedCategoryTicketRef = useRef(0);
   const pendingFocusIndexRef = useRef<number | undefined>(undefined);
+  const scrollSyncVersionRef = useRef(0);
   const lastSyncedScrollVersionRef = useRef(0);
   const prevScopeKeyRef = useRef(scrollScopeKey);
 
@@ -475,26 +587,23 @@ export function EmojiPickerGrid({
     flatRows,
     sectionTops,
     total: totalItems,
-  } = buildIndexedSections(sections, cols, gridWidth, measured);
+  } = buildIndexedSections(
+    sections,
+    cols,
+    geometry.width,
+    geometry.hasMeasuredWidth,
+    geometry.measured,
+  );
   const rowLengths = flatRows.map((row) => row.cells.length);
-  const rowLayoutKey = rowLengths.join(",");
-  const sectionTopsKey = indexedSections.map((section) => Math.round(section.top)).join(",");
-  const layoutAnchorKey = `${gridWidth}:${viewportHeight}:${measured.contentTop}:${measured.emojiRowHeight}:${measured.packRowHeight}:${measured.gridGap}:${sectionTopsKey}:${rowLayoutKey}`;
-  const [layoutState, setLayoutState] = useState({
-    scope: scrollScopeKey,
-    anchorKey: layoutAnchorKey,
-  });
-
   const estimatedCategoryTop =
     activeCategory === undefined ? 0 : (sectionTops.get(activeCategory) ?? 0);
 
-  const effectiveFocused =
-    focusState.scope !== scrollScopeKey || focusState.gridFocusTicket !== gridFocusTicket
-      ? 0
-      : focusState.index;
-  const activeFocused = totalItems === 0 ? 0 : Math.min(effectiveFocused, totalItems - 1);
+  const focusMatchesScope =
+    focusState.scope === scrollScopeKey && focusState.gridFocusTicket === gridFocusTicket;
+  const activeFocused =
+    totalItems === 0 ? 0 : Math.min(focusMatchesScope ? focusState.index : 0, totalItems - 1);
 
-  let effectiveScrollTop =
+  const effectiveScrollTop =
     scrollState.scope !== scrollScopeKey || scrollState.gridFocusTicket !== gridFocusTicket
       ? 0
       : scrollState.categoryTicket !== categoryScrollTicket &&
@@ -504,66 +613,6 @@ export function EmojiPickerGrid({
         ? (sectionTops.get(activeCategory) ?? scrollState.top)
         : scrollState.top;
 
-  let anchoredTop: number | undefined;
-  if (
-    layoutState.scope === scrollScopeKey &&
-    layoutState.anchorKey !== layoutAnchorKey &&
-    gridHasFocus &&
-    totalItems > 0
-  ) {
-    const focusedRow = findRowForItem(flatRows, activeFocused);
-    if (focusedRow !== undefined) {
-      anchoredTop = anchorTopForRow(focusedRow, effectiveScrollTop, viewportHeight);
-      if (anchoredTop !== undefined) {
-        effectiveScrollTop = anchoredTop;
-      }
-    }
-  }
-
-  if (focusState.scope !== scrollScopeKey || focusState.gridFocusTicket !== gridFocusTicket) {
-    setFocusState({ scope: scrollScopeKey, gridFocusTicket, index: 0 });
-  }
-  if (layoutState.scope !== scrollScopeKey || layoutState.anchorKey !== layoutAnchorKey) {
-    setLayoutState({ scope: scrollScopeKey, anchorKey: layoutAnchorKey });
-  }
-  if (scrollState.scope !== scrollScopeKey) {
-    setScrollState({
-      scope: scrollScopeKey,
-      categoryTicket: categoryScrollTicket,
-      gridFocusTicket,
-      top: 0,
-      syncVersion: scrollState.syncVersion + 1,
-    });
-  } else if (scrollState.gridFocusTicket !== gridFocusTicket) {
-    setScrollState({
-      scope: scrollScopeKey,
-      categoryTicket: categoryScrollTicket,
-      gridFocusTicket,
-      top: 0,
-      syncVersion: scrollState.syncVersion + 1,
-    });
-  } else if (scrollState.categoryTicket !== categoryScrollTicket) {
-    const nextTop =
-      categoryScrollTicket > 0 && !searching && activeCategory !== undefined
-        ? (sectionTops.get(activeCategory) ?? scrollState.top)
-        : scrollState.top;
-    setScrollState({
-      scope: scrollScopeKey,
-      categoryTicket: categoryScrollTicket,
-      gridFocusTicket,
-      top: nextTop,
-      syncVersion: scrollState.syncVersion + 1,
-    });
-  } else if (anchoredTop !== undefined) {
-    setScrollState({
-      scope: scrollScopeKey,
-      categoryTicket: categoryScrollTicket,
-      gridFocusTicket,
-      top: anchoredTop,
-      syncVersion: scrollState.syncVersion + 1,
-    });
-  }
-
   const {
     start: windowStart,
     end: windowEnd,
@@ -571,9 +620,9 @@ export function EmojiPickerGrid({
   } = computeVisibleRowWindow(
     flatRows,
     effectiveScrollTop,
-    viewportHeight,
+    geometry.viewportHeight,
     OVERSCAN_ROWS,
-    measured.emojiRowHeight,
+    geometry.measured.emojiRowHeight,
   );
   const firstMountedItem = flatRows[windowStart]?.startItemIndex ?? 0;
   const firstVisibleItem = flatRows[firstVisibleRowIndex]?.startItemIndex ?? firstMountedItem;
@@ -614,21 +663,23 @@ export function EmojiPickerGrid({
       return;
     }
     const activeEl = document.activeElement;
-    if (activeEl instanceof HTMLTableCellElement && el.contains(activeEl)) {
-      setGridHasFocus(true);
+    const domOwnsFocus = activeEl instanceof HTMLTableCellElement && el.contains(activeEl);
+    if (domOwnsFocus) {
+      gridHasFocusRef.current = true;
     }
     const computedGrid = globalThis.getComputedStyle(el);
     const nextContentTop = parsePx(computedGrid.paddingTop);
-    const nextWidth =
+    const rawInnerWidth =
       el.clientWidth - parsePx(computedGrid.paddingLeft) - parsePx(computedGrid.paddingRight);
-    if (nextWidth > 0) {
-      setGridWidth((prev) => (changedByTolerance(prev, nextWidth) ? nextWidth : prev));
-    }
-    if (el.clientHeight > 0) {
-      setViewportHeight((prev) =>
-        changedByTolerance(prev, el.clientHeight) ? el.clientHeight : prev,
-      );
-    }
+    const nextHasMeasuredWidth = rawInnerWidth > 0 ? true : geometry.hasMeasuredWidth;
+    const nextWidth =
+      rawInnerWidth > 0 && changedByTolerance(geometry.width, rawInnerWidth)
+        ? rawInnerWidth
+        : geometry.width;
+    const nextViewportHeight =
+      el.clientHeight > 0 && changedByTolerance(geometry.viewportHeight, el.clientHeight)
+        ? el.clientHeight
+        : geometry.viewportHeight;
 
     const observer = observerRef.current;
     if (observer !== undefined) {
@@ -659,16 +710,72 @@ export function EmojiPickerGrid({
       }
     }
 
-    setMeasured((prev) =>
-      reconcileMeasuredMetrics(
-        prev,
-        nextContentTop,
-        headerRefs.current,
-        emojiBodyRef.current,
-        emojiRowRef.current,
-        packRowRef.current,
-      ),
+    const nextMeasured = reconcileMeasuredMetrics(
+      geometry.measured,
+      nextContentTop,
+      headerRefs.current,
+      emojiBodyRef.current,
+      emojiRowRef.current,
+      packRowRef.current,
     );
+
+    const geometryChanged =
+      nextHasMeasuredWidth !== geometry.hasMeasuredWidth ||
+      nextWidth !== geometry.width ||
+      nextViewportHeight !== geometry.viewportHeight ||
+      nextMeasured !== geometry.measured;
+    if (!geometryChanged) {
+      return;
+    }
+
+    const nextGeometry: GridGeometry = {
+      width: nextWidth,
+      hasMeasuredWidth: nextHasMeasuredWidth,
+      viewportHeight: nextViewportHeight,
+      measured: nextMeasured,
+    };
+
+    if ((domOwnsFocus || gridHasFocusRef.current) && totalItems > 0) {
+      const targetIndex = Math.min(focusedIndexRef.current, totalItems - 1);
+      const currentTop = Math.max(0, el.scrollTop);
+      const focusedRowWasVisible =
+        reflowPendingRef.current ||
+        isItemVisibleInViewport(flatRows, targetIndex, currentTop, geometry.viewportHeight);
+      if (focusedRowWasVisible) {
+        const anchoredTop = computeReflowAnchorTop(
+          sections,
+          cols,
+          nextGeometry,
+          targetIndex,
+          currentTop,
+        );
+        reflowPendingRef.current = true;
+        pendingFocusIndexRef.current = targetIndex;
+        setGeometry(nextGeometry);
+        if (anchoredTop !== undefined) {
+          scrollSyncVersionRef.current += 1;
+          setScrollState({
+            scope: scrollScopeKey,
+            categoryTicket: categoryScrollTicket,
+            gridFocusTicket,
+            top: anchoredTop,
+            syncVersion: scrollSyncVersionRef.current,
+          });
+        }
+        return;
+      }
+    }
+
+    setGeometry(nextGeometry);
+  });
+
+  const bindResizeObserver = useEffectEvent((observer: ResizeObserver | undefined) => {
+    observerRef.current = observer;
+    if (observer === undefined) {
+      observedNodesRef.current.clear();
+    } else {
+      measureAndObserve();
+    }
   });
 
   useEffect(() => {
@@ -678,42 +785,117 @@ export function EmojiPickerGrid({
     const observer = new ResizeObserver(() => {
       measureAndObserve();
     });
-    const observedNodes = observedNodesRef.current;
-    observerRef.current = observer;
-    measureAndObserve();
+    bindResizeObserver(observer);
     return () => {
       observer.disconnect();
-      observerRef.current = undefined;
-      observedNodes.clear();
+      bindResizeObserver(undefined);
     };
   }, [showingGrid]);
 
+  const syncScopeAndTickets = useEffectEvent(
+    (scopeKey: string, focusTicket: number, categoryTicket: number) => {
+      const el = gridRef.current;
+      if (prevScopeKeyRef.current !== scopeKey) {
+        prevScopeKeyRef.current = scopeKey;
+        endReachedItemCountRef.current = -1;
+        pendingFocusIndexRef.current = undefined;
+        reflowPendingRef.current = false;
+        gridHasFocusRef.current = false;
+        focusedIndexRef.current = 0;
+        scrollSyncVersionRef.current += 1;
+        lastSyncedScrollVersionRef.current = scrollSyncVersionRef.current;
+        if (el !== null && el.scrollTop !== 0) {
+          el.scrollTop = 0;
+        }
+        setFocusState({ scope: scopeKey, gridFocusTicket: focusTicket, index: 0 });
+        setScrollState({
+          scope: scopeKey,
+          categoryTicket,
+          gridFocusTicket: focusTicket,
+          top: 0,
+          syncVersion: scrollSyncVersionRef.current,
+        });
+      }
+
+      if (focusTicket !== consumedFocusTicketRef.current) {
+        consumedFocusTicketRef.current = focusTicket;
+        if (focusTicket > 0 && totalItems > 0) {
+          scrollSyncVersionRef.current += 1;
+          lastSyncedScrollVersionRef.current = scrollSyncVersionRef.current;
+          if (el !== null && el.scrollTop !== 0) {
+            el.scrollTop = 0;
+          }
+          setFocusState({ scope: scopeKey, gridFocusTicket: focusTicket, index: 0 });
+          setScrollState({
+            scope: scopeKey,
+            categoryTicket,
+            gridFocusTicket: focusTicket,
+            top: 0,
+            syncVersion: scrollSyncVersionRef.current,
+          });
+          gridHasFocusRef.current = true;
+          focusedIndexRef.current = 0;
+          const firstCell = cellRefs.current.get(0);
+          if (firstCell === undefined) {
+            pendingFocusIndexRef.current = 0;
+          } else {
+            pendingFocusIndexRef.current = undefined;
+            firstCell.focus();
+          }
+        }
+      }
+
+      if (categoryTicket !== consumedCategoryTicketRef.current) {
+        consumedCategoryTicketRef.current = categoryTicket;
+        if (categoryTicket > 0 && !searching && activeCategory !== undefined && el !== null) {
+          const target = sectionRefs.current.get(activeCategory);
+          let nextTop = estimatedCategoryTop;
+          if (el.clientHeight > 0) {
+            if (target !== undefined) {
+              const targetRect = target.getBoundingClientRect();
+              if (targetRect.height > 0) {
+                const containerRect = el.getBoundingClientRect();
+                nextTop = Math.max(0, targetRect.top - containerRect.top + el.scrollTop);
+              }
+            }
+            if (changedByTolerance(el.scrollTop, nextTop)) {
+              el.scrollTop = nextTop;
+            }
+          } else if (target !== undefined && typeof target.scrollIntoView === "function") {
+            target.scrollIntoView({ block: "start" });
+          }
+          scrollSyncVersionRef.current += 1;
+          lastSyncedScrollVersionRef.current = scrollSyncVersionRef.current;
+          setScrollState({
+            scope: scopeKey,
+            categoryTicket,
+            gridFocusTicket: focusTicket,
+            top: nextTop,
+            syncVersion: scrollSyncVersionRef.current,
+          });
+        }
+      }
+    },
+  );
+
   useLayoutEffect(() => {
-    if (scrollState.syncVersion === lastSyncedScrollVersionRef.current) {
+    syncScopeAndTickets(scrollScopeKey, gridFocusTicket, categoryScrollTicket);
+  }, [scrollScopeKey, gridFocusTicket, categoryScrollTicket]);
+
+  const syncScrollTop = useEffectEvent((version: number, top: number) => {
+    if (version <= lastSyncedScrollVersionRef.current) {
       return;
     }
-    lastSyncedScrollVersionRef.current = scrollState.syncVersion;
+    lastSyncedScrollVersionRef.current = version;
     const el = gridRef.current;
-    if (el !== null && changedByTolerance(el.scrollTop, scrollState.top)) {
-      el.scrollTop = scrollState.top;
+    if (el !== null && changedByTolerance(el.scrollTop, top)) {
+      el.scrollTop = top;
     }
-  }, [scrollState.syncVersion, scrollState.top]);
-
-  useLayoutEffect(() => {
-    measureAndObserve();
   });
 
-  useEffect(() => {
-    const scopeChanged = prevScopeKeyRef.current !== scrollScopeKey;
-    if (scopeChanged) {
-      prevScopeKeyRef.current = scrollScopeKey;
-      endReachedItemCountRef.current = -1;
-      pendingFocusIndexRef.current = undefined;
-      if (gridRef.current !== null && gridRef.current.scrollTop !== 0) {
-        gridRef.current.scrollTop = 0;
-      }
-    }
-  }, [scrollScopeKey]);
+  useLayoutEffect(() => {
+    syncScrollTop(scrollState.syncVersion, scrollState.top);
+  }, [scrollState.syncVersion, scrollState.top]);
 
   useLayoutEffect(() => {
     const pending = pendingFocusIndexRef.current;
@@ -721,70 +903,30 @@ export function EmojiPickerGrid({
       const target = cellRefs.current.get(pending);
       if (target !== undefined) {
         pendingFocusIndexRef.current = undefined;
-        target.focus();
-      }
-      return;
-    }
-    if (!gridHasFocus || layoutAnchorKey === "") {
-      return;
-    }
-    const active = document.activeElement;
-    if (active === null || active === document.body || active === document.documentElement) {
-      cellRefs.current.get(activeFocused)?.focus();
-    }
-  }, [activeFocused, gridHasFocus, layoutAnchorKey]);
-
-  useEffect(() => {
-    if (gridFocusTicket === consumedFocusTicketRef.current) {
-      return;
-    }
-    consumedFocusTicketRef.current = gridFocusTicket;
-    if (gridFocusTicket > 0 && totalItems > 0) {
-      if (gridRef.current !== null && gridRef.current.scrollTop !== 0) {
-        gridRef.current.scrollTop = 0;
-      }
-      const firstCell = cellRefs.current.get(0);
-      if (firstCell === undefined) {
-        pendingFocusIndexRef.current = 0;
-      } else {
-        firstCell.focus();
-      }
-    }
-  }, [gridFocusTicket, totalItems]);
-
-  const syncCategoryScroll = useEffectEvent((ticket: number) => {
-    if (ticket === consumedCategoryTicketRef.current) {
-      return;
-    }
-    consumedCategoryTicketRef.current = ticket;
-    if (ticket === 0 || searching || activeCategory === undefined) {
-      return;
-    }
-    const target = sectionRefs.current.get(activeCategory);
-    const el = gridRef.current;
-    if (el === null) {
-      return;
-    }
-    if (el.clientHeight > 0) {
-      let nextTop = estimatedCategoryTop;
-      if (target !== undefined) {
-        const targetRect = target.getBoundingClientRect();
-        if (targetRect.height > 0) {
-          const containerRect = el.getBoundingClientRect();
-          nextTop = Math.max(0, targetRect.top - containerRect.top + el.scrollTop);
+        reflowPendingRef.current = false;
+        if (document.activeElement !== target) {
+          target.focus();
         }
+      } else if (pending >= totalItems) {
+        pendingFocusIndexRef.current = undefined;
+        reflowPendingRef.current = false;
       }
-      if (changedByTolerance(el.scrollTop, nextTop)) {
-        el.scrollTop = nextTop;
+      return;
+    }
+    if (reflowPendingRef.current) {
+      reflowPendingRef.current = false;
+    }
+    if (gridHasFocusRef.current) {
+      const active = document.activeElement;
+      if (!(active instanceof HTMLTableCellElement && gridRef.current?.contains(active) === true)) {
+        gridHasFocusRef.current = false;
       }
-    } else if (target !== undefined && typeof target.scrollIntoView === "function") {
-      target.scrollIntoView({ block: "start" });
     }
   });
 
-  useEffect(() => {
-    syncCategoryScroll(categoryScrollTicket);
-  }, [categoryScrollTicket]);
+  useLayoutEffect(() => {
+    measureAndObserve();
+  });
 
   if (showSearchEmpty) {
     return (
@@ -837,8 +979,10 @@ export function EmojiPickerGrid({
               };
         });
         if (el.clientHeight > 0) {
-          setViewportHeight((prev) =>
-            changedByTolerance(prev, el.clientHeight) ? el.clientHeight : prev,
+          setGeometry((prev) =>
+            changedByTolerance(prev.viewportHeight, el.clientHeight)
+              ? { ...prev, viewportHeight: el.clientHeight }
+              : prev,
           );
         }
         if (onEndReached === undefined) {
@@ -855,6 +999,7 @@ export function EmojiPickerGrid({
           onEndReached();
         }
       }}
+      style={{ overflowAnchor: "none" }}
       className={cn("max-h-80 overflow-x-hidden overflow-y-auto px-3 pb-3", className)}
     >
       {renderedSections.map(({ section, visibleRows }) => {
@@ -1009,8 +1154,15 @@ export function EmojiPickerGrid({
                                 tabIndex={index === tabStopIndex ? 0 : -1}
                                 aria-label={item.label}
                                 onFocus={() => {
-                                  setGridHasFocus(true);
-                                  setFocusState({ scope: scrollScopeKey, gridFocusTicket, index });
+                                  gridHasFocusRef.current = true;
+                                  focusedIndexRef.current = index;
+                                  setFocusState((prev) =>
+                                    prev.scope === scrollScopeKey &&
+                                    prev.gridFocusTicket === gridFocusTicket &&
+                                    prev.index === index
+                                      ? prev
+                                      : { scope: scrollScopeKey, gridFocusTicket, index },
+                                  );
                                 }}
                                 onBlur={(event) => {
                                   const next = event.relatedTarget;
@@ -1020,10 +1172,13 @@ export function EmojiPickerGrid({
                                   ) {
                                     return;
                                   }
-                                  if (next === null && !event.currentTarget.isConnected) {
+                                  if (
+                                    reflowPendingRef.current ||
+                                    pendingFocusIndexRef.current !== undefined
+                                  ) {
                                     return;
                                   }
-                                  setGridHasFocus(false);
+                                  gridHasFocusRef.current = false;
                                 }}
                                 onClick={() => {
                                   selectItem(item);
@@ -1051,6 +1206,7 @@ export function EmojiPickerGrid({
                                     requestSearchFocus();
                                     return;
                                   }
+                                  focusedIndexRef.current = next;
                                   setFocusState({
                                     scope: scrollScopeKey,
                                     gridFocusTicket,
@@ -1062,17 +1218,18 @@ export function EmojiPickerGrid({
                                     const desiredTop = anchorTopForRow(
                                       targetRow,
                                       effectiveScrollTop,
-                                      viewportHeight,
+                                      geometry.viewportHeight,
                                     );
                                     if (desiredTop !== undefined) {
-                                      setScrollState((prev) => ({
-                                        ...prev,
+                                      scrollSyncVersionRef.current += 1;
+                                      const nextVersion = scrollSyncVersionRef.current;
+                                      setScrollState({
                                         scope: scrollScopeKey,
                                         categoryTicket: categoryScrollTicket,
                                         gridFocusTicket,
                                         top: desiredTop,
-                                        syncVersion: prev.syncVersion + 1,
-                                      }));
+                                        syncVersion: nextVersion,
+                                      });
                                       if (el !== null && el.scrollTop !== desiredTop) {
                                         el.scrollTop = desiredTop;
                                       }
@@ -1080,7 +1237,7 @@ export function EmojiPickerGrid({
                                   }
                                   const nextCell = cellRefs.current.get(next);
                                   if (nextCell === undefined) {
-                                    setGridHasFocus(true);
+                                    gridHasFocusRef.current = true;
                                     pendingFocusIndexRef.current = next;
                                   } else {
                                     pendingFocusIndexRef.current = undefined;

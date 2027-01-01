@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
 
 import { useCn } from "../provider/ui-hooks";
@@ -9,6 +9,134 @@ import type { EmojiProps } from "./emoji.types";
 import { useAnimated } from "./use-animated";
 import { useEmojiAssets } from "./use-emoji-assets";
 import { useEmojiResolution } from "./use-emoji-resolution";
+
+type ReplaySource =
+  | { readonly generation: number; readonly kind: "blob"; readonly url: string }
+  | { readonly generation: number; readonly kind: "fallback" };
+
+type ReplayBlobResult =
+  | { readonly kind: "blob"; readonly blob: Blob }
+  | { readonly kind: "fallback" };
+
+const MAX_CACHE_ENTRIES = 64;
+const resolvedBlobs = new Map<string, Blob>();
+const fallbackUrls = new Set<string>();
+const inflight = new Map<string, Promise<ReplayBlobResult>>();
+
+function cacheBlob(key: string, blob: Blob): void {
+  if (resolvedBlobs.has(key)) {
+    resolvedBlobs.delete(key);
+  }
+  resolvedBlobs.set(key, blob);
+  if (resolvedBlobs.size > MAX_CACHE_ENTRIES) {
+    const oldest = resolvedBlobs.keys().next().value;
+    if (oldest !== undefined) {
+      resolvedBlobs.delete(oldest);
+    }
+  }
+}
+
+function rememberFallback(key: string): void {
+  fallbackUrls.add(key);
+  if (fallbackUrls.size > MAX_CACHE_ENTRIES) {
+    const oldest = fallbackUrls.values().next().value;
+    if (oldest !== undefined) {
+      fallbackUrls.delete(oldest);
+    }
+  }
+}
+
+function dataUrlToBlob(url: string): Blob | undefined {
+  const comma = url.indexOf(",");
+  if (comma === -1) {
+    return undefined;
+  }
+  const header = url.slice(5, comma);
+  const payload = url.slice(comma + 1);
+  const semi = header.indexOf(";");
+  const mime = (semi === -1 ? header : header.slice(0, semi)).trim() || "application/octet-stream";
+  const isBase64 = header.toLowerCase().includes(";base64");
+  try {
+    if (isBase64) {
+      const binary = globalThis.atob(payload);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i += 1) {
+        bytes[i] = binary.codePointAt(i) ?? 0;
+      }
+      return bytes.byteLength > 0 ? new Blob([bytes], { type: mime }) : undefined;
+    }
+    const decoded = decodeURIComponent(payload);
+    const blob = new Blob([decoded], { type: mime });
+    return blob.size > 0 ? blob : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function fetchAnimatedBlob(src: string): Promise<ReplayBlobResult> {
+  try {
+    const res = await globalThis.fetch(src, { cache: "force-cache" });
+    if (!res.ok || res.type === "opaque") {
+      if (res.type === "opaque") {
+        rememberFallback(src);
+      }
+      return { kind: "fallback" };
+    }
+    const blob = await res.blob();
+    if (blob.size === 0) {
+      return { kind: "fallback" };
+    }
+    cacheBlob(src, blob);
+    return { kind: "blob", blob };
+  } catch {
+    rememberFallback(src);
+    return { kind: "fallback" };
+  } finally {
+    inflight.delete(src);
+  }
+}
+
+async function loadAnimatedBlob(src: string): Promise<ReplayBlobResult> {
+  if (
+    globalThis.URL === undefined ||
+    typeof globalThis.URL.createObjectURL !== "function" ||
+    typeof globalThis.URL.revokeObjectURL !== "function"
+  ) {
+    return { kind: "fallback" };
+  }
+
+  const cached = resolvedBlobs.get(src);
+  if (cached !== undefined) {
+    cacheBlob(src, cached);
+    return { kind: "blob", blob: cached };
+  }
+  if (fallbackUrls.has(src)) {
+    return { kind: "fallback" };
+  }
+
+  if (src.startsWith("data:")) {
+    const blob = dataUrlToBlob(src);
+    if (blob !== undefined) {
+      cacheBlob(src, blob);
+      return { kind: "blob", blob };
+    }
+    rememberFallback(src);
+    return { kind: "fallback" };
+  }
+
+  const existing = inflight.get(src);
+  if (existing !== undefined) {
+    return existing;
+  }
+
+  if (typeof globalThis.fetch !== "function") {
+    return { kind: "fallback" };
+  }
+
+  const task = fetchAnimatedBlob(src);
+  inflight.set(src, task);
+  return task;
+}
 
 /** Renders a Unicode emoji via injected assets, falling back cleanly to the system glyph. */
 export function Emoji({
@@ -33,6 +161,7 @@ export function Emoji({
   const [failedAnimSrc, setFailedAnimSrc] = useState<string | undefined>(undefined);
   const [failedStillSrc, setFailedStillSrc] = useState<string | undefined>(undefined);
   const [replayNonce, setReplayNonce] = useState(0);
+  const [replaySource, setReplaySource] = useState<ReplaySource | undefined>(undefined);
   const imgRef = useRef<HTMLImageElement>(null);
   const lastRestartGenRef = useRef(0);
   const canAnimate =
@@ -52,13 +181,48 @@ export function Emoji({
     visual.kind === "image" && (failedAnimSrc === visual.src || failedStillSrc === visual.src);
   const showImage = visual.kind === "image" && !isFailed;
   const broken = isFailed;
-  const animatedSrc = visual.kind === "image" && visual.animated ? visual.src : undefined;
+  const animatedSrc = showImage && visual.animated ? visual.src : undefined;
+  const needsIsolatedReplay = animatedSrc !== undefined && replayNonce > 0 && generation > 0;
+  const activeReplay =
+    needsIsolatedReplay && replaySource?.generation === generation ? replaySource : undefined;
+  const pendingReplay = needsIsolatedReplay && activeReplay === undefined;
+
+  useEffect(() => {
+    if (!needsIsolatedReplay || animatedSrc === undefined) {
+      return undefined;
+    }
+    let cancelled = false;
+    let objectUrl: string | undefined;
+    const resolveReplay = async (): Promise<void> => {
+      const result = await loadAnimatedBlob(animatedSrc);
+      if (cancelled) {
+        return;
+      }
+      if (result.kind === "blob") {
+        objectUrl = URL.createObjectURL(result.blob);
+        setReplaySource({ generation, kind: "blob", url: objectUrl });
+        return;
+      }
+      setReplaySource({ generation, kind: "fallback" });
+    };
+    void resolveReplay();
+    return () => {
+      cancelled = true;
+      if (objectUrl !== undefined) {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+  }, [animatedSrc, generation, needsIsolatedReplay]);
+
+  const restartSrc =
+    activeReplay?.kind === "blob"
+      ? activeReplay.url
+      : activeReplay?.kind === "fallback"
+        ? animatedSrc
+        : undefined;
 
   useLayoutEffect(() => {
-    if (animatedSrc === undefined || replayNonce === 0 || generation === 0) {
-      return;
-    }
-    if (lastRestartGenRef.current === generation) {
+    if (restartSrc === undefined || generation === 0 || lastRestartGenRef.current === generation) {
       return;
     }
     const img = imgRef.current;
@@ -66,22 +230,90 @@ export function Emoji({
       return;
     }
     lastRestartGenRef.current = generation;
-    // WebKit shares decoded BitmapImage state across remounted <img> nodes at the same URL;
-    // resetting src on the mounted element forces frame 0 restart with zero extra network hits.
+    // Force a fresh post-layout frame-0 decode in WebKit (even for blob: URLs, which can
+    // otherwise skip frame 0 on initial mount) and fallback single-instance replays.
     img.removeAttribute("src");
     img.getBoundingClientRect();
-    img.setAttribute("src", animatedSrc);
-  }, [animatedSrc, generation, replayNonce]);
+    img.setAttribute("src", restartSrc);
+  }, [generation, restartSrc]);
+
+  const boxClass = cn(
+    "inline-flex shrink-0 items-center justify-center overflow-hidden align-middle",
+    EMOJI_BOX_CLASS[size],
+    className,
+  );
+  const glyphClass = cn(
+    "inline-flex shrink-0 items-center justify-center align-middle leading-none",
+    EMOJI_BOX_CLASS[size],
+    EMOJI_TEXT_CLASS[size],
+    className,
+  );
+
+  if (pendingReplay && visual.kind === "image") {
+    const stillVisual = resolveEmojiVisual(glyph, resolution, assets, false, undefined);
+    const stillValid = stillVisual.kind === "image" && failedStillSrc !== stillVisual.src;
+    const inner = stillValid ? (
+      <img
+        key="replay-pending-still"
+        src={stillVisual.src}
+        alt={decorative ? "" : label}
+        decoding="async"
+        draggable={false}
+        className="size-full object-contain"
+      />
+    ) : (
+      glyph
+    );
+    if (canReplay) {
+      return (
+        // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- decorative replay only; keyboard interaction belongs to the enclosing control
+        <span
+          data-slot="emoji"
+          data-animated="true"
+          data-testid={testID}
+          onClick={replay}
+          className={stillValid ? boxClass : glyphClass}
+        >
+          {inner}
+        </span>
+      );
+    }
+    return (
+      <span
+        data-slot="emoji"
+        data-animated="true"
+        data-testid={testID}
+        aria-hidden={decorative ? true : undefined}
+        className={stillValid ? boxClass : glyphClass}
+      >
+        {inner}
+      </span>
+    );
+  }
 
   if (showImage) {
+    const imgKey =
+      activeReplay?.kind === "blob"
+        ? `anim-${generation}`
+        : activeReplay?.kind === "fallback"
+          ? "anim-fallback"
+          : "default";
+    const imgSrc = activeReplay?.kind === "blob" ? activeReplay.url : visual.src;
     const imgNode = (
       <img
+        key={imgKey}
         ref={imgRef}
-        src={visual.src}
+        src={imgSrc}
         alt={decorative ? "" : label}
         decoding={visual.animated ? "sync" : "async"}
         draggable={false}
-        onLoad={visual.animated ? notifyLoaded : undefined}
+        onLoad={
+          visual.animated
+            ? () => {
+                notifyLoaded(generation);
+              }
+            : undefined
+        }
         onError={() => {
           if (visual.animated) {
             setFailedAnimSrc(visual.src);
@@ -91,11 +323,6 @@ export function Emoji({
         }}
         className="size-full object-contain"
       />
-    );
-    const boxClass = cn(
-      "inline-flex shrink-0 items-center justify-center overflow-hidden align-middle",
-      EMOJI_BOX_CLASS[size],
-      className,
     );
     if (canReplay) {
       return (
@@ -125,13 +352,6 @@ export function Emoji({
       </span>
     );
   }
-
-  const glyphClass = cn(
-    "inline-flex shrink-0 items-center justify-center align-middle leading-none",
-    EMOJI_BOX_CLASS[size],
-    EMOJI_TEXT_CLASS[size],
-    className,
-  );
   if (canReplay) {
     return (
       // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- decorative replay only; keyboard interaction belongs to the enclosing control

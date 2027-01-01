@@ -1775,4 +1775,240 @@ describe("EmojiPicker (web)", () => {
     fireEvent.scroll(grid);
     expect(onEndReached).toHaveBeenCalledTimes(2);
   });
+
+  it("handles section key 'constructor' without collapsing spacer height or breaking End", () => {
+    const source = makeAlternatingMediaSource("ctor-src", "constructor", 90);
+
+    render(
+      <UiProvider strings={testStrings}>
+        <EmojiPicker.Root sources={[source]} strings={LOCALIZED} onSelect={vi.fn()}>
+          <EmojiPicker.Grid columns={8} />
+        </EmojiPicker.Root>
+      </UiProvider>,
+    );
+
+    const grid = screen.getByTestId("emoji-picker-grid");
+    const spacerHeight = [...grid.querySelectorAll<HTMLElement>('div[aria-hidden="true"]')].reduce(
+      (sum, el) => sum + Number(el.style.height.replace("px", "")),
+      0,
+    );
+    expect(Number.isFinite(spacerHeight)).toBe(true);
+    expect(spacerHeight).toBeGreaterThan(1000);
+
+    const firstCell = screen.getByRole("cell", { name: "item-0" });
+    firstCell.focus();
+    fireEvent.keyDown(firstCell, { key: "End" });
+    expect(document.activeElement).toBe(screen.getByRole("cell", { name: "item-89" }));
+  });
+
+  it("does not jump back to evicted item-0 when pagination appends items under same keys", () => {
+    const { rerender } = render(
+      <UiProvider strings={testStrings}>
+        <EmojiPicker.Root
+          sources={[makeAlternatingMediaSource("media", "media-sec", 90)]}
+          strings={LOCALIZED}
+          onSelect={vi.fn()}
+        >
+          <EmojiPicker.Grid columns={8} />
+        </EmojiPicker.Root>
+      </UiProvider>,
+    );
+
+    const firstCell = screen.getByRole("cell", { name: "item-0" });
+    firstCell.focus();
+
+    const grid = screen.getByTestId("emoji-picker-grid");
+    Object.defineProperty(grid, "clientHeight", { value: 320, configurable: true });
+    Object.defineProperty(grid, "scrollHeight", { value: 7600, configurable: true });
+    Object.defineProperty(grid, "scrollTop", { value: 7280, writable: true, configurable: true });
+    fireEvent.scroll(grid);
+
+    expect(screen.queryByRole("cell", { name: "item-0" })).toBeNull();
+    expect(screen.getByRole("cell", { name: "item-89" })).toBeDefined();
+
+    rerender(
+      <UiProvider strings={testStrings}>
+        <EmojiPicker.Root
+          sources={[makeAlternatingMediaSource("media", "media-sec", 100)]}
+          strings={LOCALIZED}
+          onSelect={vi.fn()}
+        >
+          <EmojiPicker.Grid columns={8} />
+        </EmojiPicker.Root>
+      </UiProvider>,
+    );
+
+    expect(grid.scrollTop).toBe(7280);
+    expect(screen.queryByRole("cell", { name: "item-0" })).toBeNull();
+    expect(screen.getByRole("cell", { name: "item-89" })).toBeDefined();
+  });
+
+  it("adapts rendered columns downward when measured scaled minWidth exceeds track width", () => {
+    const unicode = createUnicodeEmojiSource({ locale: "en", strings: LOCALIZED });
+    const restore = mockScaledGridMetrics(320);
+    try {
+      render(
+        <UiProvider strings={testStrings}>
+          <EmojiPicker.Root sources={[unicode]} strings={LOCALIZED} onSelect={vi.fn()}>
+            <EmojiPicker.Grid columns={8} />
+          </EmojiPicker.Root>
+        </UiProvider>,
+      );
+
+      const firstRow = screen.getByTestId("emoji-picker-grid").querySelector("tr");
+      expect(firstRow?.style.gridTemplateColumns).toBe("repeat(4, minmax(0, 1fr))");
+    } finally {
+      restore();
+    }
+  });
+
+  it("does not snap scrollTop back to focused item-0 when ResizeObserver fires after scrolling away", () => {
+    const callbacks: ResizeObserverCallback[] = [];
+    class ControlledResizeObserver implements ResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        callbacks.push(callback);
+      }
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    }
+    vi.stubGlobal("ResizeObserver", ControlledResizeObserver);
+    const restore = mockDynamicGridWidth(320);
+    try {
+      render(
+        <UiProvider strings={testStrings}>
+          <EmojiPicker.Root
+            sources={[makeAlternatingMediaSource("media", "media-sec", 90)]}
+            strings={LOCALIZED}
+            onSelect={vi.fn()}
+          >
+            <EmojiPicker.Grid columns={8} />
+          </EmojiPicker.Root>
+        </UiProvider>,
+      );
+
+      const grid = screen.getByTestId("emoji-picker-grid");
+      const firstCell = screen.getByRole("cell", { name: "item-0" });
+      firstCell.focus();
+
+      // Simulate scrolling far away before the async scroll event has unmounted item-0.
+      Object.defineProperty(grid, "scrollTop", { value: 7280, writable: true, configurable: true });
+      restore.setWidth(600);
+      act(() => {
+        for (const cb of callbacks) {
+          cb([], {} as ResizeObserver);
+        }
+      });
+
+      expect(grid.scrollTop).toBe(7280);
+    } finally {
+      restore.cleanup();
+      vi.unstubAllGlobals();
+    }
+  });
 });
+
+function mockDynamicGridWidth(initialWidth: number): {
+  readonly setWidth: (width: number) => void;
+  readonly cleanup: () => void;
+} {
+  let currentWidth = initialWidth;
+  const origClientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientWidth");
+  Object.defineProperty(HTMLDivElement.prototype, "clientWidth", {
+    configurable: true,
+    get() {
+      return (this as HTMLElement).dataset["testid"] === "emoji-picker-grid" ? currentWidth : 0;
+    },
+  });
+  return {
+    setWidth: (width: number) => {
+      currentWidth = width;
+    },
+    cleanup: () => {
+      if (origClientWidth === undefined) {
+        Reflect.deleteProperty(HTMLDivElement.prototype, "clientWidth");
+      } else {
+        Object.defineProperty(HTMLDivElement.prototype, "clientWidth", origClientWidth);
+      }
+    },
+  };
+}
+
+function makeAlternatingMediaSource(
+  sourceKey: string,
+  sectionKey: string,
+  count: number,
+): EmojiPickerSource {
+  return {
+    key: sourceKey,
+    label: "Media",
+    sections: [
+      {
+        key: sectionKey,
+        title: "Media",
+        layout: "media",
+        items: Array.from({ length: count }, (_, i) => ({
+          kind: "image" as const,
+          key: `m-${i}`,
+          src: "https://cdn.example.test/m.webp",
+          label: `item-${i}`,
+          width: i % 2 === 0 ? 1000 : 100,
+          height: 100,
+        })),
+      },
+    ],
+  };
+}
+
+function overrideStyle(
+  base: CSSStyleDeclaration,
+  overrides: Record<string, string>,
+): CSSStyleDeclaration {
+  return new Proxy(base, {
+    get(target, prop, receiver) {
+      if (typeof prop === "string" && prop in overrides) {
+        return overrides[prop];
+      }
+      return Reflect.get(target, prop, receiver) as unknown;
+    },
+  });
+}
+
+function mockScaledGridMetrics(gridClientWidth: number): () => void {
+  const origGetComputedStyle = globalThis.getComputedStyle.bind(globalThis);
+  const styleSpy = vi.spyOn(globalThis, "getComputedStyle").mockImplementation((el, pseudo) => {
+    const base = origGetComputedStyle(el, pseudo);
+    if (el instanceof HTMLDivElement && el.dataset["testid"] === "emoji-picker-grid") {
+      return overrideStyle(base, {
+        paddingTop: "0px",
+        paddingLeft: "18px",
+        paddingRight: "18px",
+      });
+    }
+    if (el instanceof HTMLTableCellElement) {
+      return overrideStyle(base, { minWidth: "66px" });
+    }
+    if (el instanceof HTMLTableRowElement) {
+      return overrideStyle(base, { columnGap: "6px", rowGap: "6px" });
+    }
+    if (el instanceof HTMLTableSectionElement) {
+      return overrideStyle(base, { rowGap: "6px" });
+    }
+    return base;
+  });
+  const origClientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientWidth");
+  Object.defineProperty(HTMLDivElement.prototype, "clientWidth", {
+    configurable: true,
+    get() {
+      return (this as HTMLElement).dataset["testid"] === "emoji-picker-grid" ? gridClientWidth : 0;
+    },
+  });
+  return () => {
+    styleSpy.mockRestore();
+    if (origClientWidth === undefined) {
+      Reflect.deleteProperty(HTMLDivElement.prototype, "clientWidth");
+    } else {
+      Object.defineProperty(HTMLDivElement.prototype, "clientWidth", origClientWidth);
+    }
+  };
+}

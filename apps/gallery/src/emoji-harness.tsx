@@ -51,6 +51,7 @@ const WEBP_ASSETS: EmojiAssets = {
 
 type HarnessWindow = typeof globalThis & {
   __setEmojiHarnessWidth?: (width: number) => void;
+  __appendEmojiHarnessItems?: (count: number) => void;
 };
 
 function PacksBeforeSmileysCase({ wrap }: { readonly wrap: boolean }): ReactElement {
@@ -87,20 +88,31 @@ function PacksBeforeSmileysCase({ wrap }: { readonly wrap: boolean }): ReactElem
   );
 }
 
-function MediaResizeCase({ initialWidth }: { readonly initialWidth: number }): ReactElement {
+function MediaResizeCase({
+  initialWidth,
+  sectionKey,
+}: {
+  readonly initialWidth: number;
+  readonly sectionKey: string;
+}): ReactElement {
   const [width, setWidth] = useState(initialWidth);
+  const [itemCount, setItemCount] = useState(90);
 
   useEffect(() => {
     const win: HarnessWindow = globalThis;
     win.__setEmojiHarnessWidth = (nextWidth: number) => {
       setWidth(nextWidth);
     };
+    win.__appendEmojiHarnessItems = (count: number) => {
+      setItemCount((prev) => prev + count);
+    };
     return () => {
       delete win.__setEmojiHarnessWidth;
+      delete win.__appendEmojiHarnessItems;
     };
   }, []);
 
-  const items = Array.from({ length: 90 }, (_, i) => {
+  const items = Array.from({ length: itemCount }, (_, i) => {
     const wide = i % 2 === 0;
     return {
       kind: "image" as const,
@@ -116,7 +128,7 @@ function MediaResizeCase({ initialWidth }: { readonly initialWidth: number }): R
     label: "Media",
     sections: [
       {
-        key: "media-sec",
+        key: sectionKey,
         title: "Media",
         layout: "media",
         items,
@@ -137,7 +149,7 @@ function MediaResizeCase({ initialWidth }: { readonly initialWidth: number }): R
   );
 }
 
-function ScaledEndCase(): ReactElement {
+function ScaledEndCase({ width }: { readonly width: number }): ReactElement {
   const [endCount, setEndCount] = useState(0);
 
   useEffect(() => {
@@ -183,7 +195,7 @@ function ScaledEndCase(): ReactElement {
   };
 
   return (
-    <div style={{ width: 424 }}>
+    <div style={{ width }}>
       <span data-testid="end-reached-count">{endCount}</span>
       <EmojiPicker.Root sources={[source]} strings={STRINGS} onSelect={() => undefined}>
         <EmojiPicker.Grid columns={8} />
@@ -202,6 +214,27 @@ function WebpReplayCase({ glyph }: { readonly glyph: string }): ReactElement {
   );
 }
 
+function WebpSiblingsCase({
+  stillUrl,
+  animUrl,
+}: {
+  readonly stillUrl: string;
+  readonly animUrl: string;
+}): ReactElement {
+  const assets: EmojiAssets = {
+    still: () => stillUrl,
+    animated: () => animUrl,
+  };
+  return (
+    <EmojiAssetsProvider value={assets}>
+      <div data-testid="sibling-row" className="flex gap-4 p-4">
+        <Emoji glyph="😀" size="2xl" animate alt="😀" testID="sibling-1" />
+        <Emoji glyph="😀" size="2xl" animate alt="😀" testID="sibling-2" />
+      </div>
+    </EmojiAssetsProvider>
+  );
+}
+
 export function EmojiHarness({ search }: { readonly search: string }): ReactElement {
   const params = new URLSearchParams(search);
   const testCase = params.get("case");
@@ -211,14 +244,26 @@ export function EmojiHarness({ search }: { readonly search: string }): ReactElem
   if (testCase === "media-resize") {
     const rawWidth = Number(params.get("width") ?? "320");
     return (
-      <MediaResizeCase initialWidth={Number.isFinite(rawWidth) && rawWidth > 0 ? rawWidth : 320} />
+      <MediaResizeCase
+        initialWidth={Number.isFinite(rawWidth) && rawWidth > 0 ? rawWidth : 320}
+        sectionKey={params.get("sectionKey") ?? "media-sec"}
+      />
     );
   }
   if (testCase === "scaled-end") {
-    return <ScaledEndCase />;
+    const rawWidth = Number(params.get("width") ?? "424");
+    return <ScaledEndCase width={Number.isFinite(rawWidth) && rawWidth > 0 ? rawWidth : 424} />;
   }
   if (testCase === "webp-replay") {
     return <WebpReplayCase glyph={params.get("glyph") === "heart" ? "🫀" : "😀"} />;
+  }
+  if (testCase === "webp-siblings") {
+    return (
+      <WebpSiblingsCase
+        stillUrl={params.get("stillUrl") ?? "/__test/emoji/still.webp"}
+        animUrl={params.get("animUrl") ?? "/__test/emoji/anim.webp"}
+      />
+    );
   }
   return <div data-testid="emoji-harness-unknown">Unknown case</div>;
 }

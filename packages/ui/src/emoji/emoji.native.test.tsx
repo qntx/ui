@@ -731,4 +731,49 @@ describe("emoji rendering (native)", () => {
       jest.useRealTimers();
     }
   });
+
+  it("ignores stale native onLoad callbacks captured from an earlier replay generation", async () => {
+    const durationMs = animatedDurationOf("😀");
+    jest.useFakeTimers();
+    try {
+      await renderWithUi(
+        <Emoji glyph="😀" animate alt="Stale gen" testID="native-stale-gen" />,
+        sampleAssets,
+      );
+      await act(() => {
+        jest.advanceTimersByTime(20);
+      });
+      const firstImg = screen.getByTestId("native-stale-gen");
+      const staleOnLoad = firstImg.props["onLoad"] as
+        | ((event: { readonly nativeEvent: Record<string, never> }) => void)
+        | undefined;
+      expect(staleOnLoad).toBeInstanceOf(Function);
+
+      await fireEvent(firstImg, "touchStart", { nativeEvent: { pageX: 10, pageY: 10 } });
+      await fireEvent(firstImg, "touchEnd", { nativeEvent: { pageX: 10, pageY: 10 } });
+      await act(() => {
+        jest.advanceTimersByTime(40);
+      });
+      const secondImg = screen.getByTestId("native-stale-gen");
+      expect(secondImg.props["autoplay"]).toBe(true);
+
+      // Deliver stale generation-1 load callback; generation 2 must NOT start expiring.
+      await act(() => {
+        staleOnLoad?.({ nativeEvent: {} });
+      });
+      await act(() => {
+        jest.advanceTimersByTime(durationMs + 100);
+      });
+      expect(screen.getByTestId("native-stale-gen").props["autoplay"]).toBe(true);
+
+      // Deliver current generation-2 load callback; now it expires after durationMs.
+      await fireEvent(screen.getByTestId("native-stale-gen"), "load", { nativeEvent: {} });
+      await act(() => {
+        jest.advanceTimersByTime(durationMs + 50);
+      });
+      expect(screen.getByTestId("native-stale-gen").props["autoplay"]).toBe(false);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });

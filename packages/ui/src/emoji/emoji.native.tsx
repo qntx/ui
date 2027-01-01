@@ -133,7 +133,7 @@ export function Emoji({
         {...(visual.animated
           ? {
               onLoad: () => {
-                notifyLoaded();
+                notifyLoaded(generation);
               },
             }
           : {})}

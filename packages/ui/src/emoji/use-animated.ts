@@ -18,7 +18,7 @@ export type AnimatedPlayback = {
   /** Monotonic id incremented per granted bounded play/replay so renderers can force a fresh decode. */
   readonly generation: number;
   /** Call when the animated asset finishes loading so the `durationMs` timer starts after load. */
-  readonly notifyLoaded: () => void;
+  readonly notifyLoaded: (expectedGeneration?: number) => void;
 };
 
 let nextPlaybackGeneration = 0;
@@ -28,7 +28,7 @@ function allocatePlaybackGeneration(): number {
   return nextPlaybackGeneration;
 }
 
-const noop = (): void => undefined;
+const noop = (_expectedGeneration?: number): void => undefined;
 
 function startBoundedPlayback({
   id,
@@ -40,7 +40,7 @@ function startBoundedPlayback({
   readonly id: string;
   readonly durationMs: number;
   readonly replayNonce: number;
-  readonly onLoadCallbackRef: { current: (() => void) | undefined };
+  readonly onLoadCallbackRef: { current: ((expectedGeneration?: number) => void) | undefined };
   readonly setBoundedState: (next: {
     readonly playing: boolean;
     readonly generation: number;
@@ -81,8 +81,14 @@ function startBoundedPlayback({
     activeGen = gen;
     let loaded = false;
 
-    onLoadCallbackRef.current = () => {
-      if (cancelled || expired || loaded || activeGen !== gen) {
+    onLoadCallbackRef.current = (expectedGeneration?: number) => {
+      if (
+        cancelled ||
+        expired ||
+        loaded ||
+        activeGen !== gen ||
+        (expectedGeneration !== undefined && expectedGeneration !== gen)
+      ) {
         return;
       }
       loaded = true;
@@ -164,7 +170,7 @@ export function useAnimated(
   const replayNonce = options?.replayNonce ?? 0;
   const bounded = durationMs !== undefined && Number.isFinite(durationMs) && durationMs > 0;
   const [boundedState, setBoundedState] = useState({ playing: false, generation: 0 });
-  const onLoadCallbackRef = useRef<(() => void) | undefined>(undefined);
+  const onLoadCallbackRef = useRef<((expectedGeneration?: number) => void) | undefined>(undefined);
 
   useEffect(() => {
     if (!bounded) {
@@ -205,8 +211,8 @@ export function useAnimated(
     () => false,
   );
 
-  const notifyLoaded = (): void => {
-    onLoadCallbackRef.current?.();
+  const notifyLoaded = (expectedGeneration?: number): void => {
+    onLoadCallbackRef.current?.(expectedGeneration);
   };
 
   if (bounded) {
