@@ -391,4 +391,133 @@ describe("EmojiPicker (native)", () => {
     );
     expect(findGridRow(screen.getByLabelText("grin")).children).toHaveLength(6);
   });
+
+  it("shows non-searchable source sections with active query and renders pack, media, metadata, action, loading, and empty states", async () => {
+    const onEdit = jest.fn();
+    const onDisabled = jest.fn();
+    const unicode = createUnicodeEmojiSource({ locale: "en", strings: LOCALIZED });
+    const packSource: EmojiPickerSource = {
+      key: "packs",
+      label: "Packs",
+      loading: true,
+      sections: [
+        {
+          key: "p1",
+          title: "Owls",
+          kicker: "Custom",
+          subtitle: "2 items",
+          layout: "pack",
+          action: { label: "Edit", testID: "edit-owls", onPress: onEdit },
+          items: [
+            {
+              kind: "image",
+              key: "o1",
+              src: "https://cdn.example.test/o1.webp",
+              label: ":o1:",
+            },
+            {
+              kind: "image",
+              key: "o2",
+              src: "https://cdn.example.test/o2.webp",
+              label: ":o2:",
+            },
+          ],
+        },
+        {
+          key: "p2",
+          title: "Friends",
+          layout: "pack",
+          action: { label: "Remove", testID: "rm-friends", disabled: true, onPress: onDisabled },
+          items: [
+            {
+              kind: "image",
+              key: "f1",
+              src: "https://cdn.example.test/f1.webp",
+              label: ":f1:",
+            },
+          ],
+        },
+      ],
+    };
+    const mediaSource: EmojiPickerSource = {
+      key: "media",
+      label: "GIFs",
+      sections: [
+        {
+          key: "m-sec",
+          title: "Saved",
+          layout: "media",
+          items: [
+            {
+              kind: "image",
+              key: "g1",
+              src: "https://cdn.example.test/g1.webp",
+              label: "wide gif",
+              width: 300,
+              height: 100,
+            },
+            {
+              kind: "image",
+              key: "g2",
+              src: "https://cdn.example.test/g2.webp",
+              label: "square gif",
+              width: 100,
+              height: 100,
+            },
+          ],
+        },
+      ],
+    };
+    const emptySource: EmojiPickerSource = {
+      key: "empty",
+      label: "Empty",
+      sections: [],
+      empty: { title: "No GIFs yet", description: "Save one to see it here" },
+    };
+
+    await render(
+      <UiProvider strings={testStrings}>
+        <EmojiPicker.Root
+          sources={[unicode, packSource, mediaSource, emptySource]}
+          strings={LOCALIZED}
+          onSelect={jest.fn()}
+        >
+          <EmojiPicker.Header>
+            <EmojiPicker.Search />
+          </EmojiPicker.Header>
+          <EmojiPicker.Tabs />
+          <EmojiPicker.Grid columns={6} />
+        </EmojiPicker.Root>
+      </UiProvider>,
+    );
+
+    const search = screen.getByLabelText("Rechercher");
+    await fireEvent.changeText(search, "fire");
+
+    await fireEvent.press(screen.getByLabelText("Packs"));
+    expect(screen.getByText("Custom")).toBeDefined();
+    expect(screen.getByText("2 items")).toBeDefined();
+    expect(screen.getAllByText("Owls").length).toBeGreaterThanOrEqual(2);
+    expect(findGridRow(screen.getByLabelText(":o1:")).children).toHaveLength(4);
+    await fireEvent.press(screen.getByTestId("edit-owls"));
+    expect(onEdit).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByTestId("rm-friends"));
+    expect(onDisabled).not.toHaveBeenCalled();
+    expect(screen.getByTestId("emoji-picker-loading")).toBeDefined();
+
+    await fireEvent.press(screen.getByLabelText("GIFs"));
+    const grid = screen.getByTestId("emoji-picker-grid");
+    await fireEvent(grid, "layout", { nativeEvent: { layout: { width: 428, height: 320 } } });
+    expect(screen.getByLabelText("wide gif")).toBeDefined();
+    expect(screen.getByLabelText("square gif")).toBeDefined();
+    const mediaRow = findGridRow(screen.getByLabelText("wide gif"));
+    expect(mediaRow.children).toHaveLength(2);
+    const [firstMedia, secondMedia] = mediaRow.children;
+    expect(firstMedia?.props?.["style"]).toStrictEqual({ width: 300, height: 100 });
+    expect(secondMedia?.props?.["style"]).toStrictEqual({ width: 100, height: 100 });
+
+    await fireEvent.press(screen.getByLabelText("Empty"));
+    expect(screen.getByText("No GIFs yet")).toBeDefined();
+    expect(screen.getByText("Save one to see it here")).toBeDefined();
+  });
 });

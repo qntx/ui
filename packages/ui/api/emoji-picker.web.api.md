@@ -24,6 +24,12 @@ export const EmojiPicker: {
 // @public (undocumented)
 export type EmojiPickerCategoryKey = "smileys" | "people" | "animals" | "food" | "travel" | "activities" | "objects" | "symbols" | "flags";
 
+// @public (undocumented)
+export type EmojiPickerEmpty = {
+    readonly title: string;
+    readonly description?: string | undefined;
+};
+
 // @public
 function EmojiPickerGrid(input: EmojiPickerGridProps): ReactElement;
 
@@ -101,7 +107,22 @@ export type EmojiPickerSection = {
         readonly alt: string;
     } | undefined;
     readonly items: ReadonlyArray<EmojiPickerItem>;
+    readonly layout?: EmojiPickerSectionLayout | undefined;
+    readonly kicker?: string | undefined;
+    readonly subtitle?: string | undefined;
+    readonly action?: EmojiPickerSectionAction | undefined;
 };
+
+// @public (undocumented)
+export type EmojiPickerSectionAction = {
+    readonly label: string;
+    readonly onPress: () => void;
+    readonly disabled?: boolean | undefined;
+    readonly testID?: string | undefined;
+};
+
+// @public (undocumented)
+export type EmojiPickerSectionLayout = "emoji" | "pack" | "media";
 
 // @public
 function EmojiPickerSkinTone(input: EmojiPickerSkinToneProps): ReactElement | undefined;
@@ -119,6 +140,8 @@ export type EmojiPickerSource = {
     readonly sections: ReadonlyArray<EmojiPickerSection>;
     readonly search?: ((query: string) => ReadonlyArray<EmojiPickerItem>) | undefined;
     readonly skinTones?: boolean | undefined;
+    readonly loading?: boolean | undefined;
+    readonly empty?: EmojiPickerEmpty | undefined;
     readonly onEndReached?: (() => void) | undefined;
 };
 

@@ -14,6 +14,10 @@ export type EmojiImageProps = {
   readonly decorative?: boolean | undefined;
   /** Optional press handler (e.g. opening emoji details). */
   readonly onOpen?: (() => void) | undefined;
+  /** Fires when the image source finishes loading. */
+  readonly onLoad?: (() => void) | undefined;
+  /** Fires alongside the built-in `EmojiAlt` fallback when the image source fails to load. */
+  readonly onError?: (() => void) | undefined;
   readonly className?: string | undefined;
   readonly testID?: string | undefined;
 };

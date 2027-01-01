@@ -17,7 +17,10 @@ const pack: PackUserConfig[] = [
       },
     },
     outDir: "dist/web",
-    copy: [{ from: "assets/160/*.webp", to: "dist/assets/160", flatten: true }],
+    copy: [
+      { from: "assets/160/*.webp", to: "dist/assets/160", flatten: true },
+      { from: "data/manifest.json", to: "dist", flatten: true },
+    ],
     deps: { neverBundle: true },
     dts: { generator: "tsgo", tsconfig: "tsconfig.web.json" },
   },

@@ -18,6 +18,8 @@ type EmojiImageFrameProps = {
   readonly needsCanvasFreeze: boolean;
   readonly boxPx: number;
   readonly onOpen: EmojiImageProps["onOpen"];
+  readonly onLoad: EmojiImageProps["onLoad"];
+  readonly onError: EmojiImageProps["onError"];
   readonly className: EmojiImageProps["className"];
   readonly testID: EmojiImageProps["testID"];
 };
@@ -31,6 +33,8 @@ function EmojiImageFrame({
   needsCanvasFreeze,
   boxPx,
   onOpen,
+  onLoad,
+  onError,
   className,
   testID,
 }: EmojiImageFrameProps): ReactElement {
@@ -59,12 +63,22 @@ function EmojiImageFrame({
         alt={decorative ? "" : alt}
         decoding="async"
         draggable={false}
-        onLoad={needsCanvasFreeze ? handleLoad : undefined}
+        onLoad={
+          needsCanvasFreeze || onLoad !== undefined
+            ? () => {
+                if (needsCanvasFreeze) {
+                  handleLoad();
+                }
+                onLoad?.();
+              }
+            : undefined
+        }
         onError={() => {
           if (needsCanvasFreeze) {
             handleError();
           }
           setFailedSrc(true);
+          onError?.();
         }}
         className={cn("size-full object-contain", needsCanvasFreeze && frame.width > 0 && "hidden")}
       />
@@ -92,7 +106,10 @@ function EmojiImageFrame({
         data-testid={testID}
         aria-label={decorative ? undefined : alt}
         aria-hidden={decorative ? true : undefined}
-        onClick={onOpen}
+        onClick={(event) => {
+          event.stopPropagation();
+          onOpen();
+        }}
         className={cn(boxClass, "cursor-pointer border-0 bg-transparent p-0")}
       >
         {imgElement}
@@ -123,6 +140,8 @@ export function EmojiImage({
   animate = false,
   decorative = false,
   onOpen,
+  onLoad,
+  onError,
   className,
   testID,
 }: EmojiImageProps): ReactElement {
@@ -149,6 +168,8 @@ export function EmojiImage({
       needsCanvasFreeze={needsCanvasFreeze}
       boxPx={boxPx}
       onOpen={onOpen}
+      onLoad={onLoad}
+      onError={onError}
       className={className}
       testID={testID}
     />

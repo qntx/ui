@@ -155,4 +155,75 @@ describe("emoji rendering (native)", () => {
     await fireEvent(img, "error", { nativeEvent: { error: "load failed" } });
     expect(screen.getByTestId("broken-custom").props["children"]).toBe(":broken:");
   });
+
+  it("prefers bundled still over remote assets.still for base emoji and uses assets.still for unbundled skin tones", async () => {
+    const stillSpy = jest.fn(
+      (sha256: string, _bundled: boolean) => `https://cdn.example.test/still/${sha256}.webp`,
+    );
+    const assets: EmojiAssets = {
+      still: stillSpy,
+      animated: () => undefined,
+    };
+    await renderWithUi(
+      <>
+        <Emoji glyph="😀" alt="Base grinning" testID="native-base" />
+        <Emoji glyph="👍🏽" alt="Toned thumbs up" testID="native-toned" />
+      </>,
+      assets,
+    );
+
+    const base = screen.getByTestId("native-base");
+    expect(base.props["source"]).toStrictEqual([
+      expect.objectContaining({ __packager_asset: true }),
+    ]);
+
+    const toned = screen.getByTestId("native-toned");
+    expect(toned.props["source"]).toStrictEqual([
+      expect.objectContaining({
+        uri: expect.stringMatching(/^https:\/\/cdn\.example\.test\/still\/[0-9a-f]{64}\.webp$/),
+      }),
+    ]);
+    expect(stillSpy).toHaveBeenCalledWith(expect.any(String), false);
+    expect(stillSpy).not.toHaveBeenCalledWith(expect.any(String), true);
+  });
+
+  it("fires EmojiImage onLoad and onError and sizes inner image to size-full when onOpen is set", async () => {
+    const onLoad = jest.fn();
+    const onError = jest.fn();
+    const onOpen = jest.fn();
+    await renderWithUi(
+      <>
+        <EmojiImage
+          src="https://cdn.example.test/custom/sticker.webp"
+          alt=":sticker:"
+          size="2xl"
+          className="size-40"
+          onOpen={onOpen}
+          onLoad={onLoad}
+          testID="native-sticker"
+        />
+        <EmojiImage
+          src="https://cdn.example.test/custom/broken2.webp"
+          alt=":broken2:"
+          onError={onError}
+          testID="native-broken2"
+        />
+      </>,
+    );
+
+    const sticker = screen.getByTestId("native-sticker");
+    expect(sticker.props["className"]).toContain("size-40");
+    const innerImg = screen
+      .getAllByLabelText(":sticker:")
+      .find((node) => node.props["source"] !== undefined);
+    expect(innerImg).toBeDefined();
+    expect(innerImg?.props["className"]).toBe("size-full");
+    await fireEvent(innerImg!, "load", { nativeEvent: {} });
+    expect(onLoad).toHaveBeenCalledTimes(1);
+
+    const broken = screen.getByTestId("native-broken2");
+    await fireEvent(broken, "error", { nativeEvent: { error: "boom" } });
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("native-broken2").props["children"]).toBe(":broken2:");
+  });
 });

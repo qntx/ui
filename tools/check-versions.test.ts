@@ -258,6 +258,189 @@ describe("checkVersions", () => {
     );
   });
 
+  it("accepts the three-package lockstep workspace with exact @qntx/ui-emoji peer", () => {
+    const root = fixture({
+      ...workspace(
+        {},
+        { version: "0.2.0-next.3" },
+        {
+          version: "0.2.0-next.3",
+          dependencies: { "@qntx/ui-tokens": "0.2.0-next.3" },
+          devDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+          peerDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+        },
+      ),
+      "packages/ui-emoji/package.json": {
+        name: "@qntx/ui-emoji",
+        version: "0.2.0-next.3",
+        publishConfig: {},
+      },
+    });
+    expect(checkVersions(root)).toStrictEqual([]);
+  });
+
+  it("rejects @qntx/ui-emoji version drift from lockstep", () => {
+    const root = fixture({
+      ...workspace(
+        {},
+        { version: "0.2.0-next.3" },
+        {
+          version: "0.2.0-next.3",
+          dependencies: { "@qntx/ui-tokens": "0.2.0-next.3" },
+          devDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+          peerDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+        },
+      ),
+      "packages/ui-emoji/package.json": {
+        name: "@qntx/ui-emoji",
+        version: "0.2.0-next.2",
+        publishConfig: {},
+      },
+    });
+    expect(checkVersions(root).join("\n")).toContain(
+      "publishable workspace packages must share one version",
+    );
+  });
+
+  it("rejects missing, ranged, drifted, or runtime @qntx/ui-emoji in packages/ui", () => {
+    const missingPeer = fixture({
+      ...workspace(
+        {},
+        { version: "0.2.0-next.3" },
+        {
+          version: "0.2.0-next.3",
+          dependencies: { "@qntx/ui-tokens": "0.2.0-next.3" },
+          devDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+        },
+      ),
+      "packages/ui-emoji/package.json": {
+        name: "@qntx/ui-emoji",
+        version: "0.2.0-next.3",
+        publishConfig: {},
+      },
+    });
+    expect(checkVersions(missingPeer).join("\n")).toContain(
+      "peerDependencies.@qntx/ui-emoji must be declared at lockstep version 0.2.0-next.3",
+    );
+
+    const rangedPeer = fixture({
+      ...workspace(
+        {},
+        { version: "0.2.0-next.3" },
+        {
+          version: "0.2.0-next.3",
+          dependencies: { "@qntx/ui-tokens": "0.2.0-next.3" },
+          devDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+          peerDependencies: { "@qntx/ui-emoji": "^0.2.0-next.3" },
+        },
+      ),
+      "packages/ui-emoji/package.json": {
+        name: "@qntx/ui-emoji",
+        version: "0.2.0-next.3",
+        publishConfig: {},
+      },
+    });
+    expect(checkVersions(rangedPeer).join("\n")).toContain(
+      "peerDependencies.@qntx/ui-emoji must be the lockstep version 0.2.0-next.3",
+    );
+
+    const workspacePeer = fixture({
+      ...workspace(
+        {},
+        { version: "0.2.0-next.3" },
+        {
+          version: "0.2.0-next.3",
+          dependencies: { "@qntx/ui-tokens": "0.2.0-next.3" },
+          devDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+          peerDependencies: { "@qntx/ui-emoji": "workspace:*" },
+        },
+      ),
+      "packages/ui-emoji/package.json": {
+        name: "@qntx/ui-emoji",
+        version: "0.2.0-next.3",
+        publishConfig: {},
+      },
+    });
+    expect(checkVersions(workspacePeer).join("\n")).toContain(
+      "peerDependencies.@qntx/ui-emoji must not use the workspace protocol",
+    );
+
+    const driftedPeer = fixture({
+      ...workspace(
+        {},
+        { version: "0.2.0-next.3" },
+        {
+          version: "0.2.0-next.3",
+          dependencies: { "@qntx/ui-tokens": "0.2.0-next.3" },
+          devDependencies: { "@qntx/ui-emoji": "0.2.0-next.2" },
+          peerDependencies: { "@qntx/ui-emoji": "0.2.0-next.2" },
+        },
+      ),
+      "packages/ui-emoji/package.json": {
+        name: "@qntx/ui-emoji",
+        version: "0.2.0-next.3",
+        publishConfig: {},
+      },
+    });
+    expect(checkVersions(driftedPeer).join("\n")).toContain(
+      "peerDependencies.@qntx/ui-emoji must be the lockstep version 0.2.0-next.3",
+    );
+
+    const runtimeDep = fixture({
+      ...workspace(
+        {},
+        { version: "0.2.0-next.3" },
+        {
+          version: "0.2.0-next.3",
+          dependencies: {
+            "@qntx/ui-tokens": "0.2.0-next.3",
+            "@qntx/ui-emoji": "0.2.0-next.3",
+          },
+          devDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+          peerDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+        },
+      ),
+      "packages/ui-emoji/package.json": {
+        name: "@qntx/ui-emoji",
+        version: "0.2.0-next.3",
+        publishConfig: {},
+      },
+    });
+    expect(checkVersions(runtimeDep).join("\n")).toContain(
+      "@qntx/ui-emoji must be an optional peerDependency, not a runtime dependency",
+    );
+  });
+
+  it("rejects @qntx/ui-emoji version drift in bun.lock", () => {
+    const root = fixture({
+      ...workspace(
+        {},
+        { version: "0.2.0-next.3" },
+        {
+          version: "0.2.0-next.3",
+          dependencies: { "@qntx/ui-tokens": "0.2.0-next.3" },
+          devDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+          peerDependencies: { "@qntx/ui-emoji": "0.2.0-next.3" },
+        },
+      ),
+      "packages/ui-emoji/package.json": {
+        name: "@qntx/ui-emoji",
+        version: "0.2.0-next.3",
+        publishConfig: {},
+      },
+      "bun.lock": {
+        workspaces: {
+          "packages/ui-tokens": { version: "0.2.0-next.3" },
+          "packages/ui-emoji": { version: "0.2.0-next.2" },
+          "packages/ui": { version: "0.2.0-next.3" },
+        },
+      },
+    });
+    expect(checkVersions(root).join("\n")).toContain(
+      "bun.lock: workspaces.packages/ui-emoji has version 0.2.0-next.2, expected 0.2.0-next.3",
+    );
+  });
+
   it("passes the real tree through the Bun entrypoint", () => {
     const result = spawnSync("bun", ["tools/check-versions.ts"], {
       cwd: join(import.meta.dirname, ".."),

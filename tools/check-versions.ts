@@ -220,6 +220,21 @@ export function checkVersions(
     errors.push(`${identity} has more than one version: ${details}`);
   }
   for (const { path, manifest } of publishable) {
+    if (manifest.name === "@qntx/ui") {
+      const emojiVersion = internalVersions.get("@qntx/ui-emoji");
+      if (emojiVersion !== undefined) {
+        if (manifest.peerDependencies?.["@qntx/ui-emoji"] === undefined) {
+          errors.push(
+            `${path}: peerDependencies.@qntx/ui-emoji must be declared at lockstep version ${emojiVersion}`,
+          );
+        }
+        if (manifest.dependencies?.["@qntx/ui-emoji"] !== undefined) {
+          errors.push(
+            `${path}: @qntx/ui-emoji must be an optional peerDependency, not a runtime dependency`,
+          );
+        }
+      }
+    }
     const { version } = manifest;
     if (version === undefined || (!STABLE_VERSION.test(version) && !NEXT_VERSION.test(version))) {
       errors.push(

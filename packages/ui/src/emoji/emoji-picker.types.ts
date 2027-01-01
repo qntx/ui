@@ -46,6 +46,20 @@ export type EmojiPickerItem =
       readonly height?: number | undefined;
     };
 
+export type EmojiPickerSectionLayout = "emoji" | "pack" | "media";
+
+export type EmojiPickerSectionAction = {
+  readonly label: string;
+  readonly onPress: () => void;
+  readonly disabled?: boolean | undefined;
+  readonly testID?: string | undefined;
+};
+
+export type EmojiPickerEmpty = {
+  readonly title: string;
+  readonly description?: string | undefined;
+};
+
 export type EmojiPickerSection = {
   readonly key: string;
   readonly title: string;
@@ -54,6 +68,10 @@ export type EmojiPickerSection = {
     | { readonly src: string; readonly alt: string }
     | undefined;
   readonly items: ReadonlyArray<EmojiPickerItem>;
+  readonly layout?: EmojiPickerSectionLayout | undefined;
+  readonly kicker?: string | undefined;
+  readonly subtitle?: string | undefined;
+  readonly action?: EmojiPickerSectionAction | undefined;
 };
 
 export type EmojiPickerSource = {
@@ -62,6 +80,8 @@ export type EmojiPickerSource = {
   readonly sections: ReadonlyArray<EmojiPickerSection>;
   readonly search?: ((query: string) => ReadonlyArray<EmojiPickerItem>) | undefined;
   readonly skinTones?: boolean | undefined;
+  readonly loading?: boolean | undefined;
+  readonly empty?: EmojiPickerEmpty | undefined;
   readonly onEndReached?: (() => void) | undefined;
 };
 

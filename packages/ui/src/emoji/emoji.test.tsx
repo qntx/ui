@@ -28,6 +28,9 @@ const sampleAssets: EmojiAssets = {
   animated: (sha256) => `https://cdn.example.test/anim/${sha256}.webp`,
 };
 
+const bundledRoutedStill = (sha256: string, bundled: boolean): string =>
+  bundled ? `/emoji/160/${sha256}.webp` : `https://cdn.example.test/still/${sha256}.webp`;
+
 function renderWithUi(node: React.ReactElement, assets?: EmojiAssets) {
   const inner =
     assets === undefined ? node : <EmojiAssetsProvider value={assets}>{node}</EmojiAssetsProvider>;
@@ -379,5 +382,69 @@ describe("emoji rendering", () => {
     expect(broken.querySelector("img")).toBeNull();
     expect(broken.dataset["broken"]).toBe("true");
     expect(screen.getByTestId("anim-slot-5").dataset["animated"]).toBe("true");
+  });
+
+  it("passes bundled flag to EmojiAssets.still for bundled vs unbundled emoji", async () => {
+    const stillSpy = vi.fn(bundledRoutedStill);
+    const assets: EmojiAssets = {
+      still: stillSpy,
+      animated: () => undefined,
+    };
+    renderWithUi(
+      <div>
+        <Emoji glyph="😀" alt="Grinning face" testID="bundled-flag-true" />
+        <Emoji glyph="👍🏽" alt="Thumbs up medium" testID="bundled-flag-false" />
+      </div>,
+      assets,
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByTestId("bundled-flag-true").querySelector("img")?.getAttribute("src"),
+      ).toMatch(/^\/emoji\/160\/[0-9a-f]{64}\.webp$/);
+      expect(
+        screen.getByTestId("bundled-flag-false").querySelector("img")?.getAttribute("src"),
+      ).toMatch(/^https:\/\/cdn\.example\.test\/still\/[0-9a-f]{64}\.webp$/);
+    });
+    expect(stillSpy).toHaveBeenCalledWith(expect.any(String), true);
+    expect(stillSpy).toHaveBeenCalledWith(expect.any(String), false);
+  });
+
+  it("fires EmojiImage onLoad and onError and stops propagation on onOpen click", () => {
+    const onLoad = vi.fn();
+    const onError = vi.fn();
+    const onOpen = vi.fn();
+    const onParentClick = vi.fn();
+    renderWithUi(
+      // oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- tests stopPropagation against an enclosing card click handler
+      <div onClick={onParentClick}>
+        <EmojiImage
+          src="https://cdn.example.test/custom/ok.webp"
+          alt=":ok:"
+          onLoad={onLoad}
+          onOpen={onOpen}
+          testID="img-load-open"
+        />
+        <EmojiImage
+          src="https://cdn.example.test/custom/fail.webp"
+          alt=":fail:"
+          onError={onError}
+          testID="img-error"
+        />
+      </div>,
+    );
+
+    const okContainer = screen.getByTestId("img-load-open");
+    fireEvent.load(okContainer.querySelector("img")!);
+    expect(onLoad).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(okContainer);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onParentClick).not.toHaveBeenCalled();
+
+    const failImg = screen.getByTestId("img-error").querySelector("img")!;
+    fireEvent.error(failImg);
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("img-error").dataset["slot"]).toBe("emoji-alt");
   });
 });

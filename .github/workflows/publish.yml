@@ -42,9 +42,19 @@ jobs:
         run: |
           set -euo pipefail
           version="$(jq -r .version packages/ui-tokens/package.json)"
+          emoji_version="$(jq -r .version packages/ui-emoji/package.json)"
           ui_version="$(jq -r .version packages/ui/package.json)"
+          ui_emoji_peer="$(jq -r '.peerDependencies["@qntx/ui-emoji"] // ""' packages/ui/package.json)"
+          if [ "${emoji_version}" != "${version}" ]; then
+            echo "::error::packages/ui-emoji declares version ${emoji_version}, expected lockstep version ${version}"
+            exit 1
+          fi
           if [ "${ui_version}" != "${version}" ]; then
             echo "::error::packages/ui declares version ${ui_version}, expected lockstep version ${version}"
+            exit 1
+          fi
+          if [ "${ui_emoji_peer}" != "${version}" ]; then
+            echo "::error::packages/ui peerDependencies[\"@qntx/ui-emoji\"] is ${ui_emoji_peer:-missing}, expected lockstep version ${version}"
             exit 1
           fi
           num='0|[1-9][0-9]*'
@@ -110,6 +120,17 @@ jobs:
       artifact: npm-next-ui-tokens
       timeout-minutes: 30
 
+  pack-ui-emoji-next:
+    needs: verify
+    if: needs.verify.outputs.channel == 'next'
+    uses: $/.github/workflows/pack-next-npm.yml
+    permissions:
+      contents: read
+    with:
+      working-directory: packages/ui-emoji
+      artifact: npm-next-ui-emoji
+      timeout-minutes: 30
+
   ui-tokens:
     needs: [verify, stable-channel]
     if: needs.verify.outputs.channel == 'stable'
@@ -125,8 +146,23 @@ jobs:
       dry-run: ${{ github.event_name == 'workflow_dispatch' }}
       environment: ${{ github.event_name == 'push' && 'npm' || '' }}
 
+  ui-emoji:
+    needs: [verify, stable-channel]
+    if: needs.verify.outputs.channel == 'stable'
+    uses: qntx/workflows/.github/workflows/publish-npm.yml@735699cf6f3b4c95cd47068a17ae4e3d13e71a6d # v4.1.1
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      package-manager: bun
+      install-directory: .
+      working-directory: packages/ui-emoji
+      timeout-minutes: 30
+      dry-run: ${{ github.event_name == 'workflow_dispatch' }}
+      environment: ${{ github.event_name == 'push' && 'npm' || '' }}
+
   ui:
-    needs: [verify, ui-tokens]
+    needs: [verify, ui-tokens, ui-emoji]
     if: needs.verify.outputs.channel == 'stable'
     uses: qntx/workflows/.github/workflows/publish-npm.yml@735699cf6f3b4c95cd47068a17ae4e3d13e71a6d # v4.1.1
     permissions:
@@ -154,8 +190,22 @@ jobs:
       dry-run: ${{ github.event_name == 'workflow_dispatch' }}
       environment: ${{ github.event_name == 'push' && 'npm' || '' }}
 
+  ui-emoji-next:
+    needs: [verify, pack-ui-emoji-next]
+    if: needs.verify.outputs.channel == 'next'
+    uses: $/.github/workflows/publish-next-npm.yml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      artifact: npm-next-ui-emoji
+      package: "@qntx/ui-emoji"
+      version: ${{ needs.verify.outputs.version }}
+      dry-run: ${{ github.event_name == 'workflow_dispatch' }}
+      environment: ${{ github.event_name == 'push' && 'npm' || '' }}
+
   pack-ui-next:
-    needs: [verify, ui-tokens-next]
+    needs: [verify, ui-tokens-next, ui-emoji-next]
     if: needs.verify.outputs.channel == 'next'
     uses: $/.github/workflows/pack-next-npm.yml
     permissions:
@@ -166,7 +216,7 @@ jobs:
       timeout-minutes: 60
 
   ui-next:
-    needs: [verify, pack-ui-next]
+    needs: [verify, ui-tokens-next, ui-emoji-next, pack-ui-next]
     if: needs.verify.outputs.channel == 'next'
     uses: $/.github/workflows/publish-next-npm.yml
     permissions:

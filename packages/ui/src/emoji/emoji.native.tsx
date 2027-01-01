@@ -31,13 +31,18 @@ export function Emoji({
   const slotId = useId();
   const assets = useEmojiAssets();
   const resolution = useEmojiResolution(glyph);
+  const bundled =
+    resolution !== undefined && resolution.type !== "system" ? bundledEmoji(resolution) : undefined;
   const animatedCandidate =
     resolution?.type === "animated" && assets !== undefined
       ? safeEmojiUrl(assets.animated(resolution.animated.sha256))
       : undefined;
   const stillCandidate =
-    resolution !== undefined && resolution.type !== "system" && assets !== undefined
-      ? safeEmojiUrl(assets.still(resolution.still.sha256))
+    typeof bundled !== "number" &&
+    resolution !== undefined &&
+    resolution.type !== "system" &&
+    assets !== undefined
+      ? safeEmojiUrl(assets.still(resolution.still.sha256, resolution.still.bundled))
       : undefined;
   const remoteKey = `${glyph}|${animatedCandidate ?? ""}|${stillCandidate ?? ""}`;
   const [failedRemoteKey, setFailedRemoteKey] = useState<string | undefined>(undefined);
@@ -46,8 +51,6 @@ export function Emoji({
   const playing = useAnimated(slotId, canAnimate);
 
   const label = alt ?? glyph;
-  const bundled =
-    resolution !== undefined && resolution.type !== "system" ? bundledEmoji(resolution) : undefined;
   const visual = resolveEmojiVisual(
     glyph,
     resolution,

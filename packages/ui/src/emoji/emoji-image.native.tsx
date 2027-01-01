@@ -22,6 +22,8 @@ export function EmojiImage({
   animate = false,
   decorative = false,
   onOpen,
+  onLoad,
+  onError,
   className,
   testID,
 }: EmojiImageProps): ReactElement {
@@ -48,10 +50,18 @@ export function EmojiImage({
       importantForAccessibility={decorative ? "no" : "auto"}
       {...(decorative ? {} : { accessibilityLabel: alt })}
       {...(testID === undefined || onOpen !== undefined ? {} : { testID })}
+      {...(onLoad === undefined
+        ? {}
+        : {
+            onLoad: () => {
+              onLoad();
+            },
+          })}
       onError={() => {
         setFailedSrc(activeSrc);
+        onError?.();
       }}
-      className={cn(EMOJI_BOX_CLASS[size], onOpen === undefined && className)}
+      className={onOpen === undefined ? cn(EMOJI_BOX_CLASS[size], className) : "size-full"}
     />
   );
 
