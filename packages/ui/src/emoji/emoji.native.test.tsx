@@ -472,6 +472,9 @@ describe("emoji rendering (native)", () => {
         expect.objectContaining({ __packager_asset: true }),
       ]);
 
+      for (const i of initialAnimated) {
+        await fireEvent(screen.getByTestId(`native-dur-slot-${i}`), "load", { nativeEvent: {} });
+      }
       await act(() => {
         jest.advanceTimersByTime(durationMs + 50);
       });
@@ -488,6 +491,7 @@ describe("emoji rendering (native)", () => {
         expect.objectContaining({ uri: expect.stringContaining("/anim/") }),
       ]);
 
+      await fireEvent(next, "load", { nativeEvent: {} });
       await act(() => {
         jest.advanceTimersByTime(durationMs + 50);
       });
@@ -514,6 +518,7 @@ describe("emoji rendering (native)", () => {
         jest.advanceTimersByTime(10);
       });
       expect(screen.getByTestId("native-replay").props["autoplay"]).toBe(true);
+      await fireEvent(screen.getByTestId("native-replay"), "load", { nativeEvent: {} });
 
       await act(() => {
         jest.advanceTimersByTime(durationMs + 50);
@@ -522,13 +527,14 @@ describe("emoji rendering (native)", () => {
 
       await fireEvent(screen.getByTestId("native-replay"), "touchEnd");
       await act(() => {
-        jest.advanceTimersByTime(10);
+        jest.advanceTimersByTime(40);
       });
       const replayed = screen.getByTestId("native-replay");
       expect(replayed.props["autoplay"]).toBe(true);
       expect(replayed.props["source"]).toStrictEqual([
         expect.objectContaining({ uri: expect.stringContaining("/anim/") }),
       ]);
+      await fireEvent(replayed, "load", { nativeEvent: {} });
 
       await act(() => {
         jest.advanceTimersByTime(Math.floor(durationMs / 2));
@@ -537,9 +543,11 @@ describe("emoji rendering (native)", () => {
       expect(screen.getByTestId("native-replay").props["autoplay"]).toBe(false);
 
       await act(() => {
-        jest.advanceTimersByTime(10);
+        jest.advanceTimersByTime(40);
       });
-      expect(screen.getByTestId("native-replay").props["autoplay"]).toBe(true);
+      const secondReplay = screen.getByTestId("native-replay");
+      expect(secondReplay.props["autoplay"]).toBe(true);
+      await fireEvent(secondReplay, "load", { nativeEvent: {} });
 
       await act(() => {
         jest.advanceTimersByTime(Math.floor(durationMs / 2) + 50);
@@ -553,6 +561,172 @@ describe("emoji rendering (native)", () => {
 
       await fireEvent.press(screen.getByTestId("parent-pressable"));
       expect(onParentPress).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("keeps native replay on animated-only and failed-still glyph fallbacks while ignoring drags and cancels", async () => {
+    const durationMs = animatedDurationOf("👍🏽");
+    const animOnlyAssets: EmojiAssets = {
+      still: () => undefined,
+      animated: (sha256) => `https://cdn.example.test/anim/${sha256}.webp`,
+    };
+
+    jest.useFakeTimers();
+    try {
+      const { unmount } = await renderWithUi(
+        <Emoji glyph="👍🏽" animate alt="Anim only toned" testID="native-anim-only" />,
+        animOnlyAssets,
+      );
+      await act(() => {
+        jest.advanceTimersByTime(20);
+      });
+      const img = screen.getByTestId("native-anim-only");
+      expect(img.props["autoplay"]).toBe(true);
+      await fireEvent(img, "load", { nativeEvent: {} });
+      await act(() => {
+        jest.advanceTimersByTime(durationMs + 50);
+      });
+      expect(screen.getByTestId("native-anim-only").props["children"]).toBe("👍🏽");
+
+      // Drag past 8px slop must NOT replay.
+      await fireEvent(screen.getByTestId("native-anim-only"), "touchStart", {
+        nativeEvent: { pageX: 10, pageY: 10 },
+      });
+      await fireEvent(screen.getByTestId("native-anim-only"), "touchEnd", {
+        nativeEvent: { pageX: 10, pageY: 25 },
+      });
+      await act(() => {
+        jest.advanceTimersByTime(40);
+      });
+      expect(screen.getByTestId("native-anim-only").props["children"]).toBe("👍🏽");
+
+      // Cancelled touch must NOT replay.
+      await fireEvent(screen.getByTestId("native-anim-only"), "touchStart", {
+        nativeEvent: { pageX: 10, pageY: 10 },
+      });
+      await fireEvent(screen.getByTestId("native-anim-only"), "touchCancel");
+      await fireEvent(screen.getByTestId("native-anim-only"), "touchEnd", {
+        nativeEvent: { pageX: 10, pageY: 12 },
+      });
+      await act(() => {
+        jest.advanceTimersByTime(40);
+      });
+      expect(screen.getByTestId("native-anim-only").props["children"]).toBe("👍🏽");
+
+      // Tap within 8px slop replays.
+      await fireEvent(screen.getByTestId("native-anim-only"), "touchStart", {
+        nativeEvent: { pageX: 10, pageY: 10 },
+      });
+      await fireEvent(screen.getByTestId("native-anim-only"), "touchEnd", {
+        nativeEvent: { pageX: 13, pageY: 14 },
+      });
+      await act(() => {
+        jest.advanceTimersByTime(40);
+      });
+      expect(screen.getByTestId("native-anim-only").props["autoplay"]).toBe(true);
+      await unmount();
+
+      // Failed unbundled still falls back to glyph and still replays; failed animation disables replay.
+      await renderWithUi(
+        <Emoji glyph="👍🏽" animate alt="Failed still toned" testID="native-failed-still" />,
+        sampleAssets,
+      );
+      await act(() => {
+        jest.advanceTimersByTime(20);
+      });
+      await fireEvent(screen.getByTestId("native-failed-still"), "load", { nativeEvent: {} });
+      await act(() => {
+        jest.advanceTimersByTime(durationMs + 50);
+      });
+      await fireEvent(screen.getByTestId("native-failed-still"), "error", {
+        nativeEvent: { error: "still failed" },
+      });
+      expect(screen.getByTestId("native-failed-still").props["children"]).toBe("👍🏽");
+
+      await fireEvent(screen.getByTestId("native-failed-still"), "touchStart", {
+        nativeEvent: { pageX: 10, pageY: 10 },
+      });
+      await fireEvent(screen.getByTestId("native-failed-still"), "touchEnd", {
+        nativeEvent: { pageX: 10, pageY: 10 },
+      });
+      await act(() => {
+        jest.advanceTimersByTime(40);
+      });
+      expect(screen.getByTestId("native-failed-still").props["autoplay"]).toBe(true);
+
+      await fireEvent(screen.getByTestId("native-failed-still"), "error", {
+        nativeEvent: { error: "anim failed" },
+      });
+      await fireEvent(screen.getByTestId("native-failed-still"), "touchStart", {
+        nativeEvent: { pageX: 10, pageY: 10 },
+      });
+      await fireEvent(screen.getByTestId("native-failed-still"), "touchEnd", {
+        nativeEvent: { pageX: 10, pageY: 10 },
+      });
+      await act(() => {
+        jest.advanceTimersByTime(40);
+      });
+      expect(screen.getByTestId("native-failed-still").props["children"]).toBe("👍🏽");
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("starts native durationMs expiry on load and releases stalled loads after timeout", async () => {
+    const heartDurationMs = animatedDurationOf("🫀");
+    expect(heartDurationMs).toBeLessThan(950);
+
+    jest.useFakeTimers();
+    try {
+      const { unmount } = await renderWithUi(
+        <Emoji glyph="🫀" animate alt="Slow heart" testID="native-slow-heart" />,
+        sampleAssets,
+      );
+      await act(() => {
+        jest.advanceTimersByTime(20);
+      });
+      expect(screen.getByTestId("native-slow-heart").props["autoplay"]).toBe(true);
+
+      await act(() => {
+        jest.advanceTimersByTime(950);
+      });
+      expect(screen.getByTestId("native-slow-heart").props["autoplay"]).toBe(true);
+
+      await fireEvent(screen.getByTestId("native-slow-heart"), "load", { nativeEvent: {} });
+      await act(() => {
+        jest.advanceTimersByTime(heartDurationMs - 50);
+      });
+      expect(screen.getByTestId("native-slow-heart").props["autoplay"]).toBe(true);
+
+      await act(() => {
+        jest.advanceTimersByTime(100);
+      });
+      expect(screen.getByTestId("native-slow-heart").props["autoplay"]).toBe(false);
+      await unmount();
+
+      const ids = Array.from({ length: 6 }, (_, i) => i);
+      await renderWithUi(
+        <>
+          <Emoji glyph="🫀" animate alt="Stalled heart" testID="native-stalled-heart" />
+          {ids.map((i) => (
+            <Emoji key={i} glyph="😀" animate alt={`Waiter ${i}`} testID={`native-stall-w-${i}`} />
+          ))}
+        </>,
+        sampleAssets,
+      );
+      await act(() => {
+        jest.advanceTimersByTime(20);
+      });
+      expect(screen.getByTestId("native-stalled-heart").props["autoplay"]).toBe(true);
+      expect(screen.getByTestId("native-stall-w-5").props["autoplay"]).toBe(false);
+
+      await act(() => {
+        jest.advanceTimersByTime(8100);
+      });
+      expect(screen.getByTestId("native-stalled-heart").props["autoplay"]).toBe(false);
+      expect(screen.getByTestId("native-stall-w-5").props["autoplay"]).toBe(true);
     } finally {
       jest.useRealTimers();
     }

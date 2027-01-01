@@ -1084,6 +1084,9 @@ describe("emoji rendering", () => {
         screen.getByTestId(`dur-slot-${waitingId}`).querySelector("img")?.getAttribute("src"),
       ).toContain("/still/");
 
+      for (const i of initialAnimated) {
+        fireEvent.load(screen.getByTestId(`dur-slot-${i}`).querySelector("img")!);
+      }
       await act(async () => {
         await vi.advanceTimersByTimeAsync(durationMs + 50);
       });
@@ -1098,6 +1101,7 @@ describe("emoji rendering", () => {
         screen.getByTestId(`dur-slot-${waitingId}`).querySelector("img")?.getAttribute("src"),
       ).toContain("/anim/");
 
+      fireEvent.load(screen.getByTestId(`dur-slot-${waitingId}`).querySelector("img")!);
       await act(async () => {
         await vi.advanceTimersByTimeAsync(durationMs + 50);
       });
@@ -1113,6 +1117,7 @@ describe("emoji rendering", () => {
     const nav = makeNavigation();
 
     vi.useFakeTimers();
+    const removeAttrSpy = vi.spyOn(HTMLImageElement.prototype, "removeAttribute");
     try {
       renderWithUi(
         <NavigationContext value={nav}>
@@ -1134,6 +1139,9 @@ describe("emoji rendering", () => {
       });
       expect(emoji.dataset["animated"]).toBe("true");
       expect(deco.dataset["animated"]).toBe("true");
+      expect(removeAttrSpy.mock.calls.filter(([name]) => name === "src")).toHaveLength(0);
+      fireEvent.load(emoji.querySelector("img")!);
+      fireEvent.load(deco.querySelector("img")!);
 
       await act(async () => {
         await vi.advanceTimersByTimeAsync(durationMs + 50);
@@ -1145,9 +1153,13 @@ describe("emoji rendering", () => {
       expect(nav.push).toHaveBeenCalledTimes(1);
       expect(nav.push).toHaveBeenCalledWith("/notes/1");
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(10);
+        await vi.advanceTimersByTimeAsync(40);
       });
       expect(emoji.dataset["animated"]).toBe("true");
+      const firstImg = emoji.querySelector("img")!;
+      expect(removeAttrSpy.mock.calls.filter(([name]) => name === "src")).toHaveLength(1);
+      expect(firstImg.getAttribute("src")).toContain("/anim/");
+      fireEvent.load(firstImg);
 
       await act(async () => {
         await vi.advanceTimersByTimeAsync(Math.floor(durationMs / 2));
@@ -1157,9 +1169,13 @@ describe("emoji rendering", () => {
       fireEvent.click(emoji);
       expect(emoji.dataset["still"]).toBe("true");
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(10);
+        await vi.advanceTimersByTimeAsync(40);
       });
       expect(emoji.dataset["animated"]).toBe("true");
+      const secondImg = emoji.querySelector("img")!;
+      expect(removeAttrSpy.mock.calls.filter(([name]) => name === "src")).toHaveLength(2);
+      expect(secondImg.getAttribute("src")).toContain("/anim/");
+      fireEvent.load(secondImg);
 
       await act(async () => {
         await vi.advanceTimersByTimeAsync(Math.floor(durationMs / 2) + 50);
@@ -1173,9 +1189,208 @@ describe("emoji rendering", () => {
 
       fireEvent.click(deco);
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(10);
+        await vi.advanceTimersByTimeAsync(40);
       });
       expect(deco.dataset["still"]).toBe("true");
+    } finally {
+      removeAttrSpy.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps replay on animated-only and failed-still glyph fallbacks while disabling failed animations", async () => {
+    await loadEmojiResolution("😀");
+    const durationMs = animatedDurationOf("😀");
+    const animOnlyAssets: EmojiAssets = {
+      still: () => undefined,
+      animated: (sha256) => `https://cdn.example.test/anim/${sha256}.webp`,
+    };
+
+    vi.useFakeTimers();
+    try {
+      const { unmount } = renderWithUi(
+        <Emoji glyph="😀" animate alt="Anim only" testID="anim-only" />,
+        animOnlyAssets,
+      );
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(20);
+      });
+      const animOnly = screen.getByTestId("anim-only");
+      expect(animOnly.dataset["animated"]).toBe("true");
+      fireEvent.load(animOnly.querySelector("img")!);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(durationMs + 50);
+      });
+      expect(animOnly.querySelector("img")).toBeNull();
+      expect(animOnly.textContent).toBe("😀");
+
+      fireEvent.click(animOnly);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(40);
+      });
+      expect(animOnly.dataset["animated"]).toBe("true");
+      expect(animOnly.querySelector("img")?.getAttribute("src")).toContain("/anim/");
+      unmount();
+
+      renderWithUi(
+        <Emoji glyph="😀" animate alt="Failed still" testID="failed-still" />,
+        sampleAssets,
+      );
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(20);
+      });
+      const failedStill = screen.getByTestId("failed-still");
+      fireEvent.load(failedStill.querySelector("img")!);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(durationMs + 50);
+      });
+      fireEvent.error(failedStill.querySelector("img")!);
+      expect(failedStill.querySelector("img")).toBeNull();
+      expect(failedStill.dataset["broken"]).toBe("true");
+
+      fireEvent.click(failedStill);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(40);
+      });
+      expect(failedStill.dataset["animated"]).toBe("true");
+
+      fireEvent.error(failedStill.querySelector("img")!);
+      expect(failedStill.querySelector("img")).toBeNull();
+      fireEvent.click(failedStill);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(40);
+      });
+      expect(failedStill.querySelector("img")).toBeNull();
+      expect(failedStill.dataset["still"]).toBe("true");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("starts durationMs expiry on animated load and times out stalled loads", async () => {
+    await loadEmojiResolution("🫀");
+    const heartDurationMs = animatedDurationOf("🫀");
+    expect(heartDurationMs).toBeLessThan(950);
+
+    vi.useFakeTimers();
+    try {
+      const ids = Array.from({ length: 6 }, (_, i) => i);
+      const { unmount } = renderWithUi(
+        <Emoji glyph="🫀" animate alt="Slow heart" testID="slow-heart" />,
+        sampleAssets,
+      );
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(20);
+      });
+      const heart = screen.getByTestId("slow-heart");
+      expect(heart.dataset["animated"]).toBe("true");
+
+      // Load delay exceeds 546ms duration — slot must remain active until load fires.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(950);
+      });
+      expect(heart.dataset["animated"]).toBe("true");
+
+      fireEvent.load(heart.querySelector("img")!);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(heartDurationMs - 50);
+      });
+      expect(heart.dataset["animated"]).toBe("true");
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(100);
+      });
+      expect(heart.dataset["still"]).toBe("true");
+      unmount();
+
+      // Stalled load never fires onLoad — slot releases after pending-load timeout.
+      renderWithUi(
+        <div>
+          <Emoji glyph="🫀" animate alt="Stalled heart" testID="stalled-heart" />
+          {ids.map((i) => (
+            <Emoji key={i} glyph="😀" animate alt={`Waiter ${i}`} testID={`stall-w-${i}`} />
+          ))}
+        </div>,
+        sampleAssets,
+      );
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(20);
+      });
+      const stalled = screen.getByTestId("stalled-heart");
+      expect(stalled.dataset["animated"]).toBe("true");
+      expect(screen.getByTestId("stall-w-5").dataset["still"]).toBe("true");
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(8100);
+      });
+      expect(stalled.dataset["still"]).toBe("true");
+      expect(screen.getByTestId("stall-w-5").dataset["animated"]).toBe("true");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("caps simultaneous contention across six continuous EmojiImage and one deferred Emoji", async () => {
+    await loadEmojiResolution("😀");
+    const durationMs = animatedDurationOf("😀");
+    const ids = Array.from({ length: 6 }, (_, i) => i);
+
+    vi.useFakeTimers();
+    try {
+      const { rerender } = renderWithUi(
+        <div>
+          <Emoji glyph="😀" animate alt="Deferred emoji" testID="contend-emoji" />
+          {ids.map((i) => (
+            <EmojiImage
+              key={i}
+              src={`https://cdn.example.test/custom/c-${i}.webp`}
+              stillSrc={`https://cdn.example.test/custom/c-${i}-still.webp`}
+              alt={`:c${i}:`}
+              animate
+              testID={`contend-img-${i}`}
+            />
+          ))}
+        </div>,
+        sampleAssets,
+      );
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(20);
+      });
+      expect(screen.getByTestId("contend-emoji").dataset["still"]).toBe("true");
+      for (const i of ids) {
+        expect(screen.getByTestId(`contend-img-${i}`).dataset["animated"]).toBe("true");
+      }
+
+      rerender(
+        <UiProvider strings={testStrings}>
+          <EmojiAssetsProvider value={sampleAssets}>
+            <div>
+              <Emoji glyph="😀" animate alt="Deferred emoji" testID="contend-emoji" />
+              {ids.slice(1).map((i) => (
+                <EmojiImage
+                  key={i}
+                  src={`https://cdn.example.test/custom/c-${i}.webp`}
+                  stillSrc={`https://cdn.example.test/custom/c-${i}-still.webp`}
+                  alt={`:c${i}:`}
+                  animate
+                  testID={`contend-img-${i}`}
+                />
+              ))}
+            </div>
+          </EmojiAssetsProvider>
+        </UiProvider>,
+      );
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(20);
+      });
+      const emoji = screen.getByTestId("contend-emoji");
+      expect(emoji.dataset["animated"]).toBe("true");
+      fireEvent.load(emoji.querySelector("img")!);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(durationMs + 50);
+      });
+      expect(emoji.dataset["still"]).toBe("true");
     } finally {
       vi.useRealTimers();
     }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
 
 import { appHref, NavigationContext, ThemeSync, ToastHost, UiProvider } from "@qntx/ui";
@@ -7,6 +7,8 @@ import type { AppHref, Navigation, ResolvedTheme } from "@qntx/ui";
 import { GalleryScreen } from "./screen";
 import { GALLERY_STRINGS } from "./strings";
 import { LARGEST_TEXT_SCALE_VARS } from "./text-scale-vars";
+
+const EmojiHarness = lazy(async () => import("./emoji-harness"));
 
 type Route = {
   group?: string | undefined;
@@ -132,6 +134,19 @@ export function App(): ReactElement {
       }
     };
   }, [route.scale]);
+
+  if (url.pathname === "/__test/emoji") {
+    return (
+      <NavigationContext value={navigation}>
+        <UiProvider strings={GALLERY_STRINGS}>
+          <ThemeSync theme={route.theme} textSize="default" />
+          <Suspense fallback={null}>
+            <EmojiHarness search={url.search} />
+          </Suspense>
+        </UiProvider>
+      </NavigationContext>
+    );
+  }
 
   return (
     <NavigationContext value={navigation}>

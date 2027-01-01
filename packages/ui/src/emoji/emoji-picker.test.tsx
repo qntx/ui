@@ -1,5 +1,5 @@
 // @spec EMOJI-PICKER
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 
@@ -1574,7 +1574,7 @@ describe("EmojiPicker (web)", () => {
     expect(s1.querySelector("tr")?.style.gridTemplateColumns).toBe("repeat(4, minmax(0, 1fr))");
   });
 
-  it("windows the full Unicode catalog on cold open and updates the window on category jump and scroll", () => {
+  it("windows the full Unicode catalog on cold open and updates the window on category jump and scroll", async () => {
     const onSelect = vi.fn();
     const onEndReached = vi.fn();
     const stillSpy = vi.fn((sha256: string) => `/emoji/160/${sha256}.webp`);
@@ -1612,7 +1612,13 @@ describe("EmojiPicker (web)", () => {
     const initialCells = screen.getAllByRole("cell");
     expect(initialCells.length).toBeGreaterThan(0);
     expect(initialCells.length).toBeLessThan(120);
-    expect(grid.querySelectorAll("img").length).toBeLessThan(120);
+    await waitFor(() => {
+      const imgs = grid.querySelectorAll("img").length;
+      expect(imgs).toBeGreaterThan(0);
+      expect(imgs).toBeLessThan(120);
+    });
+    expect(stillSpy.mock.calls.length).toBeGreaterThan(0);
+    expect(stillSpy.mock.calls.length).toBeLessThan(120);
     expect(screen.getByTestId("emoji-picker-section-animals").querySelectorAll("td")).toHaveLength(
       0,
     );
@@ -1702,5 +1708,71 @@ describe("EmojiPicker (web)", () => {
     input.focus();
     fireEvent.keyDown(input, { key: "ArrowDown" });
     expect(document.activeElement).toBe(screen.getByRole("cell", { name: firstItem.label }));
+  });
+
+  it("gates onEndReached on entry and item-count growth rather than fluctuating scrollHeight", () => {
+    const onEndReached = vi.fn();
+    const makeSource = (count: number): EmojiPickerSource => ({
+      key: "paged-growth",
+      label: "Paged",
+      sections: [
+        {
+          key: "p",
+          title: "Items",
+          items: Array.from({ length: count }, (_, idx) => ({
+            kind: "glyph" as const,
+            key: `item-${idx}`,
+            glyph: "😀",
+            label: `item-${idx}`,
+          })),
+        },
+      ],
+      onEndReached,
+    });
+
+    const { rerender } = render(
+      <UiProvider strings={testStrings}>
+        <EmojiPicker.Root sources={[makeSource(16)]} strings={LOCALIZED} onSelect={vi.fn()}>
+          <EmojiPicker.Grid columns={4} />
+        </EmojiPicker.Root>
+      </UiProvider>,
+    );
+
+    const grid = screen.getByTestId("emoji-picker-grid");
+    Object.defineProperty(grid, "clientHeight", { value: 320, configurable: true });
+    let currentHeight = 1000;
+    Object.defineProperty(grid, "scrollHeight", {
+      get: () => currentHeight,
+      configurable: true,
+    });
+    Object.defineProperty(grid, "scrollTop", { value: 650, writable: true, configurable: true });
+
+    fireEvent.scroll(grid);
+    expect(onEndReached).toHaveBeenCalledTimes(1);
+
+    // Simulated scrollHeight jitter without new items must NOT re-trigger pagination.
+    currentHeight = 1048;
+    fireEvent.scroll(grid);
+    currentHeight = 992;
+    fireEvent.scroll(grid);
+    expect(onEndReached).toHaveBeenCalledTimes(1);
+
+    // Scrolling up and back down with no new items must still not duplicate the page load.
+    Object.defineProperty(grid, "scrollTop", { value: 0, writable: true, configurable: true });
+    fireEvent.scroll(grid);
+    Object.defineProperty(grid, "scrollTop", { value: 650, writable: true, configurable: true });
+    fireEvent.scroll(grid);
+    expect(onEndReached).toHaveBeenCalledTimes(1);
+
+    // Once item count actually grows, entering the end zone triggers the next page once.
+    rerender(
+      <UiProvider strings={testStrings}>
+        <EmojiPicker.Root sources={[makeSource(24)]} strings={LOCALIZED} onSelect={vi.fn()}>
+          <EmojiPicker.Grid columns={4} />
+        </EmojiPicker.Root>
+      </UiProvider>,
+    );
+    fireEvent.scroll(grid);
+    expect(onEndReached).toHaveBeenCalledTimes(2);
   });
 });
