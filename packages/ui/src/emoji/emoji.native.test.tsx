@@ -1,8 +1,11 @@
 // @spec EMOJI-RENDER
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+
+import { emojiResolution } from "@qntx/ui-emoji";
 
 import { testStrings } from "../../test-support/strings";
+import { Pressable } from "../primitives/pressable";
 import { UiProvider } from "../provider/ui-provider";
 import { Emoji, EmojiAlt, EmojiAssetsProvider, EmojiImage, EmojiText } from "./index";
 import type { EmojiAssets } from "./index";
@@ -11,6 +14,14 @@ let mockReducedMotion = false;
 jest.mock("../hooks/use-reduced-motion", () => ({
   useReducedMotion: () => mockReducedMotion,
 }));
+
+function animatedDurationOf(glyph: string): number {
+  const res = emojiResolution(glyph);
+  if (res?.type !== "animated") {
+    throw new Error(`expected animated emoji resolution for ${glyph}`);
+  }
+  return res.animated.durationMs;
+}
 
 const sampleAssets: EmojiAssets = {
   still: (sha256) => `https://cdn.example.test/still/${sha256}.webp`,
@@ -128,8 +139,10 @@ describe("emoji rendering (native)", () => {
       sampleAssets,
     );
 
+    await waitFor(() => {
+      expect(screen.getByTestId("remote-fail-emoji").props["autoplay"]).toBe(true);
+    });
     const remoteFail = screen.getByTestId("remote-fail-emoji");
-    expect(remoteFail.props["autoplay"]).toBe(true);
     expect(screen.getByTestId("native-slot-6").props["autoplay"]).toBe(false);
 
     await fireEvent(remoteFail, "error", { nativeEvent: { error: "network failed" } });
@@ -140,7 +153,9 @@ describe("emoji rendering (native)", () => {
     ]);
     expect(fallback.props["autoplay"]).toBe(false);
     expect(fallback.props["className"]).toContain("size-9");
-    expect(screen.getByTestId("native-slot-6").props["autoplay"]).toBe(true);
+    await waitFor(() => {
+      expect(screen.getByTestId("native-slot-6").props["autoplay"]).toBe(true);
+    });
   });
 
   it("falls back to EmojiAlt when custom image fails to load", async () => {
@@ -330,11 +345,13 @@ describe("emoji rendering (native)", () => {
       sampleAssets,
     );
 
+    await waitFor(() => {
+      expect(screen.getByTestId("toned-anim").props["autoplay"]).toBe(true);
+    });
     const toned = screen.getByTestId("toned-anim");
     expect(toned.props["source"]).toStrictEqual([
       expect.objectContaining({ uri: expect.stringContaining("/anim/") }),
     ]);
-    expect(toned.props["autoplay"]).toBe(true);
     expect(screen.getByTestId("toned-slot-5").props["autoplay"]).toBe(false);
 
     await fireEvent(toned, "error", { nativeEvent: { error: "anim failed" } });
@@ -344,7 +361,9 @@ describe("emoji rendering (native)", () => {
       expect.objectContaining({ uri: expect.stringContaining("/still/") }),
     ]);
     expect(stillFallback.props["autoplay"]).toBe(false);
-    expect(screen.getByTestId("toned-slot-5").props["autoplay"]).toBe(true);
+    await waitFor(() => {
+      expect(screen.getByTestId("toned-slot-5").props["autoplay"]).toBe(true);
+    });
 
     await fireEvent(stillFallback, "error", { nativeEvent: { error: "still failed" } });
     expect(screen.getByTestId("toned-anim").props["children"]).toBe("👍🏽");
@@ -419,5 +438,123 @@ describe("emoji rendering (native)", () => {
     expect(readable.props["accessible"]).toBe(true);
     expect(readable.props["accessibilityLabel"]).toBe(":readable:");
     expect(readable.props["children"]).toBe(":readable:");
+  });
+
+  it("releases native Unicode animated slots after durationMs so a seventh emoji plays and expires", async () => {
+    const durationMs = animatedDurationOf("😀");
+    expect(durationMs).toBeGreaterThan(0);
+
+    jest.useFakeTimers();
+    try {
+      const ids = Array.from({ length: 7 }, (_, i) => i);
+      await renderWithUi(
+        <>
+          {ids.map((i) => (
+            <Emoji key={i} glyph="😀" animate alt={`Slot ${i}`} testID={`native-dur-slot-${i}`} />
+          ))}
+        </>,
+        sampleAssets,
+      );
+
+      await act(() => {
+        jest.advanceTimersByTime(10);
+      });
+      const initialAnimated = ids.filter(
+        (i) => screen.getByTestId(`native-dur-slot-${i}`).props["autoplay"] === true,
+      );
+      const initialWaiting = ids.filter(
+        (i) => screen.getByTestId(`native-dur-slot-${i}`).props["autoplay"] === false,
+      );
+      expect(initialAnimated).toHaveLength(6);
+      expect(initialWaiting).toHaveLength(1);
+      const waitingId = initialWaiting[0]!;
+      expect(screen.getByTestId(`native-dur-slot-${waitingId}`).props["source"]).toStrictEqual([
+        expect.objectContaining({ __packager_asset: true }),
+      ]);
+
+      await act(() => {
+        jest.advanceTimersByTime(durationMs + 50);
+      });
+      for (const i of initialAnimated) {
+        const expired = screen.getByTestId(`native-dur-slot-${i}`);
+        expect(expired.props["autoplay"]).toBe(false);
+        expect(expired.props["source"]).toStrictEqual([
+          expect.objectContaining({ __packager_asset: true }),
+        ]);
+      }
+      const next = screen.getByTestId(`native-dur-slot-${waitingId}`);
+      expect(next.props["autoplay"]).toBe(true);
+      expect(next.props["source"]).toStrictEqual([
+        expect.objectContaining({ uri: expect.stringContaining("/anim/") }),
+      ]);
+
+      await act(() => {
+        jest.advanceTimersByTime(durationMs + 50);
+      });
+      expect(screen.getByTestId(`native-dur-slot-${waitingId}`).props["autoplay"]).toBe(false);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("replays expired and mid-play native animated Unicode emoji via touchEnd without stealing Pressable press", async () => {
+    const durationMs = animatedDurationOf("😀");
+    const onParentPress = jest.fn();
+
+    jest.useFakeTimers();
+    try {
+      await renderWithUi(
+        <Pressable feedback="control" onPress={onParentPress} testID="parent-pressable">
+          <Emoji glyph="😀" animate alt="Replayable" testID="native-replay" />
+        </Pressable>,
+        sampleAssets,
+      );
+
+      await act(() => {
+        jest.advanceTimersByTime(10);
+      });
+      expect(screen.getByTestId("native-replay").props["autoplay"]).toBe(true);
+
+      await act(() => {
+        jest.advanceTimersByTime(durationMs + 50);
+      });
+      expect(screen.getByTestId("native-replay").props["autoplay"]).toBe(false);
+
+      await fireEvent(screen.getByTestId("native-replay"), "touchEnd");
+      await act(() => {
+        jest.advanceTimersByTime(10);
+      });
+      const replayed = screen.getByTestId("native-replay");
+      expect(replayed.props["autoplay"]).toBe(true);
+      expect(replayed.props["source"]).toStrictEqual([
+        expect.objectContaining({ uri: expect.stringContaining("/anim/") }),
+      ]);
+
+      await act(() => {
+        jest.advanceTimersByTime(Math.floor(durationMs / 2));
+      });
+      await fireEvent(screen.getByTestId("native-replay"), "touchEnd");
+      expect(screen.getByTestId("native-replay").props["autoplay"]).toBe(false);
+
+      await act(() => {
+        jest.advanceTimersByTime(10);
+      });
+      expect(screen.getByTestId("native-replay").props["autoplay"]).toBe(true);
+
+      await act(() => {
+        jest.advanceTimersByTime(Math.floor(durationMs / 2) + 50);
+      });
+      expect(screen.getByTestId("native-replay").props["autoplay"]).toBe(true);
+
+      await act(() => {
+        jest.advanceTimersByTime(Math.ceil(durationMs / 2) + 50);
+      });
+      expect(screen.getByTestId("native-replay").props["autoplay"]).toBe(false);
+
+      await fireEvent.press(screen.getByTestId("parent-pressable"));
+      expect(onParentPress).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

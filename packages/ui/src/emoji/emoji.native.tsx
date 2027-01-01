@@ -1,6 +1,7 @@
 import { Image as ExpoImage } from "expo-image";
 import { useId, useState } from "react";
 import type { ReactElement } from "react";
+import { View as RNView } from "react-native";
 import { withUniwind } from "uniwind";
 
 import { bundledEmoji } from "@qntx/ui-emoji";
@@ -28,9 +29,11 @@ export function Emoji({
   testID,
 }: EmojiProps): ReactElement {
   const cn = useCn();
-  const slotId = useId();
+  const instanceId = useId();
   const assets = useEmojiAssets();
   const resolution = useEmojiResolution(glyph);
+  const slotId = `${resolution?.type === "animated" ? resolution.key : glyph}:${instanceId}`;
+  const durationMs = resolution?.type === "animated" ? resolution.animated.durationMs : undefined;
   const bundled =
     resolution !== undefined && resolution.type !== "system" ? bundledEmoji(resolution) : undefined;
   const animatedCandidate =
@@ -39,9 +42,14 @@ export function Emoji({
       : undefined;
   const [failedAnimSrc, setFailedAnimSrc] = useState<string | undefined>(undefined);
   const [failedStillSrc, setFailedStillSrc] = useState<string | undefined>(undefined);
+  const [replayNonce, setReplayNonce] = useState(0);
   const canAnimate =
     animate && animatedCandidate !== undefined && failedAnimSrc !== animatedCandidate;
-  const playing = useAnimated(slotId, canAnimate);
+  const playing = useAnimated(slotId, canAnimate, { durationMs, replayNonce });
+  const canReplay = canAnimate && !decorative;
+  const replay = (): void => {
+    setReplayNonce((n) => n + 1);
+  };
 
   const label = alt ?? glyph;
   const visual = resolveEmojiVisual(glyph, resolution, assets, playing, bundled);
@@ -49,7 +57,7 @@ export function Emoji({
     visual.kind === "image" && (failedAnimSrc === visual.src || failedStillSrc === visual.src);
 
   if (visual.kind === "image" && !failed) {
-    return (
+    const image = (
       <UniImage
         source={{ uri: visual.src }}
         contentFit="contain"
@@ -70,10 +78,18 @@ export function Emoji({
         className={cn(EMOJI_BOX_CLASS[size], className)}
       />
     );
+    if (canReplay) {
+      return (
+        <RNView collapsable={false} onTouchEnd={replay}>
+          {image}
+        </RNView>
+      );
+    }
+    return image;
   }
 
   if (visual.kind === "bundled") {
-    return (
+    const image = (
       <UniImage
         source={visual.assetId}
         contentFit="contain"
@@ -86,6 +102,14 @@ export function Emoji({
         className={cn(EMOJI_BOX_CLASS[size], className)}
       />
     );
+    if (canReplay) {
+      return (
+        <RNView collapsable={false} onTouchEnd={replay}>
+          {image}
+        </RNView>
+      );
+    }
+    return image;
   }
 
   return (

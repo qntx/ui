@@ -6,6 +6,8 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { testStrings } from "../../test-support/strings";
 import { UiProvider } from "../provider/ui-provider";
 import { mediaRowLayout, sanitizePickerSources } from "./emoji-picker-model";
+import { EmojiAssetsProvider } from "./index";
+import type { EmojiAssets } from "./index";
 import { createUnicodeEmojiSource, EmojiPicker } from "./picker";
 import type { EmojiPickerItem, EmojiPickerSource, EmojiPickerStrings, SkinTone } from "./picker";
 
@@ -190,7 +192,11 @@ describe("EmojiPicker (web)", () => {
     const animalsTab = screen.getByRole("tab", { name: "Animaux" });
     fireEvent.click(animalsTab);
     expect(animalsTab.getAttribute("aria-selected")).toBe("true");
+    expect(
+      screen.getByTestId("emoji-picker-section-animals").querySelectorAll("td").length,
+    ).toBeGreaterThan(0);
 
+    fireEvent.click(screen.getByRole("tab", { name: "Recents" }));
     fireEvent.click(screen.getByRole("button", { name: "Teinte" }));
     fireEvent.click(screen.getByRole("radio", { name: "Foncee" }));
     const thumbs = recentSection.querySelector("td");
@@ -1566,5 +1572,135 @@ describe("EmojiPicker (web)", () => {
     expect(screen.queryByRole("button", { name: "Broken" })).toBeNull();
     const s1 = screen.getByTestId("emoji-picker-section-s1");
     expect(s1.querySelector("tr")?.style.gridTemplateColumns).toBe("repeat(4, minmax(0, 1fr))");
+  });
+
+  it("windows the full Unicode catalog on cold open and updates the window on category jump and scroll", () => {
+    const onSelect = vi.fn();
+    const onEndReached = vi.fn();
+    const stillSpy = vi.fn((sha256: string) => `/emoji/160/${sha256}.webp`);
+    const assets: EmojiAssets = {
+      still: stillSpy,
+      animated: () => undefined,
+    };
+    const baseUnicode = createUnicodeEmojiSource({ locale: "en", strings: LOCALIZED });
+    const totalCatalogItems = baseUnicode.sections.reduce(
+      (sum, section) => sum + section.items.length,
+      0,
+    );
+    expect(totalCatalogItems).toBeGreaterThanOrEqual(1800);
+
+    const unicode: EmojiPickerSource = {
+      ...baseUnicode,
+      onEndReached,
+    };
+
+    render(
+      <UiProvider strings={testStrings}>
+        <EmojiAssetsProvider value={assets}>
+          <EmojiPicker.Root sources={[unicode]} strings={LOCALIZED} onSelect={onSelect}>
+            <EmojiPicker.Header>
+              <EmojiPicker.Search />
+            </EmojiPicker.Header>
+            <EmojiPicker.Tabs />
+            <EmojiPicker.Grid columns={8} />
+          </EmojiPicker.Root>
+        </EmojiAssetsProvider>
+      </UiProvider>,
+    );
+
+    const grid = screen.getByTestId("emoji-picker-grid");
+    const initialCells = screen.getAllByRole("cell");
+    expect(initialCells.length).toBeGreaterThan(0);
+    expect(initialCells.length).toBeLessThan(120);
+    expect(grid.querySelectorAll("img").length).toBeLessThan(120);
+    expect(screen.getByTestId("emoji-picker-section-animals").querySelectorAll("td")).toHaveLength(
+      0,
+    );
+    expect(screen.getByTestId("emoji-picker-section-animals").querySelectorAll("img")).toHaveLength(
+      0,
+    );
+    expect(screen.getByTestId("emoji-picker-section-flags").querySelectorAll("td")).toHaveLength(0);
+    expect(screen.getByTestId("emoji-picker-section-flags").querySelectorAll("img")).toHaveLength(
+      0,
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: "Animaux" }));
+    const animalsCells = screen.getByTestId("emoji-picker-section-animals").querySelectorAll("td");
+    expect(animalsCells.length).toBeGreaterThan(0);
+    expect(screen.getByTestId("emoji-picker-section-smileys").querySelectorAll("td")).toHaveLength(
+      0,
+    );
+    expect(screen.getAllByRole("cell").length).toBeLessThan(160);
+    expect([...animalsCells].some((cell) => cell.tabIndex === 0)).toBe(true);
+
+    fireEvent.click(animalsCells[0]!);
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(onSelect).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        kind: "glyph",
+        label: animalsCells[0]!.getAttribute("aria-label"),
+      }),
+    );
+
+    const spacerHeight = [...grid.querySelectorAll<HTMLElement>('div[aria-hidden="true"]')].reduce(
+      (sum, el) => sum + Number(el.style.height.replace("px", "")),
+      0,
+    );
+    expect(spacerHeight).toBeGreaterThan(1000);
+    Object.defineProperty(grid, "scrollHeight", { value: spacerHeight, configurable: true });
+    Object.defineProperty(grid, "clientHeight", { value: 320, configurable: true });
+    Object.defineProperty(grid, "scrollTop", { value: 2400, writable: true, configurable: true });
+    fireEvent.scroll(grid);
+    expect(screen.getByTestId("emoji-picker-section-smileys").querySelectorAll("td")).toHaveLength(
+      0,
+    );
+    expect(screen.getAllByRole("cell").length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("cell").length).toBeLessThan(160);
+
+    Object.defineProperty(grid, "scrollTop", {
+      value: Math.max(0, spacerHeight - 320),
+      writable: true,
+      configurable: true,
+    });
+    fireEvent.scroll(grid);
+    expect(onEndReached).toHaveBeenCalledTimes(1);
+  });
+
+  it("supports Home, End, and ArrowDown from search across virtualized Unicode rows", () => {
+    const unicode = createUnicodeEmojiSource({ locale: "en", strings: LOCALIZED });
+    const allItems = unicode.sections.flatMap((section) => section.items);
+    const firstItem = allItems[0]!;
+    const lastItem = allItems.at(-1)!;
+
+    render(
+      <UiProvider strings={testStrings}>
+        <EmojiPicker.Root sources={[unicode]} strings={LOCALIZED} onSelect={vi.fn()}>
+          <EmojiPicker.Header>
+            <EmojiPicker.Search />
+          </EmojiPicker.Header>
+          <EmojiPicker.Tabs />
+          <EmojiPicker.Grid columns={8} />
+        </EmojiPicker.Root>
+      </UiProvider>,
+    );
+
+    const firstCell = screen.getByRole("cell", { name: firstItem.label });
+    firstCell.focus();
+    fireEvent.keyDown(firstCell, { key: "End" });
+    const endCell = screen.getByRole("cell", { name: lastItem.label });
+    expect(document.activeElement).toBe(endCell);
+
+    fireEvent.keyDown(endCell, { key: "Home" });
+    const homeCell = screen.getByRole("cell", { name: firstItem.label });
+    expect(document.activeElement).toBe(homeCell);
+
+    fireEvent.click(screen.getByRole("tab", { name: "Animaux" }));
+    expect(screen.getByTestId("emoji-picker-section-smileys").querySelectorAll("td")).toHaveLength(
+      0,
+    );
+    const input = screen.getByRole("searchbox", { name: "Rechercher" });
+    input.focus();
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(screen.getByRole("cell", { name: firstItem.label }));
   });
 });

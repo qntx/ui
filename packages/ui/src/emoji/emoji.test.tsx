@@ -2,6 +2,8 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { emojiResolution, loadEmojiResolution } from "@qntx/ui-emoji";
+
 import { testStrings } from "../../test-support/strings";
 import { ItemVisibilityContext } from "../media/item-visibility";
 import { NavigationContext } from "../platform/navigation";
@@ -92,6 +94,14 @@ function makeNavigation(): Navigation {
     home: () => undefined,
     pushOverlay: () => () => undefined,
   };
+}
+
+function animatedDurationOf(glyph: string): number {
+  const res = emojiResolution(glyph);
+  if (res?.type !== "animated") {
+    throw new Error(`expected animated emoji resolution for ${glyph}`);
+  }
+  return res.animated.durationMs;
 }
 
 const sampleAssets: EmojiAssets = {
@@ -427,19 +437,9 @@ describe("emoji rendering", () => {
 
   it("releases and keeps playback slot free when animated emoji falls back to still and glyph", async () => {
     const waitingSlots = Array.from({ length: 6 }, (_, i) => i);
-    renderWithUi(
+    const { rerender } = renderWithUi(
       <div>
         <Emoji glyph="😀" animate alt="Broken slot" testID="broken-slot-emoji" />
-        {waitingSlots.map((i) => (
-          <EmojiImage
-            key={i}
-            src={`https://cdn.example.test/custom/slot-${i}.webp`}
-            stillSrc={`https://cdn.example.test/custom/slot-${i}-still.webp`}
-            alt={`:slot${i}:`}
-            animate
-            testID={`anim-slot-${i}`}
-          />
-        ))}
       </div>,
       sampleAssets,
     );
@@ -448,6 +448,26 @@ describe("emoji rendering", () => {
     await waitFor(() => {
       expect(broken.querySelector("img")?.getAttribute("src")).toContain("/anim/");
     });
+
+    rerender(
+      <UiProvider strings={testStrings}>
+        <EmojiAssetsProvider value={sampleAssets}>
+          <div>
+            <Emoji glyph="😀" animate alt="Broken slot" testID="broken-slot-emoji" />
+            {waitingSlots.map((i) => (
+              <EmojiImage
+                key={i}
+                src={`https://cdn.example.test/custom/slot-${i}.webp`}
+                stillSrc={`https://cdn.example.test/custom/slot-${i}-still.webp`}
+                alt={`:slot${i}:`}
+                animate
+                testID={`anim-slot-${i}`}
+              />
+            ))}
+          </div>
+        </EmojiAssetsProvider>
+      </UiProvider>,
+    );
     expect(screen.getByTestId("anim-slot-5").dataset["still"]).toBe("true");
 
     fireEvent.error(broken.querySelector("img")!);
@@ -1021,6 +1041,141 @@ describe("emoji rendering", () => {
         vi.advanceTimersByTime(400);
       });
       expect(onCardMenu).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("releases Unicode animated slots after durationMs so a seventh emoji plays and expires", async () => {
+    await loadEmojiResolution("😀");
+    const durationMs = animatedDurationOf("😀");
+    expect(durationMs).toBeGreaterThan(0);
+
+    vi.useFakeTimers();
+    try {
+      const ids = Array.from({ length: 7 }, (_, i) => i);
+      renderWithUi(
+        <div>
+          {ids.map((i) => (
+            <Emoji key={i} glyph="😀" animate alt={`Slot ${i}`} testID={`dur-slot-${i}`} />
+          ))}
+        </div>,
+        sampleAssets,
+      );
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10);
+      });
+      const initialAnimated = ids.filter(
+        (i) => screen.getByTestId(`dur-slot-${i}`).dataset["animated"] === "true",
+      );
+      const initialWaiting = ids.filter(
+        (i) => screen.getByTestId(`dur-slot-${i}`).dataset["still"] === "true",
+      );
+      expect(initialAnimated).toHaveLength(6);
+      expect(initialWaiting).toHaveLength(1);
+      for (const i of initialAnimated) {
+        expect(
+          screen.getByTestId(`dur-slot-${i}`).querySelector("img")?.getAttribute("src"),
+        ).toContain("/anim/");
+      }
+      const waitingId = initialWaiting[0]!;
+      expect(
+        screen.getByTestId(`dur-slot-${waitingId}`).querySelector("img")?.getAttribute("src"),
+      ).toContain("/still/");
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(durationMs + 50);
+      });
+      for (const i of initialAnimated) {
+        expect(screen.getByTestId(`dur-slot-${i}`).dataset["still"]).toBe("true");
+        expect(
+          screen.getByTestId(`dur-slot-${i}`).querySelector("img")?.getAttribute("src"),
+        ).toContain("/still/");
+      }
+      expect(screen.getByTestId(`dur-slot-${waitingId}`).dataset["animated"]).toBe("true");
+      expect(
+        screen.getByTestId(`dur-slot-${waitingId}`).querySelector("img")?.getAttribute("src"),
+      ).toContain("/anim/");
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(durationMs + 50);
+      });
+      expect(screen.getByTestId(`dur-slot-${waitingId}`).dataset["still"]).toBe("true");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("replays expired and mid-play animated Unicode emoji on click without nesting a button", async () => {
+    await loadEmojiResolution("😀");
+    const durationMs = animatedDurationOf("😀");
+    const nav = makeNavigation();
+
+    vi.useFakeTimers();
+    try {
+      renderWithUi(
+        <NavigationContext value={nav}>
+          <PressableSurface href="/notes/1" testID="replay-surface">
+            <Emoji glyph="😀" animate alt="Replayable" testID="replay-emoji" />
+          </PressableSurface>
+          <Emoji glyph="😀" animate decorative testID="deco-replay" />
+        </NavigationContext>,
+        sampleAssets,
+      );
+
+      const emoji = screen.getByTestId("replay-emoji");
+      const deco = screen.getByTestId("deco-replay");
+      expect(emoji.tagName).toBe("SPAN");
+      expect(emoji.querySelector("button")).toBeNull();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10);
+      });
+      expect(emoji.dataset["animated"]).toBe("true");
+      expect(deco.dataset["animated"]).toBe("true");
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(durationMs + 50);
+      });
+      expect(emoji.dataset["still"]).toBe("true");
+      expect(deco.dataset["still"]).toBe("true");
+
+      fireEvent.click(emoji);
+      expect(nav.push).toHaveBeenCalledTimes(1);
+      expect(nav.push).toHaveBeenCalledWith("/notes/1");
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10);
+      });
+      expect(emoji.dataset["animated"]).toBe("true");
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(Math.floor(durationMs / 2));
+      });
+      expect(emoji.dataset["animated"]).toBe("true");
+
+      fireEvent.click(emoji);
+      expect(emoji.dataset["still"]).toBe("true");
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10);
+      });
+      expect(emoji.dataset["animated"]).toBe("true");
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(Math.floor(durationMs / 2) + 50);
+      });
+      expect(emoji.dataset["animated"]).toBe("true");
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(Math.ceil(durationMs / 2) + 50);
+      });
+      expect(emoji.dataset["still"]).toBe("true");
+
+      fireEvent.click(deco);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10);
+      });
+      expect(deco.dataset["still"]).toBe("true");
     } finally {
       vi.useRealTimers();
     }
