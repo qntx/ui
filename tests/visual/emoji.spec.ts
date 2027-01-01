@@ -353,22 +353,79 @@ test.describe("Emoji browser regressions", () => {
     // Hold longer than heart's 546 ms duration before delivering animated bytes.
     await page.waitForTimeout(950);
     await expect(target).toHaveAttribute("data-animated", "true");
-    expect(isRed(await sampleCenterRgb(target))).toBe(false);
+    const pendingState = await page.evaluate(() => {
+      const container = document.querySelector<HTMLElement>('[data-testid="replay-webp"]')!;
+      const img = container.querySelector("img")!;
+      const probe: {
+        loadedAt?: number;
+        expiredAt?: number;
+        loadedPixel?: { readonly r: number; readonly g: number; readonly b: number };
+      } = {};
+      (globalThis as { __slowLoadProbe?: typeof probe }).__slowLoadProbe = probe;
+      container.addEventListener(
+        "load",
+        (event) => {
+          const loadedImg = event.target;
+          if (
+            loadedImg instanceof HTMLImageElement &&
+            loadedImg.getAttribute("src") === "/__test/emoji/anim.webp"
+          ) {
+            probe.loadedAt = performance.now();
+            const canvas = document.createElement("canvas");
+            canvas.width = 16;
+            canvas.height = 16;
+            const ctx = canvas.getContext("2d");
+            if (ctx !== null) {
+              ctx.drawImage(loadedImg, 0, 0, 16, 16);
+              const px = ctx.getImageData(8, 8, 1, 1).data;
+              probe.loadedPixel = { r: px[0] ?? 0, g: px[1] ?? 0, b: px[2] ?? 0 };
+            }
+          }
+        },
+        true,
+      );
+      const observer = new MutationObserver(() => {
+        if (container.dataset["still"] === "true" && probe.expiredAt === undefined) {
+          probe.expiredAt = performance.now();
+          observer.disconnect();
+        }
+      });
+      observer.observe(container, { attributes: true, attributeFilter: ["data-still"] });
+      return { src: img.getAttribute("src"), naturalWidth: img.naturalWidth };
+    });
+    expect(pendingState).toEqual({ src: "/__test/emoji/anim.webp", naturalWidth: 0 });
     releaseAnim?.();
 
-    // Once loaded, the animation plays red, then expires to green still.
-    await expect
-      .poll(async () => colorName(await sampleCenterRgb(target)), {
-        intervals: [50],
-        timeout: 3000,
-      })
-      .toBe("red");
+    // Wait for expiry, then prove animated frame 0 decoded red and ran for >= 450 ms post-load.
+    await expect(target).toHaveAttribute("data-still", "true", { timeout: 3000 });
+    const result = await page.evaluate(() => {
+      const probe = (
+        globalThis as {
+          __slowLoadProbe?: {
+            loadedAt?: number;
+            expiredAt?: number;
+            loadedPixel?: { readonly r: number; readonly g: number; readonly b: number };
+          };
+        }
+      ).__slowLoadProbe;
+      return {
+        loadedPixel: probe?.loadedPixel,
+        elapsedMs:
+          probe?.loadedAt !== undefined && probe.expiredAt !== undefined
+            ? probe.expiredAt - probe.loadedAt
+            : -1,
+      };
+    });
+    expect(result.loadedPixel).toBeDefined();
+    expect(colorName(result.loadedPixel!)).toBe("red");
+    expect(result.elapsedMs).toBeGreaterThanOrEqual(450);
+
+    // Final settled visual is the green still image.
     await expect
       .poll(async () => colorName(await sampleCenterRgb(target)), {
         intervals: [50],
         timeout: 3000,
       })
       .toBe("green");
-    await expect(target).toHaveAttribute("data-still", "true");
   });
 });
