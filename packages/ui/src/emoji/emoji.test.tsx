@@ -12,7 +12,8 @@ import { PressableSurface } from "../primitives/pressable-surface";
 import { UiProvider } from "../provider/ui-provider";
 import { Emoji, EmojiAlt, EmojiAssetsProvider, EmojiImage, EmojiText } from "./index";
 import type { EmojiAssets } from "./index";
-import { useAnimated } from "./use-animated";
+import { emojiPlayback } from "./playback";
+import { PENDING_LOAD_TIMEOUT_MS, useAnimated } from "./use-animated";
 
 const GIF_DATA_URI =
   "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
@@ -1305,6 +1306,8 @@ describe("emoji rendering", () => {
       expect(failedStill.dataset["animated"]).toBe("true");
 
       fireEvent.error(failedStill.querySelector("img")!);
+      expect(failedStill.dataset["animated"]).toBe("true");
+      fireEvent.error(failedStill.querySelector("img")!);
       expect(failedStill.querySelector("img")).toBeNull();
       fireEvent.click(failedStill);
       await act(async () => {
@@ -1503,7 +1506,11 @@ describe("emoji rendering", () => {
         await Promise.resolve();
       });
       expect(fetchSpy).toHaveBeenCalledTimes(1);
-      expect(fetchSpy.mock.calls[0]?.[1]).toStrictEqual({ cache: "force-cache" });
+      expect(fetchSpy.mock.calls[0]?.[1]).toStrictEqual({
+        cache: "force-cache",
+        credentials: "omit",
+        signal: expect.any(AbortSignal),
+      });
       expect(emoji.querySelector("img")?.getAttribute("src")).toBe("blob:emoji-test-1");
       fireEvent.load(emoji.querySelector("img")!);
 
@@ -1581,8 +1588,18 @@ describe("emoji rendering", () => {
       still: (sha256) => `https://cors.example.test/still/${sha256}.webp`,
       animated: (sha256) => `https://cors.example.test/anim/${sha256}.webp`,
     };
-    const fetchSpy = vi.fn(async () => Promise.reject(new TypeError("Failed to fetch")));
+    const fetchSpy = vi
+      .fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValue(
+        new Response(new Uint8Array([82, 73, 70, 70]), {
+          status: 200,
+          headers: { "content-type": "image/webp" },
+        }),
+      );
     const removeAttrSpy = vi.spyOn(HTMLImageElement.prototype, "removeAttribute");
+    const createUrlSpy = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:cors-recovered-1");
+    const revokeUrlSpy = vi.spyOn(URL, "revokeObjectURL").mockReturnValue(undefined);
 
     vi.stubGlobal("fetch", fetchSpy);
     vi.useFakeTimers();
@@ -1609,8 +1626,589 @@ describe("emoji rendering", () => {
       expect(emoji.querySelector("img")?.getAttribute("src")).toContain(
         "https://cors.example.test/anim/",
       );
+
+      // Finish the fallback playback, then verify a later replay retries fetch and recovers blob isolation.
+      fireEvent.load(emoji.querySelector("img")!);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(durationMs + 50);
+      });
+      expect(emoji.dataset["still"]).toBe("true");
+
+      fireEvent.click(emoji);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(40);
+        await Promise.resolve();
+      });
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      expect(fetchSpy.mock.calls[1]?.[1]).toStrictEqual({
+        cache: "force-cache",
+        credentials: "omit",
+        signal: expect.any(AbortSignal),
+      });
+      expect(emoji.querySelector("img")?.getAttribute("src")).toBe("blob:cors-recovered-1");
     } finally {
+      createUrlSpy.mockRestore();
+      revokeUrlSpy.mockRestore();
       removeAttrSpy.mockRestore();
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
+
+  it("aborts stalled replay fetches on timeout and retries cleanly on the next click", async () => {
+    await loadEmojiResolution("😀");
+    const durationMs = animatedDurationOf("😀");
+    const assets: EmojiAssets = {
+      still: (sha256) => `https://r3-timeout.example.test/still/${sha256}.webp`,
+      animated: (sha256) => `https://r3-timeout.example.test/anim/${sha256}.webp`,
+    };
+    const signals: Array<AbortSignal | null | undefined> = [];
+    const fetchSpy = vi
+      .fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>()
+      .mockImplementationOnce(async (_input, init) => {
+        signals.push(init?.signal);
+        return new Promise<Response>(() => undefined);
+      })
+      .mockImplementationOnce(async (_input, init) => {
+        signals.push(init?.signal);
+        return Promise.resolve(
+          new Response(new Uint8Array([82, 73, 70, 70]), {
+            status: 200,
+            headers: { "content-type": "image/webp" },
+          }),
+        );
+      });
+    const revokedUrls: string[] = [];
+    const createUrlSpy = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:r3-timeout-1");
+    const revokeUrlSpy = vi.spyOn(URL, "revokeObjectURL").mockImplementation((url) => {
+      revokedUrls.push(url);
+    });
+
+    vi.stubGlobal("fetch", fetchSpy);
+    vi.useFakeTimers();
+    try {
+      renderWithUi(<Emoji glyph="😀" animate alt="Timeout retry" testID="r3-timeout" />, assets);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(20);
+      });
+      const emoji = screen.getByTestId("r3-timeout");
+      fireEvent.load(emoji.querySelector("img")!);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(durationMs + 50);
+      });
+      expect(fetchSpy).toHaveBeenCalledTimes(0);
+
+      fireEvent.click(emoji);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(40);
+      });
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(signals[0]?.aborted).toBe(false);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(PENDING_LOAD_TIMEOUT_MS + 50);
+      });
+      expect(signals[0]?.aborted).toBe(true);
+      expect(emoji.dataset["still"]).toBe("true");
+      expect(emoji.dataset["broken"]).toBeUndefined();
+
+      fireEvent.click(emoji);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(40);
+        await Promise.resolve();
+      });
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      expect(signals[1]?.aborted).toBe(false);
+      expect(emoji.querySelector("img")?.getAttribute("src")).toBe("blob:r3-timeout-1");
+
+      fireEvent.load(emoji.querySelector("img")!);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(durationMs + 50);
+      });
+      expect(emoji.dataset["still"]).toBe("true");
+      expect(revokedUrls).toStrictEqual(["blob:r3-timeout-1"]);
+    } finally {
+      createUrlSpy.mockRestore();
+      revokeUrlSpy.mockRestore();
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
+
+  it("aborts pending replay fetch on unmount without leaking inflight entries", async () => {
+    await loadEmojiResolution("😀");
+    const durationMs = animatedDurationOf("😀");
+    const assets: EmojiAssets = {
+      still: (sha256) => `https://r3-unmount.example.test/still/${sha256}.webp`,
+      animated: (sha256) => `https://r3-unmount.example.test/anim/${sha256}.webp`,
+    };
+    const signals: Array<AbortSignal | null | undefined> = [];
+    const fetchSpy = vi
+      .fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>()
+      .mockImplementationOnce(async (_input, init) => {
+        signals.push(init?.signal);
+        return new Promise<Response>(() => undefined);
+      })
+      .mockImplementationOnce(async (_input, init) => {
+        signals.push(init?.signal);
+        return Promise.resolve(
+          new Response(new Uint8Array([82, 73, 70, 70]), {
+            status: 200,
+            headers: { "content-type": "image/webp" },
+          }),
+        );
+      });
+    const createUrlSpy = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:r3-unmount-1");
+    const revokeUrlSpy = vi.spyOn(URL, "revokeObjectURL").mockReturnValue(undefined);
+
+    vi.stubGlobal("fetch", fetchSpy);
+    vi.useFakeTimers();
+    try {
+      const first = renderWithUi(
+        <Emoji glyph="😀" animate alt="Unmount 1" testID="r3-unmount-1" />,
+        assets,
+      );
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(20);
+      });
+      const emoji1 = screen.getByTestId("r3-unmount-1");
+      fireEvent.load(emoji1.querySelector("img")!);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(durationMs + 50);
+      });
+
+      fireEvent.click(emoji1);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(40);
+      });
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(signals[0]?.aborted).toBe(false);
+
+      first.unmount();
+      expect(signals[0]?.aborted).toBe(true);
+
+      renderWithUi(<Emoji glyph="😀" animate alt="Unmount 2" testID="r3-unmount-2" />, assets);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(20);
+      });
+      const emoji2 = screen.getByTestId("r3-unmount-2");
+      fireEvent.load(emoji2.querySelector("img")!);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(durationMs + 50);
+      });
+
+      fireEvent.click(emoji2);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(40);
+        await Promise.resolve();
+      });
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      expect(signals[1]?.aborted).toBe(false);
+      expect(emoji2.querySelector("img")?.getAttribute("src")).toBe("blob:r3-unmount-1");
+    } finally {
+      createUrlSpy.mockRestore();
+      revokeUrlSpy.mockRestore();
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps shared replay fetch alive while another sibling remains active and aborts when the last leaves", async () => {
+    await loadEmojiResolution("😀");
+    const durationMs = animatedDurationOf("😀");
+    const signals: Array<AbortSignal | null | undefined> = [];
+    const resolvers: Array<(response: Response) => void> = [];
+    const fetchSpy = vi
+      .fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>()
+      .mockImplementation(async (_input, init) => {
+        signals.push(init?.signal);
+        return new Promise<Response>((resolve) => {
+          resolvers.push(resolve);
+        });
+      });
+    const createUrlSpy = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:r3-shared-1");
+    const revokeUrlSpy = vi.spyOn(URL, "revokeObjectURL").mockReturnValue(undefined);
+
+    vi.stubGlobal("fetch", fetchSpy);
+    vi.useFakeTimers();
+    try {
+      const assetsA: EmojiAssets = {
+        still: (sha256) => `https://r3-shared-a.example.test/still/${sha256}.webp`,
+        animated: (sha256) => `https://r3-shared-a.example.test/anim/${sha256}.webp`,
+      };
+      const sharedA = render(
+        <UiProvider strings={testStrings}>
+          <EmojiAssetsProvider value={assetsA}>
+            <Emoji glyph="😀" animate alt="S1" testID="r3-s1" />
+            <Emoji glyph="😀" animate alt="S2" testID="r3-s2" />
+          </EmojiAssetsProvider>
+        </UiProvider>,
+      );
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(20);
+      });
+      fireEvent.load(screen.getByTestId("r3-s1").querySelector("img")!);
+      fireEvent.load(screen.getByTestId("r3-s2").querySelector("img")!);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(durationMs + 50);
+      });
+
+      fireEvent.click(screen.getByTestId("r3-s1"));
+      fireEvent.click(screen.getByTestId("r3-s2"));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(40);
+      });
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(signals[0]?.aborted).toBe(false);
+
+      sharedA.rerender(
+        <UiProvider strings={testStrings}>
+          <EmojiAssetsProvider value={assetsA}>
+            <Emoji glyph="😀" animate alt="S2" testID="r3-s2" />
+          </EmojiAssetsProvider>
+        </UiProvider>,
+      );
+      expect(signals[0]?.aborted).toBe(false);
+
+      resolvers[0]?.(
+        new Response(new Uint8Array([82, 73, 70, 70]), {
+          status: 200,
+          headers: { "content-type": "image/webp" },
+        }),
+      );
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(screen.getByTestId("r3-s2").querySelector("img")?.getAttribute("src")).toBe(
+        "blob:r3-shared-1",
+      );
+      sharedA.unmount();
+
+      const assetsB: EmojiAssets = {
+        still: (sha256) => `https://r3-shared-b.example.test/still/${sha256}.webp`,
+        animated: (sha256) => `https://r3-shared-b.example.test/anim/${sha256}.webp`,
+      };
+      const sharedB = render(
+        <UiProvider strings={testStrings}>
+          <EmojiAssetsProvider value={assetsB}>
+            <Emoji glyph="😀" animate alt="S3" testID="r3-s3" />
+            <Emoji glyph="😀" animate alt="S4" testID="r3-s4" />
+          </EmojiAssetsProvider>
+        </UiProvider>,
+      );
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(20);
+      });
+      fireEvent.load(screen.getByTestId("r3-s3").querySelector("img")!);
+      fireEvent.load(screen.getByTestId("r3-s4").querySelector("img")!);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(durationMs + 50);
+      });
+
+      fireEvent.click(screen.getByTestId("r3-s3"));
+      fireEvent.click(screen.getByTestId("r3-s4"));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(40);
+      });
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      expect(signals[1]?.aborted).toBe(false);
+
+      sharedB.rerender(
+        <UiProvider strings={testStrings}>
+          <EmojiAssetsProvider value={assetsB}>
+            <Emoji glyph="😀" animate alt="S4" testID="r3-s4" />
+          </EmojiAssetsProvider>
+        </UiProvider>,
+      );
+      expect(signals[1]?.aborted).toBe(false);
+
+      sharedB.unmount();
+      expect(signals[1]?.aborted).toBe(true);
+    } finally {
+      createUrlSpy.mockRestore();
+      revokeUrlSpy.mockRestore();
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not evict a newer inflight entry or pollute cache when an aborted fetch settles late", async () => {
+    await loadEmojiResolution("😀");
+    const durationMs = animatedDurationOf("😀");
+    const assets: EmojiAssets = {
+      still: (sha256) => `https://r3-late.example.test/still/${sha256}.webp`,
+      animated: (sha256) => `https://r3-late.example.test/anim/${sha256}.webp`,
+    };
+    const signals: Array<AbortSignal | null | undefined> = [];
+    const resolvers: Array<(response: Response) => void> = [];
+    const fetchSpy = vi
+      .fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>()
+      .mockImplementation(async (_input, init) => {
+        signals.push(init?.signal);
+        return new Promise<Response>((resolve) => {
+          resolvers.push(resolve);
+        });
+      });
+    const createdSizes: number[] = [];
+    let urlCounter = 0;
+    const createUrlSpy = vi.spyOn(URL, "createObjectURL").mockImplementation((obj) => {
+      createdSizes.push((obj as Blob).size);
+      urlCounter += 1;
+      return `blob:r3-late-${urlCounter}`;
+    });
+    const revokeUrlSpy = vi.spyOn(URL, "revokeObjectURL").mockReturnValue(undefined);
+
+    vi.stubGlobal("fetch", fetchSpy);
+    vi.useFakeTimers();
+    try {
+      const first = renderWithUi(
+        <Emoji glyph="😀" animate alt="Late A" testID="r3-late-a" />,
+        assets,
+      );
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(20);
+      });
+      const emojiA = screen.getByTestId("r3-late-a");
+      fireEvent.load(emojiA.querySelector("img")!);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(durationMs + 50);
+      });
+
+      fireEvent.click(emojiA);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(40);
+      });
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      first.unmount();
+      expect(signals[0]?.aborted).toBe(true);
+
+      render(
+        <UiProvider strings={testStrings}>
+          <EmojiAssetsProvider value={assets}>
+            <Emoji glyph="😀" animate alt="Late B" testID="r3-late-b" />
+            <Emoji glyph="😀" animate alt="Late C" testID="r3-late-c" />
+          </EmojiAssetsProvider>
+        </UiProvider>,
+      );
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(20);
+      });
+      fireEvent.load(screen.getByTestId("r3-late-b").querySelector("img")!);
+      fireEvent.load(screen.getByTestId("r3-late-c").querySelector("img")!);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(durationMs + 50);
+      });
+
+      fireEvent.click(screen.getByTestId("r3-late-b"));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(40);
+      });
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      expect(signals[1]?.aborted).toBe(false);
+
+      // Settle old aborted request late with a 1-byte response.
+      resolvers[0]?.(
+        new Response(new Uint8Array([1]), {
+          status: 200,
+          headers: { "content-type": "image/webp" },
+        }),
+      );
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+
+      // Emoji C must join the active Call #2 entry instead of starting Call #3.
+      fireEvent.click(screen.getByTestId("r3-late-c"));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(40);
+      });
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      expect(createdSizes).toStrictEqual([]);
+
+      // Resolving Call #2 populates both B and C with the 4-byte blob.
+      resolvers[1]?.(
+        new Response(new Uint8Array([82, 73, 70, 70]), {
+          status: 200,
+          headers: { "content-type": "image/webp" },
+        }),
+      );
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(createdSizes).toStrictEqual([4, 4]);
+      expect(screen.getByTestId("r3-late-b").querySelector("img")?.getAttribute("src")).toBe(
+        "blob:r3-late-1",
+      );
+      expect(screen.getByTestId("r3-late-c").querySelector("img")?.getAttribute("src")).toBe(
+        "blob:r3-late-2",
+      );
+    } finally {
+      createUrlSpy.mockRestore();
+      revokeUrlSpy.mockRestore();
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
+
+  it("revokes blocked blob replay URL, falls back once per generation to original URL, and allows subsequent replay", async () => {
+    await loadEmojiResolution("😀");
+    const durationMs = animatedDurationOf("😀");
+    const cspAssets: EmojiAssets = {
+      still: (sha256) => `https://r3-csp.example.test/still/${sha256}.webp`,
+      animated: (sha256) => `https://r3-csp.example.test/anim/${sha256}.webp`,
+    };
+    const fetchSpy = vi.fn(async () =>
+      Promise.resolve(
+        new Response(new Uint8Array([82, 73, 70, 70]), {
+          status: 200,
+          headers: { "content-type": "image/webp" },
+        }),
+      ),
+    );
+    const createdUrls: string[] = [];
+    const revokedUrls: string[] = [];
+    const createUrlSpy = vi.spyOn(URL, "createObjectURL").mockImplementation(() => {
+      const next = `blob:csp-${createdUrls.length + 1}`;
+      createdUrls.push(next);
+      return next;
+    });
+    const revokeUrlSpy = vi.spyOn(URL, "revokeObjectURL").mockImplementation((url) => {
+      revokedUrls.push(url);
+    });
+    const removeAttrSpy = vi.spyOn(HTMLImageElement.prototype, "removeAttribute");
+
+    vi.stubGlobal("fetch", fetchSpy);
+    vi.useFakeTimers();
+    try {
+      renderWithUi(<Emoji glyph="😀" animate alt="CSP replay" testID="r3-csp" />, cspAssets);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(20);
+      });
+      const emoji = screen.getByTestId("r3-csp");
+      const originalSrc = emoji.querySelector("img")?.getAttribute("src");
+      fireEvent.load(emoji.querySelector("img")!);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(durationMs + 50);
+      });
+
+      // Click 1 mounts blob:csp-1, then blob error revokes and falls back once to originalSrc.
+      fireEvent.click(emoji);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(40);
+        await Promise.resolve();
+      });
+      expect(emoji.querySelector("img")?.getAttribute("src")).toBe("blob:csp-1");
+      expect(removeAttrSpy.mock.calls.filter(([name]) => name === "src")).toHaveLength(1);
+
+      fireEvent.error(emoji.querySelector("img")!);
+      expect(revokedUrls).toStrictEqual(["blob:csp-1"]);
+      expect(emoji.dataset["animated"]).toBe("true");
+      expect(emoji.dataset["broken"]).toBeUndefined();
+      expect(emoji.querySelector("img")?.getAttribute("src")).toBe(originalSrc);
+      expect(removeAttrSpy.mock.calls.filter(([name]) => name === "src")).toHaveLength(2);
+
+      // Full duration runs after fallback load.
+      fireEvent.load(emoji.querySelector("img")!);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(durationMs - 50);
+      });
+      expect(emoji.dataset["animated"]).toBe("true");
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(100);
+      });
+      expect(emoji.dataset["still"]).toBe("true");
+
+      // Click 2 acquires slot again and replays cleanly with 0 extra fetches.
+      fireEvent.click(emoji);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(40);
+        await Promise.resolve();
+      });
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(emoji.querySelector("img")?.getAttribute("src")).toBe("blob:csp-2");
+      fireEvent.error(emoji.querySelector("img")!);
+      expect(revokedUrls).toStrictEqual(["blob:csp-1", "blob:csp-2"]);
+      expect(emoji.querySelector("img")?.getAttribute("src")).toBe(originalSrc);
+      fireEvent.load(emoji.querySelector("img")!);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(durationMs + 50);
+      });
+      expect(emoji.dataset["still"]).toBe("true");
+    } finally {
+      createUrlSpy.mockRestore();
+      revokeUrlSpy.mockRestore();
+      removeAttrSpy.mockRestore();
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
+
+  it("marks original animated URL failed and releases slot if fallback URL also errors", async () => {
+    await loadEmojiResolution("😀");
+    const durationMs = animatedDurationOf("😀");
+    const cspFailAssets: EmojiAssets = {
+      still: (sha256) => `https://r3-csp-fail.example.test/still/${sha256}.webp`,
+      animated: (sha256) => `https://r3-csp-fail.example.test/anim/${sha256}.webp`,
+    };
+    const fetchSpy = vi.fn(async () =>
+      Promise.resolve(
+        new Response(new Uint8Array([82, 73, 70, 70]), {
+          status: 200,
+          headers: { "content-type": "image/webp" },
+        }),
+      ),
+    );
+    const createUrlSpy = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:csp-fail-1");
+    const revokeUrlSpy = vi.spyOn(URL, "revokeObjectURL").mockReturnValue(undefined);
+
+    vi.stubGlobal("fetch", fetchSpy);
+    vi.useFakeTimers();
+    try {
+      renderWithUi(
+        <Emoji glyph="😀" animate alt="CSP fail both" testID="r3-csp-fail" />,
+        cspFailAssets,
+      );
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(20);
+      });
+      const emoji = screen.getByTestId("r3-csp-fail");
+      fireEvent.load(emoji.querySelector("img")!);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(durationMs + 50);
+      });
+      expect(emojiPlayback.size()).toBe(0);
+
+      fireEvent.click(emoji);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(40);
+        await Promise.resolve();
+      });
+      expect(emoji.querySelector("img")?.getAttribute("src")).toBe("blob:csp-fail-1");
+
+      // First error on blob falls back to original URL; second error on original marks failed.
+      fireEvent.error(emoji.querySelector("img")!);
+      expect(emoji.dataset["animated"]).toBe("true");
+      fireEvent.error(emoji.querySelector("img")!);
+      expect(emoji.dataset["still"]).toBe("true");
+      expect(emojiPlayback.size()).toBe(0);
+
+      // Subsequent click stays still and acquires no slot or fetch.
+      fireEvent.click(emoji);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(40);
+      });
+      expect(emoji.dataset["still"]).toBe("true");
+      expect(emojiPlayback.size()).toBe(0);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      createUrlSpy.mockRestore();
+      revokeUrlSpy.mockRestore();
       vi.unstubAllGlobals();
       vi.useRealTimers();
     }

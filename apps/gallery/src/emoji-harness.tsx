@@ -44,14 +44,12 @@ const MEDIA_SVG_WIDE =
 const MEDIA_SVG_SQUARE =
   "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIj48cmVjdCB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgZmlsbD0iIzEwYjk4MSIvPjwvc3ZnPg==";
 
-const WEBP_ASSETS: EmojiAssets = {
-  still: () => "/__test/emoji/still.webp",
-  animated: () => "/__test/emoji/anim.webp",
-};
-
 type HarnessWindow = typeof globalThis & {
   __setEmojiHarnessWidth?: (width: number) => void;
   __appendEmojiHarnessItems?: (count: number) => void;
+  __unmountEmojiHarness?: () => void;
+  __unmountFirstSibling?: () => void;
+  __unmountSecondSibling?: () => void;
 };
 
 function PacksBeforeSmileysCase({ wrap }: { readonly wrap: boolean }): ReactElement {
@@ -204,11 +202,35 @@ function ScaledEndCase({ width }: { readonly width: number }): ReactElement {
   );
 }
 
-function WebpReplayCase({ glyph }: { readonly glyph: string }): ReactElement {
+function WebpReplayCase({
+  glyph,
+  stillUrl,
+  animUrl,
+}: {
+  readonly glyph: string;
+  readonly stillUrl: string;
+  readonly animUrl: string;
+}): ReactElement {
+  const [mounted, setMounted] = useState(true);
+  useEffect(() => {
+    const win: HarnessWindow = globalThis;
+    win.__unmountEmojiHarness = () => {
+      setMounted(false);
+    };
+    return () => {
+      delete win.__unmountEmojiHarness;
+    };
+  }, []);
+  const assets: EmojiAssets = {
+    still: () => stillUrl,
+    animated: () => animUrl,
+  };
   return (
-    <EmojiAssetsProvider value={WEBP_ASSETS}>
+    <EmojiAssetsProvider value={assets}>
       <div className="p-4">
-        <Emoji glyph={glyph} size="2xl" animate alt={glyph} testID="replay-webp" />
+        {mounted ? (
+          <Emoji glyph={glyph} size="2xl" animate alt={glyph} testID="replay-webp" />
+        ) : null}
       </div>
     </EmojiAssetsProvider>
   );
@@ -221,6 +243,21 @@ function WebpSiblingsCase({
   readonly stillUrl: string;
   readonly animUrl: string;
 }): ReactElement {
+  const [showFirst, setShowFirst] = useState(true);
+  const [showSecond, setShowSecond] = useState(true);
+  useEffect(() => {
+    const win: HarnessWindow = globalThis;
+    win.__unmountFirstSibling = () => {
+      setShowFirst(false);
+    };
+    win.__unmountSecondSibling = () => {
+      setShowSecond(false);
+    };
+    return () => {
+      delete win.__unmountFirstSibling;
+      delete win.__unmountSecondSibling;
+    };
+  }, []);
   const assets: EmojiAssets = {
     still: () => stillUrl,
     animated: () => animUrl,
@@ -228,8 +265,8 @@ function WebpSiblingsCase({
   return (
     <EmojiAssetsProvider value={assets}>
       <div data-testid="sibling-row" className="flex gap-4 p-4">
-        <Emoji glyph="😀" size="2xl" animate alt="😀" testID="sibling-1" />
-        <Emoji glyph="😀" size="2xl" animate alt="😀" testID="sibling-2" />
+        {showFirst ? <Emoji glyph="😀" size="2xl" animate alt="😀" testID="sibling-1" /> : null}
+        {showSecond ? <Emoji glyph="😀" size="2xl" animate alt="😀" testID="sibling-2" /> : null}
       </div>
     </EmojiAssetsProvider>
   );
@@ -255,7 +292,13 @@ export function EmojiHarness({ search }: { readonly search: string }): ReactElem
     return <ScaledEndCase width={Number.isFinite(rawWidth) && rawWidth > 0 ? rawWidth : 424} />;
   }
   if (testCase === "webp-replay") {
-    return <WebpReplayCase glyph={params.get("glyph") === "heart" ? "🫀" : "😀"} />;
+    return (
+      <WebpReplayCase
+        glyph={params.get("glyph") === "heart" ? "🫀" : "😀"}
+        stillUrl={params.get("stillUrl") ?? "/__test/emoji/still.webp"}
+        animUrl={params.get("animUrl") ?? "/__test/emoji/anim.webp"}
+      />
+    );
   }
   if (testCase === "webp-siblings") {
     return (

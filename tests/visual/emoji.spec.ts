@@ -775,4 +775,490 @@ test.describe("Emoji browser regressions", () => {
       })
       .toBe("green");
   });
+
+  test("Emoji stalled no-store replay fetch aborts on timeout and retries cleanly", async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    let stallNext = false;
+    const stalled: Array<{
+      readonly url: string;
+      aborted: boolean;
+      end: (buf: Buffer) => void;
+    }> = [];
+    let animHits = 0;
+
+    const server = createServer((req, res) => {
+      res.setHeader("access-control-allow-origin", "*");
+      res.setHeader("cache-control", "no-store");
+      res.setHeader("content-type", "image/webp");
+      if (req.url === "/still.webp") {
+        res.end(STILL_GREEN);
+        return;
+      }
+      if (req.url === "/anim.webp") {
+        animHits += 1;
+        if (stallNext) {
+          const entry = {
+            url: req.url,
+            aborted: false,
+            end: (buf: Buffer) => {
+              if (!res.writableEnded) {
+                res.end(buf);
+              }
+            },
+          };
+          stalled.push(entry);
+          res.on("close", () => {
+            if (!res.writableEnded) {
+              entry.aborted = true;
+            }
+          });
+          return;
+        }
+        res.end(ANIM_RED_BLUE);
+        return;
+      }
+      res.statusCode = 404;
+      res.end();
+    });
+
+    await new Promise<void>((resolve) => {
+      server.listen(0, "127.0.0.1", () => {
+        resolve();
+      });
+    });
+
+    try {
+      const { port } = server.address() as AddressInfo;
+      const base = `http://127.0.0.1:${port}`;
+      const stillUrl = encodeURIComponent(`${base}/still.webp`);
+      const animUrl = encodeURIComponent(`${base}/anim.webp`);
+
+      await page.setViewportSize({ width: 320, height: 320 });
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await page.goto(`/__test/emoji?case=webp-replay&stillUrl=${stillUrl}&animUrl=${animUrl}`);
+
+      const target = page.getByTestId("replay-webp");
+      await expect(target).toBeVisible({ timeout: 30_000 });
+      await expect(target).toHaveAttribute("data-animated", "true", { timeout: 5000 });
+      await expect(target).toHaveAttribute("data-still", "true", { timeout: 5000 });
+      await expect
+        .poll(async () => colorName(await sampleCenterRgb(target)), {
+          intervals: [50],
+          timeout: 2000,
+        })
+        .toBe("green");
+
+      stallNext = true;
+      await target.click();
+      await expect(target).toHaveAttribute("data-animated", "true", { timeout: 3000 });
+      await expect.poll(() => stalled.length, { intervals: [50], timeout: 3000 }).toBe(1);
+
+      // Timeout (8 s) must abort the stalled fetch and release the slot cleanly.
+      await expect(target).toHaveAttribute("data-still", "true", { timeout: 12_000 });
+      await expect
+        .poll(() => stalled[0]?.aborted ?? false, { intervals: [50], timeout: 3000 })
+        .toBe(true);
+
+      // Next click issues a fresh request and plays normally when the server responds.
+      const hitsBeforeRetry = animHits;
+      stallNext = false;
+      await target.click();
+      await expect
+        .poll(() => animHits, { intervals: [50], timeout: 3000 })
+        .toBeGreaterThan(hitsBeforeRetry);
+      await expect
+        .poll(async () => colorName(await sampleCenterRgb(target)), {
+          intervals: [40],
+          timeout: 2000,
+        })
+        .toBe("red");
+      await expect(target).toHaveAttribute("data-still", "true", { timeout: 5000 });
+      await expect
+        .poll(async () => colorName(await sampleCenterRgb(target)), {
+          intervals: [50],
+          timeout: 2000,
+        })
+        .toBe("green");
+    } finally {
+      server.closeAllConnections();
+      await new Promise<void>((resolve) => {
+        server.close(() => {
+          resolve();
+        });
+      });
+    }
+  });
+
+  test("Emoji stalled no-store replay aborts on unmount and coordinates shared siblings", async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    let stallNext = false;
+    const stalled: Array<{
+      readonly url: string;
+      aborted: boolean;
+      end: (buf: Buffer) => void;
+    }> = [];
+
+    const server = createServer((req, res) => {
+      res.setHeader("access-control-allow-origin", "*");
+      res.setHeader("cache-control", "no-store");
+      res.setHeader("content-type", "image/webp");
+      if (req.url === "/still.webp") {
+        res.end(STILL_GREEN);
+        return;
+      }
+      if (req.url?.startsWith("/anim-")) {
+        if (stallNext) {
+          const entry = {
+            url: req.url,
+            aborted: false,
+            end: (buf: Buffer) => {
+              if (!res.writableEnded) {
+                res.end(buf);
+              }
+            },
+          };
+          stalled.push(entry);
+          res.on("close", () => {
+            if (!res.writableEnded) {
+              entry.aborted = true;
+            }
+          });
+          return;
+        }
+        res.end(ANIM_RED_BLUE);
+        return;
+      }
+      res.statusCode = 404;
+      res.end();
+    });
+
+    await new Promise<void>((resolve) => {
+      server.listen(0, "127.0.0.1", () => {
+        resolve();
+      });
+    });
+
+    try {
+      const { port } = server.address() as AddressInfo;
+      const base = `http://127.0.0.1:${port}`;
+      const stillUrl = encodeURIComponent(`${base}/still.webp`);
+
+      await page.setViewportSize({ width: 320, height: 320 });
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+
+      // 1) Unmount aborts pending replay fetch.
+      const singleUrl = encodeURIComponent(`${base}/anim-unmount.webp`);
+      await page.goto(`/__test/emoji?case=webp-replay&stillUrl=${stillUrl}&animUrl=${singleUrl}`);
+      const target = page.getByTestId("replay-webp");
+      await expect(target).toHaveAttribute("data-animated", "true", { timeout: 30_000 });
+      await expect(target).toHaveAttribute("data-still", "true", { timeout: 5000 });
+      stallNext = true;
+      await target.click();
+      await expect(target).toHaveAttribute("data-animated", "true", { timeout: 3000 });
+      await expect.poll(() => stalled.length, { intervals: [50], timeout: 3000 }).toBe(1);
+      await page.evaluate(() => {
+        (globalThis as { __unmountEmojiHarness?: () => void }).__unmountEmojiHarness?.();
+      });
+      await expect(target).toHaveCount(0);
+      await expect
+        .poll(() => stalled[0]?.aborted ?? false, { intervals: [50], timeout: 3000 })
+        .toBe(true);
+
+      // 2) Shared siblings Part A: leaving first sibling keeps request alive for second.
+      stallNext = false;
+      const sharedAUrl = encodeURIComponent(`${base}/anim-shared-a.webp`);
+      await page.goto(
+        `/__test/emoji?case=webp-siblings&stillUrl=${stillUrl}&animUrl=${sharedAUrl}`,
+      );
+      const firstA = page.getByTestId("sibling-1");
+      const secondA = page.getByTestId("sibling-2");
+      await expect(firstA).toHaveAttribute("data-animated", "true", { timeout: 30_000 });
+      await expect(secondA).toHaveAttribute("data-animated", "true", { timeout: 5000 });
+      await expect(firstA).toHaveAttribute("data-still", "true", { timeout: 5000 });
+      await expect(secondA).toHaveAttribute("data-still", "true", { timeout: 5000 });
+      stallNext = true;
+      await firstA.click();
+      await secondA.click();
+      await expect(firstA).toHaveAttribute("data-animated", "true", { timeout: 3000 });
+      await expect(secondA).toHaveAttribute("data-animated", "true", { timeout: 3000 });
+      await expect.poll(() => stalled.length, { intervals: [50], timeout: 3000 }).toBe(2);
+      await page.waitForTimeout(150);
+      expect(stalled.length).toBe(2);
+
+      await page.evaluate(() => {
+        (globalThis as { __unmountFirstSibling?: () => void }).__unmountFirstSibling?.();
+      });
+      await expect(firstA).toHaveCount(0);
+      await page.waitForTimeout(250);
+      expect(stalled[1]?.aborted).toBe(false);
+
+      stalled[1]?.end(ANIM_RED_BLUE);
+      await expect
+        .poll(async () => colorName(await sampleCenterRgb(secondA)), {
+          intervals: [40],
+          timeout: 2000,
+        })
+        .toBe("red");
+      await expect(secondA).toHaveAttribute("data-still", "true", { timeout: 5000 });
+
+      // 3) Shared siblings Part B: removing last sibling aborts the shared request.
+      stallNext = false;
+      const sharedBUrl = encodeURIComponent(`${base}/anim-shared-b.webp`);
+      await page.goto(
+        `/__test/emoji?case=webp-siblings&stillUrl=${stillUrl}&animUrl=${sharedBUrl}`,
+      );
+      const firstB = page.getByTestId("sibling-1");
+      const secondB = page.getByTestId("sibling-2");
+      await expect(firstB).toHaveAttribute("data-animated", "true", { timeout: 30_000 });
+      await expect(secondB).toHaveAttribute("data-animated", "true", { timeout: 5000 });
+      await expect(firstB).toHaveAttribute("data-still", "true", { timeout: 5000 });
+      await expect(secondB).toHaveAttribute("data-still", "true", { timeout: 5000 });
+      stallNext = true;
+      await firstB.click();
+      await secondB.click();
+      await expect(firstB).toHaveAttribute("data-animated", "true", { timeout: 3000 });
+      await expect(secondB).toHaveAttribute("data-animated", "true", { timeout: 3000 });
+      await expect.poll(() => stalled.length, { intervals: [50], timeout: 3000 }).toBe(3);
+      await page.waitForTimeout(150);
+      expect(stalled.length).toBe(3);
+
+      await page.evaluate(() => {
+        (globalThis as { __unmountFirstSibling?: () => void }).__unmountFirstSibling?.();
+      });
+      await expect(firstB).toHaveCount(0);
+      await page.waitForTimeout(250);
+      expect(stalled[2]?.aborted).toBe(false);
+
+      await page.evaluate(() => {
+        (globalThis as { __unmountSecondSibling?: () => void }).__unmountSecondSibling?.();
+      });
+      await expect(secondB).toHaveCount(0);
+      await expect
+        .poll(() => stalled[2]?.aborted ?? false, { intervals: [50], timeout: 3000 })
+        .toBe(true);
+    } finally {
+      server.closeAllConnections();
+      await new Promise<void>((resolve) => {
+        server.close(() => {
+          resolve();
+        });
+      });
+    }
+  });
+
+  test("Emoji CSP img-src self data falls back from blocked blob and allows subsequent replays", async ({
+    page,
+  }) => {
+    const stillData = encodeURIComponent(
+      `data:image/webp;base64,${STILL_GREEN.toString("base64")}`,
+    );
+    await page.addInitScript(() => {
+      const blocked: string[] = [];
+      (globalThis as { __cspBlockedUris?: string[] }).__cspBlockedUris = blocked;
+      document.addEventListener("securitypolicyviolation", (event) => {
+        if (
+          event.effectiveDirective === "img-src" ||
+          event.violatedDirective.startsWith("img-src")
+        ) {
+          blocked.push(event.blockedURI);
+        }
+      });
+    });
+    await page.route("**/__test/emoji*", async (route) => {
+      if (route.request().resourceType() !== "document") {
+        await route.continue();
+        return;
+      }
+      const response = await route.fetch();
+      await route.fulfill({
+        response,
+        headers: {
+          ...response.headers(),
+          "content-security-policy": "img-src 'self' data:",
+        },
+      });
+    });
+    await page.route("**/__test/emoji/anim.webp", async (route) => {
+      await route.fulfill({
+        contentType: "image/webp",
+        headers: { "cache-control": "public, max-age=3600" },
+        body: ANIM_RED_BLUE,
+      });
+    });
+
+    await page.setViewportSize({ width: 320, height: 320 });
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto(`/__test/emoji?case=webp-replay&stillUrl=${stillData}`);
+
+    const target = page.getByTestId("replay-webp");
+    await expect(target).toBeVisible({ timeout: 30_000 });
+    await expect
+      .poll(async () => colorName(await sampleCenterRgb(target)), {
+        intervals: [40],
+        timeout: 2000,
+      })
+      .toBe("red");
+    await expect(target).toHaveAttribute("data-still", "true", { timeout: 5000 });
+    await expect
+      .poll(async () => colorName(await sampleCenterRgb(target)), {
+        intervals: [50],
+        timeout: 2000,
+      })
+      .toBe("green");
+
+    // Click 1: CSP blocks blob:, component revokes it and falls back cleanly to original URL.
+    await target.click();
+    await expect
+      .poll(
+        async () =>
+          page.evaluate(
+            () => (globalThis as { __cspBlockedUris?: string[] }).__cspBlockedUris?.length ?? 0,
+          ),
+        { intervals: [40], timeout: 2000 },
+      )
+      .toBeGreaterThanOrEqual(1);
+    const blocked = await page.evaluate(
+      () => (globalThis as { __cspBlockedUris?: string[] }).__cspBlockedUris ?? [],
+    );
+    expect(blocked.some((uri) => uri.startsWith("blob"))).toBe(true);
+    await expect
+      .poll(async () => colorName(await sampleCenterRgb(target)), {
+        intervals: [40],
+        timeout: 2000,
+      })
+      .toBe("red");
+    await expect(target).toHaveAttribute("data-still", "true", { timeout: 5000 });
+    await expect
+      .poll(async () => colorName(await sampleCenterRgb(target)), {
+        intervals: [50],
+        timeout: 2000,
+      })
+      .toBe("green");
+
+    // Click 2: original URL was NOT poisoned, so replay acquires a slot and paints red again.
+    await target.click();
+    await expect
+      .poll(async () => colorName(await sampleCenterRgb(target)), {
+        intervals: [40],
+        timeout: 2000,
+      })
+      .toBe("red");
+    await expect(target).toHaveAttribute("data-still", "true", { timeout: 5000 });
+    await expect
+      .poll(async () => colorName(await sampleCenterRgb(target)), {
+        intervals: [50],
+        timeout: 2000,
+      })
+      .toBe("green");
+  });
+
+  test("Emoji recovers independent single-sibling replay after one transient fetch rejection", async ({
+    page,
+  }) => {
+    const server = createServer((req, res) => {
+      res.setHeader("access-control-allow-origin", "*");
+      res.setHeader("cache-control", "public, max-age=3600, immutable");
+      res.setHeader("content-type", "image/webp");
+      if (req.url === "/still.webp") {
+        res.end(STILL_GREEN);
+        return;
+      }
+      if (req.url === "/anim.webp") {
+        res.end(ANIM_RED_BLUE);
+        return;
+      }
+      res.statusCode = 404;
+      res.end();
+    });
+
+    await new Promise<void>((resolve) => {
+      server.listen(0, "127.0.0.1", () => {
+        resolve();
+      });
+    });
+
+    try {
+      const { port } = server.address() as AddressInfo;
+      const base = `http://127.0.0.1:${port}`;
+      const stillUrl = encodeURIComponent(`${base}/still.webp`);
+      const animUrl = encodeURIComponent(`${base}/anim.webp`);
+
+      await page.setViewportSize({ width: 320, height: 320 });
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await page.goto(`/__test/emoji?case=webp-siblings&stillUrl=${stillUrl}&animUrl=${animUrl}`);
+
+      const row = page.getByTestId("sibling-row");
+      const first = page.getByTestId("sibling-1");
+      const second = page.getByTestId("sibling-2");
+      await expect(first).toHaveAttribute("data-animated", "true", { timeout: 30_000 });
+      await expect(second).toHaveAttribute("data-animated", "true", { timeout: 5000 });
+      await expect(first).toHaveAttribute("data-still", "true", { timeout: 5000 });
+      await expect(second).toHaveAttribute("data-still", "true", { timeout: 5000 });
+
+      await page.evaluate(() => {
+        const origFetch = globalThis.fetch.bind(globalThis);
+        let calls = 0;
+        const win = globalThis as { __replayFetchCalls?: number };
+        win.__replayFetchCalls = 0;
+        globalThis.fetch = Object.assign(
+          async (input: RequestInfo | URL, init?: RequestInit) => {
+            calls += 1;
+            win.__replayFetchCalls = calls;
+            if (calls === 1) {
+              throw new TypeError("Simulated transient fetch error");
+            }
+            return origFetch(input, init);
+          },
+          { preconnect: globalThis.fetch.preconnect },
+        );
+      });
+
+      // Click 1 hits transient rejection and falls back cleanly.
+      await first.click();
+      await expect
+        .poll(
+          async () =>
+            page.evaluate(
+              () => (globalThis as { __replayFetchCalls?: number }).__replayFetchCalls ?? 0,
+            ),
+          { intervals: [40], timeout: 2000 },
+        )
+        .toBe(1);
+      await expect(first).toHaveAttribute("data-still", "true", { timeout: 5000 });
+
+      // Click 2 retries fetch, populates the blob cache, and restores independent sibling replay.
+      const sampleColors = await createRowSampler(page, row, first, second);
+      await first.click();
+      await second.click();
+      await expect
+        .poll(
+          async () =>
+            page.evaluate(
+              () => (globalThis as { __replayFetchCalls?: number }).__replayFetchCalls ?? 0,
+            ),
+          { intervals: [40], timeout: 2000 },
+        )
+        .toBeGreaterThanOrEqual(2);
+      await sampleColors();
+      await expect
+        .poll(sampleColors, { intervals: [40], timeout: 3000 })
+        .toEqual({ first: "blue", second: "blue" });
+
+      await first.click();
+      await expect
+        .poll(sampleColors, { intervals: [40], timeout: 1200 })
+        .toEqual({ first: "red", second: "blue" });
+    } finally {
+      server.closeAllConnections();
+      await new Promise<void>((resolve) => {
+        server.close(() => {
+          resolve();
+        });
+      });
+    }
+  });
 });

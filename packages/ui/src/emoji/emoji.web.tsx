@@ -18,10 +18,22 @@ type ReplayBlobResult =
   | { readonly kind: "blob"; readonly blob: Blob }
   | { readonly kind: "fallback" };
 
+type InflightEntry = {
+  readonly controller: AbortController;
+  promise: Promise<ReplayBlobResult>;
+  consumers: number;
+  settled: boolean;
+};
+
+type ReplayBlobLease = {
+  readonly promise: Promise<ReplayBlobResult>;
+  readonly release: () => void;
+};
+
 const MAX_CACHE_ENTRIES = 64;
 const resolvedBlobs = new Map<string, Blob>();
-const fallbackUrls = new Set<string>();
-const inflight = new Map<string, Promise<ReplayBlobResult>>();
+const inflight = new Map<string, InflightEntry>();
+const noopRelease = (): void => undefined;
 
 function cacheBlob(key: string, blob: Blob): void {
   if (resolvedBlobs.has(key)) {
@@ -32,16 +44,6 @@ function cacheBlob(key: string, blob: Blob): void {
     const oldest = resolvedBlobs.keys().next().value;
     if (oldest !== undefined) {
       resolvedBlobs.delete(oldest);
-    }
-  }
-}
-
-function rememberFallback(key: string): void {
-  fallbackUrls.add(key);
-  if (fallbackUrls.size > MAX_CACHE_ENTRIES) {
-    const oldest = fallbackUrls.values().next().value;
-    if (oldest !== undefined) {
-      fallbackUrls.delete(oldest);
     }
   }
 }
@@ -73,69 +75,130 @@ function dataUrlToBlob(url: string): Blob | undefined {
   }
 }
 
-async function fetchAnimatedBlob(src: string): Promise<ReplayBlobResult> {
+async function cancelBodySafely(res: Response): Promise<void> {
+  if (res.body === null) {
+    return;
+  }
   try {
-    const res = await globalThis.fetch(src, { cache: "force-cache" });
-    if (!res.ok || res.type === "opaque") {
-      if (res.type === "opaque") {
-        rememberFallback(src);
-      }
+    await res.body.cancel();
+  } catch {
+    // Ignore cancellation failures from already-aborted or detached streams.
+  }
+}
+
+async function readBlobSafely(res: Response): Promise<Blob | undefined> {
+  try {
+    return await res.blob();
+  } catch {
+    return undefined;
+  }
+}
+
+async function readBlobWithAbort(res: Response, signal: AbortSignal): Promise<Blob | undefined> {
+  if (signal.aborted) {
+    void cancelBodySafely(res);
+    return undefined;
+  }
+  let onAbort: (() => void) | undefined;
+  const aborted = new Promise<undefined>((resolve) => {
+    onAbort = () => {
+      void cancelBodySafely(res);
+      resolve(undefined);
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+  try {
+    const blob = await Promise.race([readBlobSafely(res), aborted]);
+    return signal.aborted ? undefined : blob;
+  } finally {
+    if (onAbort !== undefined) {
+      signal.removeEventListener("abort", onAbort);
+    }
+  }
+}
+
+async function fetchAnimatedBlob(src: string, entry: InflightEntry): Promise<ReplayBlobResult> {
+  try {
+    const res = await globalThis.fetch(src, {
+      cache: "force-cache",
+      credentials: "omit",
+      signal: entry.controller.signal,
+    });
+    if (entry.controller.signal.aborted || !res.ok || res.type === "opaque") {
       return { kind: "fallback" };
     }
-    const blob = await res.blob();
-    if (blob.size === 0) {
+    const blob = await readBlobWithAbort(res, entry.controller.signal);
+    if (entry.controller.signal.aborted || blob === undefined || blob.size === 0) {
       return { kind: "fallback" };
     }
     cacheBlob(src, blob);
     return { kind: "blob", blob };
   } catch {
-    rememberFallback(src);
     return { kind: "fallback" };
   } finally {
-    inflight.delete(src);
+    entry.settled = true;
+    if (inflight.get(src) === entry) {
+      inflight.delete(src);
+    }
   }
 }
 
-async function loadAnimatedBlob(src: string): Promise<ReplayBlobResult> {
+function acquireAnimatedBlob(src: string): ReplayBlobLease {
   if (
     globalThis.URL === undefined ||
     typeof globalThis.URL.createObjectURL !== "function" ||
     typeof globalThis.URL.revokeObjectURL !== "function"
   ) {
-    return { kind: "fallback" };
+    return { promise: Promise.resolve({ kind: "fallback" }), release: noopRelease };
   }
 
   const cached = resolvedBlobs.get(src);
   if (cached !== undefined) {
     cacheBlob(src, cached);
-    return { kind: "blob", blob: cached };
-  }
-  if (fallbackUrls.has(src)) {
-    return { kind: "fallback" };
+    return { promise: Promise.resolve({ kind: "blob", blob: cached }), release: noopRelease };
   }
 
   if (src.startsWith("data:")) {
     const blob = dataUrlToBlob(src);
     if (blob !== undefined) {
       cacheBlob(src, blob);
-      return { kind: "blob", blob };
+      return { promise: Promise.resolve({ kind: "blob", blob }), release: noopRelease };
     }
-    rememberFallback(src);
-    return { kind: "fallback" };
+    return { promise: Promise.resolve({ kind: "fallback" }), release: noopRelease };
   }
 
-  const existing = inflight.get(src);
-  if (existing !== undefined) {
-    return existing;
+  let entry = inflight.get(src);
+  if (entry === undefined) {
+    if (typeof globalThis.fetch !== "function") {
+      return { promise: Promise.resolve({ kind: "fallback" }), release: noopRelease };
+    }
+    entry = {
+      controller: new AbortController(),
+      promise: Promise.resolve({ kind: "fallback" }),
+      consumers: 0,
+      settled: false,
+    };
+    inflight.set(src, entry);
+    entry.promise = fetchAnimatedBlob(src, entry);
   }
 
-  if (typeof globalThis.fetch !== "function") {
-    return { kind: "fallback" };
-  }
-
-  const task = fetchAnimatedBlob(src);
-  inflight.set(src, task);
-  return task;
+  const leased = entry;
+  leased.consumers += 1;
+  let released = false;
+  const release = (): void => {
+    if (released) {
+      return;
+    }
+    released = true;
+    leased.consumers -= 1;
+    if (!leased.settled && leased.consumers <= 0) {
+      if (inflight.get(src) === leased) {
+        inflight.delete(src);
+      }
+      leased.controller.abort();
+    }
+  };
+  return { promise: leased.promise, release };
 }
 
 /** Renders a Unicode emoji via injected assets, falling back cleanly to the system glyph. */
@@ -163,7 +226,8 @@ export function Emoji({
   const [replayNonce, setReplayNonce] = useState(0);
   const [replaySource, setReplaySource] = useState<ReplaySource | undefined>(undefined);
   const imgRef = useRef<HTMLImageElement>(null);
-  const lastRestartGenRef = useRef(0);
+  const lastRestartKeyRef = useRef<string | undefined>(undefined);
+  const activeObjectUrlRef = useRef<string | undefined>(undefined);
   const canAnimate =
     animate && animatedCandidate !== undefined && failedAnimSrc !== animatedCandidate;
   const { playing, generation, notifyLoaded } = useAnimated(slotId, canAnimate, {
@@ -193,13 +257,16 @@ export function Emoji({
     }
     let cancelled = false;
     let objectUrl: string | undefined;
+    const lease = acquireAnimatedBlob(animatedSrc);
     const resolveReplay = async (): Promise<void> => {
-      const result = await loadAnimatedBlob(animatedSrc);
+      const result = await lease.promise;
+      lease.release();
       if (cancelled) {
         return;
       }
       if (result.kind === "blob") {
         objectUrl = URL.createObjectURL(result.blob);
+        activeObjectUrlRef.current = objectUrl;
         setReplaySource({ generation, kind: "blob", url: objectUrl });
         return;
       }
@@ -208,7 +275,9 @@ export function Emoji({
     void resolveReplay();
     return () => {
       cancelled = true;
-      if (objectUrl !== undefined) {
+      lease.release();
+      if (objectUrl !== undefined && activeObjectUrlRef.current === objectUrl) {
+        activeObjectUrlRef.current = undefined;
         URL.revokeObjectURL(objectUrl);
       }
     };
@@ -220,22 +289,30 @@ export function Emoji({
       : activeReplay?.kind === "fallback"
         ? animatedSrc
         : undefined;
+  const restartKey =
+    activeReplay !== undefined && restartSrc !== undefined
+      ? `${generation}:${activeReplay.kind}`
+      : undefined;
 
   useLayoutEffect(() => {
-    if (restartSrc === undefined || generation === 0 || lastRestartGenRef.current === generation) {
+    if (
+      restartSrc === undefined ||
+      restartKey === undefined ||
+      lastRestartKeyRef.current === restartKey
+    ) {
       return;
     }
     const img = imgRef.current;
     if (img === null) {
       return;
     }
-    lastRestartGenRef.current = generation;
+    lastRestartKeyRef.current = restartKey;
     // Force a fresh post-layout frame-0 decode in WebKit (even for blob: URLs, which can
     // otherwise skip frame 0 on initial mount) and fallback single-instance replays.
     img.removeAttribute("src");
     img.getBoundingClientRect();
     img.setAttribute("src", restartSrc);
-  }, [generation, restartSrc]);
+  }, [restartKey, restartSrc]);
 
   const boxClass = cn(
     "inline-flex shrink-0 items-center justify-center overflow-hidden align-middle",
@@ -296,7 +373,7 @@ export function Emoji({
       activeReplay?.kind === "blob"
         ? `anim-${generation}`
         : activeReplay?.kind === "fallback"
-          ? "anim-fallback"
+          ? `anim-fallback-${generation}`
           : "default";
     const imgSrc = activeReplay?.kind === "blob" ? activeReplay.url : visual.src;
     const imgNode = (
@@ -316,6 +393,14 @@ export function Emoji({
         }
         onError={() => {
           if (visual.animated) {
+            if (activeReplay?.kind === "blob") {
+              if (activeObjectUrlRef.current === activeReplay.url) {
+                activeObjectUrlRef.current = undefined;
+                URL.revokeObjectURL(activeReplay.url);
+              }
+              setReplaySource({ generation, kind: "fallback" });
+              return;
+            }
             setFailedAnimSrc(visual.src);
           } else {
             setFailedStillSrc(visual.src);
