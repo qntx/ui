@@ -18,6 +18,7 @@ type EmojiImageFrameProps = {
   readonly needsCanvasFreeze: boolean;
   readonly boxPx: number;
   readonly onOpen: EmojiImageProps["onOpen"];
+  readonly onLongPress: EmojiImageProps["onLongPress"];
   readonly onLoad: EmojiImageProps["onLoad"];
   readonly onError: EmojiImageProps["onError"];
   readonly className: EmojiImageProps["className"];
@@ -33,6 +34,7 @@ function EmojiImageFrame({
   needsCanvasFreeze,
   boxPx,
   onOpen,
+  onLongPress,
   onLoad,
   onError,
   className,
@@ -40,6 +42,7 @@ function EmojiImageFrame({
 }: EmojiImageFrameProps): ReactElement {
   const cn = useCn();
   const [failedSrc, setFailedSrc] = useState(false);
+  const interactive = onOpen !== undefined || onLongPress !== undefined;
   const { bindImage, bindCanvas, frame, failed, handleLoad, handleError } = useStillFrame(
     !needsCanvasFreeze,
     boxPx,
@@ -47,7 +50,15 @@ function EmojiImageFrame({
   );
 
   if (failedSrc || failed) {
-    return <EmojiAlt alt={alt} size={size} className={className} testID={testID} />;
+    return (
+      <EmojiAlt
+        alt={alt}
+        size={size}
+        decorative={!interactive && decorative}
+        className={className}
+        testID={testID}
+      />
+    );
   }
 
   const boxClass = cn(
@@ -58,45 +69,39 @@ function EmojiImageFrame({
   const imgElement = (
     <>
       <img
-        ref={needsCanvasFreeze ? bindImage : undefined}
+        ref={bindImage}
         src={activeSrc}
         alt={decorative ? "" : alt}
+        aria-hidden={decorative ? true : undefined}
         decoding="async"
         draggable={false}
-        onLoad={
-          needsCanvasFreeze || onLoad !== undefined
-            ? () => {
-                if (needsCanvasFreeze) {
-                  handleLoad();
-                }
-                onLoad?.();
-              }
-            : undefined
-        }
+        onLoad={(event) => {
+          bindImage(event.currentTarget);
+          handleLoad();
+          onLoad?.();
+        }}
         onError={() => {
-          if (needsCanvasFreeze) {
-            handleError();
-          }
+          handleError();
           setFailedSrc(true);
           onError?.();
         }}
-        className={cn("size-full object-contain", needsCanvasFreeze && frame.width > 0 && "hidden")}
+        className={cn("size-full object-contain", needsCanvasFreeze && "hidden")}
       />
       {needsCanvasFreeze && frame.width > 0 ? (
         <canvas
           ref={bindCanvas}
           width={frame.width}
           height={frame.height}
-          aria-hidden={decorative ? true : undefined}
-          role={decorative ? undefined : "img"}
-          aria-label={decorative ? undefined : alt}
+          aria-hidden={decorative || interactive ? true : undefined}
+          role={decorative || interactive ? undefined : "img"}
+          aria-label={decorative || interactive ? undefined : alt}
           className="size-full object-contain"
         />
       ) : null}
     </>
   );
 
-  if (onOpen !== undefined) {
+  if (interactive) {
     return (
       <button
         type="button"
@@ -104,12 +109,24 @@ function EmojiImageFrame({
         data-animated={playing ? "true" : undefined}
         data-still={playing ? undefined : "true"}
         data-testid={testID}
-        aria-label={decorative ? undefined : alt}
-        aria-hidden={decorative ? true : undefined}
-        onClick={(event) => {
-          event.stopPropagation();
-          onOpen();
-        }}
+        aria-label={alt}
+        onClick={
+          onOpen === undefined
+            ? undefined
+            : (event) => {
+                event.stopPropagation();
+                onOpen();
+              }
+        }
+        onContextMenu={
+          onLongPress === undefined
+            ? undefined
+            : (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                onLongPress();
+              }
+        }
         className={cn(boxClass, "cursor-pointer border-0 bg-transparent p-0")}
       >
         {imgElement}
@@ -140,6 +157,7 @@ export function EmojiImage({
   animate = false,
   decorative = false,
   onOpen,
+  onLongPress,
   onLoad,
   onError,
   className,
@@ -150,11 +168,20 @@ export function EmojiImage({
   const safeStill = safeEmojiUrl(stillSrc);
   const playing = useAnimated(slotId, animate && safeSrc !== undefined);
   const boxPx = EMOJI_SIZE_PX[size];
-  const needsCanvasFreeze = animate && !playing && safeStill === undefined && safeSrc !== undefined;
+  const needsCanvasFreeze = !playing && safeStill === undefined && safeSrc !== undefined;
+  const interactive = onOpen !== undefined || onLongPress !== undefined;
 
   const activeSrc = playing ? safeSrc : (safeStill ?? safeSrc);
   if (activeSrc === undefined) {
-    return <EmojiAlt alt={alt} size={size} className={className} testID={testID} />;
+    return (
+      <EmojiAlt
+        alt={alt}
+        size={size}
+        decorative={!interactive && decorative}
+        className={className}
+        testID={testID}
+      />
+    );
   }
 
   return (
@@ -168,6 +195,7 @@ export function EmojiImage({
       needsCanvasFreeze={needsCanvasFreeze}
       boxPx={boxPx}
       onOpen={onOpen}
+      onLongPress={onLongPress}
       onLoad={onLoad}
       onError={onError}
       className={className}

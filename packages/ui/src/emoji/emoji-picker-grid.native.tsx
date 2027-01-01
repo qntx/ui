@@ -47,6 +47,47 @@ type GridRow =
       readonly items: ReadonlyArray<EmojiPickerItem>;
     };
 
+type PendingScroll = {
+  readonly sourceKey: string | undefined;
+  readonly index: number;
+  readonly rowKey: string;
+  attempts: number;
+};
+
+const MAX_SCROLL_RETRIES = 3;
+const SCROLL_RETRY_DELAY_MS = 16;
+
+function estimatedRowHeight(row: GridRow, listWidth: number): number {
+  if (row.type === "header") {
+    return row.kicker !== undefined || row.subtitle !== undefined || row.action !== undefined
+      ? 56
+      : 36;
+  }
+  if (row.layout === "media") {
+    const { height, stacked } = mediaRowLayout(row.items.map(mediaItemAspect), listWidth);
+    return stacked ? height * row.items.length + 4 * row.items.length : height + 4;
+  }
+  if (row.layout === "pack") {
+    return Math.max(52, (listWidth - 12) / PACK_COLUMNS + 4);
+  }
+  return 52;
+}
+
+function estimatedOffsetForIndex(
+  rows: ReadonlyArray<GridRow>,
+  targetIndex: number,
+  listWidth: number,
+): number {
+  let offset = 0;
+  for (let i = 0; i < targetIndex && i < rows.length; i += 1) {
+    const row = rows[i];
+    if (row !== undefined) {
+      offset += estimatedRowHeight(row, listWidth);
+    }
+  }
+  return Math.max(0, offset);
+}
+
 /** Virtualized native emoji grid with >= 48dp hit targets and touch/long-press selection. */
 export function EmojiPickerGrid({
   columns = 6,
@@ -67,8 +108,12 @@ export function EmojiPickerGrid({
     strings,
   } = useEmojiPickerContext();
   const listRef = useRef<FlatList<GridRow>>(null);
+  const pendingScrollRef = useRef<PendingScroll | undefined>(undefined);
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const consumedScrollTicketRef = useRef(0);
   const [listWidth, setListWidth] = useState(DEFAULT_MEDIA_ROW_WIDTH);
   const cols = normalizeColumns(columns, 6);
+  const activeSourceKey = activeSource?.key;
   const searching = query.trim() !== "" && activeSource?.search !== undefined;
 
   const sections: ReadonlyArray<EmojiPickerSection> = searching
@@ -76,8 +121,6 @@ export function EmojiPickerGrid({
       ? [{ key: "results", title: strings.resultsLabel, items: results }]
       : []
     : (activeSource?.sections ?? []);
-
-  const hasMediaLayout = sections.some((section) => section.layout === "media");
 
   const data: GridRow[] = [];
   for (const section of sections) {
@@ -109,13 +152,55 @@ export function EmojiPickerGrid({
     activeCategory === undefined
       ? -1
       : data.findIndex((row) => row.type === "header" && row.key === `h:${activeCategory}`);
+  const targetRowKey = targetIndex >= 0 ? (data[targetIndex]?.key ?? "") : "";
 
   useEffect(() => {
+    return () => {
+      if (retryTimerRef.current !== undefined) {
+        clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = undefined;
+      }
+      pendingScrollRef.current = undefined;
+    };
+  }, []);
+
+  useEffect(() => {
+    const pending = pendingScrollRef.current;
+    if (
+      searching ||
+      (pending !== undefined &&
+        (pending.sourceKey !== activeSourceKey ||
+          pending.index !== targetIndex ||
+          pending.rowKey !== targetRowKey))
+    ) {
+      if (retryTimerRef.current !== undefined) {
+        clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = undefined;
+      }
+      pendingScrollRef.current = undefined;
+    }
+  }, [activeSourceKey, searching, targetIndex, targetRowKey]);
+
+  useEffect(() => {
+    if (categoryScrollTicket === consumedScrollTicketRef.current) {
+      return;
+    }
+    consumedScrollTicketRef.current = categoryScrollTicket;
     if (categoryScrollTicket === 0 || searching || targetIndex < 0) {
       return;
     }
+    if (retryTimerRef.current !== undefined) {
+      clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = undefined;
+    }
+    pendingScrollRef.current = {
+      sourceKey: activeSourceKey,
+      index: targetIndex,
+      rowKey: targetRowKey,
+      attempts: 0,
+    };
     listRef.current?.scrollToIndex({ index: targetIndex, animated: false });
-  }, [categoryScrollTicket, searching, targetIndex]);
+  }, [activeSourceKey, categoryScrollTicket, searching, targetIndex, targetRowKey]);
 
   const showSourceEmpty =
     !searching &&
@@ -130,17 +215,39 @@ export function EmojiPickerGrid({
       keyExtractor={(item) => item.key}
       onEndReached={activeSource?.onEndReached}
       onEndReachedThreshold={0.4}
-      onLayout={
-        hasMediaLayout
-          ? (event) => {
-              const next = event.nativeEvent.layout.width - 24;
-              if (next > 0) {
-                setListWidth(next);
-              }
-            }
-          : undefined
-      }
+      onLayout={(event) => {
+        const next = event.nativeEvent.layout.width - 24;
+        if (next > 0) {
+          setListWidth(next);
+        }
+      }}
       onScrollToIndexFailed={({ averageItemLength, index }) => {
+        const pending = pendingScrollRef.current;
+        if (
+          pending !== undefined &&
+          pending.sourceKey === activeSourceKey &&
+          pending.index === index &&
+          pending.rowKey === data[index]?.key
+        ) {
+          const offset = estimatedOffsetForIndex(data, index, listWidth);
+          listRef.current?.scrollToOffset({ offset, animated: false });
+          if (retryTimerRef.current !== undefined) {
+            clearTimeout(retryTimerRef.current);
+            retryTimerRef.current = undefined;
+          }
+          if (pending.attempts < MAX_SCROLL_RETRIES) {
+            pending.attempts += 1;
+            retryTimerRef.current = setTimeout(() => {
+              retryTimerRef.current = undefined;
+              if (pendingScrollRef.current === pending) {
+                listRef.current?.scrollToIndex({ index: pending.index, animated: false });
+              }
+            }, SCROLL_RETRY_DELAY_MS);
+          } else {
+            pendingScrollRef.current = undefined;
+          }
+          return;
+        }
         listRef.current?.scrollToOffset({
           offset: Math.max(0, averageItemLength * index),
           animated: false,
@@ -223,9 +330,12 @@ export function EmojiPickerGrid({
           );
         }
         if (item.layout === "media") {
-          const { height, widths } = mediaRowLayout(item.items.map(mediaItemAspect), listWidth);
+          const { height, widths, stacked } = mediaRowLayout(
+            item.items.map(mediaItemAspect),
+            listWidth,
+          );
           return (
-            <View className="flex-row gap-1 pb-1">
+            <View className={stacked ? "flex-col gap-1 pb-1" : "flex-row gap-1 pb-1"}>
               {item.items.map((entry, idx) => (
                 <RNView key={entry.key} style={{ width: widths[idx] ?? height, height }}>
                   <Pressable

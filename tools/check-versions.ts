@@ -8,6 +8,7 @@ import { join } from "node:path";
 
 const EXACT = /^\d+\.\d+\.\d+(?:-[\w.]+)?$/;
 const NPM_ALIAS = /^npm:(.+)@(\d+\.\d+\.\d+(?:-[\w.]+)?)$/;
+const NPM_ALIAS_TARGET = /^npm:(@[^/@]+\/[^/@]+|[^/@]+)(?:@.*)?$/;
 const PACKED_TARBALL = /^file:\.\.\/packs\/.+-(\d+\.\d+\.\d+(?:-[\w.]+)?)\.tgz$/;
 const NUMERIC = String.raw`(?:0|[1-9]\d*)`;
 const STABLE_VERSION = new RegExp(`^${NUMERIC}\\.${NUMERIC}\\.${NUMERIC}$`);
@@ -19,8 +20,10 @@ type Manifest = {
   private?: boolean;
   workspaces?: string[];
   dependencies?: Record<string, string>;
+  optionalDependencies?: Record<string, string>;
   devDependencies?: Record<string, string>;
   peerDependencies?: Record<string, string>;
+  peerDependenciesMeta?: Record<string, { optional?: boolean }>;
   overrides?: Record<string, string>;
   publishConfig?: unknown;
 };
@@ -127,6 +130,15 @@ function parseSpec(spec: string): { identity?: string; normalized?: string; vali
   return { valid: false };
 }
 
+function runtimeIdentity(key: string, spec: string): string {
+  const parsed = parseSpec(spec);
+  if (parsed.identity !== undefined) {
+    return parsed.identity;
+  }
+  const target = NPM_ALIAS_TARGET.exec(spec)?.[1];
+  return target ?? key;
+}
+
 function peerFloor(spec: string): string | undefined {
   const match = /^(?:\^|~)?(\d+\.\d+\.\d+(?:-[\w.]+)?)/.exec(spec);
   return match?.[1];
@@ -150,7 +162,12 @@ export function checkVersions(
   const byIdentity = new Map<string, SpecEntry[]>();
   for (const { path, manifest } of files) {
     const isPublishable = manifest.private !== true && manifest.publishConfig !== undefined;
-    for (const kind of ["dependencies", "devDependencies", "overrides"] as const) {
+    for (const kind of [
+      "dependencies",
+      "optionalDependencies",
+      "devDependencies",
+      "overrides",
+    ] as const) {
       for (const [key, spec] of Object.entries(manifest[kind] ?? {})) {
         if (isPublishable && spec === "workspace:*") {
           errors.push(
@@ -163,8 +180,13 @@ export function checkVersions(
           errors.push(`${path}: ${kind}.${key}@${spec} is not an exact version`);
           continue;
         }
-        const internalVersion = internalVersions.get(key);
-        if (isPublishable && internalVersion !== undefined && spec !== internalVersion) {
+        const identity = parsed.identity ?? key;
+        const internalVersion = internalVersions.get(identity);
+        if (
+          isPublishable &&
+          internalVersion !== undefined &&
+          parsed.normalized !== internalVersion
+        ) {
           errors.push(
             `${path}: ${kind}.${key} must be the lockstep version ${internalVersion}, got ${spec}`,
           );
@@ -172,7 +194,6 @@ export function checkVersions(
         if (spec === "workspace:*" || parsed.normalized === undefined) {
           continue;
         }
-        const identity = parsed.identity ?? key;
         const entry: SpecEntry = {
           key,
           identity,
@@ -228,10 +249,17 @@ export function checkVersions(
             `${path}: peerDependencies.@qntx/ui-emoji must be declared at lockstep version ${emojiVersion}`,
           );
         }
-        if (manifest.dependencies?.["@qntx/ui-emoji"] !== undefined) {
-          errors.push(
-            `${path}: @qntx/ui-emoji must be an optional peerDependency, not a runtime dependency`,
-          );
+        if (manifest.peerDependenciesMeta?.["@qntx/ui-emoji"]?.optional !== true) {
+          errors.push(`${path}: peerDependenciesMeta.@qntx/ui-emoji.optional must be true`);
+        }
+        for (const runtimeKind of ["dependencies", "optionalDependencies"] as const) {
+          for (const [depKey, depSpec] of Object.entries(manifest[runtimeKind] ?? {})) {
+            if (runtimeIdentity(depKey, depSpec) === "@qntx/ui-emoji") {
+              errors.push(
+                `${path}: ${runtimeKind}.${depKey}: @qntx/ui-emoji must be an optional peerDependency, not a runtime dependency`,
+              );
+            }
+          }
         }
       }
     }

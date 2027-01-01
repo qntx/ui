@@ -18,6 +18,7 @@ export const DEFAULT_MEDIA_ROW_WIDTH = 320;
 const MEDIA_GAP = 4;
 const MEDIA_ROW_MIN = 80;
 const MEDIA_ROW_MAX = 240;
+const MIN_MEDIA_CELL_WIDTH = 48;
 
 export const SKIN_TONE_CHOICES: ReadonlyArray<SkinTone | undefined> = [
   undefined,
@@ -273,7 +274,8 @@ export function sanitizePickerSources(
         continue;
       }
       const items = sanitizePickerItems(rawItems);
-      if (items.length === 0) {
+      const action = sanitizeSectionAction(Reflect.get(rawSection, "action"));
+      if (items.length === 0 && action === undefined) {
         continue;
       }
       seenSections.add(sKey);
@@ -281,7 +283,6 @@ export function sanitizePickerSources(
       const layout = sanitizeSectionLayout(Reflect.get(rawSection, "layout"));
       const kicker = readOptionalTrimmedString(rawSection, "kicker");
       const subtitle = readOptionalTrimmedString(rawSection, "subtitle");
-      const action = sanitizeSectionAction(Reflect.get(rawSection, "action"));
       sections.push({
         key: sKey,
         title,
@@ -369,21 +370,49 @@ export function mediaItemAspect(item: EmojiPickerItem): number {
 export function mediaRowLayout(
   aspects: ReadonlyArray<number>,
   rowWidth: number,
-): { readonly height: number; readonly widths: ReadonlyArray<number> } {
+): {
+  readonly height: number;
+  readonly widths: ReadonlyArray<number>;
+  readonly stacked: boolean;
+} {
   if (aspects.length === 0) {
-    return { height: MEDIA_ROW_MIN, widths: [] };
+    return { height: MEDIA_ROW_MIN, widths: [], stacked: false };
   }
-  const safeWidth =
-    Number.isFinite(rowWidth) && rowWidth > MEDIA_GAP ? rowWidth : DEFAULT_MEDIA_ROW_WIDTH;
+  const available = Number.isFinite(rowWidth) && rowWidth > 0 ? rowWidth : DEFAULT_MEDIA_ROW_WIDTH;
   if (aspects.length === 1) {
     const aspect = safeAspect(aspects[0]);
-    const height = clampMediaHeight((safeWidth - MEDIA_GAP) / aspect);
-    return { height, widths: [Math.min(safeWidth, aspect * height)] };
+    const height = clampMediaHeight(available / aspect);
+    const scaled = height > available / aspect ? available : aspect * height;
+    const width = Math.min(available, Math.max(MIN_MEDIA_CELL_WIDTH, scaled));
+    return { height, widths: [width], stacked: false };
   }
   const first = safeAspect(aspects[0]);
   const second = safeAspect(aspects[1]);
-  const height = clampMediaHeight((safeWidth - MEDIA_GAP) / (first + second));
-  return { height, widths: [first * height, second * height] };
+  const maxAspect = Math.max(first, second);
+  const normFirst = first / maxAspect;
+  const normSecond = second / maxAspect;
+  const normSum = normFirst + normSecond;
+  const pairBudget = available - MEDIA_GAP;
+  const rawFirst = pairBudget > 0 ? pairBudget * (normFirst / normSum) : 0;
+  const rawSecond = pairBudget > 0 ? Math.max(0, pairBudget - rawFirst) : 0;
+  if (
+    pairBudget < MIN_MEDIA_CELL_WIDTH * 2 ||
+    Math.min(rawFirst, rawSecond) < MIN_MEDIA_CELL_WIDTH
+  ) {
+    const height = clampMediaHeight(Math.min(available / first, available / second));
+    return { height, widths: [available, available], stacked: true };
+  }
+  const scaledSum = maxAspect * normSum;
+  const naturalHeight = Number.isFinite(scaledSum)
+    ? pairBudget / scaledSum
+    : pairBudget / maxAspect / normSum;
+  const height = clampMediaHeight(naturalHeight);
+  if (naturalHeight > MEDIA_ROW_MAX) {
+    const w1 = Math.min(rawFirst, Math.max(MIN_MEDIA_CELL_WIDTH, first * height));
+    const w2 = Math.min(rawSecond, Math.max(MIN_MEDIA_CELL_WIDTH, second * height));
+    return { height, widths: [w1, w2], stacked: false };
+  }
+  return { height, widths: [rawFirst, rawSecond], stacked: false };
 }
 
 /**

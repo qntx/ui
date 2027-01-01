@@ -13,30 +13,47 @@ import { useAnimated } from "./use-animated";
 
 const UniImage = withUniwind(ExpoImage);
 
-/** Custom/pack emoji image with reduced-motion freezing, slot gating, and `EmojiAlt` fallback. */
-export function EmojiImage({
-  src,
-  stillSrc,
+type EmojiImageFrameProps = {
+  readonly activeSrc: string;
+  readonly alt: string;
+  readonly size: NonNullable<EmojiImageProps["size"]>;
+  readonly playing: boolean;
+  readonly decorative: boolean;
+  readonly onOpen: EmojiImageProps["onOpen"];
+  readonly onLongPress: EmojiImageProps["onLongPress"];
+  readonly onLoad: EmojiImageProps["onLoad"];
+  readonly onError: EmojiImageProps["onError"];
+  readonly className: EmojiImageProps["className"];
+  readonly testID: EmojiImageProps["testID"];
+};
+
+function EmojiImageFrame({
+  activeSrc,
   alt,
-  size = "md",
-  animate = false,
-  decorative = false,
+  size,
+  playing,
+  decorative,
   onOpen,
+  onLongPress,
   onLoad,
   onError,
   className,
   testID,
-}: EmojiImageProps): ReactElement {
+}: EmojiImageFrameProps): ReactElement {
   const cn = useCn();
-  const slotId = useId();
-  const safeSrc = safeEmojiUrl(src);
-  const safeStill = safeEmojiUrl(stillSrc);
-  const [failedSrc, setFailedSrc] = useState<string | undefined>(undefined);
-  const playing = useAnimated(slotId, animate && safeSrc !== undefined);
+  const [failed, setFailed] = useState(false);
+  const interactive = onOpen !== undefined || onLongPress !== undefined;
 
-  const activeSrc = playing ? safeSrc : (safeStill ?? safeSrc);
-  if (activeSrc === undefined || failedSrc === activeSrc) {
-    return <EmojiAlt alt={alt} size={size} className={className} testID={testID} />;
+  if (failed) {
+    return (
+      <EmojiAlt
+        alt={alt}
+        size={size}
+        decorative={!interactive && decorative}
+        className={className}
+        testID={testID}
+      />
+    );
   }
 
   const image = (
@@ -49,7 +66,7 @@ export function EmojiImage({
       accessibilityElementsHidden={decorative}
       importantForAccessibility={decorative ? "no" : "auto"}
       {...(decorative ? {} : { accessibilityLabel: alt })}
-      {...(testID === undefined || onOpen !== undefined ? {} : { testID })}
+      {...(testID === undefined || interactive ? {} : { testID })}
       {...(onLoad === undefined
         ? {}
         : {
@@ -58,20 +75,33 @@ export function EmojiImage({
             },
           })}
       onError={() => {
-        setFailedSrc(activeSrc);
+        setFailed(true);
         onError?.();
       }}
-      className={onOpen === undefined ? cn(EMOJI_BOX_CLASS[size], className) : "size-full"}
+      className={interactive ? "size-full" : cn(EMOJI_BOX_CLASS[size], className)}
     />
   );
 
-  if (onOpen !== undefined) {
+  if (interactive) {
     return (
       <Pressable
         feedback="control"
-        onPress={onOpen}
-        accessible={!decorative}
-        accessibilityLabel={decorative ? undefined : alt}
+        accessible
+        accessibilityLabel={alt}
+        {...(onOpen === undefined
+          ? {}
+          : {
+              onPress: () => {
+                onOpen();
+              },
+            })}
+        {...(onLongPress === undefined
+          ? {}
+          : {
+              onLongPress: () => {
+                onLongPress();
+              },
+            })}
         className={cn("items-center justify-center", EMOJI_BOX_CLASS[size], className)}
         testID={testID}
       >
@@ -81,4 +111,56 @@ export function EmojiImage({
   }
 
   return image;
+}
+
+/** Custom/pack emoji image with reduced-motion freezing, slot gating, and `EmojiAlt` fallback. */
+export function EmojiImage({
+  src,
+  stillSrc,
+  alt,
+  size = "md",
+  animate = false,
+  decorative = false,
+  onOpen,
+  onLongPress,
+  onLoad,
+  onError,
+  className,
+  testID,
+}: EmojiImageProps): ReactElement {
+  const slotId = useId();
+  const safeSrc = safeEmojiUrl(src);
+  const safeStill = safeEmojiUrl(stillSrc);
+  const playing = useAnimated(slotId, animate && safeSrc !== undefined);
+  const interactive = onOpen !== undefined || onLongPress !== undefined;
+
+  const activeSrc = playing ? safeSrc : (safeStill ?? safeSrc);
+  if (activeSrc === undefined) {
+    return (
+      <EmojiAlt
+        alt={alt}
+        size={size}
+        decorative={!interactive && decorative}
+        className={className}
+        testID={testID}
+      />
+    );
+  }
+
+  return (
+    <EmojiImageFrame
+      key={activeSrc}
+      activeSrc={activeSrc}
+      alt={alt}
+      size={size}
+      playing={playing}
+      decorative={decorative}
+      onOpen={onOpen}
+      onLongPress={onLongPress}
+      onLoad={onLoad}
+      onError={onError}
+      className={className}
+      testID={testID}
+    />
+  );
 }

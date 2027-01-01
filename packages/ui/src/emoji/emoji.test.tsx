@@ -1,6 +1,6 @@
 // @spec EMOJI-RENDER
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { testStrings } from "../../test-support/strings";
 import { ItemVisibilityContext } from "../media/item-visibility";
@@ -8,19 +8,55 @@ import { UiProvider } from "../provider/ui-provider";
 import { Emoji, EmojiAlt, EmojiAssetsProvider, EmojiImage, EmojiText } from "./index";
 import type { EmojiAssets } from "./index";
 
+const GIF_DATA_URI =
+  "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+
 let reducedMotion = false;
+const motionListeners = new Set<(event: MediaQueryListEvent) => void>();
 
 function mockMatchMedia(): void {
   vi.stubGlobal("matchMedia", (query: string) => ({
     matches: query === "(prefers-reduced-motion: reduce)" ? reducedMotion : false,
     media: query,
     onchange: null,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
+    addEventListener: (_type: string, listener: (event: MediaQueryListEvent) => void) => {
+      if (query === "(prefers-reduced-motion: reduce)") {
+        motionListeners.add(listener);
+      }
+    },
+    removeEventListener: (_type: string, listener: (event: MediaQueryListEvent) => void) => {
+      if (query === "(prefers-reduced-motion: reduce)") {
+        motionListeners.delete(listener);
+      }
+    },
     addListener: vi.fn(),
     removeListener: vi.fn(),
     dispatchEvent: vi.fn(() => true),
   }));
+}
+
+function setReducedMotion(next: boolean): void {
+  reducedMotion = next;
+  const event = {
+    matches: next,
+    media: "(prefers-reduced-motion: reduce)",
+  } as MediaQueryListEvent;
+  for (const listener of motionListeners) {
+    listener(event);
+  }
+}
+
+function stubCanvas2d(): {
+  readonly clearRect: ReturnType<typeof vi.fn>;
+  readonly drawImage: ReturnType<typeof vi.fn>;
+} {
+  const clearRect = vi.fn();
+  const drawImage = vi.fn();
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+    clearRect,
+    drawImage,
+  } as unknown as CanvasRenderingContext2D);
+  return { clearRect, drawImage };
 }
 
 const sampleAssets: EmojiAssets = {
@@ -40,7 +76,12 @@ function renderWithUi(node: React.ReactElement, assets?: EmojiAssets) {
 describe("emoji rendering", () => {
   beforeEach(() => {
     reducedMotion = false;
+    motionListeners.clear();
     mockMatchMedia();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it("renders_unicode_and_custom_emoji", async () => {
@@ -446,5 +487,159 @@ describe("emoji rendering", () => {
     fireEvent.error(failImg);
     expect(onError).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId("img-error").dataset["slot"]).toBe("emoji-alt");
+  });
+
+  it("freezes animated images without stillSrc on initial autoplay-off and live pause without double-firing onLoad", async () => {
+    const { drawImage } = stubCanvas2d();
+    const onLoadStill = vi.fn();
+    const onLoadLive = vi.fn();
+
+    renderWithUi(
+      <div>
+        <EmojiImage
+          src={GIF_DATA_URI}
+          alt=":gif-still:"
+          animate={false}
+          onLoad={onLoadStill}
+          testID="gif-still"
+        />
+        <EmojiImage
+          src={GIF_DATA_URI}
+          alt=":gif-live:"
+          animate
+          onLoad={onLoadLive}
+          testID="gif-live"
+        />
+      </div>,
+    );
+
+    const stillHost = screen.getByTestId("gif-still");
+    const stillImg = stillHost.querySelector("img")!;
+    expect(stillHost.dataset["still"]).toBe("true");
+    expect(stillImg.className).toContain("hidden");
+    await waitFor(() => {
+      expect(onLoadStill).toHaveBeenCalledTimes(1);
+    });
+    const stillCanvas = stillHost.querySelector("canvas");
+    expect(stillCanvas).not.toBeNull();
+    expect(stillCanvas!.width).toBeGreaterThan(0);
+    expect(stillCanvas!.height).toBeGreaterThan(0);
+    expect(drawImage).toHaveBeenCalledTimes(1);
+    expect(drawImage.mock.calls[0]?.[0]).toBe(stillImg);
+
+    const liveHost = screen.getByTestId("gif-live");
+    const liveImg = liveHost.querySelector("img")!;
+    expect(liveHost.dataset["animated"]).toBe("true");
+    expect(liveImg.className).not.toContain("hidden");
+    expect(liveHost.querySelector("canvas")).toBeNull();
+    await waitFor(() => {
+      expect(onLoadLive).toHaveBeenCalledTimes(1);
+    });
+    expect(drawImage).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      setReducedMotion(true);
+    });
+
+    expect(liveHost.dataset["still"]).toBe("true");
+    expect(liveImg.className).toContain("hidden");
+    expect(liveHost.querySelector("canvas")).not.toBeNull();
+    expect(drawImage).toHaveBeenCalledTimes(2);
+    expect(drawImage.mock.calls[1]?.[0]).toBe(liveImg);
+    expect(onLoadLive).toHaveBeenCalledTimes(1);
+  });
+
+  it("supports web onLongPress via contextmenu while keeping onOpen click independent", () => {
+    const onOpen = vi.fn();
+    const onLongPress = vi.fn();
+    const onParentContext = vi.fn();
+    const onParentClick = vi.fn();
+    renderWithUi(
+      // oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- verifies stopPropagation against parent handlers
+      <div onClick={onParentClick} onContextMenu={onParentContext}>
+        <EmojiImage
+          src="https://cdn.example.test/custom/lp.webp"
+          alt=":lp:"
+          onLongPress={onLongPress}
+          testID="web-lp"
+        />
+        <EmojiImage
+          src="https://cdn.example.test/custom/both.webp"
+          alt=":both:"
+          onOpen={onOpen}
+          onLongPress={onLongPress}
+          testID="web-both"
+        />
+      </div>,
+    );
+
+    const lp = screen.getByTestId("web-lp");
+    const prevented = !fireEvent.contextMenu(lp);
+    expect(prevented).toBe(true);
+    expect(onLongPress).toHaveBeenCalledTimes(1);
+    expect(onParentContext).not.toHaveBeenCalled();
+
+    const both = screen.getByTestId("web-both");
+    fireEvent.click(both);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onLongPress).toHaveBeenCalledTimes(1);
+    expect(onParentClick).not.toHaveBeenCalled();
+
+    fireEvent.contextMenu(both);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onLongPress).toHaveBeenCalledTimes(2);
+    expect(onParentContext).not.toHaveBeenCalled();
+  });
+
+  it("keeps interactive decorative EmojiImage hosts labeled while hiding inner art and bare decorative EmojiAlt", () => {
+    const onOpen = vi.fn();
+    const onLongPress = vi.fn();
+    renderWithUi(
+      <div>
+        <EmojiImage
+          src="https://cdn.example.test/custom/d1.webp"
+          alt=":deco-open:"
+          decorative
+          onOpen={onOpen}
+          testID="deco-open"
+        />
+        <EmojiImage
+          src="https://cdn.example.test/custom/d2.webp"
+          alt=":deco-lp:"
+          decorative
+          onLongPress={onLongPress}
+          testID="deco-lp"
+        />
+        <EmojiImage src={undefined} alt=":deco-missing:" decorative testID="deco-missing" />
+        <EmojiImage
+          src="https://cdn.example.test/custom/err.webp"
+          alt=":deco-err:"
+          decorative
+          testID="deco-err"
+        />
+        <EmojiAlt alt=":plain-alt:" testID="plain-alt" />
+        <EmojiAlt alt=":hidden-alt:" decorative testID="hidden-alt" />
+      </div>,
+    );
+
+    const decoOpen = screen.getByTestId("deco-open");
+    expect(decoOpen.getAttribute("aria-label")).toBe(":deco-open:");
+    expect(decoOpen.getAttribute("aria-hidden")).toBeNull();
+    expect(decoOpen.querySelector("img")?.getAttribute("alt")).toBe("");
+    expect(decoOpen.querySelector("img")?.getAttribute("aria-hidden")).toBe("true");
+
+    const decoLp = screen.getByTestId("deco-lp");
+    expect(decoLp.getAttribute("aria-label")).toBe(":deco-lp:");
+    expect(decoLp.getAttribute("aria-hidden")).toBeNull();
+    expect(decoLp.querySelector("img")?.getAttribute("alt")).toBe("");
+    expect(decoLp.querySelector("img")?.getAttribute("aria-hidden")).toBe("true");
+
+    expect(screen.getByTestId("deco-missing").getAttribute("aria-hidden")).toBe("true");
+    fireEvent.error(screen.getByTestId("deco-err").querySelector("img")!);
+    expect(screen.getByTestId("deco-err").dataset["slot"]).toBe("emoji-alt");
+    expect(screen.getByTestId("deco-err").getAttribute("aria-hidden")).toBe("true");
+
+    expect(screen.getByTestId("plain-alt").getAttribute("aria-hidden")).toBeNull();
+    expect(screen.getByTestId("hidden-alt").getAttribute("aria-hidden")).toBe("true");
   });
 });

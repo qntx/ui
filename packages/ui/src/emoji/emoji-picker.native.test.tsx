@@ -1,6 +1,6 @@
 // @spec EMOJI-PICKER
 import { describe, expect, it, jest } from "@jest/globals";
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { useState } from "react";
 import { FlatList } from "react-native";
 
@@ -92,6 +92,27 @@ function hasImageUri(node: unknown, uri: string): boolean {
   }
   const children: unknown = Reflect.get(node, "children");
   return Array.isArray(children) && children.some((child) => hasImageUri(child, uri));
+}
+
+function findMediaRow(node: {
+  parent: { props?: Record<string, unknown>; children?: unknown[]; parent?: unknown } | null;
+}): {
+  className: string;
+  children: ReadonlyArray<{ props?: Record<string, unknown> }>;
+} {
+  let cursor: { props?: Record<string, unknown>; children?: unknown[]; parent?: unknown } | null =
+    node.parent;
+  while (cursor !== null) {
+    const className = cursor.props?.["className"];
+    if (className === "flex-row gap-1 pb-1" || className === "flex-col gap-1 pb-1") {
+      return {
+        className,
+        children: (cursor.children ?? []) as ReadonlyArray<{ props?: Record<string, unknown> }>,
+      };
+    }
+    cursor = (cursor.parent ?? null) as typeof cursor;
+  }
+  throw new Error("Could not find media row container");
 }
 
 function findGridRow(node: {
@@ -495,6 +516,8 @@ describe("EmojiPicker (native)", () => {
     await fireEvent.changeText(search, "fire");
 
     await fireEvent.press(screen.getByLabelText("Packs"));
+    const grid = screen.getByTestId("emoji-picker-grid");
+    await fireEvent(grid, "layout", { nativeEvent: { layout: { width: 428, height: 320 } } });
     expect(screen.getByText("Custom")).toBeDefined();
     expect(screen.getByText("2 items")).toBeDefined();
     expect(screen.getAllByText("Owls").length).toBeGreaterThanOrEqual(2);
@@ -506,8 +529,6 @@ describe("EmojiPicker (native)", () => {
     expect(screen.getByTestId("emoji-picker-loading")).toBeDefined();
 
     await fireEvent.press(screen.getByLabelText("GIFs"));
-    const grid = screen.getByTestId("emoji-picker-grid");
-    await fireEvent(grid, "layout", { nativeEvent: { layout: { width: 428, height: 320 } } });
     expect(screen.getByLabelText("wide gif")).toBeDefined();
     expect(screen.getByLabelText("square gif")).toBeDefined();
     const mediaRow = findGridRow(screen.getByLabelText("wide gif"));
@@ -519,5 +540,286 @@ describe("EmojiPicker (native)", () => {
     await fireEvent.press(screen.getByLabelText("Empty"));
     expect(screen.getByText("No GIFs yet")).toBeDefined();
     expect(screen.getByText("Save one to see it here")).toBeDefined();
+  });
+
+  it("fits unequal, extreme, odd, and narrow media items within measured width on native", async () => {
+    const onSelect = jest.fn();
+    const mediaSource: EmojiPickerSource = {
+      key: "media-fit",
+      label: "Media Fit",
+      sections: [
+        {
+          key: "fit-sec",
+          title: "Fit",
+          layout: "media",
+          items: [
+            {
+              kind: "image",
+              key: "u1",
+              src: "https://cdn.example.test/u1.webp",
+              label: "u-wide",
+              width: 500,
+              height: 100,
+            },
+            {
+              kind: "image",
+              key: "u2",
+              src: "https://cdn.example.test/u2.webp",
+              label: "u-square",
+              width: 100,
+              height: 100,
+            },
+            {
+              kind: "image",
+              key: "e1",
+              src: "https://cdn.example.test/e1.webp",
+              label: "e-huge",
+              width: 1e308,
+              height: 1,
+            },
+            {
+              kind: "image",
+              key: "e2",
+              src: "https://cdn.example.test/e2.webp",
+              label: "e-unit",
+              width: 1,
+              height: 1,
+            },
+            {
+              kind: "image",
+              key: "odd",
+              src: "https://cdn.example.test/odd.webp",
+              label: "odd-last",
+              width: 300,
+              height: 100,
+            },
+          ],
+        },
+      ],
+    };
+
+    await render(
+      <UiProvider strings={testStrings}>
+        <EmojiPicker.Root sources={[mediaSource]} strings={LOCALIZED} onSelect={onSelect}>
+          <EmojiPicker.Grid columns={6} />
+        </EmojiPicker.Root>
+      </UiProvider>,
+    );
+
+    const grid = screen.getByTestId("emoji-picker-grid");
+    await fireEvent(grid, "layout", { nativeEvent: { layout: { width: 344, height: 400 } } });
+
+    const pairRow = findMediaRow(screen.getByLabelText("u-wide"));
+    const style0 = pairRow.children[0]?.props?.["style"] as { width: number; height: number };
+    const style1 = pairRow.children[1]?.props?.["style"] as { width: number; height: number };
+    expect(Number.isFinite(style0.width)).toBe(true);
+    expect(Number.isFinite(style1.width)).toBe(true);
+    expect(style0.width + style1.width + 4).toBeLessThanOrEqual(320);
+
+    const stackedRow = findMediaRow(screen.getByLabelText("e-huge"));
+    expect(stackedRow.className).toBe("flex-col gap-1 pb-1");
+    const eStyle0 = stackedRow.children[0]?.props?.["style"] as { width: number; height: number };
+    const eStyle1 = stackedRow.children[1]?.props?.["style"] as { width: number; height: number };
+    expect(Number.isFinite(eStyle0.width)).toBe(true);
+    expect(eStyle0.width).toBeLessThanOrEqual(320);
+    expect(Number.isFinite(eStyle1.width)).toBe(true);
+    expect(eStyle1.width).toBeLessThanOrEqual(320);
+
+    const oddRow = findMediaRow(screen.getByLabelText("odd-last"));
+    const oddStyle = oddRow.children[0]?.props?.["style"] as { width: number; height: number };
+    expect(Number.isFinite(oddStyle.width)).toBe(true);
+    expect(oddStyle.width).toBeLessThanOrEqual(320);
+
+    for (const label of ["u-wide", "u-square", "e-huge", "e-unit", "odd-last"]) {
+      await fireEvent.press(screen.getByLabelText(label));
+    }
+    expect(onSelect).toHaveBeenCalledTimes(5);
+
+    await fireEvent(grid, "layout", { nativeEvent: { layout: { width: 28, height: 400 } } });
+    const narrowRow = findMediaRow(screen.getByLabelText("u-wide"));
+    expect(narrowRow.className).toBe("flex-col gap-1 pb-1");
+    const nStyle = narrowRow.children[0]?.props?.["style"] as { width: number; height: number };
+    expect(Number.isFinite(nStyle.width)).toBe(true);
+    expect(nStyle.width).toBeLessThanOrEqual(4);
+  });
+
+  it("preserves empty actionable pack headers on native alongside ordinary empty sources", async () => {
+    const onEdit = jest.fn();
+    const onRemove = jest.fn();
+    const packsSource: EmojiPickerSource = {
+      key: "packs",
+      label: "Packs",
+      sections: [
+        {
+          key: "empty-edit-pack",
+          title: "Saved Empty",
+          layout: "pack",
+          action: { label: "Edit", testID: "empty-edit", onPress: onEdit },
+          items: [],
+        },
+        {
+          key: "empty-remove-pack",
+          title: "Locked Empty",
+          layout: "pack",
+          action: {
+            label: "Remove",
+            testID: "empty-remove",
+            disabled: true,
+            onPress: onRemove,
+          },
+          items: [],
+        },
+      ],
+    };
+    const emptySource: EmojiPickerSource = {
+      key: "empty",
+      label: "Empty",
+      sections: [],
+      empty: { title: "No GIFs yet", description: "Save one to see it here" },
+    };
+
+    await render(
+      <UiProvider strings={testStrings}>
+        <EmojiPicker.Root
+          sources={[packsSource, emptySource]}
+          strings={LOCALIZED}
+          onSelect={jest.fn()}
+        >
+          <EmojiPicker.Tabs />
+          <EmojiPicker.Grid columns={6} />
+        </EmojiPicker.Root>
+      </UiProvider>,
+    );
+
+    const grid = screen.getByTestId("emoji-picker-grid");
+    const data = grid.props["data"] as ReadonlyArray<{ type: string; key: string }>;
+    expect(data.map((row) => row.key)).toStrictEqual(["h:empty-edit-pack", "h:empty-remove-pack"]);
+
+    await fireEvent.press(screen.getByTestId("empty-edit"));
+    expect(onEdit).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByTestId("empty-remove"));
+    expect(onRemove).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByLabelText("Empty"));
+    expect(screen.getByText("No GIFs yet")).toBeDefined();
+  });
+
+  it("recovers distant native category scroll via row geometry and cancels stale retries on source switch", async () => {
+    jest.useFakeTimers();
+    const scrollToIndexSpy = jest
+      .spyOn(FlatList.prototype, "scrollToIndex")
+      .mockReturnValue(undefined);
+    const scrollToOffsetSpy = jest
+      .spyOn(FlatList.prototype, "scrollToOffset")
+      .mockReturnValue(undefined);
+    try {
+      const tallMediaSource: EmojiPickerSource = {
+        key: "tall",
+        label: "Tall",
+        sections: [
+          {
+            key: "intro",
+            title: "Intro",
+            icon: { glyph: "😀" },
+            items: [{ kind: "glyph", key: "g0", glyph: "😀", label: "intro-0" }],
+          },
+          {
+            key: "media",
+            title: "Media",
+            icon: { glyph: "🔥" },
+            layout: "media",
+            items: Array.from({ length: 20 }, (_, i) => ({
+              kind: "image" as const,
+              key: `m-${i}`,
+              src: `https://cdn.example.test/m-${i}.webp`,
+              label: `media-${i}`,
+              width: 100,
+              height: 200,
+            })),
+          },
+          {
+            key: "target",
+            title: "Target",
+            icon: { glyph: "🎯" },
+            items: [{ kind: "glyph", key: "t0", glyph: "🎯", label: "target-0" }],
+          },
+        ],
+      };
+      const otherSource: EmojiPickerSource = {
+        key: "other",
+        label: "Other",
+        sections: [
+          {
+            key: "o1",
+            title: "Other Section",
+            items: [{ kind: "glyph", key: "o0", glyph: "✨", label: "other-0" }],
+          },
+        ],
+      };
+
+      await render(
+        <UiProvider strings={testStrings}>
+          <EmojiPicker.Root
+            sources={[tallMediaSource, otherSource]}
+            strings={LOCALIZED}
+            onSelect={jest.fn()}
+          >
+            <EmojiPicker.Tabs />
+            <EmojiPicker.Grid columns={6} />
+          </EmojiPicker.Root>
+        </UiProvider>,
+      );
+
+      const grid = screen.getByTestId("emoji-picker-grid");
+      const data = grid.props["data"] as ReadonlyArray<{ key: string }>;
+      const targetIndex = data.findIndex((row) => row.key === "h:target");
+      expect(targetIndex).toBeGreaterThan(10);
+
+      await fireEvent.press(screen.getByLabelText("Target"));
+      expect(scrollToIndexSpy).toHaveBeenCalledTimes(1);
+      expect(scrollToIndexSpy).toHaveBeenLastCalledWith({ index: targetIndex, animated: false });
+
+      const onScrollToIndexFailed = grid.props["onScrollToIndexFailed"] as (info: {
+        index: number;
+        highestMeasuredFrameIndex: number;
+        averageItemLength: number;
+      }) => void;
+
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        onScrollToIndexFailed({
+          index: targetIndex,
+          highestMeasuredFrameIndex: 2,
+          averageItemLength: 48,
+        });
+        await act(() => {
+          jest.advanceTimersByTime(32);
+        });
+      }
+
+      const firstOffset = (scrollToOffsetSpy.mock.calls[0]?.[0] as { offset: number } | undefined)
+        ?.offset;
+      expect(firstOffset).toBeGreaterThan(48 * targetIndex);
+      expect(scrollToIndexSpy).toHaveBeenCalledTimes(4);
+
+      await fireEvent.press(screen.getByLabelText("Target"));
+      const callsBeforeSwitch = scrollToIndexSpy.mock.calls.length;
+      onScrollToIndexFailed({
+        index: targetIndex,
+        highestMeasuredFrameIndex: 2,
+        averageItemLength: 48,
+      });
+      await fireEvent.press(screen.getByLabelText("Other"));
+      await act(() => {
+        jest.advanceTimersByTime(100);
+      });
+      expect(scrollToIndexSpy).toHaveBeenCalledTimes(callsBeforeSwitch);
+
+      await fireEvent.press(screen.getByLabelText("Tall"));
+      expect(scrollToIndexSpy).toHaveBeenCalledTimes(callsBeforeSwitch);
+    } finally {
+      scrollToIndexSpy.mockRestore();
+      scrollToOffsetSpy.mockRestore();
+      jest.useRealTimers();
+    }
   });
 });

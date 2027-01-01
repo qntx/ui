@@ -1,26 +1,28 @@
-# Publishing @qntx/ui-tokens and @qntx/ui
+# Publishing @qntx/ui-tokens, @qntx/ui-emoji, and @qntx/ui
 
-`@qntx/ui-tokens` and `@qntx/ui` share one lockstep version with `@qntx/ui-emoji`; this document's
-workflow publishes only the first two, because the emoji package is not published yet. The first
-stable release is `0.1.0`, tagged `v0.1.0`. Later releases use the next approved semantic version
-and a tag of exactly `v<version>`.
+`@qntx/ui-tokens`, `@qntx/ui-emoji`, and `@qntx/ui` share one lockstep version and publish
+together from `.github/workflows/publish.yml`. The first stable release is `0.1.0`, tagged `v0.1.0`.
+Later releases use the next approved semantic version and a tag of exactly `v<version>`.
 Stable versions publish to npm's default `latest` dist-tag. Versions of exactly `X.Y.Z-next.N`
 publish to the `next` dist-tag instead; every other prerelease shape, such as `rc` or `alpha`,
 is rejected.
 
-The npm registry already contains bootstrap entries for both package names. Those `0.0.0` entries
-are not supported releases and must never be republished or reused. Because the package names
-already exist, trusted publishing can be configured before the `0.1.0` release.
+Each package name must exist on npm with its own trusted publisher before automated publishing.
+`@qntx/ui-tokens` and `@qntx/ui` already have `0.0.0` bootstrap entries (never republish or reuse
+those).
 
-## Why the dependency is an exact version
+## Why internal versions are exact
 
 `qntx/workflows` packs every package with `npm pack`, including callers that select Bun, and then
 publishes that exact tarball with `npm publish`. `npm pack` does not rewrite `workspace:*` in a
 manifest; `bun pm pack` does, but it is not the packing mechanism used by the publish workflow.
-`@qntx/ui` therefore depends on `@qntx/ui-tokens` with the exact lockstep version. The release bump
-runs `tools/sync-versions.ts` to keep that range and `bun.lock` synchronized, and
-`tools/check-versions.ts` rejects workspace-protocol references or lockstep drift in publishable
-manifests.
+`@qntx/ui` therefore pins `@qntx/ui-tokens` as an exact `dependencies` entry and pins
+`@qntx/ui-emoji` as an exact optional `peerDependencies` entry
+(`peerDependenciesMeta["@qntx/ui-emoji"].optional: true`). The release bump runs
+`tools/sync-versions.ts` to keep those exact versions and `bun.lock` synchronized, and
+`tools/check-versions.ts` rejects workspace-protocol references, lockstep drift, missing optional
+peer metadata, or any runtime dependency or npm alias pulling `@qntx/ui-emoji` into
+`dependencies` or `optionalDependencies`.
 
 The local pack-inventory gate uses `bun pm pack --dry-run`, while the release workflow uses
 `npm pack`. No byte identity is asserted between their tarballs; release validation must inspect
@@ -70,10 +72,13 @@ git cat-file -t vX.Y.Z-next.N
 git push origin vX.Y.Z-next.N
 ```
 
-The publish workflow verifies the exact shape, lockstep equality, tag equality and `main` ancestry,
-then publishes `@qntx/ui-tokens` before `@qntx/ui` with `npm publish --tag next`. Because the tag is
-explicit, npm updates the `next` dist-tag and does not move `latest`. Consumers install the wave with
-`npm install @qntx/ui@next`.
+The publish workflow verifies the exact shape, lockstep equality across all three packages, the
+exact optional `@qntx/ui-emoji` peer on `@qntx/ui`, tag equality, and `main` ancestry. It then
+publishes `@qntx/ui-tokens` and `@qntx/ui-emoji` before `@qntx/ui` with `npm publish --tag next`
+(both `ui-tokens` and `ui-emoji` are required prerequisites for `pack-ui-next` and `ui-next`).
+Because the tag is explicit, npm updates the `next` dist-tag and does not move `latest`. Consumers
+install the wave with `npm install @qntx/ui@next` (adding `@qntx/ui-emoji@next` when using emoji
+components).
 
 ## First-time manual npm publish (fallback)
 
@@ -100,7 +105,8 @@ Never use this procedure to republish the existing `0.0.0` bootstrap entries.
    npm whoami
    ```
 
-3. Install, gate, build and publish `@qntx/ui-tokens` first. Answer the interactive 2FA challenge:
+3. Install, gate, build and publish `@qntx/ui-tokens` and `@qntx/ui-emoji` before `@qntx/ui`.
+   Answer the interactive 2FA challenge:
 
    ```sh
    bun install --frozen-lockfile
@@ -108,9 +114,12 @@ Never use this procedure to republish the existing `0.0.0` bootstrap entries.
    cd packages/ui-tokens
    bun run build
    npm publish --access public --ignore-scripts
+   cd ../ui-emoji
+   bun run build
+   npm publish --access public --ignore-scripts
    ```
 
-4. Build and publish `@qntx/ui` second:
+4. Build and publish `@qntx/ui` after both prerequisites are live:
 
    ```sh
    cd ../ui
@@ -118,13 +127,15 @@ Never use this procedure to republish the existing `0.0.0` bootstrap entries.
    npm publish --access public --ignore-scripts
    ```
 
-   If npm briefly reports that `@qntx/ui-tokens@0.1.0` is missing, wait for registry propagation and
-   retry the second publish. Never publish `@qntx/ui` before `@qntx/ui-tokens`.
+   If npm briefly reports that `@qntx/ui-tokens@0.1.0` or `@qntx/ui-emoji@0.1.0` is missing, wait
+   for registry propagation and retry `@qntx/ui`. Never publish `@qntx/ui` before `@qntx/ui-tokens`
+   and `@qntx/ui-emoji`.
 
-5. Verify both registry entries:
+5. Verify all three registry entries:
 
    ```sh
    npm view @qntx/ui-tokens@0.1.0 version
+   npm view @qntx/ui-emoji@0.1.0 version
    npm view @qntx/ui@0.1.0 version
    ```
 
@@ -132,23 +143,26 @@ Never use this procedure to republish the existing `0.0.0` bootstrap entries.
 
 Trusted publishing needs npm CLI `>=11.5.1` in the publishing workflow. The `npm trust` command
 itself needs npm `>=11.15.0`; use a current npm locally. The npm account needs 2FA, write access to
-each package, and the package must already exist. Both bootstrap package entries already exist, so
-no further manual publish is needed before this setup.
+each package, and each package must already exist. Configure `@qntx/ui-emoji` independently on its
+own npm package page alongside `@qntx/ui-tokens` and `@qntx/ui` (same repository and workflow
+filename, separate Trusted Publisher entry).
 
-Before configuring either package, list its existing trusted publishers:
+Before configuring any package, list its existing trusted publishers:
 
 ```sh
 npm trust list @qntx/ui-tokens
+npm trust list @qntx/ui-emoji
 npm trust list @qntx/ui
 ```
 
-An existing trusted publisher cannot be edited. If either package already has a GitHub trusted
+An existing trusted publisher cannot be edited. If any package already has a GitHub trusted
 publisher for this repository and workflow with an empty or missing environment, revoke that
 configuration before creating the correct one. A blank-environment publisher can match a job that
 never enters the protected `npm` environment, bypassing the environment boundary:
 
 ```sh
 npm trust revoke @qntx/ui-tokens --id <trust-id>
+npm trust revoke @qntx/ui-emoji --id <trust-id>
 npm trust revoke @qntx/ui --id <trust-id>
 ```
 
@@ -157,6 +171,7 @@ Otherwise configure one trusted publisher per package:
 
 ```sh
 npm trust github @qntx/ui-tokens --repo qntx/ui --file publish.yml --environment npm --allow-publish --yes
+npm trust github @qntx/ui-emoji --repo qntx/ui --file publish.yml --environment npm --allow-publish --yes
 npm trust github @qntx/ui --repo qntx/ui --file publish.yml --environment npm --allow-publish --yes
 ```
 
@@ -169,8 +184,8 @@ and complete the first publish within 2 days.
 The equivalent npmjs.com path for each package is **Packages → `<package>` → Settings → Trusted
 Publisher → Select your publisher → GitHub Actions**. Use organization `qntx`, repository `ui`,
 workflow filename `publish.yml`, environment name `npm`, and allow direct `npm publish`. Repeat it
-for `@qntx/ui-tokens` and `@qntx/ui`. The environment must match exactly: real tag publish jobs run
-as `environment: npm`, while the unprivileged pack jobs do not.
+independently for `@qntx/ui-tokens`, `@qntx/ui-emoji`, and `@qntx/ui`. The environment must match
+exactly: real tag publish jobs run as `environment: npm`, while the unprivileged pack jobs do not.
 
 The protected `npm` environment is part of the publishing boundary. It is restricted to `v*.*.*`
 tag deployments and requires reviewer approval. Publishing therefore needs both the immutable
@@ -215,9 +230,10 @@ validation does not wait for a production approval.
    and owner approval, then merge the release pull request.
 
 4. Return to `main` and create an annotated tag on the release pull request's merge commit SHA.
-   Never tag bare `main` HEAD: a later merge could move it. For `v0.1.0`, first confirm that both
-   npm trusted publishers exist; the tag must not be pushed before that setup. Replace
-   `<release-pr-number>` before running the exact first-release commands:
+   Never tag bare `main` HEAD: a later merge could move it. For `v0.1.0`, first confirm that all
+   three npm trusted publishers exist (`@qntx/ui-tokens`, `@qntx/ui-emoji`, and `@qntx/ui`); the
+   tag must not be pushed before that setup. Replace `<release-pr-number>` before running the exact
+   first-release commands:
 
    ```sh
    git switch main && git pull --ff-only
@@ -232,11 +248,12 @@ validation does not wait for a production approval.
    later releases, replacing `0.1.0` with the release version.
 
 5. The tag starts `.github/workflows/publish.yml`. Its verify job runs `tools/check-versions.ts`,
-   rejects unsupported prerelease shapes, checks that the tag equals the lockstep package versions, and
-   checks that the tagged commit is on `main`; `ui-tokens` then packs and publishes first, and `ui`
-   packs and publishes second. Stable versions publish to `latest` with provenance, while exact
-   `X.Y.Z-next.N` versions publish to `next` with provenance. If the manual fallback already
-   published a version, the publish step notices that it exists and skips it safely.
+   rejects unsupported prerelease shapes, checks that the tag equals all three lockstep package
+   versions and `@qntx/ui`'s exact optional `@qntx/ui-emoji` peer, and checks that the tagged commit
+   is on `main`; `ui-tokens` and `ui-emoji` then publish first, and `ui` publishes after both
+   succeed. Stable versions publish to `latest` with provenance, while exact `X.Y.Z-next.N`
+   versions publish to `next` with provenance. If the manual fallback already published a version,
+   the publish step notices that it exists and skips it safely.
 
 6. Watch and verify the release:
 
@@ -244,6 +261,7 @@ validation does not wait for a production approval.
    gh run list --branch v0.1.0 --limit 10
    gh run watch <publish-run-id> --exit-status
    npm view @qntx/ui-tokens@0.1.0 version
+   npm view @qntx/ui-emoji@0.1.0 version
    npm view @qntx/ui@0.1.0 version
    ```
 
