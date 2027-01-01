@@ -168,6 +168,7 @@ export function EmojiPickerGrid({
   const sectionRefs = useRef(new Map<string, HTMLElement>());
   const endReachedHeightRef = useRef(-1);
   const consumedFocusTicketRef = useRef(0);
+  const cellFocusedRef = useRef(false);
   const cols = normalizeColumns(columns, 8);
   const activeSourceKey = activeSource?.key;
   const prevSourceKeyRef = useRef(activeSourceKey);
@@ -187,6 +188,7 @@ export function EmojiPickerGrid({
   const rowLengths = indexedSections.flatMap((section) =>
     section.rows.map((row) => row.cells.length),
   );
+  const rowLayoutKey = rowLengths.join(",");
   const activeFocused = totalItems === 0 ? 0 : Math.min(focusedIndex, totalItems - 1);
   const showSearchEmpty = searching && results.length === 0;
   const showSourceEmpty =
@@ -200,8 +202,19 @@ export function EmojiPickerGrid({
     if (prevSourceKeyRef.current !== activeSourceKey) {
       prevSourceKeyRef.current = activeSourceKey;
       endReachedHeightRef.current = -1;
+      cellFocusedRef.current = false;
     }
   }, [activeSourceKey]);
+
+  useEffect(() => {
+    if (!cellFocusedRef.current || rowLayoutKey === "") {
+      return;
+    }
+    const active = document.activeElement;
+    if (active === null || active === document.body || active === document.documentElement) {
+      cellRefs.current.get(activeFocused)?.focus();
+    }
+  }, [activeFocused, rowLayoutKey]);
 
   useEffect(() => {
     const el = gridRef.current;
@@ -401,7 +414,17 @@ export function EmojiPickerGrid({
                           tabIndex={index === activeFocused ? 0 : -1}
                           aria-label={item.label}
                           onFocus={() => {
+                            cellFocusedRef.current = true;
                             setFocusedIndex(index);
+                          }}
+                          onBlur={(event) => {
+                            const next = event.relatedTarget;
+                            if (!(
+                              next instanceof HTMLTableCellElement &&
+                              gridRef.current?.contains(next) === true
+                            )) {
+                              cellFocusedRef.current = false;
+                            }
                           }}
                           onClick={() => {
                             selectItem(item);

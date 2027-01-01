@@ -3,7 +3,7 @@ import type { KeyboardEvent, MouseEvent, PointerEvent, ReactElement } from "reac
 
 import { useNavigation } from "../platform/navigation";
 import { useCn } from "../provider/ui-hooks";
-import { INTERACTIVE, owns } from "./interactive";
+import { insideSecondaryAction, INTERACTIVE, owns } from "./interactive";
 import type { PressableSurfaceProps } from "./pressable-surface.types";
 
 /**
@@ -159,8 +159,10 @@ export function PressableSurface({
   };
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>): void => {
-    if (owns(event)) {
-      downWasTouch.current = event.pointerType === "touch";
+    const ownsSurface = owns(event);
+    const secondaryChild = ownsSurface && insideSecondaryAction(event);
+    if (ownsSurface) {
+      downWasTouch.current = !secondaryChild && event.pointerType === "touch";
     }
     swallowClick.current = false;
     cancelHold();
@@ -172,7 +174,12 @@ export function PressableSurface({
     } else {
       clearPressed();
     }
-    if (event.pointerType !== "touch" || onLongPress === undefined || !owns(event)) {
+    if (
+      event.pointerType !== "touch" ||
+      onLongPress === undefined ||
+      !ownsSurface ||
+      secondaryChild
+    ) {
       return;
     }
     const { clientX: x, clientY: y, currentTarget } = event;

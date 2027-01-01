@@ -887,4 +887,142 @@ describe("emoji rendering", () => {
     fireEvent.keyDown(sticker, { key: " " });
     expect(onStickerMenu).toHaveBeenCalledTimes(3);
   });
+
+  it("redraws replacement canvas and rebinds ResizeObserver when paused EmojiImage swaps span to button", () => {
+    const activeObserved = new Set<Element>();
+    const disconnected: Element[] = [];
+    const callbacks = new Set<ResizeObserverCallback>();
+    class TrackingResizeObserver implements ResizeObserver {
+      private readonly cb: ResizeObserverCallback;
+      private readonly targets: Element[] = [];
+      constructor(callback: ResizeObserverCallback) {
+        this.cb = callback;
+        callbacks.add(callback);
+      }
+      observe(target: Element): void {
+        this.targets.push(target);
+        activeObserved.add(target);
+      }
+      unobserve(target: Element): void {
+        activeObserved.delete(target);
+      }
+      disconnect(): void {
+        for (const target of this.targets) {
+          activeObserved.delete(target);
+          disconnected.push(target);
+        }
+        callbacks.delete(this.cb);
+      }
+    }
+    vi.stubGlobal("ResizeObserver", TrackingResizeObserver);
+    const { drawImage } = stubCanvas2d();
+
+    try {
+      const { rerender } = renderWithUi(
+        <EmojiImage
+          src="https://cdn.example.test/custom/same.gif"
+          alt=":same:"
+          size="lg"
+          animate={false}
+          testID="swap-host"
+        />,
+      );
+
+      const initialHost = screen.getByTestId("swap-host");
+      expect(initialHost.tagName).toBe("SPAN");
+      expect(activeObserved.has(initialHost)).toBe(true);
+      const initialImg = initialHost.querySelector("img")!;
+      setNaturalSize(initialImg, 64, 64);
+      fireEvent.load(initialImg);
+      expect(drawImage).toHaveBeenCalledTimes(1);
+
+      rerender(
+        <UiProvider strings={testStrings}>
+          <EmojiImage
+            src="https://cdn.example.test/custom/same.gif"
+            alt=":same:"
+            size="lg"
+            animate={false}
+            onOpen={vi.fn()}
+            testID="swap-host"
+          />
+        </UiProvider>,
+      );
+
+      const nextHost = screen.getByTestId("swap-host");
+      expect(nextHost.tagName).toBe("BUTTON");
+      expect(disconnected).toContain(initialHost);
+      expect(activeObserved.has(nextHost)).toBe(true);
+
+      const replacementImg = nextHost.querySelector("img")!;
+      setNaturalSize(replacementImg, 64, 64);
+      fireEvent.load(replacementImg);
+      expect(drawImage).toHaveBeenCalledTimes(2);
+
+      mockHostRect(nextHost, 120, 120);
+      act(() => {
+        for (const cb of callbacks) {
+          cb([], {} as ResizeObserver);
+        }
+      });
+
+      const replacementCanvas = nextHost.querySelector("canvas");
+      expect(replacementCanvas).not.toBeNull();
+      expect(replacementCanvas!.width).toBe(120);
+      expect(replacementCanvas!.height).toBe(120);
+      expect(drawImage).toHaveBeenCalledTimes(3);
+      expect(drawImage).toHaveBeenLastCalledWith(replacementImg, 0, 0, 120, 120);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("excludes onLongPress-only EmojiImage from PressableSurface touch-hold timer while preserving quick tap", () => {
+    vi.useFakeTimers();
+    const nav = makeNavigation();
+    const onCardMenu = vi.fn();
+    const onStickerMenu = vi.fn();
+
+    try {
+      renderWithUi(
+        <NavigationContext value={nav}>
+          <PressableSurface href="/notes/1" onLongPress={onCardMenu} testID="card-surface">
+            <EmojiImage
+              src="https://cdn.example.test/custom/sticker.webp"
+              alt=":sticker:"
+              onLongPress={onStickerMenu}
+              testID="surface-sticker"
+            />
+          </PressableSurface>
+        </NavigationContext>,
+      );
+
+      const sticker = screen.getByTestId("surface-sticker");
+      const card = screen.getByTestId("card-surface");
+
+      fireEvent.pointerDown(sticker, { pointerType: "touch", clientX: 20, clientY: 20 });
+      act(() => {
+        vi.advanceTimersByTime(400);
+      });
+      fireEvent.contextMenu(sticker);
+      expect(onStickerMenu).toHaveBeenCalledTimes(1);
+      expect(onCardMenu).toHaveBeenCalledTimes(0);
+
+      fireEvent.pointerDown(sticker, { pointerType: "touch", clientX: 20, clientY: 20 });
+      fireEvent.pointerUp(sticker, { pointerType: "touch", clientX: 20, clientY: 20 });
+      fireEvent.click(sticker);
+      expect(nav.push).toHaveBeenCalledTimes(1);
+      expect(nav.push).toHaveBeenCalledWith("/notes/1");
+      expect(onStickerMenu).toHaveBeenCalledTimes(1);
+      expect(onCardMenu).toHaveBeenCalledTimes(0);
+
+      fireEvent.pointerDown(card, { pointerType: "touch", clientX: 5, clientY: 5 });
+      act(() => {
+        vi.advanceTimersByTime(400);
+      });
+      expect(onCardMenu).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

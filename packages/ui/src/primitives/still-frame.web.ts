@@ -93,7 +93,7 @@ export function useStillFrame(
         return;
       }
       loadedRef.current = true;
-      setFrame((prev) => (prev.width === next.width && prev.height === next.height ? prev : next));
+      setFrame({ width: next.width, height: next.height });
     },
     handleError: (): void => {
       setFailed(true);

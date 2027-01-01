@@ -1050,6 +1050,121 @@ describe("EmojiPicker (web)", () => {
     }
   });
 
+  it("preserves grid focus across media stacking reflows without stealing search focus", () => {
+    const callbacks: ResizeObserverCallback[] = [];
+    class ControlledResizeObserver implements ResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        callbacks.push(callback);
+      }
+      observe(): void {
+        // controlled manually by test
+      }
+      unobserve(): void {
+        // controlled manually by test
+      }
+      disconnect(): void {
+        // controlled manually by test
+      }
+    }
+    vi.stubGlobal("ResizeObserver", ControlledResizeObserver);
+    const styleSpy = mockGridPadding("0px");
+
+    try {
+      const mediaSource: EmojiPickerSource = {
+        key: "reflow-focus",
+        label: "Reflow",
+        sections: [
+          {
+            key: "rf-sec",
+            title: "Reflow",
+            layout: "media",
+            items: [
+              {
+                kind: "image",
+                key: "r1",
+                src: "https://cdn.example.test/r1.webp",
+                label: "item-0",
+                width: 1000,
+                height: 100,
+              },
+              {
+                kind: "image",
+                key: "r2",
+                src: "https://cdn.example.test/r2.webp",
+                label: "item-1",
+                width: 100,
+                height: 100,
+              },
+              {
+                kind: "image",
+                key: "r3",
+                src: "https://cdn.example.test/r3.webp",
+                label: "item-2",
+                width: 300,
+                height: 100,
+              },
+            ],
+          },
+        ],
+        search: () => [],
+      };
+
+      render(
+        <UiProvider strings={testStrings}>
+          <EmojiPicker.Root sources={[mediaSource]} strings={LOCALIZED} onSelect={vi.fn()}>
+            <EmojiPicker.Header>
+              <EmojiPicker.Search />
+            </EmojiPicker.Header>
+            <EmojiPicker.Grid columns={8} />
+          </EmojiPicker.Root>
+        </UiProvider>,
+      );
+
+      const grid = screen.getByTestId("emoji-picker-grid");
+      const input = screen.getByRole("searchbox", { name: "Rechercher" });
+      let currentWidth = 320;
+      Object.defineProperty(grid, "clientWidth", {
+        get: () => currentWidth,
+        configurable: true,
+      });
+
+      const triggerResize = (nextWidth: number): void => {
+        currentWidth = nextWidth;
+        act(() => {
+          for (const cb of callbacks) {
+            cb([], {} as ResizeObserver);
+          }
+        });
+      };
+
+      triggerResize(320);
+      screen.getByRole("cell", { name: "item-1" }).focus();
+      expect(document.activeElement).toBe(screen.getByRole("cell", { name: "item-1" }));
+
+      triggerResize(600);
+      const widenedItem1 = screen.getByRole("cell", { name: "item-1" });
+      expect(document.activeElement).toBe(widenedItem1);
+      fireEvent.keyDown(widenedItem1, { key: "ArrowLeft" });
+      expect(document.activeElement).toBe(screen.getByRole("cell", { name: "item-0" }));
+
+      widenedItem1.focus();
+      triggerResize(320);
+      const narrowedItem1 = screen.getByRole("cell", { name: "item-1" });
+      expect(document.activeElement).toBe(narrowedItem1);
+      fireEvent.keyDown(narrowedItem1, { key: "ArrowDown" });
+      expect(document.activeElement).toBe(screen.getByRole("cell", { name: "item-2" }));
+
+      input.focus();
+      triggerResize(600);
+      expect(document.activeElement).toBe(input);
+      triggerResize(320);
+      expect(document.activeElement).toBe(input);
+    } finally {
+      styleSpy.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("measures computed horizontal padding and uses pixel media gaps on web", () => {
     const callbacks: ResizeObserverCallback[] = [];
     class ControlledResizeObserver implements ResizeObserver {

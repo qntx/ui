@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import type { KeyboardEvent, ReactElement } from "react";
+import type { KeyboardEvent, ReactElement, RefCallback } from "react";
 
 import { useStillFrame } from "../primitives/still-frame";
 import { useCn } from "../provider/ui-hooks";
@@ -58,6 +58,7 @@ function EmojiImageFrame({
 }: EmojiImageFrameProps): ReactElement {
   const cn = useCn();
   const hostRef = useRef<HTMLElement | undefined>(undefined);
+  const [host, setHost] = useState<HTMLElement | undefined>(undefined);
   const [box, setBox] = useState({ width: boxPx, height: boxPx });
   const [failedSrc, setFailedSrc] = useState(false);
   const interactive = onOpen !== undefined || onLongPress !== undefined;
@@ -66,14 +67,18 @@ function EmojiImageFrame({
     box.width,
     box.height,
   );
+  const bindHost: RefCallback<HTMLElement> = (node) => {
+    const next = node ?? undefined;
+    hostRef.current = next;
+    setHost(next);
+  };
 
   useEffect(() => {
-    const node = hostRef.current;
-    if (node === undefined) {
+    if (host === undefined) {
       return undefined;
     }
     const update = (): void => {
-      const next = measureHostBox(node, boxPx);
+      const next = measureHostBox(host, boxPx);
       setBox((prev) => (prev.width === next.width && prev.height === next.height ? prev : next));
     };
     update();
@@ -81,11 +86,11 @@ function EmojiImageFrame({
       return undefined;
     }
     const observer = new ResizeObserver(update);
-    observer.observe(node);
+    observer.observe(host);
     return () => {
       observer.disconnect();
     };
-  }, [boxPx]);
+  }, [boxPx, host]);
 
   if (failedSrc || failed) {
     return (
@@ -157,9 +162,7 @@ function EmojiImageFrame({
   if (onOpen !== undefined) {
     return (
       <button
-        ref={(node) => {
-          hostRef.current = node ?? undefined;
-        }}
+        ref={bindHost}
         type="button"
         data-slot="emoji-image"
         data-animated={playing ? "true" : undefined}
@@ -191,14 +194,13 @@ function EmojiImageFrame({
     return (
       // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- secondary context-menu host must stay out of button/click ownership inside PressableSurface
       <span
-        ref={(node) => {
-          hostRef.current = node ?? undefined;
-        }}
+        ref={bindHost}
         // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- wraps img/canvas/EmojiAlt fallback box, not a bare <img>
         role="img"
         // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- keyboard users need focus to invoke Shift+F10 / ContextMenu without turning this into a button
         tabIndex={0}
         data-slot="emoji-image"
+        data-secondary-action=""
         data-animated={playing ? "true" : undefined}
         data-still={playing ? undefined : "true"}
         data-testid={testID}
@@ -221,9 +223,7 @@ function EmojiImageFrame({
 
   return (
     <span
-      ref={(node) => {
-        hostRef.current = node ?? undefined;
-      }}
+      ref={bindHost}
       data-slot="emoji-image"
       data-animated={playing ? "true" : undefined}
       data-still={playing ? undefined : "true"}
