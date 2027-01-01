@@ -16,6 +16,7 @@ import {
   chunkItems,
   DEFAULT_MEDIA_ROW_WIDTH,
   MEDIA_COLUMNS,
+  MEDIA_GAP,
   mediaItemAspect,
   mediaRowLayout,
   normalizeColumns,
@@ -65,7 +66,7 @@ function estimatedRowHeight(row: GridRow, listWidth: number): number {
   }
   if (row.layout === "media") {
     const { height, stacked } = mediaRowLayout(row.items.map(mediaItemAspect), listWidth);
-    return stacked ? height * row.items.length + 4 * row.items.length : height + 4;
+    return stacked ? height * row.items.length + MEDIA_GAP * row.items.length : height + MEDIA_GAP;
   }
   if (row.layout === "pack") {
     return Math.max(52, (listWidth - 12) / PACK_COLUMNS + 4);
@@ -215,12 +216,18 @@ export function EmojiPickerGrid({
       keyExtractor={(item) => item.key}
       onEndReached={activeSource?.onEndReached}
       onEndReachedThreshold={0.4}
-      onLayout={(event) => {
-        const next = event.nativeEvent.layout.width - 24;
-        if (next > 0) {
-          setListWidth(next);
-        }
-      }}
+      ListHeaderComponent={
+        <RNView
+          testID="emoji-picker-grid-content"
+          collapsable={false}
+          onLayout={(event) => {
+            const next = event.nativeEvent.layout.width;
+            if (next > 0) {
+              setListWidth(next);
+            }
+          }}
+        />
+      }
       onScrollToIndexFailed={({ averageItemLength, index }) => {
         const pending = pendingScrollRef.current;
         if (
@@ -335,7 +342,13 @@ export function EmojiPickerGrid({
             listWidth,
           );
           return (
-            <View className={stacked ? "flex-col gap-1 pb-1" : "flex-row gap-1 pb-1"}>
+            <RNView
+              style={{
+                flexDirection: stacked ? "column" : "row",
+                gap: MEDIA_GAP,
+                paddingBottom: MEDIA_GAP,
+              }}
+            >
               {item.items.map((entry, idx) => (
                 <RNView key={entry.key} style={{ width: widths[idx] ?? height, height }}>
                   <Pressable
@@ -369,7 +382,7 @@ export function EmojiPickerGrid({
                   </Pressable>
                 </RNView>
               ))}
-            </View>
+            </RNView>
           );
         }
         return (

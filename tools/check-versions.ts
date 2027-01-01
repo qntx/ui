@@ -31,6 +31,7 @@ type Manifest = {
 type ManifestFile = {
   readonly path: string;
   readonly manifest: Manifest;
+  readonly fixture: boolean;
 };
 
 type SpecEntry = {
@@ -81,14 +82,18 @@ function manifests(root: string): ManifestFile[] {
     return [];
   }
   const rootManifest = readManifest(rootPath);
-  const files: ManifestFile[] = [{ path: "package.json", manifest: rootManifest }];
+  const files: ManifestFile[] = [{ path: "package.json", manifest: rootManifest, fixture: false }];
   const seen = new Set<string>([rootPath]);
   for (const pattern of rootManifest.workspaces ?? []) {
     for (const directory of workspaceDirectories(root, pattern)) {
       const path = join(directory, "package.json");
       if (!seen.has(path) && existsSync(path)) {
         seen.add(path);
-        files.push({ path: path.slice(root.length + 1), manifest: readManifest(path) });
+        files.push({
+          path: path.slice(root.length + 1),
+          manifest: readManifest(path),
+          fixture: false,
+        });
       }
     }
   }
@@ -97,14 +102,21 @@ function manifests(root: string): ManifestFile[] {
     for (const entry of readdirSync(consumer, { withFileTypes: true })) {
       const path = join(consumer, entry.name, "package.json");
       if (entry.isDirectory() && existsSync(path)) {
-        files.push({ path: path.slice(root.length + 1), manifest: readManifest(path) });
+        files.push({
+          path: path.slice(root.length + 1),
+          manifest: readManifest(path),
+          fixture: true,
+        });
       }
     }
   }
   return files;
 }
 
-function parseSpec(spec: string): { identity?: string; normalized?: string; valid: boolean } {
+function parseSpec(
+  spec: string,
+  allowPackedTarball = false,
+): { identity?: string; normalized?: string; valid: boolean } {
   if (spec === "workspace:*") {
     return { valid: true };
   }
@@ -113,6 +125,9 @@ function parseSpec(spec: string): { identity?: string; normalized?: string; vali
   }
   const packed = PACKED_TARBALL.exec(spec);
   if (packed !== null) {
+    if (!allowPackedTarball) {
+      return { valid: false };
+    }
     const [, version] = packed;
     if (version === undefined) {
       return { valid: false };
@@ -160,7 +175,7 @@ export function checkVersions(
     }
   }
   const byIdentity = new Map<string, SpecEntry[]>();
-  for (const { path, manifest } of files) {
+  for (const { path, manifest, fixture } of files) {
     const isPublishable = manifest.private !== true && manifest.publishConfig !== undefined;
     for (const kind of [
       "dependencies",
@@ -175,25 +190,35 @@ export function checkVersions(
           );
           continue;
         }
-        const parsed = parseSpec(spec);
+        const parsed = parseSpec(spec, fixture);
         if (!parsed.valid) {
           errors.push(`${path}: ${kind}.${key}@${spec} is not an exact version`);
           continue;
         }
-        const identity = parsed.identity ?? key;
-        const internalVersion = internalVersions.get(identity);
+        const declaredInternalVersion = internalVersions.get(key);
         if (
           isPublishable &&
-          internalVersion !== undefined &&
-          parsed.normalized !== internalVersion
+          declaredInternalVersion !== undefined &&
+          spec !== declaredInternalVersion
         ) {
           errors.push(
-            `${path}: ${kind}.${key} must be the lockstep version ${internalVersion}, got ${spec}`,
+            `${path}: ${kind}.${key} must be the lockstep version ${declaredInternalVersion}, got ${spec}`,
+          );
+        }
+        if (
+          isPublishable &&
+          parsed.identity !== undefined &&
+          parsed.identity !== key &&
+          internalVersions.has(parsed.identity)
+        ) {
+          errors.push(
+            `${path}: ${kind}.${key} must not alias internal package ${parsed.identity} (${spec})`,
           );
         }
         if (spec === "workspace:*" || parsed.normalized === undefined) {
           continue;
         }
+        const identity = parsed.identity ?? key;
         const entry: SpecEntry = {
           key,
           identity,
@@ -254,7 +279,10 @@ export function checkVersions(
         }
         for (const runtimeKind of ["dependencies", "optionalDependencies"] as const) {
           for (const [depKey, depSpec] of Object.entries(manifest[runtimeKind] ?? {})) {
-            if (runtimeIdentity(depKey, depSpec) === "@qntx/ui-emoji") {
+            if (
+              depKey === "@qntx/ui-emoji" ||
+              runtimeIdentity(depKey, depSpec) === "@qntx/ui-emoji"
+            ) {
               errors.push(
                 `${path}: ${runtimeKind}.${depKey}: @qntx/ui-emoji must be an optional peerDependency, not a runtime dependency`,
               );

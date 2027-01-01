@@ -97,16 +97,20 @@ function hasImageUri(node: unknown, uri: string): boolean {
 function findMediaRow(node: {
   parent: { props?: Record<string, unknown>; children?: unknown[]; parent?: unknown } | null;
 }): {
-  className: string;
+  style: Record<string, unknown>;
   children: ReadonlyArray<{ props?: Record<string, unknown> }>;
 } {
   let cursor: { props?: Record<string, unknown>; children?: unknown[]; parent?: unknown } | null =
     node.parent;
   while (cursor !== null) {
-    const className = cursor.props?.["className"];
-    if (className === "flex-row gap-1 pb-1" || className === "flex-col gap-1 pb-1") {
+    const style = cursor.props?.["style"] as Record<string, unknown> | undefined;
+    if (
+      style !== undefined &&
+      (style["flexDirection"] === "row" || style["flexDirection"] === "column") &&
+      style["gap"] === 4
+    ) {
       return {
-        className,
+        style,
         children: (cursor.children ?? []) as ReadonlyArray<{ props?: Record<string, unknown> }>,
       };
     }
@@ -516,8 +520,8 @@ describe("EmojiPicker (native)", () => {
     await fireEvent.changeText(search, "fire");
 
     await fireEvent.press(screen.getByLabelText("Packs"));
-    const grid = screen.getByTestId("emoji-picker-grid");
-    await fireEvent(grid, "layout", { nativeEvent: { layout: { width: 428, height: 320 } } });
+    const contentProbe = screen.getByTestId("emoji-picker-grid-content");
+    await fireEvent(contentProbe, "layout", { nativeEvent: { layout: { width: 404, height: 0 } } });
     expect(screen.getByText("Custom")).toBeDefined();
     expect(screen.getByText("2 items")).toBeDefined();
     expect(screen.getAllByText("Owls").length).toBeGreaterThanOrEqual(2);
@@ -531,7 +535,7 @@ describe("EmojiPicker (native)", () => {
     await fireEvent.press(screen.getByLabelText("GIFs"));
     expect(screen.getByLabelText("wide gif")).toBeDefined();
     expect(screen.getByLabelText("square gif")).toBeDefined();
-    const mediaRow = findGridRow(screen.getByLabelText("wide gif"));
+    const mediaRow = findMediaRow(screen.getByLabelText("wide gif"));
     expect(mediaRow.children).toHaveLength(2);
     const [firstMedia, secondMedia] = mediaRow.children;
     expect(firstMedia?.props?.["style"]).toStrictEqual({ width: 300, height: 100 });
@@ -606,8 +610,8 @@ describe("EmojiPicker (native)", () => {
       </UiProvider>,
     );
 
-    const grid = screen.getByTestId("emoji-picker-grid");
-    await fireEvent(grid, "layout", { nativeEvent: { layout: { width: 344, height: 400 } } });
+    const contentProbe = screen.getByTestId("emoji-picker-grid-content");
+    await fireEvent(contentProbe, "layout", { nativeEvent: { layout: { width: 320, height: 0 } } });
 
     const pairRow = findMediaRow(screen.getByLabelText("u-wide"));
     const style0 = pairRow.children[0]?.props?.["style"] as { width: number; height: number };
@@ -617,7 +621,7 @@ describe("EmojiPicker (native)", () => {
     expect(style0.width + style1.width + 4).toBeLessThanOrEqual(320);
 
     const stackedRow = findMediaRow(screen.getByLabelText("e-huge"));
-    expect(stackedRow.className).toBe("flex-col gap-1 pb-1");
+    expect(stackedRow.style["flexDirection"]).toBe("column");
     const eStyle0 = stackedRow.children[0]?.props?.["style"] as { width: number; height: number };
     const eStyle1 = stackedRow.children[1]?.props?.["style"] as { width: number; height: number };
     expect(Number.isFinite(eStyle0.width)).toBe(true);
@@ -635,12 +639,63 @@ describe("EmojiPicker (native)", () => {
     }
     expect(onSelect).toHaveBeenCalledTimes(5);
 
-    await fireEvent(grid, "layout", { nativeEvent: { layout: { width: 28, height: 400 } } });
+    await fireEvent(contentProbe, "layout", { nativeEvent: { layout: { width: 4, height: 0 } } });
     const narrowRow = findMediaRow(screen.getByLabelText("u-wide"));
-    expect(narrowRow.className).toBe("flex-col gap-1 pb-1");
+    expect(narrowRow.style["flexDirection"]).toBe("column");
     const nStyle = narrowRow.children[0]?.props?.["style"] as { width: number; height: number };
     expect(Number.isFinite(nStyle.width)).toBe(true);
     expect(nStyle.width).toBeLessThanOrEqual(4);
+  });
+
+  it("measures inner content width with caller padding overrides and exact dp gap on native", async () => {
+    const mediaSource: EmojiPickerSource = {
+      key: "padded-media",
+      label: "Padded",
+      sections: [
+        {
+          key: "pad-sec",
+          title: "Pad",
+          layout: "media",
+          items: [
+            {
+              kind: "image",
+              key: "a1",
+              src: "https://cdn.example.test/a1.webp",
+              label: "sq-1",
+              width: 100,
+              height: 100,
+            },
+            {
+              kind: "image",
+              key: "a2",
+              src: "https://cdn.example.test/a2.webp",
+              label: "sq-2",
+              width: 100,
+              height: 100,
+            },
+          ],
+        },
+      ],
+    };
+
+    await render(
+      <UiProvider strings={testStrings}>
+        <EmojiPicker.Root sources={[mediaSource]} strings={LOCALIZED} onSelect={jest.fn()}>
+          <EmojiPicker.Grid columns={6} className="px-8" />
+        </EmojiPicker.Root>
+      </UiProvider>,
+    );
+
+    const grid = screen.getByTestId("emoji-picker-grid");
+    expect(grid.props["className"]).toContain("px-8");
+    const contentProbe = screen.getByTestId("emoji-picker-grid-content");
+    await fireEvent(contentProbe, "layout", { nativeEvent: { layout: { width: 280, height: 0 } } });
+
+    const mediaRow = findMediaRow(screen.getByLabelText("sq-1"));
+    expect(mediaRow.style).toStrictEqual({ flexDirection: "row", gap: 4, paddingBottom: 4 });
+    const [first, second] = mediaRow.children;
+    expect(first?.props?.["style"]).toStrictEqual({ width: 138, height: 138 });
+    expect(second?.props?.["style"]).toStrictEqual({ width: 138, height: 138 });
   });
 
   it("preserves empty actionable pack headers on native alongside ordinary empty sources", async () => {

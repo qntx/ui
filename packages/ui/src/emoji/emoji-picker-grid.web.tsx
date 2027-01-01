@@ -13,6 +13,7 @@ import {
   chunkItems,
   DEFAULT_MEDIA_ROW_WIDTH,
   MEDIA_COLUMNS,
+  MEDIA_GAP,
   mediaItemAspect,
   mediaRowLayout,
   nextGridIndex,
@@ -27,6 +28,16 @@ import type {
 } from "./emoji-picker.types";
 
 type IndexedItem = { readonly item: EmojiPickerItem; readonly index: number };
+type DisplayCell = {
+  readonly item: EmojiPickerItem;
+  readonly index: number;
+  readonly width: number | undefined;
+  readonly height: number | undefined;
+};
+type DisplayRow = {
+  readonly key: string;
+  readonly cells: ReadonlyArray<DisplayCell>;
+};
 type IndexedSection = {
   readonly key: string;
   readonly title: string;
@@ -36,12 +47,22 @@ type IndexedSection = {
   readonly kicker: string | undefined;
   readonly subtitle: string | undefined;
   readonly action: EmojiPickerSectionAction | undefined;
-  readonly rows: ReadonlyArray<ReadonlyArray<IndexedItem>>;
+  readonly rows: ReadonlyArray<DisplayRow>;
 };
+
+function parsePx(value: string): number {
+  const trimmed = value.trim();
+  if (trimmed === "") {
+    return 0;
+  }
+  const parsed = Number(trimmed.endsWith("px") ? trimmed.slice(0, -2) : trimmed);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+}
 
 function buildIndexedSections(
   sections: ReadonlyArray<EmojiPickerSection>,
   cols: number,
+  gridWidth: number,
 ): { readonly sections: IndexedSection[]; readonly total: number } {
   let cursor = 0;
   const indexed: IndexedSection[] = [];
@@ -54,6 +75,56 @@ function buildIndexedSections(
       items.push({ item, index: cursor });
       cursor += 1;
     }
+    const rawRows = chunkItems(items, sectionCols);
+    const rows: DisplayRow[] = [];
+    if (layout === "media") {
+      for (const row of rawRows) {
+        const mediaLayout = mediaRowLayout(
+          row.map(({ item }) => mediaItemAspect(item)),
+          gridWidth,
+        );
+        if (mediaLayout.stacked) {
+          for (let i = 0; i < row.length; i += 1) {
+            const entry = row[i];
+            if (entry !== undefined) {
+              rows.push({
+                key: entry.item.key,
+                cells: [
+                  {
+                    item: entry.item,
+                    index: entry.index,
+                    width: mediaLayout.widths[i],
+                    height: mediaLayout.height,
+                  },
+                ],
+              });
+            }
+          }
+        } else {
+          rows.push({
+            key: row[0]?.item.key ?? section.key,
+            cells: row.map((entry, i) => ({
+              item: entry.item,
+              index: entry.index,
+              width: mediaLayout.widths[i],
+              height: mediaLayout.height,
+            })),
+          });
+        }
+      }
+    } else {
+      for (const row of rawRows) {
+        rows.push({
+          key: row[0]?.item.key ?? section.key,
+          cells: row.map((entry) => ({
+            item: entry.item,
+            index: entry.index,
+            width: undefined,
+            height: undefined,
+          })),
+        });
+      }
+    }
     indexed.push({
       key: section.key,
       title: section.title,
@@ -63,7 +134,7 @@ function buildIndexedSections(
       kicker: section.kicker,
       subtitle: section.subtitle,
       action: section.action,
-      rows: chunkItems(items, sectionCols),
+      rows,
     });
   }
   return { sections: indexed, total: cursor };
@@ -108,10 +179,22 @@ export function EmojiPickerGrid({
       : []
     : (activeSource?.sections ?? []);
 
-  const hasMediaLayout = sections.some((section) => section.layout === "media");
-  const { sections: indexedSections, total: totalItems } = buildIndexedSections(sections, cols);
-  const rowLengths = indexedSections.flatMap((section) => section.rows.map((row) => row.length));
+  const { sections: indexedSections, total: totalItems } = buildIndexedSections(
+    sections,
+    cols,
+    gridWidth,
+  );
+  const rowLengths = indexedSections.flatMap((section) =>
+    section.rows.map((row) => row.cells.length),
+  );
   const activeFocused = totalItems === 0 ? 0 : Math.min(focusedIndex, totalItems - 1);
+  const showSearchEmpty = searching && results.length === 0;
+  const showSourceEmpty =
+    !searching &&
+    sections.length === 0 &&
+    activeSource?.loading !== true &&
+    activeSource?.empty !== undefined;
+  const showingGrid = !showSearchEmpty && !showSourceEmpty;
 
   useEffect(() => {
     if (prevSourceKeyRef.current !== activeSourceKey) {
@@ -122,11 +205,12 @@ export function EmojiPickerGrid({
 
   useEffect(() => {
     const el = gridRef.current;
-    if (!hasMediaLayout || el === null) {
+    if (!showingGrid || el === null) {
       return undefined;
     }
     const update = (): void => {
-      const next = el.clientWidth - 24;
+      const computed = globalThis.getComputedStyle(el);
+      const next = el.clientWidth - parsePx(computed.paddingLeft) - parsePx(computed.paddingRight);
       if (next > 0) {
         setGridWidth(next);
       }
@@ -140,7 +224,7 @@ export function EmojiPickerGrid({
     return () => {
       observer.disconnect();
     };
-  }, [hasMediaLayout]);
+  }, [showingGrid]);
 
   useEffect(() => {
     if (gridFocusTicket === consumedFocusTicketRef.current) {
@@ -162,7 +246,7 @@ export function EmojiPickerGrid({
     }
   }, [activeCategory, categoryScrollTicket, searching]);
 
-  if (searching && results.length === 0) {
+  if (showSearchEmpty) {
     return (
       <div
         data-slot="emoji-picker-empty"
@@ -176,12 +260,7 @@ export function EmojiPickerGrid({
     );
   }
 
-  if (
-    !searching &&
-    sections.length === 0 &&
-    activeSource?.loading !== true &&
-    activeSource?.empty !== undefined
-  ) {
+  if (showSourceEmpty) {
     return (
       <div
         data-slot="emoji-picker-empty"
@@ -293,123 +372,107 @@ export function EmojiPickerGrid({
             {section.rows.length > 0 ? (
               /* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-to-interactive-role -- ARIA APG grid pattern uses <table role="grid"> with roving-tabindex cells. */
               <table role="grid" aria-label={section.title} className="w-full">
-                <tbody className="flex flex-col gap-1">
-                  {section.rows.map((row) => {
-                    const mediaLayout =
-                      section.layout === "media"
-                        ? mediaRowLayout(
-                            row.map(({ item }) => mediaItemAspect(item)),
-                            gridWidth,
-                          )
-                        : undefined;
-                    return (
-                      <tr
-                        key={row[0]?.item.key ?? section.key}
-                        className={
-                          section.layout === "media"
-                            ? mediaLayout?.stacked === true
-                              ? "flex flex-col gap-1"
-                              : "flex flex-row gap-1"
-                            : "grid gap-1"
-                        }
-                        style={
-                          section.layout === "media"
-                            ? undefined
-                            : {
-                                gridTemplateColumns: `repeat(${section.columns}, minmax(0, 1fr))`,
-                              }
-                        }
-                      >
-                        {row.map(({ item, index }, rowCol) => {
-                          const cellWidth = mediaLayout?.widths[rowCol];
-                          const cellHeight = mediaLayout?.height;
-                          return (
-                            <td
-                              key={item.key}
-                              ref={(node) => {
-                                if (node === null) {
-                                  cellRefs.current.delete(index);
-                                } else {
-                                  cellRefs.current.set(index, node);
-                                }
-                              }}
-                              tabIndex={index === activeFocused ? 0 : -1}
-                              aria-label={item.label}
-                              onFocus={() => {
-                                setFocusedIndex(index);
-                              }}
-                              onClick={() => {
-                                selectItem(item);
-                              }}
-                              onContextMenu={
-                                longPressItem === undefined
-                                  ? undefined
-                                  : (event) => {
-                                      event.preventDefault();
-                                      longPressItem(item);
-                                    }
-                              }
-                              onKeyDown={(event) => {
-                                if (event.key === "Enter" || event.key === " ") {
+                <tbody
+                  className={section.layout === "media" ? "flex flex-col" : "flex flex-col gap-1"}
+                  style={section.layout === "media" ? { gap: MEDIA_GAP } : undefined}
+                >
+                  {section.rows.map((row) => (
+                    <tr
+                      key={row.key}
+                      className={section.layout === "media" ? "flex flex-row" : "grid gap-1"}
+                      style={
+                        section.layout === "media"
+                          ? { gap: MEDIA_GAP }
+                          : {
+                              gridTemplateColumns: `repeat(${section.columns}, minmax(0, 1fr))`,
+                            }
+                      }
+                    >
+                      {row.cells.map(({ item, index, width: cellWidth, height: cellHeight }) => (
+                        <td
+                          key={item.key}
+                          ref={(node) => {
+                            if (node === null) {
+                              cellRefs.current.delete(index);
+                            } else {
+                              cellRefs.current.set(index, node);
+                            }
+                          }}
+                          tabIndex={index === activeFocused ? 0 : -1}
+                          aria-label={item.label}
+                          onFocus={() => {
+                            setFocusedIndex(index);
+                          }}
+                          onClick={() => {
+                            selectItem(item);
+                          }}
+                          onContextMenu={
+                            longPressItem === undefined
+                              ? undefined
+                              : (event) => {
                                   event.preventDefault();
-                                  selectItem(item);
-                                  return;
+                                  longPressItem(item);
                                 }
-                                const next = nextGridIndex(index, event.key, rowLengths);
-                                if (next === undefined) {
-                                  return;
-                                }
-                                event.preventDefault();
-                                if (next === -1) {
-                                  requestSearchFocus();
-                                } else {
-                                  setFocusedIndex(next);
-                                  cellRefs.current.get(next)?.focus();
-                                }
-                              }}
-                              style={
-                                mediaLayout === undefined
-                                  ? undefined
-                                  : { width: cellWidth, height: cellHeight }
-                              }
-                              className={
+                          }
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter" || event.key === " ") {
+                              event.preventDefault();
+                              selectItem(item);
+                              return;
+                            }
+                            const next = nextGridIndex(index, event.key, rowLengths);
+                            if (next === undefined) {
+                              return;
+                            }
+                            event.preventDefault();
+                            if (next === -1) {
+                              requestSearchFocus();
+                            } else {
+                              setFocusedIndex(next);
+                              cellRefs.current.get(next)?.focus();
+                            }
+                          }}
+                          style={
+                            section.layout === "media"
+                              ? { width: cellWidth, height: cellHeight }
+                              : undefined
+                          }
+                          className={
+                            section.layout === "media"
+                              ? "hover:bg-hover focus-visible:outline-ink flex shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg p-0 focus-visible:outline-2 focus-visible:-outline-offset-2"
+                              : section.layout === "pack"
+                                ? "hover:bg-hover focus-visible:outline-ink flex aspect-square min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl p-1 focus-visible:outline-2 focus-visible:-outline-offset-2"
+                                : "hover:bg-hover focus-visible:outline-ink flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl p-1 focus-visible:outline-2 focus-visible:-outline-offset-2"
+                          }
+                        >
+                          {item.kind === "glyph" ? (
+                            <Emoji
+                              glyph={item.glyph}
+                              size={section.layout === "pack" ? "xl" : "md"}
+                              decorative
+                              animate={animate}
+                            />
+                          ) : (
+                            <EmojiImage
+                              src={item.src}
+                              stillSrc={item.stillSrc}
+                              alt={item.label}
+                              size={
                                 section.layout === "media"
-                                  ? "hover:bg-hover focus-visible:outline-ink flex shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg p-0 focus-visible:outline-2 focus-visible:-outline-offset-2"
+                                  ? "2xl"
                                   : section.layout === "pack"
-                                    ? "hover:bg-hover focus-visible:outline-ink flex aspect-square min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl p-1 focus-visible:outline-2 focus-visible:-outline-offset-2"
-                                    : "hover:bg-hover focus-visible:outline-ink flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl p-1 focus-visible:outline-2 focus-visible:-outline-offset-2"
+                                    ? "xl"
+                                    : "md"
                               }
-                            >
-                              {item.kind === "glyph" ? (
-                                <Emoji
-                                  glyph={item.glyph}
-                                  size={section.layout === "pack" ? "xl" : "md"}
-                                  decorative
-                                  animate={animate}
-                                />
-                              ) : (
-                                <EmojiImage
-                                  src={item.src}
-                                  stillSrc={item.stillSrc}
-                                  alt={item.label}
-                                  size={
-                                    section.layout === "media"
-                                      ? "2xl"
-                                      : section.layout === "pack"
-                                        ? "xl"
-                                        : "md"
-                                  }
-                                  decorative
-                                  animate={animate}
-                                  className={section.layout === "media" ? "size-full" : undefined}
-                                />
-                              )}
-                            </td>
-                          );
-                        })}
-                      </tr>
-                    );
-                  })}
+                              decorative
+                              animate={animate}
+                              className={section.layout === "media" ? "size-full" : undefined}
+                            />
+                          )}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             ) : null}

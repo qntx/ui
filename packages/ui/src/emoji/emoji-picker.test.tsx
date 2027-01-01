@@ -1,5 +1,5 @@
 // @spec EMOJI-PICKER
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 
@@ -125,6 +125,16 @@ function PickerHarness({
       </EmojiPicker.Root>
     </UiProvider>
   );
+}
+
+function mockGridPadding(paddingPx: string): ReturnType<typeof vi.spyOn> {
+  const origGetComputedStyle = globalThis.getComputedStyle;
+  return vi.spyOn(globalThis, "getComputedStyle").mockImplementation((el: Element) => {
+    if (el instanceof HTMLElement && el.dataset["testid"] === "emoji-picker-grid") {
+      return { paddingLeft: paddingPx, paddingRight: paddingPx } as CSSStyleDeclaration;
+    }
+    return origGetComputedStyle(el);
+  });
 }
 
 describe("EmojiPicker (web)", () => {
@@ -861,7 +871,11 @@ describe("EmojiPicker (web)", () => {
     );
 
     const rows = screen.getByTestId("emoji-picker-section-fit-sec").querySelectorAll("tr");
-    expect(rows).toHaveLength(3);
+    expect(rows).toHaveLength(4);
+    expect(rows[0]?.querySelectorAll("td")).toHaveLength(2);
+    expect(rows[1]?.querySelectorAll("td")).toHaveLength(1);
+    expect(rows[2]?.querySelectorAll("td")).toHaveLength(1);
+    expect(rows[3]?.querySelectorAll("td")).toHaveLength(1);
 
     const uWide = screen.getByRole("cell", { name: "u-wide" });
     const uSquare = screen.getByRole("cell", { name: "u-square" });
@@ -871,7 +885,6 @@ describe("EmojiPicker (web)", () => {
     expect(Number.isFinite(wSquare)).toBe(true);
     expect(wWide + wSquare + 4).toBeLessThanOrEqual(320);
 
-    expect(rows[1]?.className).toContain("flex-col");
     const eHuge = screen.getByRole("cell", { name: "e-huge" });
     const eUnit = screen.getByRole("cell", { name: "e-unit" });
     expect(Number.isFinite(Number(eHuge.style.width.replace("px", "")))).toBe(true);
@@ -887,6 +900,232 @@ describe("EmojiPicker (web)", () => {
       fireEvent.click(cell);
     }
     expect(onSelect).toHaveBeenCalledTimes(5);
+  });
+
+  it("navigates stacked media pairs vertically across resize transitions on web", () => {
+    const callbacks: ResizeObserverCallback[] = [];
+    class ControlledResizeObserver implements ResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        callbacks.push(callback);
+      }
+      observe(): void {
+        // controlled manually by test
+      }
+      unobserve(): void {
+        // controlled manually by test
+      }
+      disconnect(): void {
+        // controlled manually by test
+      }
+    }
+    vi.stubGlobal("ResizeObserver", ControlledResizeObserver);
+    const styleSpy = mockGridPadding("0px");
+
+    try {
+      const mediaSource: EmojiPickerSource = {
+        key: "stacked-nav",
+        label: "Stacked",
+        sections: [
+          {
+            key: "stack-sec",
+            title: "Stack",
+            layout: "media",
+            items: [
+              {
+                kind: "image",
+                key: "s1",
+                src: "https://cdn.example.test/s1.webp",
+                label: "item-0",
+                width: 1000,
+                height: 100,
+              },
+              {
+                kind: "image",
+                key: "s2",
+                src: "https://cdn.example.test/s2.webp",
+                label: "item-1",
+                width: 100,
+                height: 100,
+              },
+              {
+                kind: "image",
+                key: "s3",
+                src: "https://cdn.example.test/s3.webp",
+                label: "item-2",
+                width: 300,
+                height: 100,
+              },
+            ],
+          },
+        ],
+        search: () => [],
+      };
+
+      render(
+        <UiProvider strings={testStrings}>
+          <EmojiPicker.Root sources={[mediaSource]} strings={LOCALIZED} onSelect={vi.fn()}>
+            <EmojiPicker.Header>
+              <EmojiPicker.Search />
+            </EmojiPicker.Header>
+            <EmojiPicker.Grid columns={8} />
+          </EmojiPicker.Root>
+        </UiProvider>,
+      );
+
+      const grid = screen.getByTestId("emoji-picker-grid");
+      const input = screen.getByRole("searchbox", { name: "Rechercher" });
+      let currentWidth = 320;
+      Object.defineProperty(grid, "clientWidth", {
+        get: () => currentWidth,
+        configurable: true,
+      });
+
+      const triggerResize = (nextWidth: number): void => {
+        currentWidth = nextWidth;
+        act(() => {
+          for (const cb of callbacks) {
+            cb([], {} as ResizeObserver);
+          }
+        });
+      };
+
+      triggerResize(320);
+      let rows = screen.getByTestId("emoji-picker-section-stack-sec").querySelectorAll("tr");
+      expect(rows).toHaveLength(3);
+      expect(rows[0]?.querySelectorAll("td")).toHaveLength(1);
+      expect(rows[1]?.querySelectorAll("td")).toHaveLength(1);
+      expect(rows[2]?.querySelectorAll("td")).toHaveLength(1);
+
+      const c0 = screen.getByRole("cell", { name: "item-0" });
+      const c1 = screen.getByRole("cell", { name: "item-1" });
+      const c2 = screen.getByRole("cell", { name: "item-2" });
+
+      c0.focus();
+      fireEvent.keyDown(c0, { key: "ArrowDown" });
+      expect(document.activeElement).toBe(c1);
+      fireEvent.keyDown(c1, { key: "ArrowDown" });
+      expect(document.activeElement).toBe(c2);
+      fireEvent.keyDown(c2, { key: "ArrowUp" });
+      expect(document.activeElement).toBe(c1);
+      fireEvent.keyDown(c1, { key: "ArrowUp" });
+      expect(document.activeElement).toBe(c0);
+      fireEvent.keyDown(c0, { key: "ArrowUp" });
+      expect(document.activeElement).toBe(input);
+
+      c0.focus();
+      fireEvent.keyDown(c0, { key: "ArrowRight" });
+      expect(document.activeElement).toBe(c1);
+      fireEvent.keyDown(c1, { key: "ArrowRight" });
+      expect(document.activeElement).toBe(c2);
+
+      triggerResize(600);
+      rows = screen.getByTestId("emoji-picker-section-stack-sec").querySelectorAll("tr");
+      expect(rows).toHaveLength(2);
+      expect(rows[0]?.querySelectorAll("td")).toHaveLength(2);
+      expect(rows[1]?.querySelectorAll("td")).toHaveLength(1);
+
+      const p0 = screen.getByRole("cell", { name: "item-0" });
+      const p1 = screen.getByRole("cell", { name: "item-1" });
+      const p2 = screen.getByRole("cell", { name: "item-2" });
+      p0.focus();
+      fireEvent.keyDown(p0, { key: "ArrowDown" });
+      expect(document.activeElement).toBe(p2);
+      p0.focus();
+      fireEvent.keyDown(p0, { key: "ArrowRight" });
+      expect(document.activeElement).toBe(p1);
+      fireEvent.keyDown(p1, { key: "ArrowUp" });
+      expect(document.activeElement).toBe(input);
+
+      triggerResize(320);
+      rows = screen.getByTestId("emoji-picker-section-stack-sec").querySelectorAll("tr");
+      expect(rows).toHaveLength(3);
+      const s0 = screen.getByRole("cell", { name: "item-0" });
+      const s1 = screen.getByRole("cell", { name: "item-1" });
+      s0.focus();
+      fireEvent.keyDown(s0, { key: "ArrowDown" });
+      expect(document.activeElement).toBe(s1);
+    } finally {
+      styleSpy.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("measures computed horizontal padding and uses pixel media gaps on web", () => {
+    const callbacks: ResizeObserverCallback[] = [];
+    class ControlledResizeObserver implements ResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        callbacks.push(callback);
+      }
+      observe(): void {
+        // controlled manually by test
+      }
+      unobserve(): void {
+        // controlled manually by test
+      }
+      disconnect(): void {
+        // controlled manually by test
+      }
+    }
+    vi.stubGlobal("ResizeObserver", ControlledResizeObserver);
+    const styleSpy = mockGridPadding("32px");
+
+    try {
+      const mediaSource: EmojiPickerSource = {
+        key: "padded-media",
+        label: "Padded",
+        sections: [
+          {
+            key: "pad-sec",
+            title: "Pad",
+            layout: "media",
+            items: [
+              {
+                kind: "image",
+                key: "a1",
+                src: "https://cdn.example.test/a1.webp",
+                label: "sq-1",
+                width: 100,
+                height: 100,
+              },
+              {
+                kind: "image",
+                key: "a2",
+                src: "https://cdn.example.test/a2.webp",
+                label: "sq-2",
+                width: 100,
+                height: 100,
+              },
+            ],
+          },
+        ],
+      };
+
+      render(
+        <UiProvider strings={testStrings}>
+          <EmojiPicker.Root sources={[mediaSource]} strings={LOCALIZED} onSelect={vi.fn()}>
+            <EmojiPicker.Grid columns={8} className="px-8" />
+          </EmojiPicker.Root>
+        </UiProvider>,
+      );
+
+      const grid = screen.getByTestId("emoji-picker-grid");
+      Object.defineProperty(grid, "clientWidth", { value: 344, configurable: true });
+      act(() => {
+        for (const cb of callbacks) {
+          cb([], {} as ResizeObserver);
+        }
+      });
+
+      const cell1 = screen.getByRole("cell", { name: "sq-1" });
+      const cell2 = screen.getByRole("cell", { name: "sq-2" });
+      expect(cell1.style.width).toBe("138px");
+      expect(cell2.style.width).toBe("138px");
+      const row = screen.getByTestId("emoji-picker-section-pad-sec").querySelector("tr")!;
+      expect(row.style.gap).toBe("4px");
+    } finally {
+      styleSpy.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 
   it("preserves empty actionable pack headers without an empty grid while keeping ordinary empty sources", () => {

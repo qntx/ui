@@ -10,6 +10,24 @@ import type { StillFrame } from "./still-frame.types";
  * frame. The bitmap carries the source's aspect ratio — CSS only clamps the box. Drawing is for
  * display only — no CORS read-back is needed.
  */
+function computeFrame(
+  img: HTMLImageElement,
+  boxWidth: number,
+  boxHeight: number,
+): { readonly width: number; readonly height: number } | undefined {
+  if (img.naturalWidth === 0 || img.naturalHeight === 0) {
+    return undefined;
+  }
+  const dpr = globalThis.devicePixelRatio || 1;
+  const targetW = Number.isFinite(boxWidth) && boxWidth > 0 ? boxWidth : img.naturalWidth;
+  const targetH = Number.isFinite(boxHeight) && boxHeight > 0 ? boxHeight : img.naturalHeight;
+  const fit = Math.min(targetW / img.naturalWidth, targetH / img.naturalHeight);
+  return {
+    width: Math.max(1, Math.round(img.naturalWidth * fit * dpr)),
+    height: Math.max(1, Math.round(img.naturalHeight * fit * dpr)),
+  };
+}
+
 export function useStillFrame(
   animate: boolean,
   boxWidth: number,
@@ -17,8 +35,24 @@ export function useStillFrame(
 ): StillFrame<HTMLImageElement, HTMLCanvasElement> {
   const imgRef = useRef<HTMLImageElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const loadedRef = useRef(false);
   const [frame, setFrame] = useState({ width: 0, height: 0 });
   const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (!loadedRef.current) {
+      return;
+    }
+    const img = imgRef.current;
+    if (img === null) {
+      return;
+    }
+    const next = computeFrame(img, boxWidth, boxHeight);
+    if (next === undefined) {
+      return;
+    }
+    setFrame((prev) => (prev.width === next.width && prev.height === next.height ? prev : next));
+  }, [boxWidth, boxHeight]);
 
   useEffect(() => {
     if (animate || frame.width === 0 || frame.height === 0) {
@@ -51,15 +85,15 @@ export function useStillFrame(
     failed,
     handleLoad: (): void => {
       const img = imgRef.current;
-      if (img === null || img.naturalWidth === 0 || img.naturalHeight === 0) {
+      if (img === null) {
         return;
       }
-      const dpr = globalThis.devicePixelRatio || 1;
-      const fit = Math.min(boxWidth / img.naturalWidth, boxHeight / img.naturalHeight);
-      setFrame({
-        width: Math.round(img.naturalWidth * fit * dpr),
-        height: Math.round(img.naturalHeight * fit * dpr),
-      });
+      const next = computeFrame(img, boxWidth, boxHeight);
+      if (next === undefined) {
+        return;
+      }
+      loadedRef.current = true;
+      setFrame((prev) => (prev.width === next.width && prev.height === next.height ? prev : next));
     },
     handleError: (): void => {
       setFailed(true);

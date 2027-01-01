@@ -15,7 +15,7 @@ import { safeEmojiUrl } from "./emoji-url";
 export const PACK_COLUMNS = 4;
 export const MEDIA_COLUMNS = 2;
 export const DEFAULT_MEDIA_ROW_WIDTH = 320;
-const MEDIA_GAP = 4;
+export const MEDIA_GAP = 4;
 const MEDIA_ROW_MIN = 80;
 const MEDIA_ROW_MAX = 240;
 const MIN_MEDIA_CELL_WIDTH = 48;
