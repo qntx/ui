@@ -1,11 +1,13 @@
 // @spec EMOJI-PICKER
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { testStrings } from "../../test-support/strings";
 import { UiProvider } from "../provider/ui-provider";
 import { mediaRowLayout, sanitizePickerSources } from "./emoji-picker-model";
+import { EmojiAssetsProvider } from "./index";
+import type { EmojiAssets } from "./index";
 import { createUnicodeEmojiSource, EmojiPicker } from "./picker";
 import type { EmojiPickerItem, EmojiPickerSource, EmojiPickerStrings, SkinTone } from "./picker";
 
@@ -190,7 +192,11 @@ describe("EmojiPicker (web)", () => {
     const animalsTab = screen.getByRole("tab", { name: "Animaux" });
     fireEvent.click(animalsTab);
     expect(animalsTab.getAttribute("aria-selected")).toBe("true");
+    expect(
+      screen.getByTestId("emoji-picker-section-animals").querySelectorAll("td").length,
+    ).toBeGreaterThan(0);
 
+    fireEvent.click(screen.getByRole("tab", { name: "Recents" }));
     fireEvent.click(screen.getByRole("button", { name: "Teinte" }));
     fireEvent.click(screen.getByRole("radio", { name: "Foncee" }));
     const thumbs = recentSection.querySelector("td");
@@ -1567,4 +1573,442 @@ describe("EmojiPicker (web)", () => {
     const s1 = screen.getByTestId("emoji-picker-section-s1");
     expect(s1.querySelector("tr")?.style.gridTemplateColumns).toBe("repeat(4, minmax(0, 1fr))");
   });
+
+  it("windows the full Unicode catalog on cold open and updates the window on category jump and scroll", async () => {
+    const onSelect = vi.fn();
+    const onEndReached = vi.fn();
+    const stillSpy = vi.fn((sha256: string) => `/emoji/160/${sha256}.webp`);
+    const assets: EmojiAssets = {
+      still: stillSpy,
+      animated: () => undefined,
+    };
+    const baseUnicode = createUnicodeEmojiSource({ locale: "en", strings: LOCALIZED });
+    const totalCatalogItems = baseUnicode.sections.reduce(
+      (sum, section) => sum + section.items.length,
+      0,
+    );
+    expect(totalCatalogItems).toBeGreaterThanOrEqual(1800);
+
+    const unicode: EmojiPickerSource = {
+      ...baseUnicode,
+      onEndReached,
+    };
+
+    render(
+      <UiProvider strings={testStrings}>
+        <EmojiAssetsProvider value={assets}>
+          <EmojiPicker.Root sources={[unicode]} strings={LOCALIZED} onSelect={onSelect}>
+            <EmojiPicker.Header>
+              <EmojiPicker.Search />
+            </EmojiPicker.Header>
+            <EmojiPicker.Tabs />
+            <EmojiPicker.Grid columns={8} />
+          </EmojiPicker.Root>
+        </EmojiAssetsProvider>
+      </UiProvider>,
+    );
+
+    const grid = screen.getByTestId("emoji-picker-grid");
+    const initialCells = screen.getAllByRole("cell");
+    expect(initialCells.length).toBeGreaterThan(0);
+    expect(initialCells.length).toBeLessThan(120);
+    await waitFor(() => {
+      const imgs = grid.querySelectorAll("img").length;
+      expect(imgs).toBeGreaterThan(0);
+      expect(imgs).toBeLessThan(120);
+    });
+    expect(stillSpy.mock.calls.length).toBeGreaterThan(0);
+    expect(stillSpy.mock.calls.length).toBeLessThan(120);
+    expect(screen.getByTestId("emoji-picker-section-animals").querySelectorAll("td")).toHaveLength(
+      0,
+    );
+    expect(screen.getByTestId("emoji-picker-section-animals").querySelectorAll("img")).toHaveLength(
+      0,
+    );
+    expect(screen.getByTestId("emoji-picker-section-flags").querySelectorAll("td")).toHaveLength(0);
+    expect(screen.getByTestId("emoji-picker-section-flags").querySelectorAll("img")).toHaveLength(
+      0,
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: "Animaux" }));
+    const animalsCells = screen.getByTestId("emoji-picker-section-animals").querySelectorAll("td");
+    expect(animalsCells.length).toBeGreaterThan(0);
+    expect(screen.getByTestId("emoji-picker-section-smileys").querySelectorAll("td")).toHaveLength(
+      0,
+    );
+    expect(screen.getAllByRole("cell").length).toBeLessThan(160);
+    expect([...animalsCells].some((cell) => cell.tabIndex === 0)).toBe(true);
+
+    fireEvent.click(animalsCells[0]!);
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(onSelect).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        kind: "glyph",
+        label: animalsCells[0]!.getAttribute("aria-label"),
+      }),
+    );
+
+    const spacerHeight = [...grid.querySelectorAll<HTMLElement>('div[aria-hidden="true"]')].reduce(
+      (sum, el) => sum + Number(el.style.height.replace("px", "")),
+      0,
+    );
+    expect(spacerHeight).toBeGreaterThan(1000);
+    Object.defineProperty(grid, "scrollHeight", { value: spacerHeight, configurable: true });
+    Object.defineProperty(grid, "clientHeight", { value: 320, configurable: true });
+    Object.defineProperty(grid, "scrollTop", { value: 2400, writable: true, configurable: true });
+    fireEvent.scroll(grid);
+    expect(screen.getByTestId("emoji-picker-section-smileys").querySelectorAll("td")).toHaveLength(
+      0,
+    );
+    expect(screen.getAllByRole("cell").length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("cell").length).toBeLessThan(160);
+
+    Object.defineProperty(grid, "scrollTop", {
+      value: Math.max(0, spacerHeight - 320),
+      writable: true,
+      configurable: true,
+    });
+    fireEvent.scroll(grid);
+    expect(onEndReached).toHaveBeenCalledTimes(1);
+  });
+
+  it("supports Home, End, and ArrowDown from search across virtualized Unicode rows", () => {
+    const unicode = createUnicodeEmojiSource({ locale: "en", strings: LOCALIZED });
+    const allItems = unicode.sections.flatMap((section) => section.items);
+    const firstItem = allItems[0]!;
+    const lastItem = allItems.at(-1)!;
+
+    render(
+      <UiProvider strings={testStrings}>
+        <EmojiPicker.Root sources={[unicode]} strings={LOCALIZED} onSelect={vi.fn()}>
+          <EmojiPicker.Header>
+            <EmojiPicker.Search />
+          </EmojiPicker.Header>
+          <EmojiPicker.Tabs />
+          <EmojiPicker.Grid columns={8} />
+        </EmojiPicker.Root>
+      </UiProvider>,
+    );
+
+    const firstCell = screen.getByRole("cell", { name: firstItem.label });
+    firstCell.focus();
+    fireEvent.keyDown(firstCell, { key: "End" });
+    const endCell = screen.getByRole("cell", { name: lastItem.label });
+    expect(document.activeElement).toBe(endCell);
+
+    fireEvent.keyDown(endCell, { key: "Home" });
+    const homeCell = screen.getByRole("cell", { name: firstItem.label });
+    expect(document.activeElement).toBe(homeCell);
+
+    fireEvent.click(screen.getByRole("tab", { name: "Animaux" }));
+    expect(screen.getByTestId("emoji-picker-section-smileys").querySelectorAll("td")).toHaveLength(
+      0,
+    );
+    const input = screen.getByRole("searchbox", { name: "Rechercher" });
+    input.focus();
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(screen.getByRole("cell", { name: firstItem.label }));
+  });
+
+  it("gates onEndReached on entry and item-count growth rather than fluctuating scrollHeight", () => {
+    const onEndReached = vi.fn();
+    const makeSource = (count: number): EmojiPickerSource => ({
+      key: "paged-growth",
+      label: "Paged",
+      sections: [
+        {
+          key: "p",
+          title: "Items",
+          items: Array.from({ length: count }, (_, idx) => ({
+            kind: "glyph" as const,
+            key: `item-${idx}`,
+            glyph: "😀",
+            label: `item-${idx}`,
+          })),
+        },
+      ],
+      onEndReached,
+    });
+
+    const { rerender } = render(
+      <UiProvider strings={testStrings}>
+        <EmojiPicker.Root sources={[makeSource(16)]} strings={LOCALIZED} onSelect={vi.fn()}>
+          <EmojiPicker.Grid columns={4} />
+        </EmojiPicker.Root>
+      </UiProvider>,
+    );
+
+    const grid = screen.getByTestId("emoji-picker-grid");
+    Object.defineProperty(grid, "clientHeight", { value: 320, configurable: true });
+    let currentHeight = 1000;
+    Object.defineProperty(grid, "scrollHeight", {
+      get: () => currentHeight,
+      configurable: true,
+    });
+    Object.defineProperty(grid, "scrollTop", { value: 650, writable: true, configurable: true });
+
+    fireEvent.scroll(grid);
+    expect(onEndReached).toHaveBeenCalledTimes(1);
+
+    // Simulated scrollHeight jitter without new items must NOT re-trigger pagination.
+    currentHeight = 1048;
+    fireEvent.scroll(grid);
+    currentHeight = 992;
+    fireEvent.scroll(grid);
+    expect(onEndReached).toHaveBeenCalledTimes(1);
+
+    // Scrolling up and back down with no new items must still not duplicate the page load.
+    Object.defineProperty(grid, "scrollTop", { value: 0, writable: true, configurable: true });
+    fireEvent.scroll(grid);
+    Object.defineProperty(grid, "scrollTop", { value: 650, writable: true, configurable: true });
+    fireEvent.scroll(grid);
+    expect(onEndReached).toHaveBeenCalledTimes(1);
+
+    // Once item count actually grows, entering the end zone triggers the next page once.
+    rerender(
+      <UiProvider strings={testStrings}>
+        <EmojiPicker.Root sources={[makeSource(24)]} strings={LOCALIZED} onSelect={vi.fn()}>
+          <EmojiPicker.Grid columns={4} />
+        </EmojiPicker.Root>
+      </UiProvider>,
+    );
+    fireEvent.scroll(grid);
+    expect(onEndReached).toHaveBeenCalledTimes(2);
+  });
+
+  it("handles section key 'constructor' without collapsing spacer height or breaking End", () => {
+    const source = makeAlternatingMediaSource("ctor-src", "constructor", 90);
+
+    render(
+      <UiProvider strings={testStrings}>
+        <EmojiPicker.Root sources={[source]} strings={LOCALIZED} onSelect={vi.fn()}>
+          <EmojiPicker.Grid columns={8} />
+        </EmojiPicker.Root>
+      </UiProvider>,
+    );
+
+    const grid = screen.getByTestId("emoji-picker-grid");
+    const spacerHeight = [...grid.querySelectorAll<HTMLElement>('div[aria-hidden="true"]')].reduce(
+      (sum, el) => sum + Number(el.style.height.replace("px", "")),
+      0,
+    );
+    expect(Number.isFinite(spacerHeight)).toBe(true);
+    expect(spacerHeight).toBeGreaterThan(1000);
+
+    const firstCell = screen.getByRole("cell", { name: "item-0" });
+    firstCell.focus();
+    fireEvent.keyDown(firstCell, { key: "End" });
+    expect(document.activeElement).toBe(screen.getByRole("cell", { name: "item-89" }));
+  });
+
+  it("does not jump back to evicted item-0 when pagination appends items under same keys", () => {
+    const { rerender } = render(
+      <UiProvider strings={testStrings}>
+        <EmojiPicker.Root
+          sources={[makeAlternatingMediaSource("media", "media-sec", 90)]}
+          strings={LOCALIZED}
+          onSelect={vi.fn()}
+        >
+          <EmojiPicker.Grid columns={8} />
+        </EmojiPicker.Root>
+      </UiProvider>,
+    );
+
+    const firstCell = screen.getByRole("cell", { name: "item-0" });
+    firstCell.focus();
+
+    const grid = screen.getByTestId("emoji-picker-grid");
+    Object.defineProperty(grid, "clientHeight", { value: 320, configurable: true });
+    Object.defineProperty(grid, "scrollHeight", { value: 7600, configurable: true });
+    Object.defineProperty(grid, "scrollTop", { value: 7280, writable: true, configurable: true });
+    fireEvent.scroll(grid);
+
+    expect(screen.queryByRole("cell", { name: "item-0" })).toBeNull();
+    expect(screen.getByRole("cell", { name: "item-89" })).toBeDefined();
+
+    rerender(
+      <UiProvider strings={testStrings}>
+        <EmojiPicker.Root
+          sources={[makeAlternatingMediaSource("media", "media-sec", 100)]}
+          strings={LOCALIZED}
+          onSelect={vi.fn()}
+        >
+          <EmojiPicker.Grid columns={8} />
+        </EmojiPicker.Root>
+      </UiProvider>,
+    );
+
+    expect(grid.scrollTop).toBe(7280);
+    expect(screen.queryByRole("cell", { name: "item-0" })).toBeNull();
+    expect(screen.getByRole("cell", { name: "item-89" })).toBeDefined();
+  });
+
+  it("adapts rendered columns downward when measured scaled minWidth exceeds track width", () => {
+    const unicode = createUnicodeEmojiSource({ locale: "en", strings: LOCALIZED });
+    const restore = mockScaledGridMetrics(320);
+    try {
+      render(
+        <UiProvider strings={testStrings}>
+          <EmojiPicker.Root sources={[unicode]} strings={LOCALIZED} onSelect={vi.fn()}>
+            <EmojiPicker.Grid columns={8} />
+          </EmojiPicker.Root>
+        </UiProvider>,
+      );
+
+      const firstRow = screen.getByTestId("emoji-picker-grid").querySelector("tr");
+      expect(firstRow?.style.gridTemplateColumns).toBe("repeat(4, minmax(0, 1fr))");
+    } finally {
+      restore();
+    }
+  });
+
+  it("does not snap scrollTop back to focused item-0 when ResizeObserver fires after scrolling away", () => {
+    const callbacks: ResizeObserverCallback[] = [];
+    class ControlledResizeObserver implements ResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        callbacks.push(callback);
+      }
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    }
+    vi.stubGlobal("ResizeObserver", ControlledResizeObserver);
+    const restore = mockDynamicGridWidth(320);
+    try {
+      render(
+        <UiProvider strings={testStrings}>
+          <EmojiPicker.Root
+            sources={[makeAlternatingMediaSource("media", "media-sec", 90)]}
+            strings={LOCALIZED}
+            onSelect={vi.fn()}
+          >
+            <EmojiPicker.Grid columns={8} />
+          </EmojiPicker.Root>
+        </UiProvider>,
+      );
+
+      const grid = screen.getByTestId("emoji-picker-grid");
+      const firstCell = screen.getByRole("cell", { name: "item-0" });
+      firstCell.focus();
+
+      // Simulate scrolling far away before the async scroll event has unmounted item-0.
+      Object.defineProperty(grid, "scrollTop", { value: 7280, writable: true, configurable: true });
+      restore.setWidth(600);
+      act(() => {
+        for (const cb of callbacks) {
+          cb([], {} as ResizeObserver);
+        }
+      });
+
+      expect(grid.scrollTop).toBe(7280);
+    } finally {
+      restore.cleanup();
+      vi.unstubAllGlobals();
+    }
+  });
 });
+
+function mockDynamicGridWidth(initialWidth: number): {
+  readonly setWidth: (width: number) => void;
+  readonly cleanup: () => void;
+} {
+  let currentWidth = initialWidth;
+  const origClientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientWidth");
+  Object.defineProperty(HTMLDivElement.prototype, "clientWidth", {
+    configurable: true,
+    get() {
+      return (this as HTMLElement).dataset["testid"] === "emoji-picker-grid" ? currentWidth : 0;
+    },
+  });
+  return {
+    setWidth: (width: number) => {
+      currentWidth = width;
+    },
+    cleanup: () => {
+      if (origClientWidth === undefined) {
+        Reflect.deleteProperty(HTMLDivElement.prototype, "clientWidth");
+      } else {
+        Object.defineProperty(HTMLDivElement.prototype, "clientWidth", origClientWidth);
+      }
+    },
+  };
+}
+
+function makeAlternatingMediaSource(
+  sourceKey: string,
+  sectionKey: string,
+  count: number,
+): EmojiPickerSource {
+  return {
+    key: sourceKey,
+    label: "Media",
+    sections: [
+      {
+        key: sectionKey,
+        title: "Media",
+        layout: "media",
+        items: Array.from({ length: count }, (_, i) => ({
+          kind: "image" as const,
+          key: `m-${i}`,
+          src: "https://cdn.example.test/m.webp",
+          label: `item-${i}`,
+          width: i % 2 === 0 ? 1000 : 100,
+          height: 100,
+        })),
+      },
+    ],
+  };
+}
+
+function overrideStyle(
+  base: CSSStyleDeclaration,
+  overrides: Record<string, string>,
+): CSSStyleDeclaration {
+  return new Proxy(base, {
+    get(target, prop, receiver) {
+      if (typeof prop === "string" && prop in overrides) {
+        return overrides[prop];
+      }
+      return Reflect.get(target, prop, receiver) as unknown;
+    },
+  });
+}
+
+function mockScaledGridMetrics(gridClientWidth: number): () => void {
+  const origGetComputedStyle = globalThis.getComputedStyle.bind(globalThis);
+  const styleSpy = vi.spyOn(globalThis, "getComputedStyle").mockImplementation((el, pseudo) => {
+    const base = origGetComputedStyle(el, pseudo);
+    if (el instanceof HTMLDivElement && el.dataset["testid"] === "emoji-picker-grid") {
+      return overrideStyle(base, {
+        paddingTop: "0px",
+        paddingLeft: "18px",
+        paddingRight: "18px",
+      });
+    }
+    if (el instanceof HTMLTableCellElement) {
+      return overrideStyle(base, { minWidth: "66px" });
+    }
+    if (el instanceof HTMLTableRowElement) {
+      return overrideStyle(base, { columnGap: "6px", rowGap: "6px" });
+    }
+    if (el instanceof HTMLTableSectionElement) {
+      return overrideStyle(base, { rowGap: "6px" });
+    }
+    return base;
+  });
+  const origClientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientWidth");
+  Object.defineProperty(HTMLDivElement.prototype, "clientWidth", {
+    configurable: true,
+    get() {
+      return (this as HTMLElement).dataset["testid"] === "emoji-picker-grid" ? gridClientWidth : 0;
+    },
+  });
+  return () => {
+    styleSpy.mockRestore();
+    if (origClientWidth === undefined) {
+      Reflect.deleteProperty(HTMLDivElement.prototype, "clientWidth");
+    } else {
+      Object.defineProperty(HTMLDivElement.prototype, "clientWidth", origClientWidth);
+    }
+  };
+}

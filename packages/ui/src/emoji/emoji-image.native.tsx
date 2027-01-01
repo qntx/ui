@@ -131,7 +131,7 @@ export function EmojiImage({
   const slotId = useId();
   const safeSrc = safeEmojiUrl(src);
   const safeStill = safeEmojiUrl(stillSrc);
-  const playing = useAnimated(slotId, animate && safeSrc !== undefined);
+  const { playing } = useAnimated(slotId, animate && safeSrc !== undefined);
   const interactive = onOpen !== undefined || onLongPress !== undefined;
 
   const activeSrc = playing ? safeSrc : (safeStill ?? safeSrc);

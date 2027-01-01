@@ -38,5 +38,15 @@ export default defineConfig({
       name: "gallery",
       testMatch: "gallery.spec.ts",
     },
+    {
+      name: "emoji-chromium",
+      testMatch: "emoji.spec.ts",
+      use: { browserName: "chromium" },
+    },
+    {
+      name: "emoji-webkit",
+      testMatch: "emoji.spec.ts",
+      use: { browserName: "webkit" },
+    },
   ],
 });
