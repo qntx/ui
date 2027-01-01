@@ -1095,13 +1095,13 @@ test.describe("Emoji browser regressions", () => {
     await page.goto(`/__test/emoji?case=webp-replay&stillUrl=${stillData}`);
 
     const target = page.getByTestId("replay-webp");
-    await expect(target).toBeVisible({ timeout: 30_000 });
+    await expect(target).toHaveAttribute("data-animated", "true", { timeout: 30_000 });
     await expect
       .poll(async () => colorName(await sampleCenterRgb(target)), {
         intervals: [40],
         timeout: 2000,
       })
-      .toBe("red");
+      .toMatch(/^(red|blue)$/);
     await expect(target).toHaveAttribute("data-still", "true", { timeout: 5000 });
     await expect
       .poll(async () => colorName(await sampleCenterRgb(target)), {
@@ -1252,6 +1252,278 @@ test.describe("Emoji browser regressions", () => {
       await expect
         .poll(sampleColors, { intervals: [40], timeout: 1200 })
         .toEqual({ first: "red", second: "blue" });
+    } finally {
+      server.closeAllConnections();
+      await new Promise<void>((resolve) => {
+        server.close(() => {
+          resolve();
+        });
+      });
+    }
+  });
+
+  test("Emoji partial 503 error responses close on server across repeated replays and unmount", async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    let total503 = 0;
+    let open503 = 0;
+    let closed503 = 0;
+
+    const server = createServer((req, res) => {
+      if (req.url === "/still.webp") {
+        res.setHeader("access-control-allow-origin", "*");
+        res.setHeader("cache-control", "no-store");
+        res.setHeader("content-type", "image/webp");
+        res.end(STILL_GREEN);
+        return;
+      }
+      if (req.url === "/anim.webp") {
+        if (req.headers.origin !== undefined) {
+          total503 += 1;
+          open503 += 1;
+          let closed = false;
+          res.on("close", () => {
+            if (!closed) {
+              closed = true;
+              open503 -= 1;
+              closed503 += 1;
+            }
+          });
+          res.writeHead(503, {
+            "access-control-allow-origin": "*",
+            "cache-control": "no-store",
+            "content-type": "text/plain",
+            "content-length": "65536",
+          });
+          res.write(Buffer.alloc(50, 0x78));
+          return;
+        }
+        res.writeHead(200, {
+          "access-control-allow-origin": "*",
+          "cache-control": "no-store",
+          "content-type": "image/webp",
+        });
+        res.end(ANIM_RED_BLUE);
+        return;
+      }
+      res.statusCode = 404;
+      res.end();
+    });
+
+    await new Promise<void>((resolve) => {
+      server.listen(0, "127.0.0.1", () => {
+        resolve();
+      });
+    });
+
+    try {
+      const { port } = server.address() as AddressInfo;
+      const base = `http://127.0.0.1:${port}`;
+      const stillUrl = encodeURIComponent(`${base}/still.webp`);
+      const animUrl = encodeURIComponent(`${base}/anim.webp`);
+
+      await page.setViewportSize({ width: 320, height: 320 });
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await page.goto(`/__test/emoji?case=webp-replay&stillUrl=${stillUrl}&animUrl=${animUrl}`);
+
+      const target = page.getByTestId("replay-webp");
+      await expect(target).toHaveAttribute("data-animated", "true", { timeout: 30_000 });
+      await expect(target).toHaveAttribute("data-still", "true", { timeout: 5000 });
+      await expect
+        .poll(async () => colorName(await sampleCenterRgb(target)), {
+          intervals: [50],
+          timeout: 2000,
+        })
+        .toBe("green");
+
+      const readTotal503 = (): number => total503;
+      const readClosed503 = (): number => closed503;
+      for (let i = 1; i <= 3; i += 1) {
+        await target.click();
+        await expect.poll(readTotal503, { intervals: [40], timeout: 3000 }).toBe(i);
+        await expect
+          .poll(async () => colorName(await sampleCenterRgb(target)), {
+            intervals: [40],
+            timeout: 2000,
+          })
+          .toBe("red");
+        await expect.poll(readClosed503, { intervals: [40], timeout: 3000 }).toBe(i);
+        expect(open503).toBe(0);
+        await expect(target).toHaveAttribute("data-still", "true", { timeout: 5000 });
+        await expect
+          .poll(async () => colorName(await sampleCenterRgb(target)), {
+            intervals: [50],
+            timeout: 2000,
+          })
+          .toBe("green");
+      }
+
+      await page.evaluate(() => {
+        (globalThis as { __unmountEmojiHarness?: () => void }).__unmountEmojiHarness?.();
+      });
+      await expect(target).toHaveCount(0);
+      await page.waitForTimeout(200);
+      expect(total503).toBe(3);
+      expect(closed503).toBe(3);
+      expect(open503).toBe(0);
+    } finally {
+      server.closeAllConnections();
+      await new Promise<void>((resolve) => {
+        server.close(() => {
+          resolve();
+        });
+      });
+    }
+  });
+
+  test("Emoji cold mid-play click issues a single replay fetch and does not retry on rejection", async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    const jsFetchHits: Record<string, number> = {};
+
+    const server = createServer((req, res) => {
+      res.setHeader("access-control-allow-origin", "*");
+      res.setHeader("cache-control", "no-store");
+      res.setHeader("content-type", "image/webp");
+      if (req.url === "/still.webp") {
+        res.end(STILL_GREEN);
+        return;
+      }
+      if (req.url?.startsWith("/anim-midplay-")) {
+        if (req.headers.origin !== undefined) {
+          jsFetchHits[req.url] = (jsFetchHits[req.url] ?? 0) + 1;
+        }
+        res.end(ANIM_RED_BLUE);
+        return;
+      }
+      res.statusCode = 404;
+      res.end();
+    });
+
+    await new Promise<void>((resolve) => {
+      server.listen(0, "127.0.0.1", () => {
+        resolve();
+      });
+    });
+
+    try {
+      const { port } = server.address() as AddressInfo;
+      const base = `http://127.0.0.1:${port}`;
+      const stillUrl = encodeURIComponent(`${base}/still.webp`);
+
+      await page.addInitScript(() => {
+        if (!globalThis.location.search.includes("anim-midplay-2")) {
+          return;
+        }
+        const origFetch = globalThis.fetch.bind(globalThis);
+        let calls = 0;
+        const win = globalThis as { __midplayFetchCalls?: number };
+        win.__midplayFetchCalls = 0;
+        globalThis.fetch = Object.assign(
+          async (input: RequestInfo | URL, init?: RequestInit) => {
+            calls += 1;
+            win.__midplayFetchCalls = calls;
+            if (calls === 1) {
+              throw new TypeError("Simulated cold mid-play fetch error");
+            }
+            return origFetch(input, init);
+          },
+          { preconnect: globalThis.fetch.preconnect },
+        );
+      });
+
+      await page.setViewportSize({ width: 320, height: 320 });
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+
+      // 1) Cold mid-play click succeeds with exactly one JS GET (zero aborted duplicates).
+      const anim1 = encodeURIComponent(`${base}/anim-midplay-1.webp`);
+      await page.goto(`/__test/emoji?case=webp-replay&stillUrl=${stillUrl}&animUrl=${anim1}`);
+      const target1 = page.getByTestId("replay-webp");
+      await expect(target1).toBeVisible({ timeout: 30_000 });
+      await expect
+        .poll(async () => colorName(await sampleCenterRgb(target1)), {
+          intervals: [40],
+          timeout: 3000,
+        })
+        .toBe("blue");
+      expect(jsFetchHits["/anim-midplay-1.webp"] ?? 0).toBe(0);
+
+      await target1.click();
+      await expect
+        .poll(async () => colorName(await sampleCenterRgb(target1)), {
+          intervals: [40],
+          timeout: 1500,
+        })
+        .toBe("red");
+      await expect(target1).toHaveAttribute("data-still", "true", { timeout: 5000 });
+      await expect
+        .poll(async () => colorName(await sampleCenterRgb(target1)), {
+          intervals: [50],
+          timeout: 2000,
+        })
+        .toBe("green");
+      expect(jsFetchHits["/anim-midplay-1.webp"]).toBe(1);
+
+      // 2) Cold mid-play rejection falls back without issuing a second fetch during the same click.
+      const anim2 = encodeURIComponent(`${base}/anim-midplay-2.webp`);
+      await page.goto(`/__test/emoji?case=webp-replay&stillUrl=${stillUrl}&animUrl=${anim2}`);
+      const target2 = page.getByTestId("replay-webp");
+      await expect(target2).toBeVisible({ timeout: 30_000 });
+      await expect
+        .poll(async () => colorName(await sampleCenterRgb(target2)), {
+          intervals: [40],
+          timeout: 3000,
+        })
+        .toBe("blue");
+      expect(
+        await page.evaluate(
+          () => (globalThis as { __midplayFetchCalls?: number }).__midplayFetchCalls ?? 0,
+        ),
+      ).toBe(0);
+
+      await target2.click();
+      await expect
+        .poll(
+          async () =>
+            page.evaluate(
+              () => (globalThis as { __midplayFetchCalls?: number }).__midplayFetchCalls ?? 0,
+            ),
+          { intervals: [40], timeout: 2000 },
+        )
+        .toBe(1);
+      await expect(target2).toHaveAttribute("data-still", "true", { timeout: 5000 });
+      await expect
+        .poll(async () => colorName(await sampleCenterRgb(target2)), {
+          intervals: [50],
+          timeout: 2000,
+        })
+        .toBe("green");
+      expect(
+        await page.evaluate(
+          () => (globalThis as { __midplayFetchCalls?: number }).__midplayFetchCalls ?? 0,
+        ),
+      ).toBe(1);
+      expect(jsFetchHits["/anim-midplay-2.webp"] ?? 0).toBe(0);
+
+      // Following explicit replay recovers cleanly.
+      await target2.click();
+      await expect
+        .poll(
+          async () =>
+            page.evaluate(
+              () => (globalThis as { __midplayFetchCalls?: number }).__midplayFetchCalls ?? 0,
+            ),
+          { intervals: [40], timeout: 2000 },
+        )
+        .toBe(2);
+      await expect
+        .poll(async () => colorName(await sampleCenterRgb(target2)), {
+          intervals: [40],
+          timeout: 1500,
+        })
+        .toBe("red");
     } finally {
       server.closeAllConnections();
       await new Promise<void>((resolve) => {

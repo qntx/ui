@@ -2265,4 +2265,192 @@ describe("emoji rendering", () => {
       vi.useRealTimers();
     }
   });
+
+  it("cancels unused body and aborts controller when replay fetch returns a partial non-OK response", async () => {
+    await loadEmojiResolution("😀");
+    const durationMs = animatedDurationOf("😀");
+    const assets: EmojiAssets = {
+      still: (sha256) => `https://r4-partial-503.example.test/still/${sha256}.webp`,
+      animated: (sha256) => `https://r4-partial-503.example.test/anim/${sha256}.webp`,
+    };
+    const signals: Array<AbortSignal | null | undefined> = [];
+    const cancelSpy = vi.fn();
+    const partialStream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array(50));
+      },
+      cancel: cancelSpy,
+    });
+    const fetchSpy = vi
+      .fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>()
+      .mockImplementationOnce(async (_input, init) => {
+        signals.push(init?.signal);
+        return Promise.resolve(
+          new Response(partialStream, {
+            status: 503,
+            headers: {
+              "cache-control": "no-store",
+              "content-length": "65536",
+              "content-type": "text/plain",
+            },
+          }),
+        );
+      })
+      .mockImplementationOnce(async (_input, init) => {
+        signals.push(init?.signal);
+        return Promise.resolve({
+          ok: false,
+          type: "opaque",
+          body: null,
+        } as unknown as Response);
+      });
+
+    vi.stubGlobal("fetch", fetchSpy);
+    vi.useFakeTimers();
+    try {
+      renderWithUi(
+        <Emoji glyph="😀" animate alt="Partial 503 replay" testID="r4-partial-503" />,
+        assets,
+      );
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(20);
+      });
+      const emoji = screen.getByTestId("r4-partial-503");
+      const originalSrc = emoji.querySelector("img")?.getAttribute("src");
+      fireEvent.load(emoji.querySelector("img")!);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(durationMs + 50);
+      });
+      expect(fetchSpy).toHaveBeenCalledTimes(0);
+
+      fireEvent.click(emoji);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(40);
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(cancelSpy).toHaveBeenCalledTimes(1);
+      expect(signals[0]?.aborted).toBe(true);
+      expect(emoji.dataset["animated"]).toBe("true");
+      expect(emoji.dataset["broken"]).toBeUndefined();
+      expect(emoji.querySelector("img")?.getAttribute("src")).toBe(originalSrc);
+
+      fireEvent.load(emoji.querySelector("img")!);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(durationMs + 50);
+      });
+      expect(emoji.dataset["still"]).toBe("true");
+
+      // Opaque discarded responses must also abort the controller.
+      fireEvent.click(emoji);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(40);
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      expect(signals[1]?.aborted).toBe(true);
+      expect(emoji.dataset["animated"]).toBe("true");
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
+
+  it("issues exactly one replay fetch on a cold mid-play click with zero aborted duplicates", async () => {
+    await loadEmojiResolution("😀");
+    const assets: EmojiAssets = {
+      still: (sha256) => `https://r4-midplay-once.example.test/still/${sha256}.webp`,
+      animated: (sha256) => `https://r4-midplay-once.example.test/anim/${sha256}.webp`,
+    };
+    const signals: Array<AbortSignal | null | undefined> = [];
+    const fetchSpy = vi
+      .fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>()
+      .mockImplementation(async (_input, init) => {
+        signals.push(init?.signal);
+        return Promise.resolve(
+          new Response(new Uint8Array([82, 73, 70, 70]), {
+            status: 200,
+            headers: { "content-type": "image/webp" },
+          }),
+        );
+      });
+    const createUrlSpy = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:r4-midplay-1");
+    const revokeUrlSpy = vi.spyOn(URL, "revokeObjectURL").mockReturnValue(undefined);
+
+    vi.stubGlobal("fetch", fetchSpy);
+    vi.useFakeTimers();
+    try {
+      renderWithUi(<Emoji glyph="😀" animate alt="Cold midplay" testID="r4-midplay" />, assets);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(20);
+      });
+      const emoji = screen.getByTestId("r4-midplay");
+      expect(emoji.dataset["animated"]).toBe("true");
+      expect(fetchSpy).toHaveBeenCalledTimes(0);
+
+      // Click once mid-play before the initial generation finishes.
+      fireEvent.click(emoji);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(40);
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(signals[0]?.aborted).toBe(false);
+      expect(emoji.querySelector("img")?.getAttribute("src")).toBe("blob:r4-midplay-1");
+    } finally {
+      createUrlSpy.mockRestore();
+      revokeUrlSpy.mockRestore();
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
+
+  it("falls back without issuing a second fetch when a cold mid-play fetch rejects", async () => {
+    await loadEmojiResolution("😀");
+    const assets: EmojiAssets = {
+      still: (sha256) => `https://r4-midplay-reject.example.test/still/${sha256}.webp`,
+      animated: (sha256) => `https://r4-midplay-reject.example.test/anim/${sha256}.webp`,
+    };
+    const fetchSpy = vi
+      .fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValue(
+        new Response(new Uint8Array([82, 73, 70, 70]), {
+          status: 200,
+          headers: { "content-type": "image/webp" },
+        }),
+      );
+
+    vi.stubGlobal("fetch", fetchSpy);
+    vi.useFakeTimers();
+    try {
+      renderWithUi(
+        <Emoji glyph="😀" animate alt="Cold midplay reject" testID="r4-midplay-reject" />,
+        assets,
+      );
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(20);
+      });
+      const emoji = screen.getByTestId("r4-midplay-reject");
+      const originalSrc = emoji.querySelector("img")?.getAttribute("src");
+      expect(emoji.dataset["animated"]).toBe("true");
+      expect(fetchSpy).toHaveBeenCalledTimes(0);
+
+      fireEvent.click(emoji);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(40);
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(emoji.dataset["animated"]).toBe("true");
+      expect(emoji.querySelector("img")?.getAttribute("src")).toBe(originalSrc);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
 });

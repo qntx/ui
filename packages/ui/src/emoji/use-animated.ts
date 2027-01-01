@@ -17,6 +17,8 @@ export type AnimatedPlayback = {
   readonly playing: boolean;
   /** Monotonic id incremented per granted bounded play/replay so renderers can force a fresh decode. */
   readonly generation: number;
+  /** Replay nonce that acquired the active `generation` (`0` when inactive or on initial play). */
+  readonly replayNonce: number;
   /** Call when the animated asset finishes loading so the `durationMs` timer starts after load. */
   readonly notifyLoaded: (expectedGeneration?: number) => void;
 };
@@ -44,6 +46,7 @@ function startBoundedPlayback({
   readonly setBoundedState: (next: {
     readonly playing: boolean;
     readonly generation: number;
+    readonly replayNonce: number;
   }) => void;
 }): () => void {
   if (replayNonce > 0) {
@@ -66,7 +69,7 @@ function startBoundedPlayback({
     expired = true;
     activeGen = 0;
     onLoadCallbackRef.current = undefined;
-    setBoundedState({ playing: false, generation: 0 });
+    setBoundedState({ playing: false, generation: 0, replayNonce: 0 });
     emojiPlayback.release(id);
   };
 
@@ -109,7 +112,7 @@ function startBoundedPlayback({
       }
     }, PENDING_LOAD_TIMEOUT_MS);
 
-    setBoundedState({ playing: true, generation: gen });
+    setBoundedState({ playing: true, generation: gen, replayNonce });
   };
 
   const begin = (): void => {
@@ -145,7 +148,7 @@ function startBoundedPlayback({
     onLoadCallbackRef.current = undefined;
     unsubscribe?.();
     emojiPlayback.release(id);
-    setBoundedState({ playing: false, generation: 0 });
+    setBoundedState({ playing: false, generation: 0, replayNonce: 0 });
   };
 }
 
@@ -169,7 +172,11 @@ export function useAnimated(
   const durationMs = options?.durationMs;
   const replayNonce = options?.replayNonce ?? 0;
   const bounded = durationMs !== undefined && Number.isFinite(durationMs) && durationMs > 0;
-  const [boundedState, setBoundedState] = useState({ playing: false, generation: 0 });
+  const [boundedState, setBoundedState] = useState({
+    playing: false,
+    generation: 0,
+    replayNonce: 0,
+  });
   const onLoadCallbackRef = useRef<((expectedGeneration?: number) => void) | undefined>(undefined);
 
   useEffect(() => {
@@ -216,15 +223,18 @@ export function useAnimated(
   };
 
   if (bounded) {
+    const active = eligible && boundedState.playing && boundedState.replayNonce === replayNonce;
     return {
-      playing: eligible && boundedState.playing,
-      generation: eligible && boundedState.playing ? boundedState.generation : 0,
+      playing: active,
+      generation: active ? boundedState.generation : 0,
+      replayNonce: active ? boundedState.replayNonce : 0,
       notifyLoaded,
     };
   }
   return {
     playing: eligible && continuousPlaying,
     generation: 0,
+    replayNonce: 0,
     notifyLoaded: noop,
   };
 }

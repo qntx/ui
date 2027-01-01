@@ -117,23 +117,36 @@ async function readBlobWithAbort(res: Response, signal: AbortSignal): Promise<Bl
   }
 }
 
+function discardResponse(res: Response | undefined, controller: AbortController): void {
+  if (res !== undefined) {
+    void cancelBodySafely(res);
+  }
+  if (!controller.signal.aborted) {
+    controller.abort();
+  }
+}
+
 async function fetchAnimatedBlob(src: string, entry: InflightEntry): Promise<ReplayBlobResult> {
+  let res: Response | undefined;
   try {
-    const res = await globalThis.fetch(src, {
+    res = await globalThis.fetch(src, {
       cache: "force-cache",
       credentials: "omit",
       signal: entry.controller.signal,
     });
     if (entry.controller.signal.aborted || !res.ok || res.type === "opaque") {
+      discardResponse(res, entry.controller);
       return { kind: "fallback" };
     }
     const blob = await readBlobWithAbort(res, entry.controller.signal);
     if (entry.controller.signal.aborted || blob === undefined || blob.size === 0) {
+      discardResponse(res, entry.controller);
       return { kind: "fallback" };
     }
     cacheBlob(src, blob);
     return { kind: "blob", blob };
   } catch {
+    discardResponse(res, entry.controller);
     return { kind: "fallback" };
   } finally {
     entry.settled = true;
@@ -230,7 +243,12 @@ export function Emoji({
   const activeObjectUrlRef = useRef<string | undefined>(undefined);
   const canAnimate =
     animate && animatedCandidate !== undefined && failedAnimSrc !== animatedCandidate;
-  const { playing, generation, notifyLoaded } = useAnimated(slotId, canAnimate, {
+  const {
+    playing,
+    generation,
+    replayNonce: activeReplayNonce,
+    notifyLoaded,
+  } = useAnimated(slotId, canAnimate, {
     durationMs,
     replayNonce,
   });
@@ -246,7 +264,7 @@ export function Emoji({
   const showImage = visual.kind === "image" && !isFailed;
   const broken = isFailed;
   const animatedSrc = showImage && visual.animated ? visual.src : undefined;
-  const needsIsolatedReplay = animatedSrc !== undefined && replayNonce > 0 && generation > 0;
+  const needsIsolatedReplay = animatedSrc !== undefined && activeReplayNonce > 0 && generation > 0;
   const activeReplay =
     needsIsolatedReplay && replaySource?.generation === generation ? replaySource : undefined;
   const pendingReplay = needsIsolatedReplay && activeReplay === undefined;
